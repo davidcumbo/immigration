@@ -2,11 +2,13 @@ import { describe, expect, it } from 'vitest';
 import { readSource } from '../test/readSource';
 
 /**
- * Group/topic message cards must reuse the DM bubble chrome (imsg-*), not the
- * old topic-own / topic-card pills with side avatars.
+ * Group/topic message cards reuse DM bubble chrome, with multi-party extras:
+ * coloured name inside the card header, face on the inbound curl.
  */
 const PAGE = readSource('src/pages/ChatGroupPage.tsx');
 const SKIN = readSource('src/pages/topicChatSkin.css');
+const FOCUS = readSource('src/components/chat/chatBubbleFocus.css');
+const FOCUS_MENU = readSource('src/components/chat/ChatBubbleFocusMenu.tsx');
 
 describe('group chat DM bubbles', () => {
   it('hosts imsg tokens on the topic room and messages list', () => {
@@ -16,19 +18,41 @@ describe('group chat DM bubbles', () => {
     expect(PAGE).toContain('topic-messages imsg-messages');
   });
 
-  it('renders imsg-line / imsg-bubble cards (not topic-own message pills)', () => {
-    expect(PAGE).toContain("className={cn('imsg-line'");
+  it('renders imsg-line / imsg-bubble cards with inbound face + headed name', () => {
+    expect(PAGE).toContain("'imsg-line'");
     expect(PAGE).toContain("'imsg-bubble'");
     expect(PAGE).toContain("'imsg-bubble--out'");
     expect(PAGE).toContain("'imsg-bubble--in'");
     expect(PAGE).toContain('data-tail={isLastInGroup');
-    // Side avatar + topic-own/topic-card on the message card are gone.
+    expect(PAGE).toContain('imsg-face');
+    expect(PAGE).toContain('imsg-bubble-head');
+    expect(PAGE).toContain('imsg-bubble-time');
+    expect(PAGE).toContain('chatSenderNameColor');
     expect(PAGE).not.toMatch(/filteredMessages\.map[\s\S]{0,800}topic-own/);
-    expect(PAGE).not.toMatch(/filteredMessages\.map[\s\S]{0,1200}h-8 w-8 shrink-0 overflow-hidden rounded-full/);
   });
 
-  it('topic skin wires curl bite to the topic canvas', () => {
+  it('opens a focus menu with reaction pill above and actions under the bubble', () => {
+    expect(PAGE).toContain('ChatBubbleFocusMenu');
+    expect(PAGE).toContain('imsg-line--focus');
+    expect(PAGE).toContain('MESSAGE_REACTIONS');
+    expect(PAGE).not.toContain('ui-liquid-dialog--sheet relative flex w-full flex-col overflow-hidden text-fix');
+    expect(FOCUS_MENU).toContain('imsg-react-bar');
+    expect(FOCUS_MENU).toContain('imsg-msg-menu');
+    expect(FOCUS).toContain('.imsg-msg-focus');
+    expect(FOCUS).toContain('.imsg-react-bar');
+    expect(FOCUS).toContain('.imsg-msg-menu__row--danger');
+    // Long messages clamp with ellipsis while options are open.
+    expect(FOCUS).toContain('-webkit-line-clamp: 5');
+    expect(FOCUS).toContain('text-overflow: ellipsis');
+  });
+
+  it('topic skin wires curl bite, face, coloured header; reply/time live in shared focus CSS', () => {
     expect(SKIN).toContain('.topic-skin.imsg');
     expect(SKIN).toContain('--imsg-bg: var(--topic-bg)');
+    expect(SKIN).toContain('.imsg-face');
+    expect(SKIN).toContain('.imsg-bubble-head');
+    expect(FOCUS).toContain('.imsg-bubble-reply');
+    expect(FOCUS).toContain('.imsg-bubble-time');
+    expect(PAGE).toContain('imsg-bubble-reply');
   });
 });

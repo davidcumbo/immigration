@@ -605,6 +605,7 @@ const POST_API_PATHS = new Set([
   "/api/social/audio-post",
   "/api/social/message",
   "/api/social/admin-message",
+  "/api/social/direct-message-react",
   "/api/social/group-message",
   "/api/social/ad-events",
   "/api/social/ad-report",
@@ -2794,6 +2795,137 @@ async function handleMessageCreate(request: Request, env: Env, kind: "direct" | 
 
 const handleDirectMessage = (request: Request, env: Env, ctx: ExecutionContext) => handleMessageCreate(request, env, "direct", ctx);
 const handleAdminMessage = (request: Request, env: Env, ctx: ExecutionContext) => handleMessageCreate(request, env, "admin", ctx);
+
+// =====================================================================================
+// Direct-message reactions — same six emoji + two-per-person cap as group
+// message_reactions. Toggle semantics: tap again to remove; a third emoji drops
+// the viewer's oldest before inserting. Mutations go through the Worker so the
+// browser does not gain a new supabase.from call (no-direct-database).
+// =====================================================================================
+const DM_REACTION_EMOJIS = new Set(["👍", "❤️", "😂", "🔥", "😮", "🙏"]);
+const DM_REACTION_BURST_MAX = 20;
+const DM_REACTION_SUSTAINED_MAX = 90;
+
+async function handleDirectMessageReact(request: Request, env: Env): Promise<Response> {
+  const token = getBearerToken(request);
+  const userId = await getUserId(token, env);
+  if (!userId || !token) return json({ error: "Invalid or expired session.", code: "UNAUTHORIZED" }, 401);
+
+  if (!(await allowRateLimit(userId, "dm-react-burst", 10, DM_REACTION_BURST_MAX, env))) {
+    return json({ error: "Too many requests. Please slow down.", code: "RATE_LIMITED", retryAfterSeconds: 10 }, 429, { "Retry-After": "10" });
+  }
+  if (!(await allowRateLimit(userId, "dm-react-sustained", 60, DM_REACTION_SUSTAINED_MAX, env))) {
+    return json({ error: "Too many requests. Please slow down.", code: "RATE_LIMITED", retryAfterSeconds: 60 }, 429, { "Retry-After": "60" });
+  }
+
+  let body: Record<string, unknown>;
+  try {
+    body = await readBoundedJson<Record<string, unknown>>(request, 1024);
+  } catch (error) {
+    return json(
+      { error: error instanceof RangeError ? "Request body too large." : "Invalid request body.", code: "INVALID_INPUT" },
+      error instanceof RangeError ? 413 : 400,
+    );
+  }
+
+  const messageId = body.messageId;
+  const emoji = body.emoji;
+  if (typeof messageId !== "string" || !UUID_RE.test(messageId) || typeof emoji !== "string" || !DM_REACTION_EMOJIS.has(emoji)) {
+    return json({ error: "Invalid request.", code: "INVALID_INPUT" }, 400);
+  }
+
+  const listParams = new URLSearchParams({
+    select: "emoji,created_at",
+    message_id: `eq.${messageId}`,
+    user_id: `eq.${userId}`,
+    order: "created_at.asc",
+  });
+  const listRes = await fetch(`${env.SUPABASE_URL}/rest/v1/direct_message_reactions?${listParams.toString()}`, {
+    headers: {
+      Authorization: `Bearer ${token}`,
+      apikey: env.SUPABASE_ANON_KEY,
+      Accept: "application/json",
+    },
+    signal: AbortSignal.timeout(FETCH_TIMEOUT.RPC_MS),
+  });
+  if (!listRes.ok) {
+    const status = listRes.status;
+    await listRes.body?.cancel().catch(() => undefined);
+    // Missing relation (migration not applied) or RLS denial.
+    if (status === 404 || status === 403) {
+      return json({ error: "Reactions are unavailable.", code: "UNAVAILABLE" }, 404);
+    }
+    return json({ error: "Could not update the reaction.", code: "SERVER_ERROR" }, 502);
+  }
+  const mine = (await listRes.json().catch(() => [])) as { emoji?: string; created_at?: string }[];
+  if (!Array.isArray(mine)) {
+    return json({ error: "Could not update the reaction.", code: "SERVER_ERROR" }, 502);
+  }
+
+  const already = mine.some((row) => row.emoji === emoji);
+  const authHeaders = {
+    Authorization: `Bearer ${token}`,
+    apikey: env.SUPABASE_ANON_KEY,
+    Prefer: "return=minimal",
+  };
+
+  const deleteOne = async (target: string) => {
+    const params = new URLSearchParams({
+      message_id: `eq.${messageId}`,
+      user_id: `eq.${userId}`,
+      emoji: `eq.${target}`,
+    });
+    return fetch(`${env.SUPABASE_URL}/rest/v1/direct_message_reactions?${params.toString()}`, {
+      method: "DELETE",
+      headers: authHeaders,
+      signal: AbortSignal.timeout(FETCH_TIMEOUT.RPC_MS),
+    });
+  };
+
+  if (already) {
+    const del = await deleteOne(emoji);
+    if (!del.ok) {
+      console.error("dm react delete failed:", del.status, await del.text().catch(() => ""));
+      return json({ error: "Could not update the reaction.", code: "SERVER_ERROR" }, 502);
+    }
+    return json({ success: true, state: false });
+  }
+
+  if (mine.length >= 2 && typeof mine[0]?.emoji === "string") {
+    const drop = await deleteOne(mine[0].emoji);
+    if (!drop.ok) {
+      console.error("dm react cap drop failed:", drop.status, await drop.text().catch(() => ""));
+      return json({ error: "Could not update the reaction.", code: "SERVER_ERROR" }, 502);
+    }
+  }
+
+  const insert = await fetch(`${env.SUPABASE_URL}/rest/v1/direct_message_reactions`, {
+    method: "POST",
+    headers: {
+      ...authHeaders,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ message_id: messageId, user_id: userId, emoji }),
+    signal: AbortSignal.timeout(FETCH_TIMEOUT.RPC_MS),
+  });
+  if (!insert.ok) {
+    const errBody = (await insert.json().catch(() => ({}))) as { code?: string; message?: string };
+    if (errBody?.code === "23505") {
+      return json({ success: true, state: true });
+    }
+    // Relation missing (PGRST205 / 42P01) until the migration is applied.
+    if (insert.status === 404 || errBody?.code === "42P01" || errBody?.code === "PGRST205") {
+      return json({ error: "Reactions are unavailable.", code: "UNAVAILABLE" }, 404);
+    }
+    const forbidden = insert.status === 403 || errBody?.code === "42501";
+    console.error("dm react insert failed:", insert.status, errBody);
+    return json(
+      { error: forbidden ? "You cannot react to this message." : "Could not update the reaction.", code: forbidden ? "FORBIDDEN" : "SERVER_ERROR" },
+      forbidden ? 403 : 502,
+    );
+  }
+  return json({ success: true, state: true });
+}
 
 // =====================================================================================
 // Production hardening — community/group chat message writes (public.messages).
@@ -8229,6 +8361,9 @@ const handlers = {
       }
       if (pathname === "/api/social/admin-message" && request.method === "POST") {
         return await handleAdminMessage(request, env, ctx);
+      }
+      if (pathname === "/api/social/direct-message-react" && request.method === "POST") {
+        return await handleDirectMessageReact(request, env);
       }
       if (pathname === "/api/social/group-message" && request.method === "POST") {
         return await handleGroupMessageCreate(request, env, ctx);

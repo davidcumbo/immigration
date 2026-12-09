@@ -41,7 +41,7 @@ export function DirectMessageBody({
   };
 
   return (
-    <div className="min-w-0">
+    <div className="imsg-bubble-body min-w-0">
       {forwarded && <span className="imsg-forwarded">{forwardedLabel}</span>}
       {solePost ? (
         <button

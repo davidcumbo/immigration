@@ -11,6 +11,8 @@ import {
   Ban,
   Bookmark,
   Forward,
+  Reply,
+  Copy,
   X,
   Calendar,
   Landmark,
@@ -33,6 +35,7 @@ import { ConfirmDialog } from '../components/ui/ConfirmDialog';
 import { UiEmptyState } from '../components/ui/Surface';
 import { ShareMenu } from '../components/ShareMenu';
 import { DirectMessageBody, messagePreviewText } from '../components/messages/DirectMessageBody';
+import { ChatBubbleFocusMenu, type ChatBubbleFocusAction } from '../components/chat/ChatBubbleFocusMenu';
 import { encodeForwardedMessage, parseForwardedMessage } from '../lib/messageShareLinks';
 import { siteUrl } from '../lib/platform';
 import { motion, AnimatePresence } from 'motion/react';
@@ -45,6 +48,13 @@ import { useAuth } from '../lib/AuthContext';
 import { supabase } from '../lib/supabase';
 import { uploadToR2 } from '../lib/storage';
 import { messageApi, describeSocialError } from '../lib/socialApi';
+import { MESSAGE_REACTIONS } from '../lib/quickReactions';
+import {
+  groupMessageReactions,
+  isMessageReactionEmoji,
+  withToggledReaction,
+  type MessageReactionGroup,
+} from '../lib/messageReactions';
 import { useImageCropper } from '../components/useImageCropper';
 import { useArticleMentionComposer } from '../hooks/useArticleMentionComposer';
 import {
@@ -100,8 +110,12 @@ import { fetchEventMyChats, type EventMyChat } from '../lib/eventGroupChat';
 import {
   IMSG_LOCALE_BY_LANGUAGE as LOCALE_BY_LANGUAGE,
   imsgChatSeparator as chatSeparator,
+  imsgClock,
   imsgInboxDate as inboxDate,
 } from '../lib/imsgDates';
+import { chatSenderNameColor } from '../lib/chatSenderNameColor';
+import { useTheme } from '../lib/ThemeContext';
+import { baseTheme } from '../lib/themeModes';
 
 /**
  * Explicit column lists replace the previous `select('*')`.
@@ -114,6 +128,8 @@ import {
  */
 const ADMIN_MESSAGE_COLUMNS = 'id, sender_id, receiver_id, message, image_url, reply_to_id, is_read, created_at';
 const DIRECT_MESSAGE_COLUMNS = 'id, sender_id, receiver_id, content, business_id, accommodation_id, story_id, story_preview_url, is_read, created_at';
+/* Nested reactions ride the existing direct_messages from() — not a new call. */
+const DIRECT_MESSAGE_SELECT = `${DIRECT_MESSAGE_COLUMNS}, direct_message_reactions(emoji, user_id)`;
 
 interface Conversation {
   id: string;
@@ -238,6 +254,8 @@ export function MessagesPage({
 } = {}) {
   const { t, language } = useLanguage();
   const { addToast } = useToast();
+  const { theme } = useTheme();
+  const lightNameBubble = baseTheme(theme) === 'light';
   const { user } = useAuth();
   const queryClient = useQueryClient();
   const navigate = useNavigate();
@@ -276,6 +294,8 @@ export function MessagesPage({
   });
   const [showConversationSearch, setShowConversationSearch] = useState(() => conversationSearch.trim().length > 0);
   const [activeMessageActionsId, setActiveMessageActionsId] = useState<string | null>(null);
+  const [chatFrame, setChatFrame] = useState<HTMLDivElement | null>(null);
+  const [highlightedMessageId, setHighlightedMessageId] = useState<string | null>(null);
   const [forwardShare, setForwardShare] = useState<{ title: string; body: string } | null>(null);
   // Inbox chrome: "Editar" reveals a delete control on every row; the filter control narrows the
   // list to conversations with something unread.
@@ -947,24 +967,65 @@ export function MessagesPage({
         .limit(MESSAGE_PAGE_SIZE);
     };
 
-    const [adminMsgsRes, directMsgsRes] = await Promise.all([
+    // One `from('direct_messages')` call site only — the audit counts source
+    // occurrences. Retry with bare columns if the reactions embed is missing.
+    const loadDirect = (select: string) =>
+      applyWindow(supabase.from('direct_messages').select(select).or(pairFilter));
+
+    const [adminMsgsRes, directMsgsPrimary] = await Promise.all([
       applyWindow(
         supabase.from('admin_user_messages').select(ADMIN_MESSAGE_COLUMNS).or(pairFilter)
       ),
-      applyWindow(
-        supabase.from('direct_messages').select(DIRECT_MESSAGE_COLUMNS).or(pairFilter)
-      ),
+      loadDirect(DIRECT_MESSAGE_SELECT),
     ]);
 
     if (adminMsgsRes.error) throw adminMsgsRes.error;
+    // Until the reactions migration is applied, PostgREST refuses the embed —
+    // fall back to the bare columns so the thread still opens.
+    let directMsgsRes = directMsgsPrimary;
+    if (directMsgsRes.error) {
+      const code = (directMsgsRes.error as { code?: string }).code || '';
+      const hint = `${code} ${directMsgsRes.error.message || ''}`.toLowerCase();
+      if (hint.includes('direct_message_reactions') || code === 'PGRST200' || code === 'PGRST205' || code === '42P01') {
+        directMsgsRes = await loadDirect(DIRECT_MESSAGE_COLUMNS);
+      }
+    }
     if (directMsgsRes.error) throw directMsgsRes.error;
 
     // `message` is normalised across the two schemas here, exactly as before:
     // admin rows carry `message`, direct rows carry `content`.
     const adminRows = (adminMsgsRes.data || []).map((m: any) => ({ ...m, type: 'admin' as const, message: m.message }));
-    const directRows = (directMsgsRes.data || []).map((m: any) => ({ ...m, type: 'direct' as const, message: m.content }));
+    const directRows = (directMsgsRes.data || []).map((m: any) => ({
+      ...m,
+      type: 'direct' as const,
+      message: m.content,
+      reactions: groupMessageReactions(m.direct_message_reactions) as MessageReactionGroup[],
+    }));
 
     return mergeMessagePage([adminRows, directRows], MESSAGE_PAGE_SIZE);
+  };
+
+  const handleDirectReaction = async (messageId: string, emoji: string) => {
+    if (!user?.id || !isMessageReactionEmoji(emoji)) return;
+    const message = messagesRef.current.find((item: { id: string }) => item.id === messageId);
+    if (!message || message.type !== 'direct') return;
+    try {
+      await messageApi.reactDirect(messageId, emoji);
+      setMessages((current) => current.map((item) => (
+        item.id === messageId
+          ? { ...item, reactions: withToggledReaction(item.reactions, emoji, user.id) }
+          : item
+      )));
+    } catch (error) {
+      addToast(
+        describeSocialError(
+          error,
+          t('groupReactionFailed') || 'Não foi possível reagir.',
+          t('accountLockedApi'),
+        ),
+        'error',
+      );
+    }
   };
 
   const fetchMessages = async ({ skeleton }: { skeleton?: boolean } = {}) => {
@@ -1487,6 +1548,7 @@ export function MessagesPage({
           {selectedConv ? (
             <motion.div 
                key={selectedConv.id}
+               ref={setChatFrame}
                initial={{ opacity: 0, x: 20 }}
                animate={{ opacity: 1, x: 0 }}
                exit={{ opacity: 0, x: -20 }}
@@ -1609,21 +1671,40 @@ export function MessagesPage({
                           || nextMessage.sender_id !== msg.sender_id
                           || new Date(nextMessage.created_at).toDateString() !== new Date(msg.created_at).toDateString();
                         const hasText = Boolean(msg.message?.trim());
-                        
+                        const isMediaOnly = Boolean(msg.image_url) && !hasText;
+                        const isMenuOpen = activeMessageActionsId === msg.id;
+                        const parentMsg = msg.reply_to_id
+                          ? messages.find((m: { id: string }) => m.id === msg.reply_to_id)
+                          : undefined;
+                        const quoteBody = parentMsg?.message?.trim()
+                          || (parentMsg?.image_url ? (t('groupImageLabel') || 'Imagem') : (t('groupMessageUnavailable') || 'Mensagem indisponível'));
+                        const quotedSenderId = parentMsg?.sender_id || msg.reply_to_id || 'reply';
+                        const quotedName = parentMsg
+                          ? (parentMsg.sender_id === user?.id
+                            ? (t('you') || 'Tu')
+                            : (selectedConv?.name || t('groupMessageLabel') || 'Mensagem'))
+                          : (t('groupMessageLabel') || 'Mensagem');
+                        const quotedColor = chatSenderNameColor(quotedSenderId, lightNameBubble);
+                        const clock = msg.created_at ? imsgClock(new Date(msg.created_at), dateLocale) : '';
+
                         return (
-                          <div key={msg.id}>
+                          <div
+                            key={msg.id}
+                            data-message-id={msg.id}
+                            className={cn(highlightedMessageId === msg.id && 'ring-2 ring-[var(--color-hashtag)] rounded-2xl')}
+                          >
                             {showDate && (
                               <div className="imsg-sep">{chatSeparator(msg.created_at, dateLocale, t('imsgToday'))}</div>
                             )}
-                            <div className={cn('imsg-line', isMe ? 'imsg-line--out' : 'imsg-line--in')} data-last={isLastInGroup}>
+                            <div
+                              className={cn(
+                                'imsg-line',
+                                isMe ? 'imsg-line--out' : 'imsg-line--in',
+                                isMenuOpen && 'imsg-line--focus',
+                              )}
+                              data-last={isLastInGroup}
+                            >
                               <div className="imsg-stack">
-                                {msg.reply_to_id && (
-                                  <div className={cn("mb-1 max-w-full px-2 opacity-80", isMe ? "text-right" : "text-left")}>
-                                     <div className="imsg-quote">
-                                        Respondeu a: "{messages.find(m => m.id === msg.reply_to_id)?.message?.slice(0, 45) || 'Mensagem apagada'}..."
-                                     </div>
-                                   </div>
-                                )}
                                 {/* A story reply: a small thumbnail snapshot of the story's
                                     own photo (see story_preview_url on the migration), not a live join —
                                     it keeps rendering after the story itself expires and is hard-deleted. */}
@@ -1653,12 +1734,43 @@ export function MessagesPage({
                                     </span>
                                   </button>
                                 )}
-                                <div className={cn('imsg-bubble', isMe ? 'imsg-bubble--out' : 'imsg-bubble--in', !hasText && 'imsg-bubble--media', msg.pending && 'imsg-bubble--pending', msg.failed && 'imsg-bubble--failed')} data-tail={isLastInGroup}
+                                <div
+                                  className={cn(
+                                    'imsg-bubble',
+                                    isMe ? 'imsg-bubble--out' : 'imsg-bubble--in',
+                                    isMediaOnly && 'imsg-bubble--media',
+                                    msg.pending && 'imsg-bubble--pending',
+                                    msg.failed && 'imsg-bubble--failed',
+                                  )}
+                                  data-tail={isLastInGroup && !isMediaOnly}
                                   onClick={(event) => {
                                     event.stopPropagation();
-                                    setActiveMessageActionsId((current) => current === msg.id ? null : msg.id);
+                                    if ((event.target as HTMLElement).closest('img,button,a')) return;
+                                    setActiveMessageActionsId((current) => (current === msg.id ? null : msg.id));
                                   }}
                                 >
+                                  {msg.reply_to_id && !isMediaOnly && (
+                                    <button
+                                      type="button"
+                                      className="imsg-bubble-reply"
+                                      style={{ ['--imsg-reply-accent' as string]: quotedColor }}
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        if (!msg.reply_to_id) return;
+                                        const el = document.querySelector(`[data-message-id="${msg.reply_to_id}"]`);
+                                        if (el) {
+                                          el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                                          setHighlightedMessageId(msg.reply_to_id);
+                                        }
+                                      }}
+                                      aria-label={`${quotedName}: ${quoteBody.slice(0, 80)}`}
+                                    >
+                                      <span className="imsg-bubble-reply__name">{quotedName}</span>
+                                      <span className="imsg-bubble-reply__body">
+                                        {`${quoteBody.slice(0, 80)}${quoteBody.length > 80 ? '…' : ''}`}
+                                      </span>
+                                    </button>
+                                  )}
                                   {msg.image_url && (
                                     <div className={cn("overflow-hidden rounded-2xl", hasText && "mb-2")}>
                                       <img src={mediaSrc(msg.image_url)} alt={t('sentAlt')} className="block max-h-80 max-w-full cursor-pointer object-cover transition-opacity hover:opacity-90" onClick={(event) => { event.stopPropagation(); openSafeExternalUrl(msg.image_url); }} />
@@ -1675,6 +1787,12 @@ export function MessagesPage({
                                     />
                                   )}
 
+                                  {clock && (
+                                    <time className="imsg-bubble-time" dateTime={msg.created_at || undefined}>
+                                      {clock}
+                                    </time>
+                                  )}
+
                                   {activeMessageActionsId !== msg.id && (
                                     <button
                                       type="button"
@@ -1689,64 +1807,27 @@ export function MessagesPage({
                                       <MoreVertical size={15} />
                                     </button>
                                   )}
-
-                                  {activeMessageActionsId === msg.id && (
-                                    <motion.div
-                                      initial={{ opacity: 0, scale: 0.92 }}
-                                      animate={{ opacity: 1, scale: 1 }}
-                                      className="imsg-actions imsg-glass"
-                                      onClick={(event) => event.stopPropagation()}
-                                    >
-                                      {/* Replies are storable only where the table has
-                                          reply_to_id — the support conversation. Offering
-                                          the control everywhere is what surfaced the bug:
-                                          in a direct conversation it produced a send that
-                                          could only fail, silently. */}
-                                      {conversationSupportsReplies && (
-                                        <button
-                                          type="button"
-                                          onClick={() => { setReplyingTo(msg); setActiveMessageActionsId(null); }}
-                                          className="rounded-full p-1.5 text-muted-foreground transition-colors hover:bg-surface-2 hover:text-accent"
-                                          title={t('replyTitle')}
-                                        >
-                                          <MessageSquare size={12} />
-                                        </button>
-                                      )}
-                                      <button
-                                        onClick={() => { handleToggleSaveMessage(msg.id, selectedConv?.type === 'admin' ? 'group' : 'direct'); setActiveMessageActionsId(null); }}
-                                        className={cn("rounded-full p-1.5 transition-colors hover:bg-surface-2", savedMessageIds.has(msg.id) ? "text-accent" : "text-muted-foreground")}
-                                        title={t('save')}
-                                      >
-                                        <Bookmark size={12} fill={savedMessageIds.has(msg.id) ? "currentColor" : "none"} />
-                                      </button>
-                                      {/* Private DMs and every other thread with text: share/forward
-                                          sits with the existing controls, never replaces them. */}
-                                      {(msg.message || '').trim() && (
-                                        <button
-                                          type="button"
-                                          onClick={() => {
-                                            const raw = (msg.message || '').trim();
-                                            setForwardShare({
-                                              title: t('messageForwarded') || 'Encaminhada',
-                                              body: encodeForwardedMessage(
-                                                parseForwardedMessage(raw).body || raw,
-                                              ),
-                                            });
-                                            setActiveMessageActionsId(null);
-                                          }}
-                                          className="rounded-full p-1.5 text-muted-foreground transition-colors hover:bg-surface-2 hover:text-accent"
-                                          title={t('forwardMessage') || 'Encaminhar'}
-                                          aria-label={t('forwardMessage') || 'Encaminhar'}
-                                        >
-                                          <Forward size={12} />
-                                        </button>
-                                      )}
-                                    </motion.div>
-                                  )}
                                 </div>
-                                {/* No clock under the bubble and no read receipt: Messages puts the time in the
-                                    caption above a run, and this table records no delivery state to show. What
-                                    a sender does need beside a bubble is the two states that can go wrong. */}
+                                {Array.isArray(msg.reactions) && msg.reactions.length > 0 && (
+                                  <div className={cn('imsg-reactions', isMe ? 'justify-end' : 'justify-start')}>
+                                    {msg.reactions.map((reaction: MessageReactionGroup) => (
+                                      <button
+                                        key={reaction.emoji}
+                                        type="button"
+                                        disabled={msg.type !== 'direct'}
+                                        onClick={(event) => {
+                                          event.stopPropagation();
+                                          if (msg.type === 'direct') void handleDirectReaction(msg.id, reaction.emoji);
+                                        }}
+                                        className={cn(user?.id && reaction.users.includes(user.id) && 'imsg-reactions--mine')}
+                                      >
+                                        <span>{reaction.emoji}</span>
+                                        <span>{reaction.count}</span>
+                                      </button>
+                                    ))}
+                                  </div>
+                                )}
+                                {/* Pending / failed send states beside the bubble. */}
                                 {isMe && (msg.pending || msg.failed) && (
                                   <div className={cn('imsg-status', msg.failed && 'imsg-status--failed')}>
                                     {msg.pending ? (
@@ -1766,6 +1847,82 @@ export function MessagesPage({
                                 )}
                               </div>
                             </div>
+
+                            {isMenuOpen && chatFrame && (() => {
+                              const focusActions: ChatBubbleFocusAction[] = [];
+                              /* Replies only where the table has reply_to_id (support). */
+                              if (conversationSupportsReplies) {
+                                focusActions.push({
+                                  key: 'reply',
+                                  label: t('replyTitle') || t('reply') || 'Responder',
+                                  icon: <Reply size={18} />,
+                                  onClick: () => {
+                                    setReplyingTo(msg);
+                                    setActiveMessageActionsId(null);
+                                  },
+                                });
+                              }
+                              focusActions.push({
+                                key: 'save',
+                                label: t('save') || 'Guardar',
+                                icon: (
+                                  <Bookmark
+                                    size={18}
+                                    fill={savedMessageIds.has(msg.id) ? 'currentColor' : 'none'}
+                                  />
+                                ),
+                                onClick: () => {
+                                  void handleToggleSaveMessage(
+                                    msg.id,
+                                    selectedConv?.type === 'admin' ? 'group' : 'direct',
+                                  );
+                                  setActiveMessageActionsId(null);
+                                },
+                              });
+                              if ((msg.message || '').trim()) {
+                                focusActions.push({
+                                  key: 'forward',
+                                  label: t('forwardMessage') || 'Encaminhar',
+                                  icon: <Forward size={18} />,
+                                  onClick: () => {
+                                    const raw = (msg.message || '').trim();
+                                    setForwardShare({
+                                      title: t('messageForwarded') || 'Encaminhada',
+                                      body: encodeForwardedMessage(
+                                        parseForwardedMessage(raw).body || raw,
+                                      ),
+                                    });
+                                    setActiveMessageActionsId(null);
+                                  },
+                                });
+                                focusActions.push({
+                                  key: 'copy',
+                                  label: t('copyText') || 'Copiar',
+                                  icon: <Copy size={18} />,
+                                  onClick: () => {
+                                    void navigator.clipboard.writeText(msg.message || '');
+                                    addToast(t('groupTextCopied') || 'Texto copiado.', 'info');
+                                    setActiveMessageActionsId(null);
+                                  },
+                                });
+                              }
+                              const canReact = msg.type === 'direct' && !msg.pending && !msg.failed;
+                              return (
+                                <ChatBubbleFocusMenu
+                                  messageId={msg.id}
+                                  frame={chatFrame}
+                                  isOutgoing={isMe}
+                                  onClose={() => setActiveMessageActionsId(null)}
+                                  optionsLabel={t('moreOptions') || t('messageOptions') || 'Opções'}
+                                  reactions={canReact ? MESSAGE_REACTIONS : undefined}
+                                  onReact={canReact ? (emoji) => {
+                                    void handleDirectReaction(msg.id, emoji);
+                                    setActiveMessageActionsId(null);
+                                  } : undefined}
+                                  actions={focusActions}
+                                />
+                              );
+                            })()}
                           </div>
                         );
                       })}

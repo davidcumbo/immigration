@@ -20,6 +20,9 @@ import './topicChatSkin.css';
 import './messagesIos.css';
 import { parseHex, TOPIC_COLORS, topicListFill, topicPalette, topicSkinStyle } from '../lib/topicPalette';
 import { IMSG_LOCALE_BY_LANGUAGE, imsgChatSeparator } from '../lib/imsgDates';
+import { chatSenderNameColor } from '../lib/chatSenderNameColor';
+import { useTheme } from '../lib/ThemeContext';
+import { baseTheme } from '../lib/themeModes';
 import { livePinnedTopic, topicIdFromSearch } from '../lib/pinnedTopic';
 import { saveOwnPreferences } from '../lib/ownPreferences';
 import { fetchGroupStories, GROUP_STORIES_LIMIT, type GroupCoverStory } from '../lib/groupStoriesClient';
@@ -97,9 +100,16 @@ import type { ChatMessageEvent } from '../lib/chatHub/protocol';
 import { mediaSrc, siteUrl } from '../lib/platform';
 import { useScreenBack } from '../hooks/useGoBack';
 import { guideSignal } from '../guide/core';
+import { Avatar } from '../components/Avatar';
 import { MentionSuggest, type MentionSuggestItem } from '../components/MentionSuggest';
 import { RichTextBody } from '../components/RichTextBody';
 import { MESSAGE_REACTIONS } from '../lib/quickReactions';
+import {
+  groupMessageReactions,
+  withToggledReaction,
+  type MessageReactionGroup,
+} from '../lib/messageReactions';
+import { ChatBubbleFocusMenu, type ChatBubbleFocusAction } from '../components/chat/ChatBubbleFocusMenu';
 import {
   applyMentionAtCaret,
   filterMentionCandidates,
@@ -144,39 +154,9 @@ interface Message {
   replyTo?: string;
   topic_id?: string | null;
   senderAvatar?: string | null;
-  reactions?: { emoji: string; count: number; users: string[] }[];
+  reactions?: MessageReactionGroup[];
   mentions?: CommentMentionRef[];
   blogMentions?: BlogMentionRef[];
-}
-
-function groupMessageReactions(rows: { emoji?: string; user_id?: string }[] | null | undefined) {
-  const grouped = new Map<string, string[]>();
-  for (const row of rows ?? []) {
-    if (!row?.emoji || !row.user_id) continue;
-    const users = grouped.get(row.emoji) ?? [];
-    users.push(row.user_id);
-    grouped.set(row.emoji, users);
-  }
-  return [...grouped.entries()].map(([emoji, users]) => ({ emoji, count: users.length, users }));
-}
-
-function withToggledReaction(reactions: Message['reactions'], emoji: string, userId: string) {
-  const mine = (reactions ?? []).filter((reaction) => reaction.users.includes(userId));
-  const drop = (list: NonNullable<Message['reactions']>, target: string) => list.flatMap((reaction) => {
-    if (reaction.emoji !== target) return [reaction];
-    const users = reaction.users.filter((id) => id !== userId);
-    return users.length ? [{ ...reaction, users, count: users.length }] : [];
-  });
-  let next = (reactions ?? []).map((reaction) => ({ ...reaction, users: [...reaction.users] }));
-  if (mine.some((reaction) => reaction.emoji === emoji)) return drop(next, emoji);
-  if (mine.length >= 2) next = drop(next, mine[0].emoji);
-  const existing = next.find((reaction) => reaction.emoji === emoji);
-  if (existing) {
-    existing.users.push(userId);
-    existing.count = existing.users.length;
-    return next;
-  }
-  return [...next, { emoji, count: 1, users: [userId] }];
 }
 
 /**
@@ -264,6 +244,8 @@ export function ChatGroupPage() {
   const location = useLocation();
   const { t, language } = useLanguage();
   const dateLocale = IMSG_LOCALE_BY_LANGUAGE[language] || 'pt-PT';
+  const { theme } = useTheme();
+  const lightNameBubble = baseTheme(theme) === 'light';
   const { addToast } = useToast();
   // Who is looking comes from the session the app already holds. This page used to ask the
   // Auth server (`auth.getUser()`, a network round trip) and re-read the profile row every
@@ -791,7 +773,7 @@ export function ChatGroupPage() {
 
     const handleGlobalClick = (e: MouseEvent) => {
       const target = e.target as HTMLElement;
-      if (!target.closest('.message-bubble')) {
+      if (!target.closest('.imsg-msg-focus') && !target.closest('.imsg-line--focus')) {
         setActiveMessageMenuId(null);
       }
     };
@@ -2734,9 +2716,6 @@ export function ChatGroupPage() {
                       const isLastInGroup = !next
                         || next.senderId !== msg.senderId
                         || (msgDay !== null && nextDay !== msgDay);
-                      const isFirstInGroup = !prev
-                        || prev.senderId !== msg.senderId
-                        || (msgDay !== null && prevDay !== msgDay);
                       const hasText = Boolean(msg.text?.trim());
                       const isMediaOnly = Boolean(msg.mediaUrl) && msg.type !== 'audio' && !hasText;
 
@@ -2760,44 +2739,97 @@ export function ChatGroupPage() {
                             </div>
                           )}
                           <div
-                            className={cn('imsg-line', msg.isMe ? 'imsg-line--out' : 'imsg-line--in')}
+                            className={cn(
+                              'imsg-line',
+                              msg.isMe ? 'imsg-line--out' : 'imsg-line--in',
+                              isMenuOpen && 'imsg-line--focus',
+                            )}
                             data-last={isLastInGroup}
                           >
-                            <div className="imsg-stack">
-                              {/* Multi-party: name above the first inbound bubble of a run (DM has no peer label). */}
-                              {!msg.isMe && isFirstInGroup && (
+                            {/* Inbound only: face sits on the bubble's curl (last of a run).
+                                A same-width spacer keeps earlier bubbles in the run aligned. */}
+                            {!msg.isMe && (
+                              isLastInGroup ? (
                                 <button
                                   type="button"
-                                  className="imsg-sender"
+                                  className="imsg-face"
                                   disabled={!msg.senderId || msg.isAnonymous}
                                   onClick={(e) => {
                                     e.stopPropagation();
                                     if (msg.senderId && !msg.isAnonymous) navigate(`/profile/${msg.senderId}`);
                                   }}
+                                  aria-label={msg.senderName}
                                 >
-                                  {msg.senderName}
+                                  <Avatar
+                                    src={msg.isAnonymous ? null : msg.senderAvatar}
+                                    userId={msg.isAnonymous ? null : msg.senderId}
+                                    alt=""
+                                    className="h-full w-full rounded-full"
+                                  />
                                 </button>
-                              )}
-                              {msg.replyTo && (
-                                <div className={cn('mb-1 max-w-full px-2 opacity-80', msg.isMe ? 'text-right' : 'text-left')}>
-                                  <div className="imsg-quote">
-                                    {(parentMsg?.senderName || (t('groupMessageLabel') || 'Mensagem'))}: "{quoteBody.slice(0, 45)}{quoteBody.length > 45 ? '…' : ''}"
-                                  </div>
-                                </div>
-                              )}
+                              ) : (
+                                <span className="imsg-face imsg-face--spacer" aria-hidden="true" />
+                              )
+                            )}
+                            <div className="imsg-stack">
                               <div
                                 className={cn(
                                   'imsg-bubble',
                                   msg.isMe ? 'imsg-bubble--out' : 'imsg-bubble--in',
                                   isMediaOnly && 'imsg-bubble--media',
+                                  !msg.isMe && !isMediaOnly && 'imsg-bubble--headed',
                                 )}
                                 data-tail={isLastInGroup && !isMediaOnly}
                                 onClick={(event) => {
                                   event.stopPropagation();
-                                  if ((event.target as HTMLElement).closest('img')) return;
+                                  if ((event.target as HTMLElement).closest('img,button')) return;
                                   setActiveMessageMenuId(isMenuOpen ? null : msg.id);
                                 }}
                               >
+                                {/* Inbound header: coloured name inside the card (stable per sender). */}
+                                {!msg.isMe && !isMediaOnly && (
+                                  <button
+                                    type="button"
+                                    className="imsg-bubble-head"
+                                    style={{ color: chatSenderNameColor(msg.senderId || msg.senderName, lightNameBubble) }}
+                                    disabled={!msg.senderId || msg.isAnonymous}
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      if (msg.senderId && !msg.isAnonymous) navigate(`/profile/${msg.senderId}`);
+                                    }}
+                                  >
+                                    {msg.senderName}
+                                  </button>
+                                )}
+                                {/* Reply preview nested inside the card — under the name, above the body. */}
+                                {msg.replyTo && !isMediaOnly && (() => {
+                                  const quotedName = parentMsg?.senderName || (t('groupMessageLabel') || 'Mensagem');
+                                  const quotedColor = chatSenderNameColor(
+                                    parentMsg?.senderId || quotedName,
+                                    lightNameBubble,
+                                  );
+                                  const preview = `${quoteBody.slice(0, 80)}${quoteBody.length > 80 ? '…' : ''}`;
+                                  return (
+                                    <button
+                                      type="button"
+                                      className="imsg-bubble-reply"
+                                      style={{ ['--imsg-reply-accent' as string]: quotedColor }}
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        if (!msg.replyTo) return;
+                                        const el = document.querySelector(`[data-message-id="${msg.replyTo}"]`);
+                                        if (el) {
+                                          el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                                          setHighlightedMessageId(msg.replyTo);
+                                        }
+                                      }}
+                                      aria-label={`${quotedName}: ${preview}`}
+                                    >
+                                      <span className="imsg-bubble-reply__name">{quotedName}</span>
+                                      <span className="imsg-bubble-reply__body">{preview}</span>
+                                    </button>
+                                  );
+                                })()}
                                 {msg.type === 'audio' && msg.mediaUrl ? (
                                   <div className="flex min-w-[200px] flex-col gap-1">
                                     <VoiceNotePlayer src={msg.mediaUrl} className="h-10 rounded-lg" />
@@ -2840,6 +2872,13 @@ export function ChatGroupPage() {
                                   </span>
                                 )}
 
+                                {/* Clock inside the card — bottom-right, like the reference. */}
+                                {msg.timestamp && (
+                                  <time className="imsg-bubble-time" dateTime={msg.created_at || undefined}>
+                                    {msg.timestamp}
+                                  </time>
+                                )}
+
                                 {activeMessageMenuId !== msg.id && (
                                   <button
                                     type="button"
@@ -2877,131 +2916,88 @@ export function ChatGroupPage() {
                             </div>
                           </div>
 
-                          {/* Message options — same sheet as before (reactions / reply / report / delete). */}
-                          {isMenuOpen && chatFrame && createPortal(
-                            <div
-                              className="topic-sheet absolute inset-0 z-[40] flex flex-col justify-end"
-                              onClick={() => setActiveMessageMenuId(null)}
-                            >
-                              <motion.div
-                                initial={{ opacity: 0 }}
-                                animate={{ opacity: 1 }}
-                                className="absolute inset-0 bg-black/10 backdrop-blur-md dark:bg-black/45"
+                          {/* Focus menu: reaction pill above + action list under the bubble (not a sheet). */}
+                          {isMenuOpen && chatFrame && (() => {
+                            const focusActions: ChatBubbleFocusAction[] = [
+                              {
+                                key: 'reply',
+                                label: t('reply'),
+                                icon: <Reply size={18} />,
+                                onClick: () => {
+                                  setReplyingTo(msg);
+                                  setActiveMessageMenuId(null);
+                                },
+                              },
+                            ];
+                            if (msg.text?.trim()) {
+                              focusActions.push({
+                                key: 'forward',
+                                label: t('forwardMessage') || 'Encaminhar',
+                                icon: <Forward size={18} />,
+                                onClick: () => {
+                                  const raw = msg.text.trim();
+                                  setShareTarget({
+                                    url: siteUrl(`/chat-group/${id}`),
+                                    title: t('messageForwarded') || 'Encaminhada',
+                                    messageBody: encodeForwardedMessage(
+                                      parseForwardedMessage(raw).body || raw,
+                                    ),
+                                  });
+                                  setActiveMessageMenuId(null);
+                                },
+                              });
+                            }
+                            if (msg.text) {
+                              focusActions.push({
+                                key: 'copy',
+                                label: t('copyText'),
+                                icon: <Copy size={18} />,
+                                onClick: () => {
+                                  void navigator.clipboard.writeText(msg.text);
+                                  addToast(t('groupTextCopied') || 'Texto copiado.', 'info');
+                                  setActiveMessageMenuId(null);
+                                },
+                              });
+                            }
+                            if (!isOwner) {
+                              focusActions.push({
+                                key: 'report',
+                                label: t('report'),
+                                icon: <AlertTriangle size={18} />,
+                                onClick: () => {
+                                  setActiveMessageMenuId(null);
+                                  setPendingConfirm({ kind: 'reportMessage', message: msg });
+                                },
+                              });
+                            }
+                            if (canDelete) {
+                              focusActions.push({
+                                key: 'delete',
+                                label: t('deleteMessage'),
+                                icon: <Trash2 size={18} />,
+                                onClick: () => {
+                                  setActiveMessageMenuId(null);
+                                  setPendingConfirm({ kind: 'deleteMessage', message: msg });
+                                },
+                                danger: true,
+                              });
+                            }
+                            return (
+                              <ChatBubbleFocusMenu
+                                messageId={msg.id}
+                                frame={chatFrame}
+                                isOutgoing={msg.isMe}
+                                onClose={() => setActiveMessageMenuId(null)}
+                                optionsLabel={t('messageOptions')}
+                                reactions={MESSAGE_REACTIONS}
+                                onReact={(emoji) => {
+                                  void handleReaction(msg.id, emoji);
+                                  setActiveMessageMenuId(null);
+                                }}
+                                actions={focusActions}
                               />
-                              <motion.div
-                                initial={{ y: '100%' }}
-                                animate={{ y: 0 }}
-                                transition={{ type: 'spring', damping: 28, stiffness: 320 }}
-                                role="dialog"
-                                aria-modal="true"
-                                aria-label={t('messageOptions')}
-                                onClick={(e) => e.stopPropagation()}
-                                className="message-bubble ui-liquid-dialog ui-liquid-dialog--sheet relative flex w-full flex-col overflow-hidden text-foreground"
-                              >
-                                <div className="ui-sheet-head">
-                                  <h3 className="ui-section-label">{t('messageOptions')}</h3>
-                                  <button
-                                    type="button"
-                                    onClick={() => setActiveMessageMenuId(null)}
-                                    className="ui-control"
-                                    aria-label={t('close')}
-                                  >
-                                    <X size={18} />
-                                  </button>
-                                </div>
-
-                                <div className="p-2 text-sm">
-                                  <div className="mb-2 flex items-center justify-around gap-1 rounded-sm bg-surface-2 p-2">
-                                    {MESSAGE_REACTIONS.map((emoji) => (
-                                      <button
-                                        key={emoji}
-                                        type="button"
-                                        onClick={() => {
-                                          void handleReaction(msg.id, emoji);
-                                          setActiveMessageMenuId(null);
-                                        }}
-                                        className="rounded-sm p-2 text-lg transition-transform hover:bg-foreground/20 active:scale-125"
-                                      >
-                                        {emoji}
-                                      </button>
-                                    ))}
-                                  </div>
-                                  <button
-                                    onClick={() => {
-                                      setReplyingTo(msg);
-                                      setActiveMessageMenuId(null);
-                                    }}
-                                    className="flex w-full items-center gap-3 rounded-sm px-3 py-2.5 text-left font-medium transition-colors hover:bg-surface-2"
-                                  >
-                                    <Reply size={15} className="text-accent" />
-                                    <span>{t('reply')}</span>
-                                  </button>
-
-                                  {msg.text?.trim() && (
-                                    <button
-                                      type="button"
-                                      onClick={() => {
-                                        const raw = msg.text.trim();
-                                        setShareTarget({
-                                          url: siteUrl(`/chat-group/${id}`),
-                                          title: t('messageForwarded') || 'Encaminhada',
-                                          messageBody: encodeForwardedMessage(
-                                            parseForwardedMessage(raw).body || raw,
-                                          ),
-                                        });
-                                        setActiveMessageMenuId(null);
-                                      }}
-                                      className="flex w-full items-center gap-3 rounded-sm px-3 py-2.5 text-left font-medium transition-colors hover:bg-surface-2"
-                                    >
-                                      <Forward size={15} className="text-muted-foreground" />
-                                      <span>{t('forwardMessage') || 'Encaminhar'}</span>
-                                    </button>
-                                  )}
-
-                                  {msg.text && (
-                                    <button
-                                      onClick={() => {
-                                        void navigator.clipboard.writeText(msg.text);
-                                        addToast(t('groupTextCopied') || 'Texto copiado.', 'info');
-                                        setActiveMessageMenuId(null);
-                                      }}
-                                      className="flex w-full items-center gap-3 rounded-sm px-3 py-2.5 text-left font-medium transition-colors hover:bg-surface-2"
-                                    >
-                                      <Copy size={15} className="text-muted-foreground" />
-                                      <span>{t('copyText')}</span>
-                                    </button>
-                                  )}
-
-                                  {!isOwner && (
-                                    <button
-                                      onClick={() => {
-                                        setActiveMessageMenuId(null);
-                                        setPendingConfirm({ kind: 'reportMessage', message: msg });
-                                      }}
-                                      className="flex w-full items-center gap-3 rounded-sm px-3 py-2.5 text-left font-medium text-muted-foreground transition-colors hover:bg-surface-2 hover:text-foreground"
-                                    >
-                                      <AlertTriangle size={15} />
-                                      <span>{t('report')}</span>
-                                    </button>
-                                  )}
-
-                                  {canDelete && (
-                                    <button
-                                      onClick={() => {
-                                        setActiveMessageMenuId(null);
-                                        setPendingConfirm({ kind: 'deleteMessage', message: msg });
-                                      }}
-                                      className="flex w-full items-center gap-3 rounded-sm border-t border-border px-3 py-2.5 text-left font-medium text-muted-foreground transition-colors hover:bg-surface-2 hover:text-foreground"
-                                    >
-                                      <Trash2 size={15} />
-                                      <span>{t('deleteMessage')}</span>
-                                    </button>
-                                  )}
-                                </div>
-                              </motion.div>
-                            </div>,
-                            chatFrame
-                          )}
+                            );
+                          })()}
                         </div>
                       );
                     })

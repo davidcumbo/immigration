@@ -7,6 +7,10 @@
      canvas, white in the light theme. This shadow is the topic colour, so
      that strip is the room. */
   box-shadow: 0 100px 0 100px var(--topic-bg);
+  overflow-x: hidden;
+  overflow-x: clip;
+  overscroll-behavior: none;
+  touch-action: pan-y;
 }
 /* Message cards reuse the DM bubble chrome (messagesIos.css). The room keeps
    the topic canvas; only the curl bite needs --imsg-bg = topic bg. */
@@ -16,20 +20,72 @@
   --imsg-bg: var(--topic-bg);
   --imsg-fg: var(--topic-text);
   --imsg-sub: var(--topic-muted);
+  /* Focus menu / reaction pill surface follows the topic bar. */
+  --imsg-menu-surface: var(--topic-bar, #1c1c1e);
+  --imsg-menu-fg: var(--topic-text);
   font-family: var(--imsg-font, var(--font-inter, "Inter", ui-sans-serif, system-ui, sans-serif));
 }
-.topic-skin .imsg-sender {
-  margin: 0 4px 4px;
+/* Name lives inside the bubble as a coloured header (per-sender hue). */
+.topic-skin .imsg-bubble-head {
+  display: block;
   max-width: 100%;
+  margin: 0 0 4px;
+  padding: 0;
+  border: 0;
+  background: transparent;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: calc(var(--type-meta-size, 12) * 1px * var(--a11y-text, 1));
-  font-weight: 600;
-  line-height: 1.2;
-  color: var(--imsg-sub, var(--topic-muted));
+  text-align: left;
+  font-size: calc(13px * var(--a11y-text, 1));
+  font-weight: 700;
+  line-height: 1.25;
+  cursor: pointer;
 }
-.topic-skin .imsg-line--out .imsg-sender { text-align: right; }
+.topic-skin .imsg-bubble-head:disabled {
+  cursor: default;
+}
+.topic-skin .imsg-bubble--headed {
+  /* A little more top room so the name sits as a true card header. */
+  padding-top: 8px;
+}
+/* Focus menu, nested reply, in-bubble time: shared `chatBubbleFocus.css`. */
+/* Face on the inbound curl: bottom-aligned with the last bubble of a run.
+   A shorter curl than DMs so the bite does not paint over the 28px face. */
+.topic-skin .imsg-line--in {
+  align-items: flex-end;
+  gap: 8px;
+}
+.topic-skin .imsg-face {
+  position: relative;
+  z-index: 1;
+  flex: none;
+  width: 28px;
+  height: 28px;
+  margin-bottom: 1px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  overflow: hidden;
+  background: color-mix(in srgb, var(--topic-text) 12%, transparent);
+  cursor: pointer;
+}
+.topic-skin .imsg-face:disabled {
+  cursor: default;
+}
+.topic-skin .imsg-face--spacer {
+  visibility: hidden;
+  pointer-events: none;
+  background: transparent;
+}
+.topic-skin .imsg-line--in .imsg-bubble[data-tail='true']::before {
+  left: -5px;
+  width: 14px;
+}
+.topic-skin .imsg-line--in .imsg-bubble[data-tail='true']::after {
+  left: -12px;
+  width: 12px;
+}
 .topic-skin .topic-messages.imsg-messages {
   /* Keep topic-messages absolute inset + header/composer clearance; drop DM's
      large head padding (topic header is shorter than the DM chathead). */
@@ -38,6 +94,12 @@
   user-select: none;
   -webkit-user-select: none;
   scrollbar-width: none;
+  /* Same horizontal lock as DMs — finger may only scroll the thread up/down. */
+  overflow-x: hidden;
+  overflow-x: clip;
+  overscroll-behavior: contain;
+  overscroll-behavior-x: none;
+  touch-action: pan-y;
 }
 .topic-skin .topic-messages.imsg-messages::-webkit-scrollbar { display: none; }
 /* Header floats over the messages; the composer floats over the bottom.
@@ -177,8 +239,11 @@
   resize: none;
   overflow-y: auto;
 }
+/* Reaction chips: shared `.imsg-reactions` in chatBubbleFocus.css. */
 .topic-skin .topic-reactions {
+  /* Keep the legacy class as an alias so older markup still paints. */
   display: flex;
+  flex-wrap: wrap;
   gap: 4px;
   margin-top: 4px;
 }

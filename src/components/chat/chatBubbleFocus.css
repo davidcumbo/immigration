@@ -1,0 +1,303 @@
+/*
+ * Shared focus chrome for chat bubbles (DM + group topic).
+ * Reaction pill above the card, action list under it, dim blur behind.
+ * Long bodies clamp with ellipsis while options are open.
+ */
+
+.imsg-line--focus {
+  position: relative;
+  z-index: 55;
+}
+
+.imsg-line--focus .imsg-bubble:not(.imsg-bubble--media) {
+  position: relative;
+  max-height: 148px;
+  overflow: hidden;
+  padding-bottom: 22px;
+}
+
+.imsg-line--focus .imsg-bubble:not(.imsg-bubble--media) .topic-message-text,
+.imsg-line--focus .imsg-bubble:not(.imsg-bubble--media) .imsg-bubble-body {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 5;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.imsg-line--focus .imsg-bubble-reply__body {
+  -webkit-line-clamp: 1;
+}
+
+.imsg-line--focus .imsg-bubble-time {
+  /* Keep the clock readable on the clamped face. */
+  position: absolute;
+  right: 12px;
+  bottom: 8px;
+  float: none;
+  margin: 0;
+  z-index: 1;
+  padding: 0 0 0 10px;
+  background: linear-gradient(
+    to right,
+    transparent,
+    var(--imsg-in, #262629) 28%
+  );
+}
+
+.imsg-line--focus .imsg-bubble--out .imsg-bubble-time {
+  background: linear-gradient(
+    to right,
+    transparent,
+    var(--imsg-out, var(--color-accent, #1d9bf0)) 28%
+  );
+}
+
+.imsg-msg-focus {
+  position: absolute;
+  inset: 0;
+  z-index: 50;
+  pointer-events: auto;
+}
+
+.imsg-msg-focus__dim {
+  position: absolute;
+  inset: 0;
+  /* Heavy frosted glass — matches the reference long-press focus. */
+  background: rgba(0, 0, 0, 0.42);
+  -webkit-backdrop-filter: blur(28px) saturate(1.35);
+  backdrop-filter: blur(28px) saturate(1.35);
+}
+
+.imsg-msg-focus__chrome {
+  position: absolute;
+  z-index: 56;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  pointer-events: auto;
+}
+
+.imsg-msg-focus__slot {
+  flex: none;
+  pointer-events: none;
+}
+
+.imsg-react-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0;
+  min-height: 48px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  /* Capsule sits a shade lighter than the bubble / menu card. */
+  background: color-mix(
+    in srgb,
+    var(--imsg-menu-surface, var(--imsg-field, #1c1c1e)) 78%,
+    #ffffff
+  );
+  border: 1px solid color-mix(
+    in srgb,
+    var(--imsg-menu-fg, var(--imsg-fg, #fff)) 14%,
+    transparent
+  );
+  box-shadow:
+    0 10px 32px rgba(0, 0, 0, 0.4),
+    inset 0 1px 0 rgba(255, 255, 255, 0.12);
+}
+
+.imsg-react-bar__btn {
+  flex: 1 1 0;
+  display: grid;
+  place-items: center;
+  min-width: 0;
+  height: 36px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  font-size: 22px;
+  line-height: 1;
+  cursor: pointer;
+  transition: transform 120ms ease, background-color 120ms ease;
+}
+
+.imsg-react-bar__btn:active {
+  transform: scale(1.18);
+  background: color-mix(
+    in srgb,
+    var(--imsg-menu-fg, var(--imsg-fg, #fff)) 10%,
+    transparent
+  );
+}
+
+.imsg-msg-menu {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border-radius: 14px;
+  /* Detached floating card under the bubble — not fused to it. */
+  margin-top: 0;
+  background: color-mix(
+    in srgb,
+    var(--imsg-menu-surface, var(--imsg-field, #1c1c1e)) 94%,
+    #ffffff
+  );
+  border: 1px solid color-mix(
+    in srgb,
+    var(--imsg-menu-fg, var(--imsg-fg, #fff)) 10%,
+    transparent
+  );
+  box-shadow: 0 14px 40px rgba(0, 0, 0, 0.45);
+  color: var(--imsg-menu-fg, var(--imsg-fg, #fff));
+}
+
+.imsg-msg-menu__row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  min-height: 52px;
+  padding: 0 18px;
+  border: 0;
+  border-bottom: 1px solid color-mix(
+    in srgb,
+    var(--imsg-menu-fg, var(--imsg-fg, #fff)) 10%,
+    transparent
+  );
+  background: transparent;
+  color: inherit;
+  font-size: calc(17px * var(--a11y-text, 1));
+  font-weight: 400;
+  text-align: left;
+  cursor: pointer;
+}
+
+.imsg-msg-menu__row:last-child {
+  border-bottom: 0;
+}
+
+.imsg-msg-menu__row svg {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  opacity: 0.95;
+}
+
+.imsg-msg-menu__row--danger {
+  color: var(--color-error, #ff5a5f);
+  /* Keep Eliminar in the main list; a hairline still separates it when it is last. */
+  border-top: 0;
+}
+
+.imsg-msg-menu__row--danger svg {
+  color: var(--color-error, #ff5a5f);
+  opacity: 1;
+}
+
+/* Nested reply: inside the bubble, under the name, above the body. */
+.imsg-bubble-reply {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 2px;
+  width: 100%;
+  margin: 0 0 8px;
+  padding: 6px 10px;
+  border: 0;
+  border-radius: 10px;
+  border-left: 3px solid var(--imsg-reply-accent, var(--color-accent, #1d9bf0));
+  background: color-mix(in srgb, currentColor 10%, transparent);
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.imsg-bubble--out .imsg-bubble-reply {
+  background: color-mix(in srgb, var(--imsg-out-fg, #000) 12%, transparent);
+}
+
+.imsg-bubble--in .imsg-bubble-reply {
+  background: color-mix(in srgb, var(--imsg-in-fg, #fff) 10%, transparent);
+}
+
+.imsg-bubble-reply__name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: calc(12px * var(--a11y-text, 1));
+  font-weight: 700;
+  line-height: 1.2;
+  color: var(--imsg-reply-accent, var(--color-accent, #1d9bf0));
+}
+
+.imsg-bubble-reply__body {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  font-size: calc(12.5px * var(--a11y-text, 1));
+  font-weight: 500;
+  line-height: 1.3;
+  opacity: 0.78;
+}
+
+/* Time rides the last line of the body (float) — bottom-right inside the card. */
+.imsg-bubble-time {
+  float: right;
+  clear: right;
+  margin: 6px 0 0 10px;
+  font-size: calc(11px * var(--a11y-text, 1));
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+  letter-spacing: 0.02em;
+  opacity: 0.55;
+  white-space: nowrap;
+}
+
+.imsg-bubble--media .imsg-bubble-time {
+  float: none;
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+  z-index: 2;
+  margin: 0;
+  padding: 2px 6px;
+  border-radius: 8px;
+  background: rgba(0, 0, 0, 0.55);
+  color: #ffffff;
+  opacity: 1;
+}
+
+.imsg-bubble--media {
+  position: relative;
+}
+
+/* Reaction chips under the bubble (group + DM). */
+.imsg-reactions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 4px;
+}
+
+.imsg-reactions button {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  min-height: 22px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 999px;
+  background: color-mix(in srgb, currentColor 12%, transparent);
+  color: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.imsg-reactions button.imsg-reactions--mine {
+  background: color-mix(in srgb, currentColor 24%, transparent);
+}

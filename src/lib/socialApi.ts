@@ -198,6 +198,9 @@ export interface MessageSendIntent {
 export const messageApi = {
   sendDirect: (intent: MessageSendIntent) => authedWorkerPost<MessageSendResult>('/api/social/message', intent),
   sendAdmin: (intent: MessageSendIntent) => authedWorkerPost<MessageSendResult>('/api/social/admin-message', intent),
+  /** Toggle a reaction on a direct message (Worker → direct_message_reactions). */
+  reactDirect: (messageId: string, emoji: string) =>
+    authedWorkerPost<{ success: true; state: boolean }>('/api/social/direct-message-react', { messageId, emoji }),
 };
 
 export interface GroupMessageSendIntent {
