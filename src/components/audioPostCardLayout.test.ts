@@ -49,6 +49,7 @@ describe('audio post card layout', () => {
     expect(PLAYER_CSS).toContain('.vnp-mute');
     expect(PLAYER_CSS).toContain('.vnp-wave');
     expect(PLAYER_CSS).toContain('vnp-wave-bounce');
+    expect(PLAYER_CSS).toContain('.feed-audio-face__listens');
   });
 
   it('tints come from a 50+ colour audio palette via the post id', () => {
@@ -58,14 +59,17 @@ describe('audio post card layout', () => {
     expect(TINT).not.toContain('SLIDE_THEMES');
   });
 
-
-  it('shows unique listen count under the card player', () => {
+  it('overlays the listen count on the player (short face, rounded bottom)', () => {
+    expect(CARD).toContain('feed-audio-face');
+    expect(CARD).toContain('feed-audio-face__listens');
     expect(CARD).toContain('audioListens');
     expect(CARD).toContain("t('audioListenedOne')");
     expect(CARD).toContain("t('audioListenedMany')");
     expect(CARD).toContain("'{count}'");
     expect(CARD).toContain('onListenCount');
+    expect(CARD).not.toMatch(/VoiceNotePlayer[\s\S]{0,400}<p className="px-\[14px\] pb-2 pt-1\.5/);
     expect(PLAYER).toContain('reportAudioListen');
   });
 });
+
 

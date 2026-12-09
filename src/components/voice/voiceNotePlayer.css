@@ -9,7 +9,8 @@
   width: 100%;
   min-height: 56px;
   margin: 0;
-  padding: 10px 12px;
+  /* Extra bottom pad so the overlaid “x ouviram…” line clears the controls. */
+  padding: 10px 12px 28px;
   border: 0;
   border-radius: 0;
   box-sizing: border-box;
@@ -239,6 +240,21 @@
   padding: 6px 10px;
   border-radius: 12px;
   gap: 6px;
+}
+
+/*
+ * Feed post face: listen count overlays the player so the face stays short and
+ * the card's --ui-radius can round the player's bottom corners again.
+ */
+.feed-audio-face__listens {
+  color: #ffffff;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.45);
+  background: linear-gradient(
+    to top,
+    rgba(0, 0, 0, 0.42) 0%,
+    rgba(0, 0, 0, 0.12) 55%,
+    transparent 100%
+  );
 }
 .voice-note-player--card-compact .vnp-play,
 .voice-note-player--inline .vnp-play {
