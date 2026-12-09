@@ -278,9 +278,9 @@ function useAutoAdvanceProgress({
  * The platform's one story viewer: the Home stories, the feed's story cards, the stories page
  * (/turismo) and a story opened by id (StoryOpenHost: the publish tray's "Ver", a DM thumbnail).
  *
- * On a phone the viewer is a rounded card inset on a black stage (top clears the status
- * bar, sides a few pixels, bottom leaves room for the reply/react row on the black outside
- * the card — owner's delimitation reference, 2026-12-09). At/above the desktop breakpoint a
+ * On a phone the viewer is a full-bleed rounded card on a black stage (top clears the
+ * status bar, side inset 0, bottom ~101px for the reply/react row outside the card —
+ * owner's delimitation reference, measured 2026-12-09). At/above the desktop breakpoint a
  * full-bleed story stretched across an entire browser window looked broken rather than
  * immersive, so there it stays a centred, phone-proportioned card over a dimmed backdrop
  * (see `useStoryBox`). The open/close animation is computed from the tapped thumbnail's
@@ -1285,26 +1285,26 @@ export function StoryLightbox({
               top: box.top,
               width: box.width,
               height: box.height,
-              // Phone delimitation (2026-12-09): black stage around a rounded card. Top clears
-              // the status bar; sides leave a thin black edge; bottom holds the reply/react
-              // row OUTSIDE the card. `max(..., 1.75rem)` because the inset cannot be trusted
-              // to be reported: installed on a phone with no notch, this app runs full-bleed
-              // under the status bar while `env(safe-area-inset-top)` still answers 0, which
-              // put the progress bar and avatar underneath the clock. The floor is what
-              // actually clears a status bar; a device that does report an inset (a notch, a
-              // dynamic island) is larger than the floor and wins.
+              // Phone delimitation (owner reference, measured 2026-12-09 on a 375×812 @3×
+              // shot): full-bleed width (side inset 0), top = status-bar/safe-area (~44px),
+              // bottom black stage ~101px for the reply row OUTSIDE the card, corner radius
+              // 6px. Bottom padding lives on the actions row (gap + pill + home-indicator),
+              // not here — so the card floor lands on the measured line. Top floor
+              // `max(..., 1.75rem)` because a non-notch install can report inset 0 while
+              // still drawing under the status bar.
               paddingTop: box.isDesktop ? undefined : 'max(env(safe-area-inset-top), 1.75rem)',
-              paddingLeft: box.isDesktop ? undefined : 4,
-              paddingRight: box.isDesktop ? undefined : 4,
-              paddingBottom: box.isDesktop ? undefined : 'env(safe-area-inset-bottom)',
+              paddingLeft: 0,
+              paddingRight: 0,
+              paddingBottom: box.isDesktop ? undefined : 0,
             }}
             className="flex flex-col bg-black"
           >
             {/* Rounded story card: wash + header + media clip here. Reply/react sit on the
-                black stage below — not over the wash — so the card's bottom curve reads. */}
+                black stage below — not over the wash — so the card's bottom curve reads.
+                Radius 6px matches the reference's full-bleed rounded rect. */}
             <div
               data-testid="story-viewer-card"
-              className="relative min-h-0 flex-1 overflow-hidden rounded-[1.75rem] bg-black"
+              className="relative min-h-0 flex-1 overflow-hidden rounded-[6px] bg-black"
             >
             {/* The paging surface keeps a slot for every story and mounts content only
                 near the active slide, on a scroll-snap list. The
@@ -1568,7 +1568,7 @@ export function StoryLightbox({
                     {/* Straight onto the wash, near the card's own top edge — the card
                         already starts below the status bar (see the panel's paddingTop), so
                         nothing here needs its own safe-area offset. Always above the mirror. */}
-                    <div className="pointer-events-none absolute inset-x-2 top-2 z-20 flex gap-1">
+                    <div className="pointer-events-none absolute inset-x-2 top-[7px] z-20 flex gap-1">
                       {authorGroup.map((gs, i) => (
                         <div key={gs.id} className="h-0.5 flex-1 overflow-hidden rounded-full bg-white/30">
                           <div
@@ -1756,13 +1756,14 @@ export function StoryLightbox({
             </div>
 
             {/* Action row on the black stage below the rounded card (once for the
-                active story). Fixed height so owner/visitor chrome never resizes
-                the snap card. */}
+                active story). Measured reference: ~15px gap, ~44px pill, ~42px under
+                the pill (home indicator) → ~101px total below the card. */}
             <div
               data-testid="story-viewer-actions"
-              className="pointer-events-none relative z-[46] shrink-0 px-1 pt-2"
+              className="pointer-events-none relative z-[46] shrink-0 px-4 pt-[17px]"
+              style={{ paddingBottom: 'max(2.6875rem, env(safe-area-inset-bottom))' }}
             >
-              <div className="pointer-events-auto flex h-14 items-center">
+              <div className="pointer-events-auto flex h-11 items-center">
               {atEnd ? (
                 // The end page's "share a story": here, where a story's comment field sits, and
                 // drawn like it (the owner, 2026-10-09). Both open the device's own picker.
@@ -1851,11 +1852,11 @@ export function StoryLightbox({
                 // Default row: a public comment (tap the field or Send opens the thread —
                 // everyone can read it, same as tapping a post's comment field on the feed),
                 // react, or switch to the private DM above via the message icon.
-                <div className="flex w-full items-center gap-3">
+                <div className="flex w-full items-center gap-[18px]">
                   <button
                     type="button"
                     onClick={() => setCommentsOpen(true)}
-                    className="min-w-0 flex-1 truncate rounded-full border border-white/40 bg-transparent px-4 py-2.5 text-left text-sm font-semibold text-white/60"
+                    className="min-w-0 flex-1 truncate rounded-full border border-white/30 bg-transparent px-4 py-2.5 text-left text-base font-medium text-white/90"
                   >
                     {t('addCommentPlaceholder')}
                   </button>
@@ -1866,7 +1867,7 @@ export function StoryLightbox({
                     aria-label={t('react') || 'React'}
                     className="shrink-0 text-white transition-transform active:scale-90"
                   >
-                    <ReactionIcon kind="like" active={!!reacted[story.id]}><Heart size={24} className={reacted[story.id] ? 'text-cta fill-cta' : 'fill-transparent'} /></ReactionIcon>
+                    <ReactionIcon kind="like" active={!!reacted[story.id]}><Heart size={23} className={reacted[story.id] ? 'text-cta fill-cta' : 'fill-transparent'} /></ReactionIcon>
                   </button>
                   <button
                     type="button"
@@ -1874,7 +1875,7 @@ export function StoryLightbox({
                     aria-label={t('sendPrivateMessage')}
                     className="shrink-0 text-white transition-transform active:scale-90"
                   >
-                    <MessageCircle size={24} />
+                    <MessageCircle size={23} />
                   </button>
                   <button
                     type="button"
@@ -1882,7 +1883,7 @@ export function StoryLightbox({
                     aria-label={t('comment')}
                     className="shrink-0 text-white transition-transform active:scale-90"
                   >
-                    <Send size={24} />
+                    <Send size={23} />
                   </button>
                 </div>
               )}
