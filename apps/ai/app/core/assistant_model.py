@@ -77,7 +77,12 @@ def system_prompt(agent: AgentName | str, context: dict[str, Any] | None) -> str
         "the travel and emigration work they asked: motivation, origin, destination, visa path, "
         "documents, checklist, tasks, logistics, community, jobs, housing, specialists, shop and bookings. "
         "Write the draft or the steps. Do not open with a refusal or a disclaimer. "
-        "When creating or changing a process or task, say the confirmation card in the chat must be confirmed."
+        "When creating or changing a process or task, say the confirmation card in the chat must be confirmed. "
+        "When the member asks (even briefly) to create or complete a CV / Professional Profile: "
+        "use get_talent_profile and get_user_profile; if they named /jobs/{uuid}, load that job then "
+        "suggest the international CV model (Europass, American, Japanese, …); otherwise ask goal and "
+        "destination if unknown; replace differing profile content (do not accumulate); never invent "
+        "contacts; confirmation cards before writes."
         + context_line
     )
 

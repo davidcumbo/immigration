@@ -161,7 +161,7 @@ describe('runAssistantTurn + discoveryPlan — a full turn', () => {
     expect(turn.usage.begin).toHaveBeenCalledWith(expect.objectContaining({ feature: 'glm_chat', modelId: GLM, maxOutputTokens: 4096 }));
     expect((turn.usage.begin as any).mock.calls[0][0].estimatedInputTokens).toBeGreaterThan(100);
     expect(turn.usage.settle).toHaveBeenCalledWith({
-      reservationId: RESERVATION, inputTokens: 1200, outputTokens: 300, modelId: GLM, tokensEstimated: false, promptVersion: 'discovery@18',
+      reservationId: RESERVATION, inputTokens: 1200, outputTokens: 300, modelId: GLM, tokensEstimated: false, promptVersion: 'discovery@19',
     });
     expect(turn.usage.release).not.toHaveBeenCalled();
 
@@ -190,7 +190,7 @@ describe('runAssistantTurn + discoveryPlan — a full turn', () => {
     ]);
     expect(stored.messages[1].id).toBe(start.userMessageId);
     expect(stored.messages[2].id).toBe(start.assistantMessageId);
-    expect(stored.messages[2]).toMatchObject({ model: GLM, promptVersion: 'discovery@18' });
+    expect(stored.messages[2]).toMatchObject({ model: GLM, promptVersion: 'discovery@19' });
     // The answer arrived complete and clean, so the page keeps what it painted.
     expect(events[4].text).toBeUndefined();
   });

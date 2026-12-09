@@ -45,8 +45,9 @@ export const DASHBOARD_PROMPT_VERSION = 'dashboard@4';
  * @19: CV novo substitui o conteúdo diferente (não acumula); save_talent_profile mode new_cv.
  * @20: Tipos de CV (abordagem + estilo visual); sugerir à vaga via list_cv_types / suggest_cv_type.
  * @21: Modelos internacionais (Europass, americano, russo, chinês, japonês, canadiano, brasileiro, …).
+ * @22: CV launch protocol on the server (short user ask; full tool protocol in system prompt).
  */
-export const PANEL_PROMPT_VERSION = 'panel@21';
+export const PANEL_PROMPT_VERSION = 'panel@22';
 
 export function getDashboardOpening(language: string): string {
   if (language === 'en') {

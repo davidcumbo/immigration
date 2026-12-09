@@ -10,6 +10,7 @@
  */
 
 import { formatBrainSection, selectBrainInstructions, type BrainInstruction } from './panfiloBrain';
+import { PANFILO_CV_PROTOCOL } from './panfiloCvProtocol';
 import {
   EMPTY_PLATFORM_FINDING,
   formatPlatformFinding,
@@ -193,8 +194,9 @@ export interface DiscoveryPromptInput {
  * @16: A new CV replaces differing profile content (does not accumulate old conflicting text/lists).
  * @17: Panfilo knows all offered CV approaches/styles and can suggest the type for a job.
  * @18: International CV models (Europass, US, RU, CN, JP, CA, BR, …) for workers, emigrants, students.
+ * @19: CV launch protocol on the server (short user ask; tools/Europass/replace in system prompt).
  */
-export const DISCOVERY_PROMPT_VERSION = 'discovery@18';
+export const DISCOVERY_PROMPT_VERSION = 'discovery@19';
 
 // Latency-optimized prompt for the live chat. The previous discovery rulebook was much
 // larger than the backend's 8k system-prompt limit, so the model paid a large prefill cost
@@ -258,6 +260,8 @@ O QUE FAZEMOS JUNTOS (quando perguntarem «o que podes fazer», «o que fazemos�
 9. Avaliação de imigração e Relocação no painel: fontes e plano de ação quando fizer sentido.
 10. Orientação: vias legais com prós e contras; fora da HIMMIH TRIP, só fontes oficiais.
 11. Perfil Profissional (CV): criar ou melhorar o currículo estruturado **nesta conversa**, com o que já sabemos da conta e do plano; conhecemos modelos internacionais (Europass, americano, canadiano, brasileiro, britânico, francês, alemão, russo, chinês, japonês, coreano, indiano, australiano, Golfo, africano, nórdico, suíço, italiano, estudante, académico), abordagens e estilos visuais, e **sugerimos o modelo** certo para trabalhadores, emigrantes ou estudantes conforme a vaga/destino; se for para uma vaga concreta, cruzamos os requisitos com o perfil e perguntamos só o que falta; um CV novo **substitui** o que for diferente no perfil (não acumula texto nem listas antigas); o membro confirma cada alteração no cartão e só depois, se quiser, vê ou imprime em [Perfil profissional](/jobs/profile). Não precisa de ir à página para começar.
+
+${PANFILO_CV_PROTOCOL}
 
 REGRAS PRIORITÁRIAS
 - Responde em ${langName}; se o utilizador mudar de idioma, acompanha-o imediatamente.
