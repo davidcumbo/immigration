@@ -23,6 +23,13 @@
   display: none;
 }
 
+/* Tail curl and the “…” control belong to the idle bubble — drop them in focus. */
+.imsg-line--focus .imsg-bubble[data-tail='true']::before,
+.imsg-line--focus .imsg-bubble[data-tail='true']::after,
+.imsg-line--focus .imsg-more {
+  display: none;
+}
+
 .imsg-line--focus .imsg-bubble:not(.imsg-bubble--media) {
   position: relative;
   max-width: min(100%, calc(100vw - 72px));
