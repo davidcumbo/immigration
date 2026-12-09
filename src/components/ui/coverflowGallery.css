@@ -249,8 +249,8 @@
 }
 /*
  * Sticky black bar — same radius on every corner (top + bottom contours).
- * Slides away while scrolling (`.home-feed-sheet-top--away`); returns smoothly
- * when idle. Mode-bar stays transparent; sheet fundo keeps its own top curve.
+ * Hides while scrolling (`.home-feed-sheet-top--away`); when it returns, uses
+ * the same appear animation as `.feed-to-top` (`feed-to-top-in` in surface.css).
  */
 :is(#root, body) .home-feed-sheet-top {
   position: sticky;
@@ -265,12 +265,9 @@
   border-radius: var(--home-sheet-radius);
   overflow: visible;
   opacity: 1;
-  /* Reappear: soft ease-out on top + opacity (transform alone is flaky on sticky/iOS). */
-  transition:
-    top 0.38s cubic-bezier(0.22, 1, 0.36, 1),
-    opacity 0.38s cubic-bezier(0.22, 1, 0.36, 1),
-    transform 0.38s cubic-bezier(0.22, 1, 0.36, 1);
-  will-change: top, opacity, transform;
+  /* Same enter as FeedToTopButton — opacity + translateY(8px), 180ms ease-out. */
+  animation: feed-to-top-in 180ms ease-out both;
+  will-change: opacity, transform;
 }
 @media (width >= 48rem) {
   :is(#root, body) .home-feed-sheet-top {
@@ -280,18 +277,18 @@
 :is(#root, body) .home-feed-sheet-top.home-feed-sheet-top--away {
   /*
    * Sticky + transform alone often stays painted on iOS. Move the sticky `top`
-   * off-screen and fade out so the bar cannot stay glued mid-scroll.
+   * off-screen and fade out so the bar cannot stay glued mid-scroll. No enter
+   * animation while away — removing this class restarts `feed-to-top-in`.
    */
   top: -8rem !important;
   opacity: 0 !important;
   transform: translate3d(0, -100%, 0) !important;
   pointer-events: none !important;
-  transition-duration: 0.2s;
-  transition-timing-function: cubic-bezier(0.4, 0, 1, 1);
+  animation: none !important;
 }
 @media (prefers-reduced-motion: reduce) {
   :is(#root, body) .home-feed-sheet-top {
-    transition: none;
+    animation: none;
   }
 }
 /*

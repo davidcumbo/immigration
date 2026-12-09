@@ -126,6 +126,12 @@ describe('one Home shape before and after the data', () => {
     expect(CSS).toContain('home-feed-sheet-top--away');
     expect(CSS).toMatch(/\.home-feed-sheet-top\.home-feed-sheet-top--away[\s\S]*?top:\s*-8rem\s*!important/);
     expect(CSS).toMatch(/\.home-feed-sheet-top\.home-feed-sheet-top--away[\s\S]*?opacity:\s*0\s*!important/);
+    // Reappear matches FeedToTopButton (surface.css `feed-to-top-in`).
+    expect(CSS).toMatch(/\.home-feed-sheet-top\s*\{[^}]*animation:\s*feed-to-top-in\s+180ms\s+ease-out\s+both/);
+    expect(CSS).toMatch(/\.home-feed-sheet-top\.home-feed-sheet-top--away[\s\S]*?animation:\s*none\s*!important/);
+    const surface = readSource('src/components/ui/surface.css');
+    expect(surface).toContain('@keyframes feed-to-top-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }');
+    expect(surface).toContain('animation: feed-to-top-in 180ms ease-out both;');
     expect(FEED).toContain('useScrollIdleVisibility');
     expect(FEED).toContain('home-feed-sheet-top--away');
     // Hide for the whole gesture; return on scrollend / long idle (not short momentum gaps).
