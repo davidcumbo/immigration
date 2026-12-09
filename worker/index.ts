@@ -275,7 +275,7 @@ import {
 } from './events/groupChat';
 import { withRequestMetrics, type ApiMetricsEnv } from './platform/metrics';
 import { HOME_PAGE_ROUTE, handleHomePage, type HomeApiEnv } from './feed/api';
-import { bumpCounter } from './cache/redisStructures';
+import { bumpCounter, markSeenWithCounts } from './cache/redisStructures';
 import { invalidateViewerVector, refreshFeedPools } from './feed/leaves';
 import { runDatabaseJobs } from './jobs/dbJobs';
 import { runSuggestionNotify } from './jobs/suggestionNotify';
@@ -1891,6 +1891,10 @@ async function handleSocialToggle(request: Request, env: Env, kind: SocialToggle
     : null;
   if (counterKind) {
     await bumpCounter(env, counterKind, entityId, desiredState ? 1 : -1).catch(() => null);
+  }
+  // Fatigue / seen counts for feed entities (fail-open) — Redis only; Postgres stays on the toggle path.
+  if (kind === 'stamp' || kind === 'repost' || kind === 'shortLike' || kind === 'shortRepost') {
+    await markSeenWithCounts(env, userId, [entityId]).catch(() => null);
   }
 
   // Capacity-100k: enqueue via himmih-social-toggles (same pipeline as production).
@@ -8824,6 +8828,17 @@ const handlers = {
         refreshFeedPools(env).then(
           (outcome) => console.log(JSON.stringify({ msg: "feed_pools_refresh", ...outcome })),
           (error) => console.error("Feed pools refresh failed:", (error as Error)?.message),
+        ),
+      );
+      // Redis FYP / counter-flush hooks (worker/feed/feedJobs.ts) — no-op while switches are off.
+      ctx.waitUntil(
+        import("./feed/feedJobs").then(({ runFeedRedisJobs }) => runFeedRedisJobs(env)).then(
+          (outcome) => {
+            if (outcome.fyp !== "skipped" || outcome.flush !== "skipped") {
+              console.log(JSON.stringify({ msg: "feed_redis_jobs", ...outcome }));
+            }
+          },
+          (error) => console.error("Feed Redis jobs failed:", (error as Error)?.message),
         ),
       );
     }
