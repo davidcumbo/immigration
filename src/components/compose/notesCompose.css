@@ -111,7 +111,9 @@
   overflow-x: hidden;
   overflow-y: auto;
   -webkit-overflow-scrolling: touch;
-  padding: 64px 18px 120px;
+  /* Bottom padding only clears the last line above the glass dock a little —
+     longer notes still scroll under the translucent tools, as in Notes. */
+  padding: 64px 18px 72px;
   box-sizing: border-box;
 }
 
