@@ -33,6 +33,7 @@ class FakeServiceWorker extends EventTarget {
 class FakeRegistration extends EventTarget {
   waiting: FakeServiceWorker | null = null;
   installing: FakeServiceWorker | null = null;
+  update = vi.fn(() => Promise.resolve(this));
 }
 
 class FakeServiceWorkerContainer extends EventTarget {
@@ -148,6 +149,28 @@ describe('update detection', () => {
 
     unsubscribe();
     expect(seen).toEqual([true]);
+  });
+});
+
+describe('checkForServiceWorkerUpdate', () => {
+  it('calls registration.update after register and surfaces an already-waiting worker', async () => {
+    const registration = new FakeRegistration();
+    const waiting = new FakeServiceWorker('installed');
+    registration.waiting = waiting;
+    registration.update = vi.fn(() => Promise.resolve(registration));
+    fakeContainer.register.mockReturnValue(Promise.resolve(registration));
+
+    serviceWorkerModule.registerServiceWorker();
+    window.dispatchEvent(new Event('load'));
+    await flush();
+
+    serviceWorkerModule.checkForServiceWorkerUpdate();
+    expect(registration.update).toHaveBeenCalledTimes(1);
+    expect(serviceWorkerModule.isUpdateAvailable()).toBe(true);
+  });
+
+  it('fails open when no registration exists yet', () => {
+    expect(() => serviceWorkerModule.checkForServiceWorkerUpdate()).not.toThrow();
   });
 });
 
