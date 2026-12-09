@@ -1880,21 +1880,31 @@ async function handleSocialToggle(request: Request, env: Env, kind: SocialToggle
     return json({ error: COMPLIANCE_LOCK_MESSAGE, code: "FORBIDDEN" }, 423);
   }
 
-  // Display counters first (fail-open) so the optimistic UI stays ahead of Postgres.
-  const counterKind =
-    kind === "stamp" ? "post_likes"
-    : kind === "repost" ? "post_reposts"
-    : kind === "shortLike" ? "short_likes"
-    : kind === "shortRepost" ? "short_reposts"
-    : kind === "commentLike" ? "comment_likes"
-    : kind === "commentDislike" ? "comment_dislikes"
-    : null;
-  if (counterKind) {
-    await bumpCounter(env, counterKind, entityId, desiredState ? 1 : -1).catch(() => null);
-  }
-  // Fatigue / seen counts for feed entities (fail-open) — Redis only; Postgres stays on the toggle path.
-  if (kind === 'stamp' || kind === 'repost' || kind === 'shortLike' || kind === 'shortRepost') {
-    await markSeenWithCounts(env, userId, [entityId]).catch(() => null);
+  // Display counters + seen/fatigue first (fail-open) so the optimistic UI stays ahead of Postgres.
+  // Stamps go through engageRedis (likes counter + seen + low-dwell kill from home inbox).
+  if (kind === "stamp") {
+    await import("./feed/engage").then(({ engageRedis }) =>
+      engageRedis(env, {
+        viewerId: userId,
+        postId: entityId,
+        action: desiredState ? "like" : "unlike",
+      }),
+    ).catch(() => null);
+  } else {
+    const counterKind =
+      kind === "repost" ? "post_reposts"
+      : kind === "shortLike" ? "short_likes"
+      : kind === "shortRepost" ? "short_reposts"
+      : kind === "commentLike" ? "comment_likes"
+      : kind === "commentDislike" ? "comment_dislikes"
+      : null;
+    if (counterKind) {
+      await bumpCounter(env, counterKind, entityId, desiredState ? 1 : -1).catch(() => null);
+    }
+    // Fatigue / seen counts for feed entities (fail-open) — Redis only; Postgres stays on the toggle path.
+    if (kind === "repost" || kind === "shortLike" || kind === "shortRepost") {
+      await markSeenWithCounts(env, userId, [entityId]).catch(() => null);
+    }
   }
 
   // Capacity-100k: enqueue via himmih-social-toggles (same pipeline as production).
