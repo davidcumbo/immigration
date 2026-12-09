@@ -12,7 +12,7 @@ Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the qu
 ## 1.0.414 — Light inbox pages
 
 - Messages inbox hydrates only the first 10 contacts (profiles) on open; the rest load as the tray scrolls
-- Notification tray, DM history and comment threads page at 10 instead of 30/24
+- Notification tray and comment threads page at 10; a DM opens on the newest **8** bubbles, older ones load as the reader scrolls up
 - Unread badge still sums the full `messages_inbox` summary, not only the hydrated window
 
 ## 1.0.413 — Topic conversation heat

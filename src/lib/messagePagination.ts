@@ -30,7 +30,7 @@
  */
 
 /** Newest page on open; older history loads as the reader scrolls up. */
-export const MESSAGE_PAGE_SIZE = 10;
+export const MESSAGE_PAGE_SIZE = 8;
 
 /**
  * Ceiling on messages held in memory for one conversation while it streams live
