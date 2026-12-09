@@ -124,7 +124,7 @@ describe('the panel has two chats — Panfilo.ai and the interview simulator —
     expect(open).toContain('if (prompt) setPendingAssistantPrompt(prompt);');
     // The summary joins the stored history: it waits for the chat to be open and for that history to be on screen.
     expect(JOURNEY_SOURCE).toContain('if (!pendingAssistantPrompt || !isDiscoveryChatOpen || discoveryMessages.length === 0 || isDiscoverySending) return;');
-    expect(JOURNEY_SOURCE).toContain('void handleSendDiscoveryMessage(prompt);');
+    expect(JOURNEY_SOURCE).toContain('if (!handleSendDiscoveryMessage(pendingAssistantPrompt)) return;');
   });
 
   it('shows the proposals of the chat as cards the member confirms, and refreshes the tabs once one is applied', () => {

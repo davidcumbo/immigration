@@ -17,7 +17,7 @@ import {
   useHiddenAdsVersion,
 } from '../../lib/ads/readerState';
 import type { AdSlotChoice } from '../../lib/ads/types';
-import type { ShortsSurface } from '../../lib/shortsConfig';
+import { shortFitMediaClass, type ShortsSurface } from '../../lib/shortsConfig';
 import { unlockShortVideoSound } from '../../lib/shortsVideoPool';
 import { mediaSrc } from '../../lib/platform';
 import { cn } from '../../lib/utils';
@@ -151,7 +151,7 @@ export function ShortAdSlide({
             <img
               src={mediaSrc(image!.url)}
               alt=""
-              className="absolute inset-0 h-full w-full object-contain"
+              className={cn(shortFitMediaClass('contain'), 'z-[1]')}
               loading={isActive || isNear ? 'eager' : 'lazy'}
               decoding="async"
               referrerPolicy="no-referrer"

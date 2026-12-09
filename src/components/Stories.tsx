@@ -455,24 +455,22 @@ export function Stories({ isFullPage = false, isAdmin = false }: { isFullPage?: 
               >
                 {sortedPublicity.map((item, idx) => (
                   <div key={item.id} className="h-full w-full snap-start relative bg-black">
-                    {/* Media */}
-                    <div className="w-full h-full flex items-center justify-center">
+                    {/* Media — inset + object-contain (same Safari-safe story viewer pattern). */}
+                    <div className="absolute inset-0">
                       {item.type === 'video' ? (
-                        <div className="relative w-full h-full">
-                          <video 
-                            src={mediaSrc(item.mediaUrl)} 
-                            className="w-full h-full object-contain"
-                            autoPlay={selectedPublicity.id === item.id && !dataSaverOn()} 
-                            loop 
-                            muted={isMuted} 
-                            playsInline
-                          />
-                        </div>
+                        <video
+                          src={mediaSrc(item.mediaUrl)}
+                          className="absolute inset-0 z-[1] h-full w-full object-contain"
+                          autoPlay={selectedPublicity.id === item.id && !dataSaverOn()}
+                          loop
+                          muted={isMuted}
+                          playsInline
+                        />
                       ) : (
-                        <img 
-                          src={mediaSrc(item.mediaUrl)} 
-                          alt="" 
-                          className="w-full h-full object-contain"
+                        <img
+                          src={mediaSrc(item.mediaUrl)}
+                          alt=""
+                          className="absolute inset-0 z-[1] h-full w-full object-contain"
                           referrerPolicy="no-referrer"
                         />
                       )}

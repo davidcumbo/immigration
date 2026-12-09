@@ -135,7 +135,7 @@ export function StoryAdSlide({
                   height={unit.image.height ?? undefined}
                   decoding="async"
                   draggable={false}
-                  className="absolute left-1/2 top-1/2 z-[1] h-auto w-auto max-h-full max-w-full -translate-x-1/2 -translate-y-1/2 object-contain"
+                  className="absolute inset-0 z-[1] h-full w-full object-contain"
                 />
               </>
             )}

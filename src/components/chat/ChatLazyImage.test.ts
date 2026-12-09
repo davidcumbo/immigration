@@ -23,6 +23,9 @@ describe('ChatLazyImage — manual download', () => {
     expect(lazy).toMatch(/isOwn\s*\|\|\s*hasChatMediaDownloaded/);
     expect(css).toContain('.imsg-lazy-media__dl');
     expect(css).toContain('blur(18px');
+    // Safari: LQIP is absolute fill with definite width/height (not auto).
+    expect(css).toMatch(/\.imsg-lazy-media__lqip \{[^}]*width:\s*100%;[^}]*height:\s*100%;/s);
+    expect(css).toContain('aspect-ratio: 3 / 4');
   });
 
   it('wires DM, group, dashboard and console bubbles through ChatLazyImage', () => {

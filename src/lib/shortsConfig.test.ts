@@ -67,10 +67,12 @@ describe('shortFitMediaClass', () => {
     expect(cls).toContain('object-contain');
     expect(cls).toContain('w-full');
     expect(cls).toContain('h-auto');
-    expect(cls).toContain('left-1/2');
+    expect(cls).toContain('inset-x-0');
     expect(cls).toContain('top-1/2');
-    expect(cls).toContain('-translate-x-1/2');
     expect(cls).toContain('-translate-y-1/2');
+    expect(cls).not.toContain('left-1/2');
+    expect(cls).not.toContain('-translate-x-1/2');
+    expect(cls).not.toContain('max-h-full');
     expect(cls).not.toContain('object-cover');
     expect(cls).not.toContain('object-top');
     expect(cls).not.toContain('h-full');

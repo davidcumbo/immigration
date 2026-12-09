@@ -95,15 +95,12 @@
 /* Author photo/video: full media visible inside the card, never cropped and never
    enlarged past its natural pixels (owner 2026-12-04). Leftover bands use the wash above. */
 .story-ed-fill--photo {
-  inset: auto;
-  left: 50%;
-  top: 50%;
+  /* Full frame + object-fit:contain. Safari distorts landscape when centering
+     with left/top 50% + translate and max-height % on an absolute replaced element. */
+  inset: 0;
   z-index: 1;
-  width: auto;
-  height: auto;
-  max-width: 100%;
-  max-height: 100%;
-  transform: translate(-50%, -50%);
+  width: 100%;
+  height: 100%;
   object-fit: contain;
   background: transparent;
 }

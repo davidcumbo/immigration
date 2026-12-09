@@ -1321,13 +1321,12 @@ export function StoryLightbox({
               top: box.top,
               width: box.width,
               height: box.height,
-              // Phone delimitation (owner reference, measured 2026-12-09 on a 375×812 @3×
-              // shot): full-bleed width (side inset 0), top = status-bar/safe-area (~44px),
-              // bottom black stage ~101px for the reply row OUTSIDE the card, corner radius
-              // 6px. Bottom padding lives on the actions row (gap + pill + home-indicator),
-              // not here — so the card floor lands on the measured line. Top floor
-              // `max(..., 1.75rem)` because a non-notch install can report inset 0 while
-              // still drawing under the status bar.
+              // Phone delimitation: full-bleed width (side inset 0), top = status-bar/safe-area,
+              // bottom black stage for the reply row OUTSIDE the card. Corner radius matches
+              // the feed post face (`--ui-radius` / `.ui-card`). Bottom padding lives on the
+              // actions row (gap + pill + home-indicator), not here — so the card floor lands
+              // on the measured line. Top floor `max(..., 1.75rem)` because a non-notch
+              // install can report inset 0 while still drawing under the status bar.
               paddingTop: box.isDesktop ? undefined : 'max(env(safe-area-inset-top), 1.75rem)',
               paddingLeft: 0,
               paddingRight: 0,
@@ -1337,10 +1336,10 @@ export function StoryLightbox({
           >
             {/* Rounded story card: wash + header + media clip here. Reply/react sit on the
                 black stage below — not over the wash — so the card's bottom curve reads.
-                Radius 6px matches the reference's full-bleed rounded rect. */}
+                Radius matches the feed post (`--ui-radius`). */}
             <div
               data-testid="story-viewer-card"
-              className="relative min-h-0 flex-1 overflow-hidden rounded-[6px] bg-black"
+              className="relative min-h-0 flex-1 overflow-hidden rounded-[var(--ui-radius)] bg-black"
             >
             {/* The paging surface keeps a slot for every story and mounts content only
                 near the active slide, on a scroll-snap list. The
@@ -1583,12 +1582,14 @@ export function StoryLightbox({
                     ) : (
                       <>
                         <ReflectiveMediaWash src={s.media_url} />
+                        {/* inset + object-contain: Safari mishandles absolute + max-h% +
+                            translate centering (landscape photos squash into a thin strip). */}
                         <img
                           src={mediaSrc(s.media_url)}
                           decoding="async"
                           alt={s.description || t('storyAlt')}
                           referrerPolicy="no-referrer"
-                          className="absolute left-1/2 top-1/2 z-[1] h-auto w-auto max-h-full max-w-full -translate-x-1/2 -translate-y-1/2 object-contain"
+                          className="absolute inset-0 z-[1] h-full w-full object-contain"
                         />
                       </>
                     )}

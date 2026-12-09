@@ -759,13 +759,14 @@ export function ShortPlayer({
       {isNear && posterUrl ? (
         <>
           <ShortMediaReflectWash src={posterUrl} />
+          {/* z only — twMerge of `relative` would drop `absolute` from fitClass (Safari poster vs video diverge). */}
           <img
             src={mediaSrc(posterUrl)}
             alt=""
             aria-hidden="true"
             decoding="async"
             draggable={false}
-            className={cn(fitClass, 'relative z-[1]')}
+            className={cn(fitClass, 'z-[1]')}
           />
         </>
       ) : null}

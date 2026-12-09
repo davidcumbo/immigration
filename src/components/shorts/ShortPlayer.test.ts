@@ -163,6 +163,8 @@ describe('ShortPlayer', () => {
     expect(sharpPoster.className).toContain('object-contain');
     expect(sharpPoster.className).toContain('w-full');
     expect(sharpPoster.className).toContain('h-auto');
+    expect(sharpPoster.className).toContain('absolute');
+    expect(sharpPoster.className).not.toContain('relative');
   });
 
   it('sets src on the element itself, so a failed request is reported to the player', async () => {

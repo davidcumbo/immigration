@@ -275,7 +275,10 @@ export function shortFitMode(width: number | null, height: number | null): 'cove
  */
 export function shortFitMediaClass(fit: 'cover' | 'contain' = shortFitMode(null, null)): string {
   if (fit === 'cover') return 'absolute inset-0 h-full w-full object-cover';
-  return 'absolute left-1/2 top-1/2 h-auto w-full max-w-full -translate-x-1/2 -translate-y-1/2 object-contain';
+  // Width-first, vertically centred. Definite `w-full` + `h-auto` (no dual-axis
+  // max-h%/max-w% + translate) — Safari squashes landscape when both axes are auto
+  // with percentage maxes (stories regression 2026-12-09). Sides stay flush.
+  return 'absolute inset-x-0 top-1/2 w-full h-auto -translate-y-1/2 object-contain';
 }
 
 /** Human-readable duration for a caption row: 42 -> "0:42". */
