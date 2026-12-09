@@ -4594,6 +4594,8 @@ const ibinda: Record<string, string> = {
   "talentMyApplications": "As minhas candidaturas",
   "talentNoJobs": "ata mosi ve vaga aberta corresponde à sosa",
   "talentNoJobsDesc": "Experimente outra sosa to volte na breve: as baorganisation publicam ya mpa vagas yonso as semanas.",
+  "talentNoJobsIdle": "Ata mosi ve vaga aberta bwabu",
+  "talentNoJobsIdleDesc": "Baorganisation publicam ya mpa vagas yonso as semanas. Volte na breve.",
   "talentComingSoonTitle": "O HIMMIH Talent chega na breve",
   "talentComingSoonDesc": "awa, baorganisation verificadas vão basisa vagas mpe vai poder candidatar-se ti a ya yandi konti HIMMIH TRIP — ve ti sites externos.",
   "talentPosted": "Me basisa",

@@ -4602,6 +4602,8 @@ const sw: Record<string, string> = {
   "talentMyApplications": "Maombi yangu",
   "talentNoJobs": "Hakuna nafasi za kazi zilizo wazi zinazolingana na utafutaji wako",
   "talentNoJobsDesc": "Jaribu utafutaji mwingine, au rudi hivi karibuni: mashirika huchapisha nafasi mpya za kazi kila wiki.",
+  "talentNoJobsIdle": "Hakuna nafasi za kazi zilizo wazi sasa hivi",
+  "talentNoJobsIdleDesc": "Mashirika huchapisha nafasi mpya za kazi kila wiki. Rudi hivi karibuni.",
   "talentComingSoonTitle": "HIMMIH Talent inakuja hivi karibuni",
   "talentComingSoonDesc": "Mashirika yaliyothibitishwa yatachapisha nafasi za kazi hapa, nawe utaomba kwa akaunti yako ya HIMMIH TRIP — bila tovuti za nje.",
   "talentPosted": "Imechapishwa",

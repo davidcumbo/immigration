@@ -4594,6 +4594,8 @@ const ln: Record<string, string> = {
   "talentMyApplications": "Ya ngai applications",
   "talentNoJobs": "Te fungola misálá match ya yo luka",
   "talentNoJobsDesc": "Try another luka, to come zonga soon: organizations publish ya sika misálá every week.",
+  "talentNoJobsIdle": "Te fungola misálá sikawa",
+  "talentNoJobsIdleDesc": "Organizations publish ya sika misálá every week. Zonga soon.",
   "talentComingSoonTitle": "HIMMIH Talent arrive bientôt",
   "talentComingSoonDesc": "Endimámí organizations will publish misálá here, mpe yo will apply na ya yo HIMMIH TRIP compte — te external sites.",
   "talentPosted": "Postɛɛed",

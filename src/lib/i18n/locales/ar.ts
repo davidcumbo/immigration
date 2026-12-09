@@ -4594,6 +4594,8 @@ const ar: Record<string, string> = {
   "talentMyApplications": "تطبيقاتي",
   "talentNoJobs": "لا وظائف مفتوحة تطابق بحثك",
   "talentNoJobsDesc": "جرّب بحثاً آخر، أو أعود قريباً: تنشر المنظمات وظائف جديدة كل أسبوع.",
+  "talentNoJobsIdle": "لا وظائف مفتوحة الآن",
+  "talentNoJobsIdleDesc": "تنشر المنظمات وظائف جديدة كل أسبوع. عد قريباً.",
   "talentComingSoonTitle": "هومي الموهبة قادمة قريبا",
   "talentComingSoonDesc": "وستنشر المنظمات المصدق عليها وظائف هنا، وستتقدم بحسابها الخاص بـ (HIMMIH TRIP) - لا مواقع خارجية.",
   "talentPosted": "الوظائف",

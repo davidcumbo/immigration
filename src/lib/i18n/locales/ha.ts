@@ -4594,6 +4594,8 @@ const ha: Record<string, string> = {
   "talentMyApplications": "Aikace-aikace na",
   "talentNoJobs": "Babu ayyukan buɗe ido da suka dace da bincikenku",
   "talentNoJobsDesc": "Gwada wani bincike, ko dawo da wuri: ƙungiyoyi suna buga sabbin ayyuka kowane mako.",
+  "talentNoJobsIdle": "Babu ayyukan buɗe ido a yanzu",
+  "talentNoJobsIdleDesc": "Ƙungiyoyi suna buga sabbin ayyuka kowane mako. Dawo da wuri.",
   "talentComingSoonTitle": "HIMMIH Talent yana nan tafe",
   "talentComingSoonDesc": "Ƙungiyoyin da aka tabbatar za su buga ayyuka a nan, kuma za ku yi aiki tare da asusunku HIMMIH TRIP - babu rukunin yanar gizo na waje.",
   "talentPosted": "An buga",

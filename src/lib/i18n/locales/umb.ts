@@ -4594,6 +4594,8 @@ const umb: Record<string, string> = {
   "talentMyApplications": "Yame applications",
   "talentNoJobs": "Noke kuyula ovupange match yove kulonga",
   "talentNoJobsDesc": "Okulinga another kulonga, ale okuya ku vutuka cilo: ovepata okusoneha kocitiwa cañe ovupange cosi simana.",
+  "talentNoJobsIdle": "Noke kuyula ovupange cilo",
+  "talentNoJobsIdleDesc": "Ovepata okusoneha kocitiwa cañe ovupange cosi simana. Vutuka cilo.",
   "talentComingSoonTitle": "HIMMIH Talent ci Ci ya",
   "talentComingSoonDesc": "Ca sinsinika ovepata ci ya okusoneha kocitiwa ovupange apa, la ove ci ya okulinga la yove HIMMIH TRIP conta — noke external sites.",
   "talentPosted": "Publicada",

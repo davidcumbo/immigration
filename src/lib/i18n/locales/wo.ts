@@ -4594,6 +4594,8 @@ const wo: Record<string, string> = {
   "talentMyApplications": "Sama applications",
   "talentNoJobs": "Déedéet ubbi liggéey match sa seet",
   "talentNoJobsDesc": "Try another seet, wallaa come dellu soon: organizations publish bu bees liggéey every week.",
+  "talentNoJobsIdle": "Déedéet ubbi liggéey léegi",
+  "talentNoJobsIdleDesc": "Organizations publish bu bees liggéey every week. Dellu soon.",
   "talentComingSoonTitle": "HIMMIH Talent arrive bientôt",
   "talentComingSoonDesc": "Dëggal nañu organizations will publish liggéey here, ak yaw will apply ak sa HIMMIH TRIP konto — déedéet external sites.",
   "talentPosted": "Publiée",

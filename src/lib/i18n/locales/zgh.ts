@@ -4594,6 +4594,8 @@ const zgh: Record<string, string> = {
   "talentMyApplications": "ⵜⵉⵏⵖⵎⴰⵙⵉⵏ ⵉⵏⵡⵏ",
   "talentNoJobs": "ⵓⵍⴰ ⵢⴰⵏ ⵓⵎⵏⵏⵉ ⵉⵣⵔⵉⵏ ⵉⵙⵓⵍ ⵓⵔ ⵉⵜⵜⵓⵙⴽⴰⵔ",
   "talentNoJobsDesc": "ⵙⵙⵏⵜⵜⵉ ⵢⴰⵜ ⵜⵎⴰⴳⵉⵜ ⵢⴰⴹⵏ, ⵏⵖ ⵓⵍⵉ ⴷ ⴷⴰⵔ ⵜⵜⵢⴰⵜ: ⵜⵜⵓⵙⵙⵏ ⵜⵎⴷⴷⴰⵙⵉⵏ ⵉⵙⴳⴳⵉⵡⵏ ⵉⵎⴰⵢⵏⵓⵜⵏ ⴽⵓ ⵉⵎⴰⵍⴰⵙⵙⵏ.",
+  "talentNoJobsIdle": "ⵓⵍⴰ ⵢⴰⵏ ⵓⵎⵏⵏⵉ ⵉⵣⵔⵉⵏ ⴷⵖⵉ",
+  "talentNoJobsIdleDesc": "ⵜⵜⵓⵙⵙⵏ ⵜⵎⴷⴷⴰⵙⵉⵏ ⵉⵙⴳⴳⵉⵡⵏ ⵉⵎⴰⵢⵏⵓⵜⵏ ⴽⵓ ⵉⵎⴰⵍⴰⵙⵙⵏ. ⵓⵍⵉ ⴷ ⴷⴰⵔ ⵜⵜⵢⴰⵜ.",
   "talentComingSoonTitle": "HIMMIH Talent ⴰⴷ ⵉⴷⴷⵓ ⴷⴰⵔ ⵜⵜⵢⴰⴼⵓ",
   "talentComingSoonDesc": "ⴰⴷ ⵜⵙⵙⵓⴼⵖⵏⵜ ⵜⵎⴷⴷⴰⵙⵉⵏ ⵉⵜⵜⵓⵙⵏⵎⴰⵍⴰⵏ ⵉⵙⵡⵡⵓⵔⵜⵏ ⴷⴰⵖ, ⴷ ⴰⴷ ⵜⵙⵙⵏⵜⵉⴷ ⵙ ⵓⵙⴳⴳⴰⵙ ⵏⵏⴽ HIMMIH TRIP — ⵓⵍⴰ ⵉⵙⴰⵢⵜⵏ ⵉⴱⵕⵕⴰⵏⵉⵢⵏ.",
   "talentPosted": "ⵉⵜⵜⵓⵙⴽⵜⵔ",
