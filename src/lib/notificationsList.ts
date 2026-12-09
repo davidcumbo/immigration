@@ -13,7 +13,8 @@
  * (20261005334000_notifications_list_index.sql).
  */
 
-export const NOTIFICATIONS_PAGE_SIZE = 30;
+/** First paint + each scroll page — keep this small so the tray stays light. */
+export const NOTIFICATIONS_PAGE_SIZE = 10;
 
 /** Unread ids in a loaded page — mark-read never touches the whole table. */
 export function unreadIdsInPage(items: readonly NotificationItem[]): string[] {

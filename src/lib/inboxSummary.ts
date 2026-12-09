@@ -30,6 +30,44 @@ export interface InboxEntry {
   unreadCount: number;
 }
 
+/**
+ * How many inbox rows get profile-resolved and mounted on open (and on each
+ * scroll page). The RPC may return every contact; the page must not process them
+ * all at once — that is what made a long-lived account heavy to open.
+ */
+export const INBOX_PAGE_SIZE = 10;
+
+/**
+ * One window of the summarised inbox for profile hydration. Pass the queue that
+ * is still unhydrated; the returned `remaining` is what scroll should keep.
+ * `mustIncludeIds` (support, deep-linked contact) are forced into that window
+ * so they are never stuck behind the fold.
+ */
+export function takeInboxPage(
+  remaining: readonly InboxEntry[],
+  opts: { pageSize?: number; mustIncludeIds?: readonly (string | null | undefined)[] } = {},
+): { page: InboxEntry[]; remaining: InboxEntry[] } {
+  const pageSize = opts.pageSize ?? INBOX_PAGE_SIZE;
+  if (remaining.length === 0) return { page: [], remaining: [] };
+  const must = new Set(
+    (opts.mustIncludeIds ?? []).filter((id): id is string => typeof id === 'string' && id.length > 0),
+  );
+  const forced = must.size > 0 ? remaining.filter((entry) => must.has(entry.otherId)) : [];
+  const rest = must.size > 0 ? remaining.filter((entry) => !must.has(entry.otherId)) : [...remaining];
+  const fill = rest.slice(0, Math.max(0, pageSize - forced.length));
+  const page = forced.length > 0 ? [...forced, ...fill] : fill;
+  const used = new Set(page.map((entry) => entry.otherId));
+  return {
+    page,
+    remaining: remaining.filter((entry) => !used.has(entry.otherId)),
+  };
+}
+
+/** Unread total across every summarised contact — badge must not depend on hydrated rows. */
+export function inboxUnreadTotal(entries: readonly InboxEntry[]): number {
+  return entries.reduce((sum, entry) => sum + (entry.unreadCount || 0), 0);
+}
+
 /** A row of `messages_inbox()`. */
 export interface InboxRpcRow {
   other_id: string | null;
