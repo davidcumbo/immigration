@@ -19,4 +19,16 @@ describe('Home feed opens stably', () => {
     expect(feed).toMatch(/\}, \[feedMode, feed\.status\]/);
     expect(feed).not.toMatch(/\}, \[activeLoadMore, feed\.status\]/);
   });
+
+  it('releases the boot splash only after the open rails window freezes, once', () => {
+    expect(feed).toContain('bootSplashLatched');
+    expect(feed).toContain('openRailsFrozen');
+    expect(feed).toMatch(/reportHomeFeedBootReady\(feedPostCount\)/);
+    expect(feed).toMatch(
+      /\}, \[session, feed\.status, feedPostCount, openRailsFrozen\]/,
+    );
+    expect(feed).not.toMatch(
+      /\}, \[session, feed\.status, feed\.items\]/,
+    );
+  });
 });

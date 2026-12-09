@@ -270,30 +270,6 @@ export function Feed() {
    */
   const feed = useHomeFeed({ session, t, enabled: feedMode === 'text' });
 
-  // Standalone / native splash stays until the first two posts are drawn (or the feed
-  // settles without them), so the member does not land on a waiting skeleton.
-  // Gate on session (not the isAnonymous flag) so publicFeedGuard's source scan
-  // still finds PublicLanding as the first anonymous early-return block.
-  useEffect(() => {
-    if (!session) {
-      releaseBootSplashHold();
-      return;
-    }
-    if (feed.status === 'loading') return;
-    if (feed.status === 'error') {
-      releaseBootSplashHold();
-      return;
-    }
-    if (feed.status !== 'ready') return;
-    const posts = feed.items.filter((item) => item.type === 'post').length;
-    if (posts >= BOOT_SPLASH_MIN_FEED_ITEMS) {
-      reportHomeFeedBootReady(posts);
-      return;
-    }
-    // Ready with fewer than two posts (empty or short feed) — do not hold forever.
-    releaseBootSplashHold();
-  }, [session, feed.status, feed.items]);
-
   // Texto/Vídeos tapped on a stuck mode bar (the owner, 2026-10-24: "nada pode mexer"): the page
   // goes back to where the bar sticks — the new mode from its start, under a bar that has not
   // moved — before anything is painted. Tapped at the top, nothing scrolls.
@@ -315,6 +291,10 @@ export function Feed() {
     if (hold !== null) window.scrollTo({ top: hold, behavior: 'instant' });
   }, [feedMode]);
   const feedItems = feed.items;
+  const feedPostCount = useMemo(
+    () => feedItems.filter((item) => item.type === 'post').length,
+    [feedItems],
+  );
 
   // Warm Canvas category shards for the posts on screen — one shard per category, not one
   // request per card — so thumb URLs resolve from cache and the cover can paint without
@@ -418,6 +398,40 @@ export function Feed() {
     setOpenRailsFrozen(false);
   }, [feed.generation]);
   const railsPendingForCompose = railsPending && !openRailsFrozen;
+
+  // Standalone / native splash stays until the first two posts are drawn AND the
+  // open rails window has frozen — otherwise the splash fades onto a column that
+  // is still inserting rails above the fold (same open-thrash class). Latch once
+  // so feed item identity churn cannot re-schedule hide. Gate on session (not
+  // isAnonymous) so publicFeedGuard still finds PublicLanding as the first
+  // anonymous early-return block.
+  const bootSplashLatched = useRef(false);
+  useEffect(() => {
+    if (bootSplashLatched.current) return;
+    if (!session) {
+      bootSplashLatched.current = true;
+      releaseBootSplashHold();
+      return;
+    }
+    if (feed.status === 'loading') return;
+    if (feed.status === 'error') {
+      bootSplashLatched.current = true;
+      releaseBootSplashHold();
+      return;
+    }
+    if (feed.status !== 'ready') return;
+    // Wait for the open rails freeze so the first paint under the splash is stable.
+    if (!openRailsFrozen) return;
+    if (feedPostCount >= BOOT_SPLASH_MIN_FEED_ITEMS) {
+      bootSplashLatched.current = true;
+      reportHomeFeedBootReady(feedPostCount);
+      return;
+    }
+    // Ready with fewer than two posts (empty or short feed) — do not hold forever.
+    bootSplashLatched.current = true;
+    releaseBootSplashHold();
+  }, [session, feed.status, feedPostCount, openRailsFrozen]);
+
   // Step 2: the blocks, and the sponsored cards, between the stream’s items.
   const visibleItems = useMemo(
     () => composeDiscoveryMix(prepared, {

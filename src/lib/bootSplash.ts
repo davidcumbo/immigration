@@ -76,9 +76,19 @@ export function bootSplashHoldArmed(): boolean {
 export function reportHomeFeedBootReady(visibleCount: number): void {
   if (!holdArmed || released) return;
   if (visibleCount < BOOT_SPLASH_MIN_FEED_ITEMS) return;
+  // Mark released immediately so feed churn cannot queue another double-rAF hide
+  // while the first fade is still scheduled (splash thrash on open).
+  released = true;
+  holdArmed = false;
   requestAnimationFrame(() => {
     requestAnimationFrame(() => {
-      hideBootSplash();
+      const el = document.getElementById('boot-splash');
+      if (el) {
+        el.classList.add('boot-splash-hidden');
+        el.removeAttribute('data-boot-waiting');
+        window.setTimeout(() => el.remove(), 250);
+      }
+      paintNativeOnce();
     });
   });
 }

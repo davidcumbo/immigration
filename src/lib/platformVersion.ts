@@ -21,10 +21,10 @@ export type PlatformLocale = 'en' | 'pt' | 'fr' | 'es';
 export function platformVersionCopy(lang: PlatformLocale, productLine?: string) {
   const year = new Date().getFullYear();
   const release =
-    lang === 'pt' ? 'Feed — stable open (rails freeze + load-more observer)'
-      : lang === 'fr' ? 'Feed — stable open (rails freeze + load-more observer)'
-        : lang === 'es' ? 'Feed — stable open (rails freeze + load-more observer)'
-          : 'Feed — stable open (rails freeze + load-more observer)';
+    lang === 'pt' ? 'Feed — stable open (rails freeze + splash latch)'
+      : lang === 'fr' ? 'Feed — stable open (rails freeze + splash latch)'
+        : lang === 'es' ? 'Feed — stable open (rails freeze + splash latch)'
+          : 'Feed — stable open (rails freeze + splash latch)';
   const version =
     lang === 'pt' ? `Versão ${PLATFORM_VERSION}`
       : lang === 'fr' ? `Version ${PLATFORM_VERSION}`

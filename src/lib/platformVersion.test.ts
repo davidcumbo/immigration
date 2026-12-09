@@ -25,7 +25,7 @@ describe('platformVersion', () => {
     const copy = platformVersionCopy('en');
     expect(copy.brand).toBe('HIMMIH');
     expect(copy.version).toBe(`Version ${PLATFORM_VERSION}`);
-    expect(copy.release).toBe('Feed — stable open (rails freeze + load-more observer)');
+    expect(copy.release).toBe('Feed — stable open (rails freeze + splash latch)');
     expect(copy.build).toMatch(/^Build /);
     expect(copy.copyright).toMatch(/^© \d{4} HIMMIH$/);
   });
@@ -33,7 +33,7 @@ describe('platformVersion', () => {
   it('labels product lines on Business and Ads', () => {
     expect(platformVersionCopy('pt', 'Business').brand).toBe('HIMMIH · Business');
     expect(platformVersionCopy('pt', 'Ads').version).toBe(`Versão ${PLATFORM_VERSION}`);
-    expect(platformVersionCopy('pt').release).toBe('Feed — stable open (rails freeze + load-more observer)');
+    expect(platformVersionCopy('pt').release).toBe('Feed — stable open (rails freeze + splash latch)');
   });
 
   it('formats the build stamp as a date when numeric', () => {
