@@ -49,6 +49,7 @@ import {
   Send,
   Trash2,
   CornerUpLeft,
+  Reply,
   Forward,
   Copy,
   X,
