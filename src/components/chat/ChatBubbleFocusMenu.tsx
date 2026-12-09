@@ -7,9 +7,9 @@ import './chatBubbleFocus.css';
 
 /* Reference stack: pill (widest) → air → bubble → air → menu (slightly narrower). */
 const REACT_BAR_H = 42;
-/* Even open air between pill ↔ bubble ↔ sheet (never tuck under the bubble). */
-const PILL_TO_BUBBLE_GAP = 14;
-const BUBBLE_TO_MENU_GAP = 14;
+/* Open air between pill ↔ bubble ↔ sheet — card must never tuck under either. */
+const PILL_TO_BUBBLE_GAP = 16;
+const BUBBLE_TO_MENU_GAP = 16;
 /** Leading margin — reference stack sits ~15% from the left. */
 const FRAME_INSET = 59;
 /** Trailing margin for the wide pill — smaller so the pill can overshoot right. */
@@ -127,7 +127,6 @@ export function ChatBubbleFocusMenu({
       const fr = frame.getBoundingClientRect();
       const br = bubble.getBoundingClientRect();
       const lr = line.getBoundingClientRect();
-      const naturalBubbleTop = br.top - fr.top;
       const bubbleInLineX = br.left - lr.left;
       const bubbleInLineY = br.top - lr.top;
 
@@ -143,23 +142,19 @@ export function ChatBubbleFocusMenu({
         chromeLeft = Math.max(0, fr.width - chromeWidth - RIGHT_INSET);
       }
 
-      const menuEstimate = Math.max(180, actions.length * 42 + 12);
-      const stackH =
-        (showReactions ? REACT_BAR_H + PILL_TO_BUBBLE_GAP : 0) +
-        br.height +
-        BUBBLE_TO_MENU_GAP +
-        menuEstimate;
-      /* Slot top in frame coords — the real bubble must land here. */
-      let top = naturalBubbleTop;
-      const chromeTop = top - (showReactions ? REACT_BAR_H + PILL_TO_BUBBLE_GAP : 0);
-      if (chromeTop < FRAME_INSET) {
-        top = FRAME_INSET + (showReactions ? REACT_BAR_H + PILL_TO_BUBBLE_GAP : 0);
-      } else if (chromeTop + stackH > fr.height - FRAME_INSET) {
-        top = Math.max(
-          FRAME_INSET + (showReactions ? REACT_BAR_H + PILL_TO_BUBBLE_GAP : 0),
-          fr.height - FRAME_INSET - stackH + (showReactions ? REACT_BAR_H + PILL_TO_BUBBLE_GAP : 0),
-        );
-      }
+      /* Row pitch ≈ 42; sep + padding room so tall group menus fit the estimate. */
+      const menuEstimate = Math.max(180, actions.length * 44 + 24);
+      const pillBlock = showReactions ? REACT_BAR_H + PILL_TO_BUBBLE_GAP : 0;
+      const stackH = pillBlock + br.height + BUBBLE_TO_MENU_GAP + menuEstimate;
+      /*
+       * Centre the whole stack in the frame (emoji → card → menu). The card
+       * lands in the middle slot — never under the pill or the options sheet.
+       */
+      const maxChromeTop = Math.max(FRAME_INSET, fr.height - FRAME_INSET - stackH);
+      let chromeTop = (fr.height - stackH) / 2;
+      if (chromeTop < FRAME_INSET) chromeTop = FRAME_INSET;
+      if (chromeTop > maxChromeTop) chromeTop = maxChromeTop;
+      const top = chromeTop + pillBlock;
 
       /* Keep list layout: spacer takes the in-flow height the line leaves. */
       spacer = document.createElement('div');
