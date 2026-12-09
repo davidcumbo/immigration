@@ -105,6 +105,20 @@ describe('interleaveStorySuggestionSlides', () => {
     expect(slides.map((s) => s.kind)).toEqual(['story', 'story', 'ad', 'people', 'story']);
   });
 
+  it('defaults to one person id per story people slide', () => {
+    const tray = [story('a', 1), story('b', 1), story('c', 1), story('d', 1)];
+    const roster = people(4);
+    const slides = interleaveStorySuggestionSlides(tray, roster, [], { everyGroups: 2 });
+    const peopleSlides = slides.filter((s) => s.kind === 'people');
+    expect(peopleSlides).toHaveLength(2);
+    for (const slide of peopleSlides) {
+      expect(slide.kind).toBe('people');
+      if (slide.kind === 'people') expect(slide.ids).toHaveLength(1);
+    }
+    expect(peopleSlides[0]).toMatchObject({ kind: 'people', ids: [roster[0].id] });
+    expect(peopleSlides[1]).toMatchObject({ kind: 'people', ids: [roster[1].id] });
+  });
+
   it('respects onlyAfterStoryId so the current page does not shift', () => {
     const tray = [story('a', 1), story('b', 1), story('c', 1), story('d', 1)];
     const slides = interleaveStorySuggestionSlides(tray, people(8), [], {

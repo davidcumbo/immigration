@@ -42,6 +42,14 @@ describe('Shorts suggestion slides', () => {
     expect(host.querySelectorAll('.shorts-suggestion-dot')).toHaveLength(3);
     expect(host.querySelector('.shorts-suggestion-dot--active')).not.toBeNull();
   });
+  it('stories people rail shows one card per page without the 2×2 board', () => {
+    const people = Array.from({ length: 2 }, (_, i) => ({ ...person, id: `p${i}`, name: `P${i}` }));
+    mount(<ShortPeopleSuggestions people={people} viewerId="alice" active onDismiss={vi.fn()} onContinue={vi.fn()} surface="stories" pageSize={1} />);
+    expect(host.querySelectorAll('.shorts-suggestion-page')).toHaveLength(2);
+    expect(host.querySelectorAll('.shorts-suggestion-page--single')).toHaveLength(2);
+    expect(host.querySelectorAll('.shorts-suggestion-page')[0].querySelectorAll('li')).toHaveLength(1);
+    expect(host.querySelector('li')?.getAttribute('data-surface')).toBe('stories');
+  });
   it('paints a colour-wash ambient layer behind the glass tiles', () => {
     mount(<ShortPeopleSuggestions people={[{ ...person, avatarUrl: 'https://cdn.example/a.jpg' }]} viewerId="alice" active onDismiss={vi.fn()} onContinue={vi.fn()} />);
     expect(host.querySelector('.shorts-suggestion-ambient')).not.toBeNull();

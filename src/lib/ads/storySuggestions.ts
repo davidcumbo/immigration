@@ -8,7 +8,7 @@
  * Ranking for all three kinds is Worker-queued (`/api/rec/suggest`, `/api/feed/group-topics`).
  */
 
-import { PEOPLE_PER_RAIL, type SuggestedPerson } from '../peopleSuggestions';
+import type { SuggestedPerson } from '../peopleSuggestions';
 import { COMMUNITIES_PER_RAIL, type SuggestedCommunity } from '../communitySuggestions';
 import type { GroupTopicFeedCard } from '../groupTopicFeed';
 import type { StorySlide } from './storiesPlan';
@@ -49,6 +49,8 @@ export const STORY_SUGGESTIONS_EVERY_GROUPS = 2;
 export const STORY_SUGGESTIONS_MAX_PEOPLE = 2;
 export const STORY_SUGGESTIONS_MAX_COMMUNITIES = 2;
 export const STORY_SUGGESTIONS_MAX_TOPICS = 2;
+/** One person card per story people slide (feed / Shorts keep their own denser rails). */
+export const STORY_SUGGESTIONS_PEOPLE_PER_RAIL = 1;
 
 /**
  * Append people/community/topic slides onto an already-built tray (organic + ads). Pure;
@@ -79,7 +81,7 @@ export function interleaveStorySuggestionSlides<S extends StoryLike>(
   const maxPeople = Math.max(0, options.maxPeople ?? STORY_SUGGESTIONS_MAX_PEOPLE);
   const maxCommunities = Math.max(0, options.maxCommunities ?? STORY_SUGGESTIONS_MAX_COMMUNITIES);
   const maxTopics = Math.max(0, options.maxTopics ?? STORY_SUGGESTIONS_MAX_TOPICS);
-  const peoplePerRail = Math.max(1, options.peoplePerRail ?? Math.min(PEOPLE_PER_RAIL, 4));
+  const peoplePerRail = Math.max(1, options.peoplePerRail ?? STORY_SUGGESTIONS_PEOPLE_PER_RAIL);
   const communitiesPerRail = Math.max(1, options.communitiesPerRail ?? Math.min(COMMUNITIES_PER_RAIL, 4));
   const gateId = options.onlyAfterStoryId ?? null;
 

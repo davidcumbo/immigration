@@ -1463,6 +1463,7 @@ export function StoryLightbox({
                             surface="stories"
                             continueLabel="peopleSuggestionsContinueStories"
                             borderless
+                            pageSize={1}
                           />
                         ) : slide.kind === 'communities' && user?.id ? (
                           <ShortCommunitySuggestions
