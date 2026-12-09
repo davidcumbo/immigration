@@ -47,8 +47,9 @@ describe('Settings › Permissões do dispositivo', () => {
     expect(allowButton('permLocation')).toBeNull();
     expect(host.textContent).toContain('permGranted');
     expect(host.textContent).toContain('permDenied');
-    // The notifications row belongs to the phone only.
-    expect(host.textContent).not.toContain('permNotifications');
+    // Browser OS alerts need Notification.permission — same row on web and phone.
+    expect(host.textContent).toContain('permNotifications');
+    expect(allowButton('permNotifications')).not.toBeNull();
     expect(rowOf('permCamera')).toBeDefined();
   });
 

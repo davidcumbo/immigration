@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useEffect, useRef, useSyncExternalStore } from 'react';
 import { useNavigate, type NavigateFunction } from 'react-router-dom';
 import { useLanguage } from '../../lib/LanguageContext';
 import {
@@ -10,6 +10,7 @@ import {
 } from '../../lib/publishQueue/engine';
 import { mediaSrc } from '../../lib/platform';
 import { openStory } from '../../lib/storyOpen';
+import { browserPushAllowed } from '../../lib/browserNotificationAlerts';
 
 /** How long a success stays on screen once the creator can actually see it (no close button). */
 const SUCCESS_VISIBLE_MS = 4_000;
@@ -50,9 +51,6 @@ export default function PublishTray({ userId, restore }: { userId: string; resto
   const navigate = useNavigate();
   const jobs = useSyncExternalStore(subscribePublishJobs, getPublishJobs, getPublishJobs);
   const active = jobs.some(isActiveJob);
-  const [permission] = useState<NotificationPermission | 'unsupported'>(
-    () => (notificationsSupported() ? Notification.permission : 'unsupported'),
-  );
 
   useEffect(() => {
     if (restore) void restorePublishJobs(userId);
@@ -101,7 +99,11 @@ export default function PublishTray({ userId, restore }: { userId: string; resto
       seen.current.set(job.id, job.status);
       if (!before || before === job.status) continue;
       if (job.status !== 'succeeded' && job.status !== 'failed') continue;
+      // Live permission — Settings may have granted it after this tray mounted.
+      const permission = notificationsSupported() ? Notification.permission : 'unsupported';
       if (document.visibilityState === 'visible' || permission !== 'granted') continue;
+      // Settings › Notificações › push — same gate as other browser OS alerts.
+      if (!browserPushAllowed()) continue;
       const words = wordsFor(job, t);
       const title = job.status === 'succeeded' ? words.done : words.failedLong;
       const body = job.status === 'succeeded'
@@ -119,7 +121,7 @@ export default function PublishTray({ userId, restore }: { userId: string; resto
         void navigator.serviceWorker?.ready.then((registration) => registration.showNotification(title, options)).catch(() => undefined);
       }
     }
-  }, [jobs, permission, navigate, t]);
+  }, [jobs, navigate, t]);
 
   const timers = useRef(new Map<string, number>());
   useEffect(() => {

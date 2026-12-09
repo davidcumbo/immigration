@@ -1,11 +1,10 @@
 /**
  * A private Broadcast that a new in-app notification exists.
  *
- * The row stays in public.notifications, which is the history and what a
- * reopened app reads. The socket only carries the row's id, to the one
- * account it belongs to (`user:<id>:notifications`). Title, body, links and
- * email fields are not on the wire. A scheduled row that is not due yet is
- * not announced; the table's own read rule hides it until it is.
+ * The row stays in public.notifications (history). The socket carries the id
+ * plus display fields for browser OS alerts (title/content/type/link_path).
+ * Email params stay off the wire. A scheduled row that is not due yet is not
+ * announced; the table's own read rule hides it until it is.
  */
 import { supabase } from './supabase';
 import { patchSessionPulse } from './sessionPulse';
@@ -17,7 +16,7 @@ export function notificationBroadcastTopic(userId: string): string {
   return `user:${userId.toLowerCase()}:notifications`;
 }
 
-/** The persisted id, and nothing else. A payload without that id is ignored. */
+/** The persisted id, and nothing else required for list refresh. */
 export function notificationIdFromBroadcast(message: { payload?: unknown } | null | undefined): string | null {
   const body = message?.payload;
   if (!body || typeof body !== 'object') return null;
@@ -25,17 +24,44 @@ export function notificationIdFromBroadcast(message: { payload?: unknown } | nul
   return typeof id === 'string' && UUID.test(id) ? id.toLowerCase() : null;
 }
 
-const arrivals = new Set<(id: string) => void>();
+export interface NotificationBroadcastAlert {
+  id: string;
+  type: string;
+  title: string;
+  content: string;
+  linkPath: string | null;
+}
+
+/** Display fields for a browser Notification — whitelist only; never email_params. */
+export function notificationAlertFromBroadcast(
+  message: { payload?: unknown } | null | undefined,
+): NotificationBroadcastAlert | null {
+  const body = message?.payload;
+  if (!body || typeof body !== 'object') return null;
+  const raw = body as Record<string, unknown>;
+  const id = typeof raw.id === 'string' && UUID.test(raw.id) ? raw.id.toLowerCase() : null;
+  if (!id) return null;
+  const type = typeof raw.type === 'string' ? raw.type.slice(0, 80) : '';
+  const title = typeof raw.title === 'string' ? raw.title.replace(/\s+/g, ' ').trim().slice(0, 120) : '';
+  const content = typeof raw.content === 'string' ? raw.content.replace(/\s+/g, ' ').trim().slice(0, 500) : '';
+  const linkRaw = typeof raw.link_path === 'string' ? raw.link_path.trim().slice(0, 512) : '';
+  const linkPath = linkRaw.startsWith('/') && !linkRaw.startsWith('//') ? linkRaw : null;
+  return { id, type, title, content, linkPath };
+}
+
+type ArrivalListener = (id: string, message?: { payload?: unknown }) => void;
+
+const arrivals = new Set<ArrivalListener>();
 
 /** The notifications screen reads the table when one of these fires. The bell reads the pulse. */
-export function subscribeNotificationArrivals(listener: (id: string) => void): () => void {
+export function subscribeNotificationArrivals(listener: ArrivalListener): () => void {
   arrivals.add(listener);
   return () => { arrivals.delete(listener); };
 }
 
-function announce(id: string): void {
+function announce(id: string, message?: { payload?: unknown }): void {
   patchSessionPulse({ unreadNotifications: true });
-  for (const listener of arrivals) listener(id);
+  for (const listener of arrivals) listener(id, message);
 }
 
 /** Joins this account's notification topic. The caller removes the channel on sign-out. */
@@ -49,7 +75,7 @@ export async function openNotificationChannel(userId: string) {
     .channel(topic, { config: { private: true } })
     .on('broadcast', { event: 'INSERT' }, (message: { payload?: unknown }) => {
       const id = notificationIdFromBroadcast(message as never);
-      if (id) announce(id);
+      if (id) announce(id, message);
     })
     .subscribe();
 }

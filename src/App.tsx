@@ -110,6 +110,7 @@ const AdsHandoffPage = lazy(() => import('./pages/AdsHandoffPage').then(m => ({ 
 const BusinessHandoffPage = lazy(() => import('./pages/BusinessHandoffPage').then(m => ({ default: m.BusinessHandoffPage })));
 const RelationshipsPage = lazy(() => import('./pages/RelationshipsPage').then(m => ({ default: m.RelationshipsPage })));
 import { openNotificationChannel } from './lib/notificationBroadcast';
+import { clearNotificationPreferencesCache, startBrowserNotificationAlerts } from './lib/browserNotificationAlerts';
 import { supabase } from './lib/supabase';
 import { SpecialistRedirect } from './components/SpecialistRedirect';
 import { Skeleton, StaticRouteShell } from './components/ui/Skeleton';
@@ -445,12 +446,17 @@ function AppContent() {
   // Fail-open on any error so a transient failure can never lock anyone out.
   const [mfaRequired, setMfaRequired] = useState(false);
   // One private topic for this account's new notifications, for as long as the
-  // session is open. The payload is the row id. The list is the table.
+  // session is open. Payload: id + display fields for browser OS alerts; the
+  // list still re-reads the table. Push prefs gate the browser popup.
   useEffect(() => {
     const userId = session?.user?.id;
-    if (!userId) return;
+    if (!userId) {
+      clearNotificationPreferencesCache();
+      return;
+    }
     let cancelled = false;
     let channel: Awaited<ReturnType<typeof openNotificationChannel>> | null = null;
+    const stopBrowserAlerts = startBrowserNotificationAlerts();
     void openNotificationChannel(userId).then((opened) => {
       if (cancelled) {
         void supabase.removeChannel(opened);
@@ -460,6 +466,8 @@ function AppContent() {
     });
     return () => {
       cancelled = true;
+      stopBrowserAlerts();
+      clearNotificationPreferencesCache();
       if (channel) void supabase.removeChannel(channel);
     };
   }, [session?.user?.id]);
