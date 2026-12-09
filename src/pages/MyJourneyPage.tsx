@@ -1061,17 +1061,19 @@ export function MyJourneyPage() {
 
   // `overrideText` is used when the user submits an inline profile field rather than
   // typing into the message box, so the conversation continues from that answer.
-  const handleSendDiscoveryMessage = (overrideText?: string) => {
+  const handleSendDiscoveryMessage = (overrideText?: string): boolean => {
     const text = (overrideText ?? discoveryInput).trim();
-    if (!text) return;
+    if (!text) return false;
     const question: ChatBubble = { id: crypto.randomUUID(), role: 'user', content: text };
     // Refused while an answer is on its way or the conversation is not read: the text stays typed.
-    if (!discoveryTurn.send({ question, conversation: [...discoveryMessages, question] })) return;
+    // Callers that queue a launch prompt must keep it when this is false (IDLE facade / loadFailed).
+    if (!discoveryTurn.send({ question, conversation: [...discoveryMessages, question] })) return false;
 
     discoveryFollow.follow();
     assistantProposals.clearNotice();
     if (overrideText === undefined) setDiscoveryInput('');
     void persistDiscoveryMessage('user', text);
+    return true;
   };
   continueAfterSocialCardRef.current = (proposal, kind) => {
     const summary = proposal.summary || proposal.tool;
@@ -1233,16 +1235,19 @@ export function MyJourneyPage() {
     launchHandled.current = true;
     navigate(`${location.pathname}${location.search}`, { replace: true, state: null });
     openPanfiloJourneyChat(user.id);
-    openAssistant(launchMessage && !discoveryTurn.loadFailed ? launchMessage : undefined);
+    // Always queue the handed-over words (CV / Destinos / Home). loadFailed must not
+    // drop them — the pending-prompt effect retries until send accepts.
+    openAssistant(launchMessage ?? undefined);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [location.state, loading, profile, user?.id, discoveryHistoryReady]);
 
   useEffect(() => {
     if (!pendingAssistantPrompt || !isDiscoveryChatOpen || discoveryMessages.length === 0 || isDiscoverySending) return;
-    const prompt = pendingAssistantPrompt;
+    // Keep the prompt until send succeeds — clearing first lost "Criar com IA" when
+    // the KeepAlive facade was briefly IDLE (send → false) between updates.
+    if (!handleSendDiscoveryMessage(pendingAssistantPrompt)) return;
     setPendingAssistantPrompt(null);
-    void handleSendDiscoveryMessage(prompt);
-  }, [pendingAssistantPrompt, isDiscoveryChatOpen, discoveryMessages.length, isDiscoverySending]);
+  }, [pendingAssistantPrompt, isDiscoveryChatOpen, discoveryMessages.length, isDiscoverySending, discoveryTurn.sending, discoveryTurn.loadFailed]);
 
   // Modo PANFILO.ai: a specialist answered — the session pulse re-read the requests — and Panfilo says so
   // in the chat at once: who, what, and what the member can do next (src/lib/panfiloUpdates.ts). Each answer

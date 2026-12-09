@@ -66,6 +66,10 @@ export function PanfiloJourneyKeepAlive() {
     dismissLimit,
   } = discoveryTurn;
 
+  // Publish over the previous facade — never null it between updates. A cleanup that
+  // called setJourneyPanfiloTurnFacade(null) swapped in IDLE (send → false) for one
+  // paint; MyJourney's pending launch prompt then called send and dropped the CV
+  // auto-send ("Criar com IA" / "Criar CV para esta vaga") silently.
   useEffect(() => {
     setJourneyPanfiloTurnFacade({
       sending,
@@ -82,7 +86,6 @@ export function PanfiloJourneyKeepAlive() {
       load,
       dismissLimit,
     });
-    return () => setJourneyPanfiloTurnFacade(null);
   }, [
     sending,
     awaitingFirstToken,
@@ -98,6 +101,10 @@ export function PanfiloJourneyKeepAlive() {
     load,
     dismissLimit,
   ]);
+
+  useEffect(() => {
+    return () => setJourneyPanfiloTurnFacade(null);
+  }, []);
 
   useEffect(() => {
     if (!userId) return;

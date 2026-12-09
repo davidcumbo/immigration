@@ -142,8 +142,13 @@ describe('the Painel de Viagem receives them', () => {
     expect(page).toContain("navigate(`${location.pathname}${location.search}`, { replace: true, state: null });");
     expect(page).toContain('openPanfiloJourneyChat(user.id);');
     // Opened from the avatar and name there is no message: the chat opens full screen and nothing is sent.
-    expect(page).toContain('openAssistant(launchMessage && !discoveryTurn.loadFailed ? launchMessage : undefined);');
+    // A CV / Destinos hand-over always queues the words — loadFailed must not drop them.
+    expect(page).toContain('openAssistant(launchMessage ?? undefined);');
+    expect(page).not.toContain('openAssistant(launchMessage && !discoveryTurn.loadFailed ? launchMessage : undefined);');
     expect(page).toContain('setDiscoveryHistoryReady(true);');
+    // Pending launch prompt stays until send succeeds (IDLE facade must not swallow "Criar com IA").
+    expect(page).toContain('if (!handleSendDiscoveryMessage(pendingAssistantPrompt)) return;');
+    expect(page).toContain('setPendingAssistantPrompt(null);');
   });
 
   it('is the chat from the first frame: open and full screen at once, and its own frame instead of the page\'s skeleton until the chat is there', () => {
