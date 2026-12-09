@@ -3,8 +3,9 @@ import { createPortal } from 'react-dom';
 import { motion } from 'motion/react';
 import './chatBubbleFocus.css';
 
-const REACT_BAR_H = 52;
-const FOCUS_GAP = 8;
+const REACT_BAR_H = 56;
+/* Small air between pill ↔ bubble and bubble ↔ menu (reference floating stack). */
+const FOCUS_GAP = 14;
 
 export type ChatBubbleFocusAction = {
   key: string;
@@ -48,8 +49,8 @@ export function ChatBubbleFocusMenu({
       if (!bubble) return;
       const fr = frame.getBoundingClientRect();
       const br = bubble.getBoundingClientRect();
-      /* Match the (possibly clamped) bubble width so the menu stays the same size. */
-      const width = Math.min(Math.max(br.width, 220), fr.width - 16);
+      /* Menu width matches the (possibly clamped) bubble — same width as the card. */
+      const width = Math.min(Math.max(br.width, 160), fr.width - 16);
       const left = isOutgoing
         ? br.right - fr.left - width
         : br.left - fr.left;

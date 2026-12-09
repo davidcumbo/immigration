@@ -63,9 +63,10 @@
 .imsg-msg-focus__dim {
   position: absolute;
   inset: 0;
-  background: rgba(0, 0, 0, 0.28);
-  -webkit-backdrop-filter: blur(18px) saturate(1.2);
-  backdrop-filter: blur(18px) saturate(1.2);
+  /* Heavy frosted glass — matches the reference long-press focus. */
+  background: rgba(0, 0, 0, 0.42);
+  -webkit-backdrop-filter: blur(28px) saturate(1.35);
+  backdrop-filter: blur(28px) saturate(1.35);
 }
 
 .imsg-msg-focus__chrome {
@@ -86,23 +87,24 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 2px;
-  min-height: 44px;
-  padding: 4px 8px;
+  gap: 0;
+  min-height: 48px;
+  padding: 5px 10px;
   border-radius: 999px;
+  /* Capsule sits a shade lighter than the bubble / menu card. */
   background: color-mix(
     in srgb,
-    var(--imsg-menu-surface, var(--imsg-field, #1c1c1e)) 88%,
+    var(--imsg-menu-surface, var(--imsg-field, #1c1c1e)) 78%,
     #ffffff
   );
   border: 1px solid color-mix(
     in srgb,
-    var(--imsg-menu-fg, var(--imsg-fg, #fff)) 12%,
+    var(--imsg-menu-fg, var(--imsg-fg, #fff)) 14%,
     transparent
   );
   box-shadow:
-    0 8px 28px rgba(0, 0, 0, 0.35),
-    inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    0 10px 32px rgba(0, 0, 0, 0.4),
+    inset 0 1px 0 rgba(255, 255, 255, 0.12);
 }
 
 .imsg-react-bar__btn {
@@ -134,18 +136,20 @@
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  border-radius: 16px;
+  border-radius: 14px;
+  /* Detached floating card under the bubble — not fused to it. */
+  margin-top: 0;
   background: color-mix(
     in srgb,
-    var(--imsg-menu-surface, var(--imsg-field, #1c1c1e)) 92%,
+    var(--imsg-menu-surface, var(--imsg-field, #1c1c1e)) 94%,
     #ffffff
   );
   border: 1px solid color-mix(
     in srgb,
-    var(--imsg-menu-fg, var(--imsg-fg, #fff)) 12%,
+    var(--imsg-menu-fg, var(--imsg-fg, #fff)) 10%,
     transparent
   );
-  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.4);
+  box-shadow: 0 14px 40px rgba(0, 0, 0, 0.45);
   color: var(--imsg-menu-fg, var(--imsg-fg, #fff));
 }
 
@@ -154,8 +158,8 @@
   align-items: center;
   gap: 14px;
   width: 100%;
-  min-height: 48px;
-  padding: 0 16px;
+  min-height: 52px;
+  padding: 0 18px;
   border: 0;
   border-bottom: 1px solid color-mix(
     in srgb,
@@ -164,8 +168,8 @@
   );
   background: transparent;
   color: inherit;
-  font-size: calc(16px * var(--a11y-text, 1));
-  font-weight: 500;
+  font-size: calc(17px * var(--a11y-text, 1));
+  font-weight: 400;
   text-align: left;
   cursor: pointer;
 }
@@ -176,16 +180,15 @@
 
 .imsg-msg-menu__row svg {
   flex: none;
-  opacity: 0.92;
+  width: 22px;
+  height: 22px;
+  opacity: 0.95;
 }
 
 .imsg-msg-menu__row--danger {
   color: var(--color-error, #ff5a5f);
-  border-top: 1px solid color-mix(
-    in srgb,
-    var(--imsg-menu-fg, var(--imsg-fg, #fff)) 10%,
-    transparent
-  );
+  /* Keep Eliminar in the main list; a hairline still separates it when it is last. */
+  border-top: 0;
 }
 
 .imsg-msg-menu__row--danger svg {
