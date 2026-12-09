@@ -25,6 +25,17 @@ describe('Home stories coverflow — story ring + label', () => {
     expect(CSS).toContain('height: calc(var(--cf-h) + var(--cf-label-gap) + var(--cf-label-h))');
   });
 
+  it('aligns every chip the same size in a flat horizontal row', () => {
+    expect(CSS).toMatch(/\.cf-stage[\s\S]*?display:\s*flex/);
+    expect(CSS).toMatch(/\.cf-stage[\s\S]*?overflow-x:\s*auto/);
+    expect(CSS).toMatch(/\.cf-card[\s\S]*?flex:\s*0 0 var\(--cf-w\)/);
+    expect(CSS).toContain('--cf-gap:');
+    expect(CSS).not.toMatch(/scale\(0\.83\)/);
+    expect(CSS).not.toMatch(/rotateY\(26deg\)/);
+    expect(GALLERY).not.toContain('const SCALE');
+    expect(GALLERY).not.toContain('const TILT');
+  });
+
   it('wires author ids so unseen/seen rings follow opened stories', () => {
     expect(COVERFLOW).toContain('userId: story.user_id');
     expect(GALLERY).toContain('useStoryRingState');
