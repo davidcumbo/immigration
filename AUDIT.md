@@ -265,8 +265,9 @@ Verified via Upstash MCP (re-checked after account reconnect): PING, DBSIZE, `hi
 | Cold-start + classify + FYP | `coldStart.ts` (seed on empty inbox), Level 1–3 + `classifyBatch`, `FEED_FYP_BUILDER` / `FEED_CLASSIFY_BATCH` on |
 | Stories/shorts/ads | Story fan-out TTL; shorts inbox keys; ads list + frequency cap in blend |
 | Free-tier capacity math | §3 of this file (paid fixed_1gb now; math retained) |
-| Tests | `npx vitest run worker/feed` — 143 passed (2026-12-09) |
+| Tests | `npx vitest run worker/feed` — green on tip (2026-12-09) |
 | Security gate | `npm run security:check` green after service-key inject |
-| Production deploy | **Pending** merge of #659 then `wrangler deploy --config wrangler.worker.jsonc` from `origin/main` |
+| CI tip | **Green** on `99eaa645` — all 5 Security checks jobs success (run 48420493615) |
+| Production deploy | **Pending** merge of #659 then `npx wrangler deploy --config wrangler.worker.jsonc` from `origin/main` |
 
 Owner gates: R2 entitlement; Upstash memory plan for 5M.
