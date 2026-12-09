@@ -13,6 +13,16 @@
   will-change: transform;
 }
 
+/* Story caption + reaction chips sit outside the bubble and would glue the
+   three focus cards together — hide them while the stack is open. */
+.imsg-line--focus .imsg-reactions {
+  display: none;
+}
+
+.imsg-line--focus .imsg-stack > button:has(img) {
+  display: none;
+}
+
 .imsg-line--focus .imsg-bubble:not(.imsg-bubble--media) {
   position: relative;
   max-width: min(100%, calc(100vw - 72px));
@@ -84,7 +94,8 @@
   flex-direction: column;
   /* Centred stack: sheet and pill span the chrome width. */
   align-items: stretch;
-  gap: 0;
+  /* Pill ↔ bubble slot ↔ menu — same clear air as the JS gap constants. */
+  gap: 14px;
   pointer-events: auto;
 }
 
@@ -180,7 +191,8 @@
   width: 100%;
   overflow: hidden;
   border-radius: 22px;
-  margin-top: 8px; /* bubble ↔ sheet air (slot is bubble height only) */
+  /* Vertical air comes from .imsg-msg-focus__chrome gap (14px). */
+  margin-top: 0;
 }
 
 .imsg-msg-menu__row {
