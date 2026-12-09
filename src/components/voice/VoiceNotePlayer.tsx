@@ -14,9 +14,9 @@ import './voiceNotePlayer.css';
 
 /**
  * Voice note UI always looks like the normal player (play, scrub, mute).
- * Network fetch starts only when THIS viewer presses play (or when the
- * preview is local / already chosen on this device) — capacity without a
- * separate “download first” surface.
+ * The `<audio>` element has NO src until THIS viewer presses play (or the
+ * clip is own / local / already played on this device). preload alone is not
+ * a hard gate — browsers may still hit the network when src is present.
  */
 export function VoiceNotePlayer({
   src,
@@ -59,7 +59,6 @@ export function VoiceNotePlayer({
 /**
  * Card face player: flush to the `feed-post-face` edges (no native inset pill),
  * coloured controls so play / scrub / mute read as distinct, eye-catching actions.
- * `<audio src>` is omitted until play (unless already known on this device).
  */
 function CardVoiceNotePlayer({
   src,
@@ -82,12 +81,36 @@ function CardVoiceNotePlayer({
 }) {
   const audioRef = useRef<HTMLAudioElement>(null);
   const listenSent = useRef(false);
+  const pendingPlay = useRef(false);
   const resolvedSrc = mediaSrc(src);
-  const eager = isOwn || isLocalAudioSrc(src) || hasAudioMediaDownloaded(src);
+  const skipDefer = isOwn || isLocalAudioSrc(src) || hasAudioMediaDownloaded(src);
+  const [armed, setArmed] = useState(skipDefer);
   const [playing, setPlaying] = useState(false);
   const [current, setCurrent] = useState(0);
   const [duration, setDuration] = useState(0);
   const [muted, setMuted] = useState(false);
+
+  // Hard gate: attach / detach the network URL on the element. JSX never carries
+  // src until armed — preload="none" with src set is NOT enough (browsers still fetch).
+  useEffect(() => {
+    const el = audioRef.current;
+    if (!el) return;
+    if (armed) {
+      if (el.getAttribute('src') !== resolvedSrc) {
+        el.src = resolvedSrc;
+        el.load();
+      }
+      if (pendingPlay.current) {
+        pendingPlay.current = false;
+        void el.play().catch(() => setPlaying(false));
+      }
+      return;
+    }
+    if (el.getAttribute('src')) {
+      el.removeAttribute('src');
+      el.load();
+    }
+  }, [armed, resolvedSrc]);
 
   useEffect(() => {
     const el = audioRef.current;
@@ -122,11 +145,17 @@ function CardVoiceNotePlayer({
       el.removeEventListener('pause', onPause);
       el.removeEventListener('ended', onEnded);
     };
-  }, [src, postId, onListenCount]);
+  }, [src, postId, onListenCount, armed]);
 
   const togglePlay = () => {
     const el = audioRef.current;
     if (!el) return;
+    if (!armed) {
+      markAudioMediaDownloaded(src);
+      pendingPlay.current = true;
+      setArmed(true);
+      return;
+    }
     if (el.paused) {
       markAudioMediaDownloaded(src);
       void el.play().catch(() => setPlaying(false));
@@ -144,7 +173,7 @@ function CardVoiceNotePlayer({
 
   const seek = (value: number) => {
     const el = audioRef.current;
-    if (!el) return;
+    if (!el || !armed) return;
     el.currentTime = value;
     setCurrent(value);
   };
@@ -175,15 +204,10 @@ function CardVoiceNotePlayer({
       role="group"
       aria-label={ariaLabel}
     >
-      {/*
-        Always the normal player chrome. preload=none so a busy feed/room does
-        not pull every voice object until THIS viewer presses play (eager for
-        own / local / already played on this device).
-      */}
+      {/* No src attribute here — attached in the effect only after arming. */}
       <audio
         ref={audioRef}
-        src={resolvedSrc}
-        preload={eager ? 'metadata' : 'none'}
+        preload={armed ? 'metadata' : 'none'}
         className="sr-only"
       />
       <button
@@ -211,7 +235,7 @@ function CardVoiceNotePlayer({
           max={total || 0}
           step={0.01}
           value={Math.min(current, total || 0)}
-          disabled={total <= 0}
+          disabled={!armed || total <= 0}
           onChange={(e) => seek(Number(e.target.value))}
           style={{ '--vnp-progress': `${progress}%` } as React.CSSProperties}
         />

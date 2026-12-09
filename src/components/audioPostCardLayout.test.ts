@@ -28,9 +28,11 @@ describe('audio post card layout', () => {
     expect(PLAYER).toContain('vnp-play');
     expect(PLAYER).toContain('vnp-mute');
     expect(PLAYER).toContain('vnp-wave');
-    // Hidden element + custom controls; preload none until play (eager when known).
-    expect(PLAYER).toContain("preload={eager ? 'metadata' : 'none'}");
+    // Hidden element + custom controls; src attached only after play (hard gate).
+    expect(PLAYER).toContain("preload={armed ? 'metadata' : 'none'}");
     expect(PLAYER).toContain('className="sr-only"');
+    expect(PLAYER).toContain('el.src = resolvedSrc');
+    expect(PLAYER).not.toMatch(/<audio[\s\S]{0,200}\bsrc=/);
     expect(PLAYER).not.toMatch(/<\s*audio[\s\S]{0,80}\bcontrols\b/);
   });
 
