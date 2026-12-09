@@ -339,7 +339,9 @@
 }
 .imsg-read {
   flex: none;
+  display: block;
   color: currentColor;
+  stroke-width: 2.5;
 }
 .imsg-read--seen {
   color: var(--color-accent, #1d9bf0);
@@ -357,6 +359,9 @@
   background: rgba(0, 0, 0, 0.55);
   color: #ffffff;
   opacity: 1;
+}
+.imsg-bubble--media .imsg-read--seen {
+  color: #7dd3fc;
 }
 
 .imsg-bubble--media {

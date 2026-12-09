@@ -906,8 +906,10 @@ export function MessagesPage({
 
     // The chat hub (lib/chatHub/transport.ts): the account's mailbox object receives both pair
     // tables' events as the Worker publishes them. Decided per account by the ticket route.
+    // Legacy Broadcast always opens too: INSERT is deduped by id, and UPDATE carries the
+    // visualized mark (is_read) which the hub does not publish.
     const hub = openConversationChannel({ kind: 'inbox', userId }, {
-      onMode: (mode) => { if (mode !== 'hub') openLegacy(); },
+      onMode: () => { openLegacy(); },
       onEvent: (event: ChatMessageEvent) => {
         const table: MessageTable = event.table === 'admin_user_messages' ? 'admin_user_messages' : 'direct_messages';
         onInsert(table)({ new: pairRowFromEvent(event) });
