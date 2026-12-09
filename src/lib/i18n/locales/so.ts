@@ -4594,6 +4594,8 @@ const so: Record<string, string> = {
   "talentMyApplications": "Codsiyadayda",
   "talentNoJobs": "Ma jiraan shaqooyin furan oo ku habboon raadintaada",
   "talentNoJobsDesc": "Isku day raadinta kale, ama soo noqo dhaqso: ururadu waxay daabacaan shaqooyin cusub toddobaad kasta.",
+  "talentNoJobsIdle": "Ma jiraan shaqooyin furan hadda",
+  "talentNoJobsIdleDesc": "Ururadu waxay daabacaan shaqooyin cusub toddobaad kasta. Soo noqo dhaqso.",
   "talentComingSoonTitle": "HIMMIH Talent waa soo dhowdahay",
   "talentComingSoonDesc": "Hay'adaha la xaqiijiyay ayaa halkan ku daabici doona shaqooyinka, waxaadna ku dalban doontaa akoonkaaga HIMMIH TRIP - ma jiraan goobo dibadda ah.",
   "talentPosted": "La dhajiyay",

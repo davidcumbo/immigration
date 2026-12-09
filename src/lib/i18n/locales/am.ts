@@ -4612,6 +4612,8 @@ const am: Record<string, string> = {
   "talentMyApplications": "አመልካቾቼ",
   "talentNoJobs": "ከፍለጋዎ ጋር የሚዛመዱ ክፍት ስራዎች የሉም",
   "talentNoJobsDesc": "ሌላ ፍለጋ ይሞክሩ ወይም በቅርብ ተመለሱ።",
+  "talentNoJobsIdle": "በአሁን ሰዓት ክፍት ስራዎች የሉም",
+  "talentNoJobsIdleDesc": "ድርጅቶች በየሳምንቱ አዲስ ስራዎች ያትማሉ። በቅርብ ተመለሱ።",
   "talentComingSoonTitle": "HIMMIH Talent በቅርብ ይመጣል",
   "talentComingSoonDesc": "የተረጋገጡ ድርጅቶች ስራዎችን እዚህ ያተምማሉ፣ በHIMMIH TRIP መለያ ብቻ ትያመልካላችሁ።",
   "talentPosted": "ተለጠፈ",

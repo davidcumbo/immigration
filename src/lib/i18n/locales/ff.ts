@@ -4594,6 +4594,8 @@ const ff: Record<string, string> = {
   "talentMyApplications": "Am applications",
   "talentNoJobs": "Alaa uddit jobs match maa yiytu",
   "talentNoJobsDesc": "Try another yiytu, walla come rutto soon: organizations publish keso jobs every week.",
+  "talentNoJobsIdle": "Alaa uddit jobs jooni",
+  "talentNoJobsIdleDesc": "Organizations publish keso jobs every week. Rutto soon.",
   "talentComingSoonTitle": "HIMMIH Talent arrive bientôt",
   "talentComingSoonDesc": "Tabitinaama organizations will publish jobs here, e aan will apply e maa HIMMIH TRIP konte — alaa external sites.",
   "talentPosted": "Binndoled",

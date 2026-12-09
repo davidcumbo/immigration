@@ -4594,6 +4594,8 @@ const kg: Record<string, string> = {
   "talentMyApplications": "Ya mono applications",
   "talentNoJobs": "Ve fungula bisalu match ya nge sosa",
   "talentNoJobsDesc": "Try another sosa, to come vutuka soon: organizations publish ya mpa bisalu every week.",
+  "talentNoJobsIdle": "Ve fungula bisalu bubu",
+  "talentNoJobsIdleDesc": "Organizations publish ya mpa bisalu every week. Vutuka soon.",
   "talentComingSoonTitle": "HIMMIH Talent arrive bientôt",
   "talentComingSoonDesc": "Me ndima organizations will publish bisalu here, na nge will apply na ya nge HIMMIH TRIP konti — ve external sites.",
   "talentPosted": "Postied",

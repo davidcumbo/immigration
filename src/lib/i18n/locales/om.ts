@@ -4594,6 +4594,8 @@ const om: Record<string, string> = {
   "talentMyApplications": "Koo applications",
   "talentNoJobs": "Lakki bani hojiiwwan match kee barbaadi",
   "talentNoJobsDesc": "Try another barbaadi, ykn come deebi'i soon: organizations publish haaraa hojiiwwan every week.",
+  "talentNoJobsIdle": "Lakki bani hojiiwwan amma",
+  "talentNoJobsIdleDesc": "Organizations publish haaraa hojiiwwan every week. Deebi'i soon.",
   "talentComingSoonTitle": "HIMMIH Talent yeroo dhiyootti dhufaa jira",
   "talentComingSoonDesc": "Verified organizations will publish hojiiwwan here, fi ati will apply waliin kee HIMMIH TRIP herrega — lakki external sites.",
   "talentPosted": "Maxxansaed",

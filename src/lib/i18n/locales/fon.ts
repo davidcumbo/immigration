@@ -4594,6 +4594,8 @@ const fon: Record<string, string> = {
   "talentMyApplications": "Cè applications",
   "talentNoJobs": "Ǎo hùn azɔ̌ lɛ́ match tòwé dín",
   "talentNoJobsDesc": "Try another dín, àló come lɛ́kɔ́ soon: organizations publish yɔyɔ̌ azɔ̌ lɛ́ every week.",
+  "talentNoJobsIdle": "Ǎo hùn azɔ̌ lɛ́ dìn",
+  "talentNoJobsIdleDesc": "Organizations publish yɔyɔ̌ azɔ̌ lɛ́ every week. Lɛ́kɔ́ soon.",
   "talentComingSoonTitle": "HIMMIH Talent arrive bientôt",
   "talentComingSoonDesc": "É ɖɔ́ ɖó organizations will publish azɔ̌ lɛ́ here, kpó à will apply kpó tòwé HIMMIH TRIP akɔ̀nta — ǎo external sites.",
   "talentPosted": "Nǔ e è ɖóed",

@@ -4594,6 +4594,8 @@ const zu: Record<string, string> = {
   "talentMyApplications": "Izicelo zami",
   "talentNoJobs": "Ayikho imisebenzi evuliwe efana nosesho lwakho",
   "talentNoJobsDesc": "Zama olunye usesho, noma ubuye maduze: izinhlangano zishicilela imisebenzi emisha njalo ngeviki.",
+  "talentNoJobsIdle": "Ayikho imisebenzi evuliwe manje",
+  "talentNoJobsIdleDesc": "Izinhlangano zishicilela imisebenzi emisha njalo ngeviki. Buyela maduze.",
   "talentComingSoonTitle": "HIMMIH Talent iyeza maduze",
   "talentComingSoonDesc": "Izinhlangano eziqinisekisiwe zizoshicilela imisebenzi lapha, futhi uzofaka isicelo nge-akhawunti yakho HIMMIH TRIP — awekho amasayithi angaphandle.",
   "talentPosted": "Kuthunyelwe",
