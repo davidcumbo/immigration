@@ -31,11 +31,20 @@ describe('StoryLightbox chrome over mirror', () => {
     expect(source).toContain('bottom-[4.75rem] z-20');
   });
 
-  it('fills the card edge to edge like StoryEnd backdrop (oversized cover + heavy blur)', () => {
+  it('mirrors vertically into top/bottom leftover bands only (letterbox)', () => {
+    expect(wash).toContain('data-testid="reflective-media-wash-top"');
+    expect(wash).toContain('data-testid="reflective-media-wash-bottom"');
+    expect(wash).toContain('scaleY(-1)');
+    expect(wash).toContain('origin-top');
+    expect(wash).toContain('origin-bottom');
+    expect(wash).toContain('letterbox');
+    expect(wash).toContain('blur-[12px]');
+  });
+
+  it('keeps frosted cover fill for non-letterbox leftover (no vertical mirror)', () => {
     expect(wash).toContain('-inset-[12%]');
     expect(wash).toContain('h-[124%]');
     expect(wash).toContain('w-[124%]');
-    expect(wash).toContain('blur-[48px]');
     expect(wash).toContain('from-black/20 via-black/10 to-black/60');
     expect(wash).not.toContain('scale-[1.35]');
     expect(wash).not.toContain('blur-2xl');

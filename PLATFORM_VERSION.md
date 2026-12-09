@@ -2,12 +2,18 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.379** |
-| **Name** | **Create circles thick + and sequence invite** |
-| **Declared** | 2026-12-06
+| **Version** | **1.0.380** |
+| **Name** | **Story letterbox vertical mirror** |
+| **Declared** | 2026-12-09
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.380 — Story letterbox vertical mirror
+
+- Story leftover bands above/below the photo are a vertical mirror of the near edge (blurred), not a cover wash
+- Vertical mirroring only when the contained image leaves top and bottom space; side gutters keep the frosted cover fill
+- Story viewer chrome and card delimitations unchanged
 
 ## 1.0.379 — Create circles thick + and sequence invite
 
