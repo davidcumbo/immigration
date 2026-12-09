@@ -144,13 +144,13 @@ export function StoriesStripSkeletonCards() {
   return (
     <div aria-hidden="true" className="cf cf-skeleton">
       <div className="cf-stage">
-        <div className="cf-card" />
-        <div className="cf-card" />
-        <div className="cf-card" />
-        <div className="cf-card" />
-        <div className="cf-card" />
-        <div className="cf-card" />
-        <div className="cf-card" />
+        <div className="cf-card cf-card--s3l" />
+        <div className="cf-card cf-card--s2l" />
+        <div className="cf-card cf-card--s1l" />
+        <div className="cf-card cf-card--s0" />
+        <div className="cf-card cf-card--s1r" />
+        <div className="cf-card cf-card--s2r" />
+        <div className="cf-card cf-card--s3r" />
       </div>
     </div>
   );
