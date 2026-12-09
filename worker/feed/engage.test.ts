@@ -13,7 +13,7 @@ const commands: Record<string, (...args: any[]) => unknown> = {
     return 1;
   },
   zremrangebyrank() { return 0; },
-  expire() { return 1; },
+  expire(_key?: string, _seconds?: number, _mode?: string) { return 1; },
   zrange(key: string) { return Array.from(zsets.get(key)?.keys() ?? []); },
   zrem(key: string, ...members: string[]) {
     const z = zsets.get(key);
@@ -36,6 +36,13 @@ const commands: Record<string, (...args: any[]) => unknown> = {
     counters.set(key, v);
     return v;
   },
+  zincrby(key: string, delta: number, member: string) {
+    const z = zsets.get(key) ?? new Map();
+    const next = (z.get(member) ?? 0) + delta;
+    z.set(member, next);
+    zsets.set(key, z);
+    return next;
+  },
   get(key: string) { return counters.get(key) ?? null; },
 };
 
@@ -56,9 +63,10 @@ vi.mock('@upstash/redis/cloudflare', () => ({
     zadd = (...a: any[]) => commands.zadd(...a);
     zrem = (...a: any[]) => commands.zrem(...a);
     incrby = (...a: any[]) => commands.incrby(...a);
+    zincrby = (...a: any[]) => commands.zincrby(...a);
     get = (...a: any[]) => commands.get(...a);
     sadd = (...a: any[]) => commands.sadd(...a);
-    expire = () => 1;
+    expire = (...a: any[]) => commands.expire(...a);
     zremrangebyrank = () => 0;
     zrange = (...a: any[]) => commands.zrange(...a);
     smismember = (...a: any[]) => commands.smismember(...a);

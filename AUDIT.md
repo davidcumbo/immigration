@@ -30,7 +30,7 @@ Vocabulary note: this document names HIMMIH TRIP surfaces only (Home, stories st
 **Missing vs target schema**
 
 - `posts.topics` / `posts.embedding` — topics live in `path_content_tags`; no pgvector embedding column on posts for FYP similarity (optional Phase 5).
-- Dedicated `user_seen` / `user_interests` tables — seen is Redis-only today (`feed:seen:{viewer}`); interests on `profiles.interests` + Redis target `user:interests:{id}` not wired.
+- Dedicated `user_seen` / `user_interests` tables — seen is Redis-only (`feed:seen:{viewer}`); Redis `user:interests:{id}` is written by `seedColdStart` / `setUserInterests` (no separate Postgres table required).
 - Soft-delete column — use `status` / `deleted_at` (shorts) / story `expires_at`.
 
 ### Indexes (feed hot paths)
