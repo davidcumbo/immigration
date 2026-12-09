@@ -3,9 +3,10 @@
  * Reference stack: reaction pill → air → REAL in-place bubble → air → options.
  *
  * The focused message card is the real DOM bubble the member sent/received —
- * same fill, radius, time, links, and Messages curl from messagesIos.css.
- * Focus never restyles, clones, or redraws that card; it only lifts it,
- * shifts it under the stack, and hides idle chrome that would glue the cards.
+ * same fill, radius, time, and links from messagesIos.css. The Messages curl
+ * (wedge + page bite) is hidden here — over the frosted dim the bite always
+ * left a white/black shard. Focus never clones or redraws the card; it only
+ * lifts it, centres it in the stack, and hides idle chrome that would glue.
  */
 
 .imsg-line--focus {
@@ -56,43 +57,23 @@
 
 /*
  * Idle Messages curl = coloured wedge (::before) + page-coloured bite (::after).
- * Over the frosted dim the bite cannot match the canvas — it paints a solid
- * black (or white) rectangle beside the tip. Hide the bite and carve the curl
- * into the wedge itself with a radial mask (same geometry, no page colour).
+ * Over the frosted dim the bite can NEVER match the canvas — it shows as a
+ * white/black triangle on the tip (Claro white on blue, Escuro black shard).
+ * WebKit also drops mask-image on the wedge, leaving a blue rectangle stump.
+ * While options are open: kill BOTH pieces. Idle chat keeps the real curl.
  */
+.imsg-line--focus .imsg-bubble[data-tail='true']::before,
 .imsg-line--focus .imsg-bubble[data-tail='true']::after {
-  display: none !important;
   content: none !important;
-}
-
-.imsg-line--focus .imsg-bubble[data-tail='true']::before {
-  display: block !important;
-  content: '';
-  position: absolute;
-  bottom: 0;
-  width: 20px;
-  height: 20px;
-  pointer-events: none;
-  z-index: 0;
-}
-
-.imsg-line--focus.imsg-line--out .imsg-bubble[data-tail='true']::before {
-  right: -7px;
-  left: auto;
-  background: var(--imsg-out, var(--color-accent, #1d9bf0));
-  border-bottom-left-radius: 16px 14px;
-  /* Carve the curl from the wedge — no page-bite overlay. */
-  -webkit-mask-image: radial-gradient(circle 10px at 0 0, transparent 9.5px, #000 10px);
-  mask-image: radial-gradient(circle 10px at 0 0, transparent 9.5px, #000 10px);
-}
-
-.imsg-line--focus.imsg-line--in .imsg-bubble[data-tail='true']::before {
-  left: -7px;
-  right: auto;
-  background: var(--imsg-in, #262629);
-  border-bottom-right-radius: 16px 14px;
-  -webkit-mask-image: radial-gradient(circle 10px at 100% 0, transparent 9.5px, #000 10px);
-  mask-image: radial-gradient(circle 10px at 100% 0, transparent 9.5px, #000 10px);
+  display: none !important;
+  background: none !important;
+  width: 0 !important;
+  height: 0 !important;
+  opacity: 0 !important;
+  -webkit-mask-image: none !important;
+  mask-image: none !important;
+  border-radius: 0 !important;
+  pointer-events: none !important;
 }
 
 /*
