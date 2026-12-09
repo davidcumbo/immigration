@@ -969,24 +969,26 @@ const PostCardImpl: React.FC<{
             ))}
           </PostCarousel>
         ) : post.audio_url ? (
-          /* Full-bleed custom player: flush to card edges (no native inset pill);
-             brand-coloured controls + a per-post slide-palette tint so stacked
-             voice cards show different colours. ui-card clips to --ui-radius. */
+          /* Full-bleed custom player: listen count sits ON the player so the face
+             stays short and ui-card can round the player's bottom corners again. */
           <div>
-            <VoiceNotePlayer
-              src={post.audio_url}
-              variant="card"
-              tint={audioPostTint(post.id)}
-              postId={post.id}
-              onListenCount={(listens) => setAudioListens(listens)}
-              aria-label={t('catAudio') || 'Áudio'}
-            />
-            <p className="px-[14px] pb-2 pt-1.5 fs-12 font-normal tabular-nums text-muted-foreground">
-              {(audioListens === 1 ? t('audioListenedOne') : t('audioListenedMany')).replace(
-                '{count}',
-                formatCount(audioListens, language),
-              )}
-            </p>
+            <div className="feed-audio-face relative">
+              <VoiceNotePlayer
+                src={post.audio_url}
+                variant="card"
+                tint={audioPostTint(post.id)}
+                postId={post.id}
+                onListenCount={(listens) => setAudioListens(listens)}
+                aria-label={t('catAudio') || 'Áudio'}
+                className="feed-audio-face__player"
+              />
+              <p className="feed-audio-face__listens pointer-events-none absolute inset-x-0 bottom-0 z-[1] px-3 pb-2 pt-6 fs-12 font-normal tabular-nums">
+                {(audioListens === 1 ? t('audioListenedOne') : t('audioListenedMany')).replace(
+                  '{count}',
+                  formatCount(audioListens, language),
+                )}
+              </p>
+            </div>
             {post.content ? (
               <div className="ui-row-desc px-[14px] pb-3 pt-1 text-sm whitespace-pre-wrap break-words">
                 {post.content.replace(/<[^>]*>/g, '')}
