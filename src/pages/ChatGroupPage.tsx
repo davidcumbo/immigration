@@ -2924,7 +2924,7 @@ export function ChatGroupPage() {
                               {
                                 key: 'reply',
                                 label: t('reply'),
-                                icon: <CornerUpLeft size={20} strokeWidth={1.75} />,
+                                icon: <CornerUpLeft size={22} strokeWidth={2} />,
                                 onClick: () => {
                                   setReplyingTo(msg);
                                   setActiveMessageMenuId(null);
@@ -2935,7 +2935,7 @@ export function ChatGroupPage() {
                               focusActions.push({
                                 key: 'reply-private',
                                 label: t('replyPrivately') || 'Responder em privado',
-                                icon: <UserPlus size={20} strokeWidth={1.75} />,
+                                icon: <UserPlus size={22} strokeWidth={2} />,
                                 onClick: () => {
                                   setActiveMessageMenuId(null);
                                   navigate(`/messages?user=${encodeURIComponent(msg.user_id)}`);
@@ -2946,7 +2946,7 @@ export function ChatGroupPage() {
                               focusActions.push({
                                 key: 'forward',
                                 label: t('forwardMessage') || 'Reencaminhar',
-                                icon: <Forward size={20} strokeWidth={1.75} />,
+                                icon: <Forward size={22} strokeWidth={2} />,
                                 onClick: () => {
                                   const raw = msg.text.trim();
                                   setShareTarget({
@@ -2964,7 +2964,7 @@ export function ChatGroupPage() {
                               focusActions.push({
                                 key: 'copy',
                                 label: t('copyText') || 'Copiar texto',
-                                icon: <Copy size={20} strokeWidth={1.75} />,
+                                icon: <Copy size={22} strokeWidth={2} />,
                                 onClick: () => {
                                   void navigator.clipboard.writeText(msg.text);
                                   addToast(t('groupTextCopied') || 'Texto copiado.', 'info');
@@ -2976,7 +2976,7 @@ export function ChatGroupPage() {
                               focusActions.push({
                                 key: 'report',
                                 label: t('report'),
-                                icon: <AlertTriangle size={20} strokeWidth={1.75} />,
+                                icon: <AlertTriangle size={22} strokeWidth={2} />,
                                 onClick: () => {
                                   setActiveMessageMenuId(null);
                                   setPendingConfirm({ kind: 'reportMessage', message: msg });
@@ -2987,7 +2987,7 @@ export function ChatGroupPage() {
                               focusActions.push({
                                 key: 'delete',
                                 label: t('deleteMessage'),
-                                icon: <Trash2 size={20} strokeWidth={1.75} />,
+                                icon: <Trash2 size={22} strokeWidth={2} />,
                                 onClick: () => {
                                   setActiveMessageMenuId(null);
                                   setPendingConfirm({ kind: 'deleteMessage', message: msg });
@@ -2998,7 +2998,7 @@ export function ChatGroupPage() {
                             focusActions.push({
                               key: 'more',
                               label: t('moreOptions') || 'Mais…',
-                              icon: <MoreHorizontal size={20} strokeWidth={1.75} />,
+                              icon: <MoreHorizontal size={22} strokeWidth={2} />,
                               sepBefore: true,
                               onClick: () => setActiveMessageMenuId(null),
                             });

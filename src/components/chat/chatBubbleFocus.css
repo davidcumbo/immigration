@@ -15,11 +15,12 @@
 
 .imsg-line--focus .imsg-bubble:not(.imsg-bubble--media) {
   position: relative;
+  max-width: min(100%, calc(100vw - 56px));
+  box-sizing: border-box;
   max-height: 148px;
   overflow: hidden;
   padding-bottom: 22px;
-  /* Match the action sheet’s corner language while focused. */
-  border-radius: 16px;
+  border-radius: 18px;
   box-shadow: 0 4px 16px rgba(0, 0, 0, 0.26);
 }
 
@@ -81,13 +82,10 @@
   z-index: 56;
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
+  /* Centred stack: sheet and pill span the chrome width. */
+  align-items: stretch;
   gap: 0;
   pointer-events: auto;
-}
-
-.imsg-msg-focus__chrome[data-outgoing='true'] {
-  align-items: flex-end;
 }
 
 .imsg-msg-focus__slot {
@@ -99,9 +97,9 @@
 /* Same glass on pill and sheet (reference vibrancy). */
 .imsg-react-bar,
 .imsg-msg-menu {
-  background: rgba(44, 44, 46, 0.52);
-  -webkit-backdrop-filter: blur(22px) saturate(1.45) brightness(0.95);
-  backdrop-filter: blur(22px) saturate(1.45) brightness(0.95);
+  background: rgba(55, 55, 57, 0.68);
+  -webkit-backdrop-filter: blur(36px) saturate(1.5) brightness(0.88);
+  backdrop-filter: blur(36px) saturate(1.5) brightness(0.88);
   border: 1px solid rgba(255, 255, 255, 0.1);
   color: var(--imsg-menu-fg, var(--imsg-fg, #fff));
   box-shadow: 0 10px 28px rgba(0, 0, 0, 0.36);
@@ -112,9 +110,9 @@
   align-items: center;
   justify-content: center;
   gap: 0;
-  /* Stay inside the centred chrome — never spill past the screen edge. */
+  /* Content-sized capsule, centred over the sheet — never edge-clipped. */
   align-self: center;
-  width: 100%;
+  width: max-content;
   max-width: 100%;
   box-sizing: border-box;
   min-height: 44px;
@@ -168,18 +166,17 @@
   align-self: stretch;
   width: 100%;
   overflow: hidden;
-  /* Match focused bubble radius. */
-  border-radius: 16px;
-  margin-top: 0;
+  border-radius: 22px;
+  margin-top: 8px; /* bubble ↔ sheet air (slot is bubble height only) */
 }
 
 .imsg-msg-menu__row {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 14px;
   width: 100%;
-  min-height: 38px;
-  padding: 0 14px;
+  min-height: 44px;
+  padding: 4px 16px;
   border: 0;
   /* Reference: no hairline between ordinary rows. */
   border-bottom: 0;
@@ -198,15 +195,18 @@
 
 .imsg-msg-menu__row svg {
   flex: none;
-  width: 20px;
-  height: 20px;
-  stroke-width: 1.75;
+  width: 22px;
+  height: 22px;
+  stroke-width: 2;
   opacity: 0.95;
 }
 
 /* Single separator before the final group (Mais… / trailing block). */
 .imsg-msg-menu__row--sep {
-  border-top: 0.5px solid rgba(255, 255, 255, 0.08);
+  margin-top: 4px;
+  padding-top: 8px;
+  border-top: 0.5px solid rgba(255, 255, 255, 0.12);
+  box-shadow: inset 14px 0 0 0 transparent, inset -14px 0 0 0 transparent;
 }
 
 .imsg-msg-menu__row--danger {

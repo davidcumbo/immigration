@@ -10,9 +10,10 @@ describe('chat bubble focus layout vs reference', () => {
   const css = readSource('src/components/chat/chatBubbleFocus.css');
 
   it('uses tight gaps and centres the stack with a safe screen inset', () => {
-    expect(menu).toMatch(/PILL_TO_BUBBLE_GAP\s*=\s*8/);
-    expect(menu).toMatch(/BUBBLE_TO_MENU_GAP\s*=\s*5/);
+    expect(menu).toMatch(/PILL_TO_BUBBLE_GAP\s*=\s*4/);
+    expect(menu).toMatch(/BUBBLE_TO_MENU_GAP\s*=\s*8/);
     expect(menu).toMatch(/FRAME_INSET\s*=\s*28/);
+    expect(menu).toMatch(/MENU_OVERSHOOT\s*=\s*32/);
     expect(menu).toContain('chromeWidth');
     expect(menu).toContain('--imsg-focus-dx');
     expect(menu).toContain('imsg-react-bar__more');
@@ -21,10 +22,12 @@ describe('chat bubble focus layout vs reference', () => {
 
   it('frosts the pill and sheet, matches radii, and keeps a single row separator', () => {
     expect(css).toMatch(/\.imsg-react-bar,[\s\S]*\.imsg-msg-menu \{[\s\S]*backdrop-filter:\s*blur/);
-    expect(css).toMatch(/\.imsg-msg-menu \{[\s\S]*border-radius:\s*16px/);
-    expect(css).toMatch(/\.imsg-line--focus \.imsg-bubble:not\(\.imsg-bubble--media\) \{[\s\S]*border-radius:\s*16px/);
+    expect(css).toMatch(/\.imsg-msg-menu \{[\s\S]*border-radius:\s*22px/);
+    expect(css).toMatch(/\.imsg-msg-menu \{[\s\S]*margin-top:\s*8px/);
+    expect(css).toMatch(/\.imsg-line--focus \.imsg-bubble:not\(\.imsg-bubble--media\) \{[\s\S]*border-radius:\s*18px/);
     expect(css).toMatch(/\.imsg-msg-menu__row \{[\s\S]*border-bottom:\s*0/);
     expect(css).toMatch(/\.imsg-msg-menu__row--sep \{[\s\S]*border-top:/);
+    expect(css).toMatch(/\.imsg-react-bar \{[\s\S]*width:\s*max-content/);
     expect(css).toMatch(/\.imsg-react-bar \{[\s\S]*border-radius:\s*999px/);
   });
 });

@@ -4,14 +4,14 @@ import { motion } from 'motion/react';
 import { Plus } from 'lucide-react';
 import './chatBubbleFocus.css';
 
-/* Reference stack: compact pill, bubble, then a sheet — always fully on-screen. */
-const REACT_BAR_H = 44; /* matches .imsg-react-bar min-height */
-const PILL_TO_BUBBLE_GAP = 8;
-const BUBBLE_TO_MENU_GAP = 5;
-/* Keep the floating stack clear of the screen edges (never clipped). */
+/* Reference stack: compact pill, bubble, then a slightly wider sheet — always on-screen. */
+const REACT_BAR_H = 44;
+const PILL_TO_BUBBLE_GAP = 4;
+const BUBBLE_TO_MENU_GAP = 8;
 const FRAME_INSET = 28;
-/* Wide enough for six emoji + trailing “+” without hugging the margin. */
-const CHROME_MIN_WIDTH = 268;
+/* Sheet can be a little wider than a short bubble; pill stays content-sized. */
+const MENU_OVERSHOOT = 32;
+const CHROME_MIN_WIDTH = 272;
 
 export type ChatBubbleFocusAction = {
   key: string;
@@ -25,9 +25,9 @@ export type ChatBubbleFocusAction = {
 
 /**
  * Focus chrome shared by group topic chat and DMs: dim blur, reaction pill
- * above the bubble, action sheet under it. The whole stack is centred in the
- * chat frame with a safe inset so nothing clips the screen edge; the real
- * bubble shifts with `--imsg-focus-dx` to stay under the sheet.
+ * above the bubble, action sheet under it. The stack is centred in the chat
+ * frame with a safe inset so nothing clips; the real bubble shifts with
+ * `--imsg-focus-dx` to keep the leading edge under the sheet.
  */
 export function ChatBubbleFocusMenu({
   messageId,
@@ -47,7 +47,6 @@ export function ChatBubbleFocusMenu({
   optionsLabel: string;
   reactions?: readonly string[];
   onReact?: (emoji: string) => void;
-  /** Trailing “+” on the reaction pill (reference). */
   onMoreReactions?: () => void;
   actions: ChatBubbleFocusAction[];
 }) {
@@ -66,7 +65,8 @@ export function ChatBubbleFocusMenu({
     ) as HTMLElement | null;
 
     const clearShift = () => {
-      if (line) line.style.removeProperty('--imsg-focus-dx');
+      if (!line) return;
+      line.style.removeProperty('--imsg-focus-dx');
     };
 
     const measure = () => {
@@ -75,33 +75,32 @@ export function ChatBubbleFocusMenu({
       ) as HTMLElement | null;
       if (!bubble || !line) return;
 
-      /* Measure the unshifted bubble so we can compute a fresh centre each time. */
       line.style.setProperty('--imsg-focus-dx', '0px');
       const fr = frame.getBoundingClientRect();
       const br = bubble.getBoundingClientRect();
 
       const maxWidth = Math.max(120, fr.width - FRAME_INSET * 2);
       const chromeWidth = Math.min(
-        Math.max(br.width, CHROME_MIN_WIDTH),
+        Math.max(br.width + MENU_OVERSHOOT, CHROME_MIN_WIDTH, br.width),
         maxWidth,
       );
-      /* Always seat the stack in the horizontal centre of the frame. */
       let chromeLeft = (fr.width - chromeWidth) / 2;
       chromeLeft = Math.max(
         FRAME_INSET,
         Math.min(chromeLeft, fr.width - chromeWidth - FRAME_INSET),
       );
 
+      /* Hang the bubble’s leading edge with the sheet inside the centred column. */
       const bubbleLeft = br.left - fr.left;
       const dx = chromeLeft - bubbleLeft;
       line.style.setProperty('--imsg-focus-dx', `${dx}px`);
 
-      /* Keep the stack vertically inside the frame too. */
+      const menuEstimate = Math.max(180, actions.length * 46 + 12);
       const stackH =
         (showReactions ? REACT_BAR_H + PILL_TO_BUBBLE_GAP : 0) +
         br.height +
         BUBBLE_TO_MENU_GAP +
-        220; /* menu estimate */
+        menuEstimate;
       let top = br.top - fr.top;
       const chromeTop = top - (showReactions ? REACT_BAR_H + PILL_TO_BUBBLE_GAP : 0);
       if (chromeTop < FRAME_INSET) {
@@ -129,7 +128,7 @@ export function ChatBubbleFocusMenu({
       window.removeEventListener('resize', measure);
       clearShift();
     };
-  }, [frame, messageId, isOutgoing, showReactions]);
+  }, [frame, messageId, isOutgoing, showReactions, actions.length]);
 
   if (!box) return null;
 
@@ -179,7 +178,7 @@ export function ChatBubbleFocusMenu({
         )}
         <div
           className="imsg-msg-focus__slot"
-          style={{ height: box.height + BUBBLE_TO_MENU_GAP }}
+          style={{ height: box.height }}
           aria-hidden="true"
         />
         <motion.div

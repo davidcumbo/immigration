@@ -1855,7 +1855,7 @@ export function MessagesPage({
                                 focusActions.push({
                                   key: 'reply',
                                   label: t('replyTitle') || t('reply') || 'Responder',
-                                  icon: <CornerUpLeft size={20} strokeWidth={1.75} />,
+                                  icon: <CornerUpLeft size={22} strokeWidth={2} />,
                                   onClick: () => {
                                     setReplyingTo(msg);
                                     setActiveMessageActionsId(null);
@@ -1867,7 +1867,7 @@ export function MessagesPage({
                                 label: t('save') || 'Guardar',
                                 icon: (
                                   <Bookmark
-                                    size={20} strokeWidth={1.75}
+                                    size={22} strokeWidth={2}
                                     fill={savedMessageIds.has(msg.id) ? 'currentColor' : 'none'}
                                   />
                                 ),
@@ -1883,7 +1883,7 @@ export function MessagesPage({
                                 focusActions.push({
                                   key: 'forward',
                                   label: t('forwardMessage') || 'Encaminhar',
-                                  icon: <Forward size={20} strokeWidth={1.75} />,
+                                  icon: <Forward size={22} strokeWidth={2} />,
                                   onClick: () => {
                                     const raw = (msg.message || '').trim();
                                     setForwardShare({
@@ -1898,7 +1898,7 @@ export function MessagesPage({
                                 focusActions.push({
                                   key: 'copy',
                                   label: t('copyText') || 'Copiar texto',
-                                  icon: <Copy size={20} strokeWidth={1.75} />,
+                                  icon: <Copy size={22} strokeWidth={2} />,
                                   onClick: () => {
                                     void navigator.clipboard.writeText(msg.message || '');
                                     addToast(t('groupTextCopied') || 'Texto copiado.', 'info');
@@ -1909,7 +1909,7 @@ export function MessagesPage({
                               focusActions.push({
                                 key: 'more',
                                 label: t('moreOptions') || 'Mais…',
-                                icon: <MoreHorizontal size={20} strokeWidth={1.75} />,
+                                icon: <MoreHorizontal size={22} strokeWidth={2} />,
                                 sepBefore: true,
                                 onClick: () => setActiveMessageActionsId(null),
                               });
@@ -2000,7 +2000,7 @@ export function MessagesPage({
                   <div className="imsg-composerrow">
                     <label className="imsg-circle imsg-glass imsg-plus" aria-label={t('addPhoto') || 'Adicionar foto'}>
                       <input type="file" accept="image/*" className="hidden" onChange={handleImageUpload} disabled={uploadingImage} />
-                      {uploadingImage ? <Loader2 className="animate-spin" size={18} /> : <Plus size={20} strokeWidth={1.75} strokeWidth={2.4} />}
+                      {uploadingImage ? <Loader2 className="animate-spin" size={18} /> : <Plus size={22} strokeWidth={2} strokeWidth={2.4} />}
                     </label>
                     <div className="imsg-field">
                       <textarea
