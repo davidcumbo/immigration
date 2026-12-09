@@ -14,6 +14,7 @@ describe('chat bubble focus layout vs reference', () => {
     expect(menu).toMatch(/BUBBLE_TO_MENU_GAP\s*=\s*14/);
     expect(css).toMatch(/\.imsg-msg-focus__chrome \{[\s\S]*gap:\s*14px/);
     expect(css).toMatch(/\.imsg-line--focus \.imsg-reactions \{[\s\S]*display:\s*none/);
+    expect(css).toMatch(/\.imsg-line--focus \.imsg-more \{[\s\S]*display:\s*none/);
     expect(menu).toMatch(/FRAME_INSET\s*=\s*36/);
     expect(menu).toMatch(/MENU_OVERSHOOT\s*=\s*32/);
     expect(menu).toContain('chromeWidth');
