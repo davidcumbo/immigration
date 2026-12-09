@@ -468,115 +468,124 @@ export function BottomNav({ onMenuClick }: { onMenuClick?: () => void }) {
     return () => window.removeEventListener('keydown', onKey);
   }, [expanded]);
 
+  // One shell, same height and bottom level as the collapse FAB (h-11 / 44px,
+  // bottom-0 left-3). The pill stays mounted at full expanded width inside an
+  // overflow-hidden shell whose width morphs from the left — collapsing clips
+  // right→left so the bar reads as entering the button (owner, 2026-12-09).
+  // Shell % is vs the full-bleed outer; nav uses vw so it does not reflow when
+  // the shell itself is only 44px wide.
+  const footerShellExpanded = 'calc(100% - 1.5rem)';
+  const footerNavExpanded = 'calc(100vw - 1.5rem)';
+  const footerCollapsedWidth = 44;
+
   return (
     <div className="fixed bottom-[calc(1.25rem+env(safe-area-inset-bottom))] left-0 right-0 z-50 md:hidden pointer-events-none">
-      <AnimatePresence initial={false}>
-        {!expanded ? (
-          <motion.div
-            key="footer-fab"
-            initial={{ opacity: 0, scale: 0.85 }}
-            animate={{ opacity: 1, scale: 1 }}
-            exit={{ opacity: 0, scale: 0.85 }}
-            transition={{ type: 'spring', damping: 28, stiffness: 320 }}
-            className="pointer-events-auto absolute bottom-0 left-3"
-          >
-            <button
-              type="button"
-              onClick={() => setExpanded(true)}
-              aria-label={t('footerNavOpen')}
-              aria-expanded={false}
-              title={t('footerNavOpen')}
-              className="ui-control h-11 w-11"
-            >
-              <FabIcon size={22} strokeWidth={2.5} aria-hidden="true" className="fill-current" />
-            </button>
-          </motion.div>
-        ) : (
-          <motion.div
-            key="footer-expanded"
-            initial={{ opacity: 0, y: 16 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: 16 }}
-            transition={{ type: 'spring', damping: 28, stiffness: 300 }}
-            className="pointer-events-auto absolute inset-x-0 bottom-0 flex justify-center px-3"
-          >
-            <motion.nav
-              ref={navRef}
-              onClickCapture={swallowClickAfterSwipe}
-              onDragStart={(e) => e.preventDefault()}
-              aria-label={t('footerNavClose')}
-              // pan-y: o browser fica com o scroll vertical e devolve-nos o
-              // horizontal. Sem isto o gesto lateral vira scroll da página e os
-              // pointermove nunca chegam. A barra não rola na horizontal de qualquer
-              // forma, por isso é seguro deixar sempre posto.
-              style={{ x: dragX, touchAction: 'pan-y' }}
-              className={cn(
-                // Phone footer pill: taller than the old 34px so the glyphs read heavier
-                // (owner, 2026-11-18). Full width less the wrapper's 12px — no `max-w-*`.
-                // No full-screen backdrop: page scroll must reach the feed so the pill
-                // can auto-collapse (owner, 2026-12-06).
-                'relative ui-glass-float ui-glass-float--liquid h-[44px] w-full border rounded-full flex items-center justify-around px-3 select-none transition-colors',
-                swipeArmed ? 'border-accent' : 'border-border',
-              )}
-            >
-              {navItems.map((item) => {
-                // A nested route is still its parent's destination — a shared Short opened at
-                // /shorts/:id is the Shorts tab, so the icon stays filled instead of leaving the
-                // bar looking like nowhere is selected. "/" is exempt by construction: nothing
-                // starts with "//".
-                const isActive = item.path
-                  ? location.pathname === item.path || location.pathname.startsWith(`${item.path}/`)
-                  : false;
-                const isHeart = item.path === '/relationships';
+      <motion.div
+        className="pointer-events-auto absolute bottom-0 left-3 h-11 overflow-hidden rounded-full"
+        initial={false}
+        animate={{ width: expanded ? footerShellExpanded : footerCollapsedWidth }}
+        transition={{ type: 'spring', damping: 32, stiffness: 380 }}
+        style={{ transformOrigin: 'left center' }}
+      >
+        <motion.nav
+          ref={navRef}
+          onClickCapture={swallowClickAfterSwipe}
+          onDragStart={(e) => e.preventDefault()}
+          aria-label={t('footerNavClose')}
+          aria-expanded={expanded}
+          aria-hidden={!expanded}
+          // pan-y: o browser fica com o scroll vertical e devolve-nos o
+          // horizontal. Sem isto o gesto lateral vira scroll da página e os
+          // pointermove nunca chegam. A barra não rola na horizontal de qualquer
+          // forma, por isso é seguro deixar sempre posto.
+          // Fixed expanded width so the shell clips the pill (does not reflow icons).
+          style={{
+            x: dragX,
+            touchAction: 'pan-y',
+            width: footerNavExpanded,
+            minWidth: footerNavExpanded,
+          }}
+          className={cn(
+            // Same 44px as the FAB (`h-11`); left-anchored shell clips right→left.
+            // No full-screen backdrop: page scroll must reach the feed so the pill
+            // can auto-collapse (owner, 2026-12-06).
+            'relative ui-glass-float ui-glass-float--liquid h-11 border rounded-full flex items-center justify-around px-3 select-none transition-colors',
+            swipeArmed ? 'border-accent' : 'border-border',
+            !expanded && 'pointer-events-none',
+          )}
+        >
+          {navItems.map((item) => {
+            // A nested route is still its parent's destination — a shared Short opened at
+            // /shorts/:id is the Shorts tab, so the icon stays filled instead of leaving the
+            // bar looking like nowhere is selected. "/" is exempt by construction: nothing
+            // starts with "//".
+            const isActive = item.path
+              ? location.pathname === item.path || location.pathname.startsWith(`${item.path}/`)
+              : false;
+            const isHeart = item.path === '/relationships';
 
-                if (item.onClick) {
-                  return (
-                    <button
-                      key={item.label}
-                      onPointerDown={item.onPointerDown}
-                      onClick={() => {
-                        setExpanded(false);
-                        item.onClick?.();
-                      }}
-                      aria-label={item.label}
-                      className="grid h-10 w-10 place-items-center rounded-full transition-all active:scale-90 text-foreground/70 hover:bg-foreground/5"
-                    >
-                      <item.icon size={22} strokeWidth={2.5} />
-                    </button>
-                  );
-                }
+            if (item.onClick) {
+              return (
+                <button
+                  key={item.label}
+                  onPointerDown={item.onPointerDown}
+                  onClick={() => {
+                    setExpanded(false);
+                    item.onClick?.();
+                  }}
+                  aria-label={item.label}
+                  tabIndex={expanded ? undefined : -1}
+                  className="grid h-10 w-10 place-items-center rounded-full transition-all active:scale-90 text-foreground/70 hover:bg-foreground/5"
+                >
+                  <item.icon size={22} strokeWidth={2.5} />
+                </button>
+              );
+            }
 
-                return (
-                  <Link
-                    key={item.label}
-                    to={item.path!}
-                    aria-label={item.label}
-                    aria-current={isActive ? 'page' : undefined}
-                    onClick={() => setExpanded(false)}
-                    className={cn(
-                      // Touch target fills the 44px pill; glyph is 22px with a heavier stroke so
-                      // the drawing reads more loaded than the old 18px outline.
-                      'grid h-10 w-10 place-items-center rounded-full transition-all active:scale-90 relative',
-                      isActive ? 'text-foreground' : 'text-foreground/70 hover:bg-foreground/5',
-                    )}
-                  >
-                    <item.icon
-                      size={22}
-                      strokeWidth={2.5}
-                      className={cn(
-                        // The current destination is filled, the rest are outlines —
-                        // the same way the reference marks it.
-                        isActive && (isHeart ? 'fill-current' : 'fill-current'),
-                        !isActive && isHeart && 'animate-pulse text-accent',
-                      )}
-                    />
-                  </Link>
-                );
-              })}
-            </motion.nav>
-          </motion.div>
+            return (
+              <Link
+                key={item.label}
+                to={item.path!}
+                aria-label={item.label}
+                aria-current={isActive ? 'page' : undefined}
+                tabIndex={expanded ? undefined : -1}
+                onClick={() => setExpanded(false)}
+                className={cn(
+                  // Touch target fills the 44px pill; glyph is 22px with a heavier stroke so
+                  // the drawing reads more loaded than the old 18px outline.
+                  'grid h-10 w-10 place-items-center rounded-full transition-all active:scale-90 relative',
+                  isActive ? 'text-foreground' : 'text-foreground/70 hover:bg-foreground/5',
+                )}
+              >
+                <item.icon
+                  size={22}
+                  strokeWidth={2.5}
+                  className={cn(
+                    // The current destination is filled, the rest are outlines —
+                    // the same way the reference marks it.
+                    isActive && (isHeart ? 'fill-current' : 'fill-current'),
+                    !isActive && isHeart && 'animate-pulse text-accent',
+                  )}
+                />
+              </Link>
+            );
+          })}
+        </motion.nav>
+
+        {/* Opaque FAB covers the left remnant while/after the shell shrinks into it. */}
+        {!expanded && (
+          <button
+            type="button"
+            onClick={() => setExpanded(true)}
+            aria-label={t('footerNavOpen')}
+            aria-expanded={false}
+            title={t('footerNavOpen')}
+            className="ui-control absolute inset-0 h-11 w-11"
+          >
+            <FabIcon size={22} strokeWidth={2.5} aria-hidden="true" className="fill-current" />
+          </button>
         )}
-      </AnimatePresence>
+      </motion.div>
     </div>
   );
 }
