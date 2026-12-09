@@ -3,17 +3,20 @@ import { readSource } from '../test/readSource';
 
 /**
  * Voice posts must not use the tall 4:5 photo face — height hugs the player,
- * and the custom card player fills the face so `--ui-radius` clips the controls.
+ * the custom card player fills the face so `--ui-radius` clips the controls,
+ * and each post gets a stable slide-palette tint (neighbouring cards differ).
  */
 const CARD = readSource('src/components/PostCard.tsx');
 const PLAYER = readSource('src/components/voice/VoiceNotePlayer.tsx');
 const PLAYER_CSS = readSource('src/components/voice/voiceNotePlayer.css');
+const TINT = readSource('src/lib/audioPostTint.ts');
 
 describe('audio post card layout', () => {
   it('drops aspect-[4/5] for voice posts and uses a card player variant', () => {
     expect(CARD).toContain('const isAudioPost = Boolean(post.audio_url) && !videoId');
     expect(CARD).toContain('!isAudioPost && \'aspect-[4/5]\'');
     expect(CARD).toContain('variant="card"');
+    expect(CARD).toContain('tint={audioPostTint(post.id)}');
     expect(CARD).not.toMatch(/post\.audio_url[\s\S]{0,200}min-h-\[120px\]/);
   });
 
@@ -21,6 +24,7 @@ describe('audio post card layout', () => {
     expect(PLAYER).toContain("variant?: 'inline' | 'card'");
     expect(PLAYER).toContain('CardVoiceNotePlayer');
     expect(PLAYER).toContain('voice-note-player--card');
+    expect(PLAYER).toContain('voice-note-player--card-tinted');
     expect(PLAYER).toContain('vnp-play');
     expect(PLAYER).toContain('vnp-mute');
     expect(PLAYER).toContain('vnp-wave');
@@ -29,8 +33,10 @@ describe('audio post card layout', () => {
     expect(PLAYER).toMatch(/return \(\s*<audio[\s\S]*?\bcontrols\b/);
   });
 
-  it('card player CSS is edge-flush with distinct coloured controls', () => {
+  it('card player CSS is edge-flush with distinct coloured controls + per-post tint', () => {
     expect(PLAYER_CSS).toContain('.voice-note-player--card');
+    expect(PLAYER_CSS).toContain('.voice-note-player--card-tinted');
+    expect(PLAYER_CSS).toContain('--vnp-tint-bg');
     expect(PLAYER_CSS).toContain('border-radius: 0');
     expect(PLAYER_CSS).toContain('min-height: 56px');
     expect(PLAYER_CSS).toContain('var(--color-accent');
@@ -39,6 +45,12 @@ describe('audio post card layout', () => {
     expect(PLAYER_CSS).toContain('.vnp-mute');
     expect(PLAYER_CSS).toContain('.vnp-wave');
     expect(PLAYER_CSS).toContain('vnp-wave-bounce');
+  });
+
+  it('tints come from the slide palette via the post id', () => {
+    expect(TINT).toContain('SLIDE_THEMES');
+    expect(TINT).toContain('getSlidePalette');
+    expect(TINT).toContain('export function audioPostTint');
   });
 });
 
