@@ -16,6 +16,7 @@ import { useReconnectEffect } from '../lib/networkStatus';
 import { formatNotificationTime } from '../lib/notificationTime';
 import { subscribeNotificationArrivals } from '../lib/notificationBroadcast';
 import { patchSessionPulse, useSessionPulse } from '../lib/sessionPulse';
+import { syncUnreadCounts } from '../lib/unreadCountSync';
 import {
   NOTIFICATIONS_PAGE_SIZE,
   NOTIFICATION_COLUMNS,
@@ -127,7 +128,11 @@ export function NotificationsPage() {
       setHasMore(head.length >= NOTIFICATIONS_PAGE_SIZE && (merged.length === head.length || hasMoreRef.current));
       await markPageRead(head);
       // The reader opened the tray: clear the bell without waiting for the next pulse.
-      patchSessionPulse({ unreadNotifications: false });
+      patchSessionPulse({ unreadNotifications: false, unreadNotificationsCount: 0 });
+      void supabase.auth.getSession().then(({ data }) => {
+        const token = data.session?.access_token;
+        if (token) void syncUnreadCounts(token, { notifications: 0 });
+      });
     } catch (error) { console.error('Error fetching notifications:', error); }
     finally { setLoading(false); }
   };

@@ -6,7 +6,9 @@ import { refreshSessionPulse, useSessionPulse } from '../lib/sessionPulse';
  * WHERE THE VALUES COME FROM
  * ---------------------------
  * The session pulse (lib/sessionPulseStore.ts): one small request per visible tab per
- * minute, plus one whenever the tab is returned to.
+ * minute, plus one whenever the tab is returned to. Booleans light the classic dot;
+ * optional precomputed counts (Redis/KV via himmih-unread-counters) show a digit
+ * when the edge has one — never a COUNT(*) on Postgres for the badge.
  *
  * WHAT THIS REPLACED, AND WHY IT MUST NOT COME BACK
  * --------------------------------------------------
@@ -29,6 +31,8 @@ import { refreshSessionPulse, useSessionPulse } from '../lib/sessionPulse';
 interface UnreadCounts {
   hasNewMessages: boolean;
   hasNewNotifications: boolean;
+  unreadMessagesCount: number | null;
+  unreadNotificationsCount: number | null;
   /** Asks the server again now (e.g. after marking things read). */
   refresh: () => void;
 }
@@ -43,6 +47,8 @@ export function useUnreadCounts(): UnreadCounts {
   return {
     hasNewMessages: pulse.unreadMessages,
     hasNewNotifications: pulse.unreadNotifications,
+    unreadMessagesCount: pulse.unreadMessagesCount,
+    unreadNotificationsCount: pulse.unreadNotificationsCount,
     refresh,
   };
 }

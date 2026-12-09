@@ -16,6 +16,7 @@ import { useIsPhone } from './menu/useIsPhone';
 import { useAuth } from '../lib/AuthContext';
 import { useToast } from '../lib/ToastContext';
 import { useUnreadCounts } from '../hooks/useUnreadCounts';
+import { UnreadBadge } from './UnreadBadge';
 import { useDatingParticipating, usePrefetchDatingParticipating } from '../hooks/useDatingParticipating';
 import { useHeaderScrollVisibility } from '../hooks/useHeaderScrollVisibility';
 import { AnimatePresence, animate as animateValue, motion, useMotionValue } from 'motion/react';
@@ -28,7 +29,7 @@ import { menuMemberName } from '../lib/menuMemberName';
 
 export function Navbar({ onMenuClick, profile }: { onMenuClick?: () => void; profile?: any }) {
   const { session, signOut } = useAuth();
-  const { hasNewMessages, hasNewNotifications } = useUnreadCounts();
+  const { hasNewMessages, hasNewNotifications, unreadMessagesCount, unreadNotificationsCount } = useUnreadCounts();
   const { language, setLanguage, t } = useLanguage();
   const { addToast } = useToast();
   const [showLangMenu, setShowLangMenu] = useState(false);
@@ -200,9 +201,7 @@ export function Navbar({ onMenuClick, profile }: { onMenuClick?: () => void; pro
                     title={t('messages') || 'Mensagens'}
                   >
                     <MessageSquare size={20} className={cn(hasNewMessages && "text-accent")} />
-                    {hasNewMessages && (
-                      <span className="absolute top-2 right-2 w-2 h-2 bg-accent rounded-full border border-surface" />
-                    )}
+                    <UnreadBadge count={unreadMessagesCount} showDot={hasNewMessages} className="top-1.5 right-1.5 w-2 h-2" />
                   </Link>
 
                   <Link
@@ -211,9 +210,7 @@ export function Navbar({ onMenuClick, profile }: { onMenuClick?: () => void; pro
                     title={t('notifications') || 'Notificações'}
                   >
                     <Bell size={20} className={cn(hasNewNotifications && "fill-foreground")} />
-                    {hasNewNotifications && (
-                      <span className="absolute top-2 right-2 w-2 h-2 bg-accent rounded-full border border-surface" />
-                    )}
+                    <UnreadBadge count={unreadNotificationsCount} showDot={hasNewNotifications} className="top-1.5 right-1.5 w-2 h-2" />
                   </Link>
 
                   <Link to="/profile" className="w-8 h-8 rounded-full overflow-hidden border border-border hover:brightness-110 transition-all max-md:hidden">
@@ -643,7 +640,7 @@ interface RailItem {
 export function Sidebar({ isOpen, onClose, profile }: { isOpen?: boolean; onClose?: () => void; profile?: any }) {
   const location = useLocation();
   const { session, profile: authProfile, signOut } = useAuth();
-  const { hasNewMessages, hasNewNotifications } = useUnreadCounts();
+  const { hasNewMessages, hasNewNotifications, unreadMessagesCount, unreadNotificationsCount } = useUnreadCounts();
   const [pinnedTopics, setPinnedTopics] = useState<any[]>([]);
   const [pinnedSearch, setPinnedSearch] = useState('');
 
@@ -841,6 +838,7 @@ export function Sidebar({ isOpen, onClose, profile }: { isOpen?: boolean; onClos
       onClick: () => setIsMoreOpen(!isMoreOpen),
       onPointerDown: prefetchDatingParticipating,
       count: hasNewMessages || hasNewNotifications,
+      unreadCount: (unreadMessagesCount ?? 0) + (unreadNotificationsCount ?? 0),
       isActive: isMoreOpen
     }
   ];
@@ -883,9 +881,13 @@ export function Sidebar({ isOpen, onClose, profile }: { isOpen?: boolean; onClos
                         isActive ? "text-accent" : "text-foreground group-hover:text-foreground"
                       )}
                     />
-                    {item.count && (
-                      <span className="absolute -top-1 -right-1 w-2 h-2 bg-accent rounded-full border border-surface" />
-                    )}
+                    <UnreadBadge
+                      count={'unreadCount' in item && typeof item.unreadCount === 'number' && item.unreadCount > 0
+                        ? item.unreadCount
+                        : null}
+                      showDot={!!item.count}
+                      className="-top-1 -right-1"
+                    />
                   </div>
                   <span className={cn(
                     "tracking-wide truncate text-lg font-medium",

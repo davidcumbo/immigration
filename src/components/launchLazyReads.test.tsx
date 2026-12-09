@@ -29,7 +29,7 @@ vi.mock('../lib/LanguageContext', () => {
 });
 vi.mock('../lib/ThemeContext', () => ({ useTheme: () => ({ theme: 'dark', setTheme: () => undefined }) }));
 vi.mock('../lib/ToastContext', () => ({ useToast: () => ({ addToast: () => undefined }) }));
-vi.mock('../hooks/useUnreadCounts', () => ({ useUnreadCounts: () => ({ hasNewMessages: false, hasNewNotifications: false }) }));
+vi.mock('../hooks/useUnreadCounts', () => ({ useUnreadCounts: () => ({ hasNewMessages: false, hasNewNotifications: false, unreadMessagesCount: null, unreadNotificationsCount: null, refresh: () => {} }) }));
 vi.mock('../lib/routePrefetch', () => ({ prefetchRoute: () => undefined, prefetchOnIdle: () => undefined, prefetchHomeOnIdle: () => undefined }));
 vi.mock('./menu/useIsPhone', () => ({ useIsPhone: () => true }));
 vi.mock('./menu/menuModel', () => ({ buildMenuPages: () => [] }));

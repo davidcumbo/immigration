@@ -46,6 +46,8 @@ async function readPulseFromTables(userId: string): Promise<SessionPulse> {
     unreadMessages: (direct.data?.length ?? 0) > 0 || (admin.data?.length ?? 0) > 0,
     unreadNotifications: (notifications.data?.length ?? 0) > 0,
     pendingCompliance: (compliance.data?.length ?? 0) > 0,
+    unreadMessagesCount: null,
+    unreadNotificationsCount: null,
     // The fallback for a database without session_pulse(): no countdown, rather than a fifth read.
     nextSession: null,
   };

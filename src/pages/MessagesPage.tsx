@@ -99,6 +99,8 @@ import {
 } from '../lib/messageInbox';
 import { openInsertChannel } from '../lib/chatBroadcast';
 import { patchSessionPulse, refreshSessionPulse } from '../lib/sessionPulse';
+import { syncUnreadCounts } from '../lib/unreadCountSync';
+import { formatUnreadBadgeCount } from '../components/UnreadBadge';
 import { openConversationChannel } from '../lib/chatHub/transport';
 import { pairRowFromEvent } from '../lib/chatHub/rows';
 import type { ChatMessageEvent } from '../lib/chatHub/protocol';
@@ -601,6 +603,16 @@ export function MessagesPage({
     init();
   }, [queryClient, user]);
 
+  const syncMessagesBadge = (list: Conversation[]) => {
+    const total = list.reduce((sum, conv) => sum + (conv.unreadCount || 0), 0);
+    patchSessionPulse({ unreadMessages: total > 0, unreadMessagesCount: total });
+    void supabase.auth.getSession().then(({ data }) => {
+      const token = data.session?.access_token;
+      if (!token) return;
+      void syncUnreadCounts(token, { messages: total });
+    });
+  };
+
   const fetchAdminId = async () => {
     // Was a lookup by hardcoded email on profiles. profiles.email is admin-only
     // now, and every user opening Messages ran this — so the support account id
@@ -697,6 +709,8 @@ export function MessagesPage({
 
       setConversations(convs);
       queryClient.setQueryData(queryKeys.messages.conversations(userId), convs);
+      // Seed the edge unread counter from the inbox summary (absolute set into the edge counter).
+      syncMessagesBadge(convs);
 
       // Handle initial selection from search params
       const type = searchParams.get('type');
@@ -756,10 +770,14 @@ export function MessagesPage({
     if (!userId || markingReadRef.current.has(conversationId)) return;
     markingReadRef.current.add(conversationId);
 
-    // The dot goes out as the thread opens; the writes follow. If one fails, the next
+    // The digit goes out as the thread opens; the writes follow. If one fails, the next
     // reconcile of the list simply puts the count back.
     const applyRead = (list: Conversation[]) => markConversationRead(list, conversationId);
-    setConversations(applyRead);
+    setConversations((current) => {
+      const next = applyRead(current);
+      syncMessagesBadge(next);
+      return next;
+    });
     queryClient.setQueryData<Conversation[]>(
       queryKeys.messages.conversations(userId),
       (current) => (current ? applyRead(current) : current),
@@ -1460,7 +1478,11 @@ export function MessagesPage({
                   setSearchParams({ id: conv.id, type: conv.type }, { replace: true });
                 }}
               >
-                {conv.unreadCount ? <span className="imsg-unread" aria-hidden /> : null}
+                {conv.unreadCount ? (
+                  <span className="imsg-unread imsg-unread--count" aria-hidden>
+                    {formatUnreadBadgeCount(conv.unreadCount)}
+                  </span>
+                ) : null}
                 {editMode && (
                   <span
                     role="button"

@@ -77,6 +77,8 @@ describe('capacity-100k objective contract', () => {
     expect(wrangler).toMatch(/"SOCIAL_TOGGLE_PIPELINE":\s*"on"/);
     expect(wrangler).toContain('himmih-social-toggles');
     expect(wrangler).toContain('"binding": "SOCIAL_TOGGLE_QUEUE"');
+    expect(wrangler).toContain('"binding": "UNREAD_COUNTER_QUEUE"');
+    expect(wrangler).toContain('himmih-unread-counters');
     expect(wrangler).toContain('himmih-feed-events');
     expect(gate).toContain('worker/events/socialConsumer.ts');
   });
