@@ -33,29 +33,12 @@ describe("asksForConfirmationCard", () => {
 });
 
 describe("expectsMintedConfirmationCard", () => {
-  it("is false for a bare CV ask with no prior write to remint", () => {
+  it("follows asksForConfirmationCard — CV carve-out only; real writes still force mint", () => {
     expect(expectsMintedConfirmationCard({ message: "Quero criar o meu CV" })).toBe(false);
-    expect(expectsMintedConfirmationCard({ message: "guarda a campanha como rascunho" })).toBe(false);
-  });
-
-  it("is true when the member names the card or a prior write is recoverable", () => {
-    expect(expectsMintedConfirmationCard({ message: "volte a mandar o cartao" })).toBe(true);
-    expect(expectsMintedConfirmationCard({
-      message: "guarda outra vez",
-      history: [{
-        role: "assistant",
-        content: "ok",
-        openProposals: [{ tool: "save_campaign_draft", summary: "Ads", args: { name: "Viva" }, token: "t", expiresAt: 2 }],
-      }],
-    })).toBe(true);
-    expect(expectsMintedConfirmationCard({
-      message: "ok",
-      toollessProse: "[save_campaign_draft → nome: Viva] Cartão enviado",
-    })).toBe(false); // "ok" is not a write ask
-    expect(expectsMintedConfirmationCard({
-      message: "cria a campanha",
-      toollessProse: "[save_campaign_draft → nome: Viva] Cartão enviado",
-    })).toBe(true);
+    expect(expectsMintedConfirmationCard({ message: "guarda a campanha como rascunho" })).toBe(true);
+    expect(expectsMintedConfirmationCard({ message: "Cria uma tarefa para o visto" })).toBe(true);
+    expect(expectsMintedConfirmationCard({ message: "volta a mandar o cartao" })).toBe(true);
+    expect(expectsMintedConfirmationCard({ message: "how many campaigns are active?" })).toBe(false);
   });
 });
 

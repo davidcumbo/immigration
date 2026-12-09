@@ -200,8 +200,8 @@ export async function panelPlan(input: { language: string; now: string }, d: Pan
               runTool: d.runTool,
             });
           }
-          // Force / card_missing only when a card is truly owed (recoverable write, fake claim, or
-          // explicit card remint) — never because the message merely said «criar» (CV ask).
+          // Force mint on every real write ask. Bare CV «criar» is carved out inside
+          // asksForConfirmationCard so gap questions are not wiped by card_missing.
           const mustMintCard = expectsMintedConfirmationCard({
             message,
             history,
