@@ -2,12 +2,18 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.410** |
-| **Name** | **Panfilo CV: fill the real form** |
+| **Version** | **1.0.411** | |
+| **Name** | **Event feed: glass + Canvas covers** | |
 | **Declared** | 2026-12-09
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.411 — Event feed: glass + Canvas covers
+
+- Readable glass type on event feed cards
+- Canvas location covers when stock/network art fails (via `eventFeedCover`)
+- Covers always go through `mediaSrc` (platformUrls gate)
 
 ## 1.0.410 — Panfilo CV: fill the real form
 

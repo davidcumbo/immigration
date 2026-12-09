@@ -9,9 +9,6 @@ import { resolve } from 'node:path';
 vi.mock('../lib/LanguageContext', () => ({
   useLanguage: () => ({
     t: (key: string) => ({
-      events: 'Eventos',
-      viewAllPlural: 'Ver Todos',
-      seeAll: 'Ver tudo',
       eventFeedLabel: 'Evento',
       eventFeedGoing: '{n} a ir',
       eventFeedBeFirst: 'Seja o primeiro',
@@ -29,9 +26,6 @@ vi.mock('../lib/LanguageContext', () => ({
 }));
 vi.mock('./ui/PlatformMotion', () => ({ usePlatformReducedMotion: () => true }));
 vi.mock('../lib/shareSheet', () => ({ shareSheet: vi.fn(async () => 'unavailable') }));
-vi.mock('../lib/eventFeedOrder', () => ({
-  orderEventFeedCards: (events: unknown[]) => events,
-}));
 
 import { EventFeedCard } from './EventFeedCard';
 
@@ -40,6 +34,29 @@ Object.assign(globalThis, {
   IntersectionObserver: class { observe() {} unobserve() {} disconnect() {} takeRecords() { return []; } },
   ResizeObserver: class { observe() {} unobserve() {} disconnect() {} },
 });
+
+// jsdom has no Canvas 2D — stub so location covers do not spam the suite.
+HTMLCanvasElement.prototype.getContext = vi.fn(() => ({
+  fillRect: vi.fn(),
+  fillText: vi.fn(),
+  strokeRect: vi.fn(),
+  beginPath: vi.fn(),
+  moveTo: vi.fn(),
+  lineTo: vi.fn(),
+  closePath: vi.fn(),
+  fill: vi.fn(),
+  save: vi.fn(),
+  restore: vi.fn(),
+  createLinearGradient: () => ({ addColorStop: vi.fn() }),
+  createRadialGradient: () => ({ addColorStop: vi.fn() }),
+  fillStyle: '',
+  strokeStyle: '',
+  lineWidth: 1,
+  font: '',
+  textAlign: 'left',
+  textBaseline: 'alphabetic',
+})) as never;
+HTMLCanvasElement.prototype.toDataURL = vi.fn(() => 'data:image/jpeg;base64,TEST') as never;
 
 let host: HTMLDivElement;
 let root: ReturnType<typeof createRoot>;
@@ -69,10 +86,7 @@ const render = (events: unknown[]) => act(() => root.render(
 describe('the event card in the feed', () => {
   it('uses the Visitas-style photo shell with date and action divisions over the image', () => {
     render([event()]);
-    expect(host.querySelector('.event-feed-title')?.textContent).toBe('Eventos');
-    const seeAll = host.querySelector('[data-testid="event-feed-see-all"]');
-    expect(seeAll?.textContent).toBe('Ver Todos');
-    expect(seeAll?.getAttribute('href')).toBe('/eventos');
+    expect(host.querySelector('.event-feed-title')?.textContent).toBe('Evento');
     expect(host.querySelector('.event-feed-card')).not.toBeNull();
     expect(host.querySelector('.event-feed-media')).not.toBeNull();
     expect(host.querySelector('.event-feed-date-rail')).not.toBeNull();
@@ -80,9 +94,6 @@ describe('the event card in the feed', () => {
     expect(host.querySelector('.event-feed-name')?.textContent).toBe('Café com Rebecca');
     expect(host.querySelector('.event-feed-actions')?.querySelectorAll('.event-feed-action')).toHaveLength(3);
     expect(host.querySelector('.event-feed-action span')?.textContent).toBe('Eu vou');
-    const create = host.querySelector('[data-testid="events-meetup-create-card"]');
-    expect(create?.getAttribute('href')).toBe('/eventos/criar');
-    expect(host.querySelector('.event-feed-rail')?.lastElementChild).toBe(create);
   });
 
   it('shows participant social proof from count and optional faces', () => {
@@ -95,23 +106,6 @@ describe('the event card in the feed', () => {
     expect(host.querySelector('.event-feed-proof-face')).toBeNull();
   });
 
-  it('can drop the feed header for the Events page Em breve rail', () => {
-    act(() => root.render(
-      <MemoryRouter>
-        <EventFeedCard
-          events={[event()] as never}
-          session={null}
-          hideHeader
-          railTestId="events-happening-rail"
-          createGuide="events-create-rail"
-        />
-      </MemoryRouter>,
-    ));
-    expect(host.querySelector('.event-feed-header')).toBeNull();
-    expect(host.querySelector('[data-testid="events-happening-rail"] .event-feed-card')).not.toBeNull();
-    expect(host.querySelector('[data-testid="events-meetup-create-card"]')?.getAttribute('data-guide')).toBe('events-create-rail');
-  });
-
   it('keeps the photo-card CSS next to the Visitas rail pattern', () => {
     const css = readFileSync(resolve(__dirname, './eventFeed.css'), 'utf8');
     expect(css).toContain('.event-feed-card');
@@ -119,7 +113,14 @@ describe('the event card in the feed', () => {
     expect(css).toContain('.event-feed-date-rail');
     expect(css).toContain('.event-feed-actions');
     expect(css).toContain('grid-template-columns');
-    expect(css).toContain('.event-feed-header');
-    expect(css).toContain('.event-feed-see-all');
+    expect(css).toContain('backdrop-filter');
+    expect(css).toContain('text-shadow');
+  });
+
+  it('covers from country/location helpers, not a hashed foreign stock still', () => {
+    const source = readFileSync(resolve(__dirname, './EventFeedCard.tsx'), 'utf8');
+    expect(source).toContain('eventFeedCoverSrc');
+    expect(source).toContain('eventFeedCanvasCoverDataUrl');
+    expect(source).not.toContain('placeFeedCoverSrc');
   });
 });
