@@ -288,12 +288,46 @@
   display: flex;
   flex-direction: column;
   gap: 10px;
-  margin-top: 16px;
+  margin-top: 18px;
 }
 
-:is(#root, body) .notes-compose-cover-actions .ui-pill {
-  width: 100%;
+:is(#root, body) .notes-compose-cover-btn {
+  display: inline-flex;
+  align-items: center;
   justify-content: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 48px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 14px;
+  font-size: 0.9375rem;
+  font-weight: 700;
+  cursor: pointer;
+  color: #fff;
+  background: rgba(44, 44, 46, 0.78);
+  -webkit-backdrop-filter: blur(16px) saturate(1.4);
+  backdrop-filter: blur(16px) saturate(1.4);
+  box-shadow: inset 0 0.5px 0 rgba(255, 255, 255, 0.14);
+}
+
+:is(#root, body) .notes-compose-cover-btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+:is(#root, body) .notes-compose-cover-btn--accent {
+  background: #ffd60a;
+  color: #000;
+  box-shadow: none;
+}
+
+:is(#root, body) .notes-compose-cover-hint {
+  margin: 0;
+  text-align: center;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--notes-muted, rgba(255, 255, 255, 0.45));
 }
 
 @media (width >= 48rem) {

@@ -147,6 +147,22 @@ export function CreatePostModal({ session, avatarUrl: _avatarUrl, onClose, editP
     };
   }, []);
 
+  // Dismiss the ⋯ colour sheet on an outside tap (Notes menus behave the same).
+  useEffect(() => {
+    if (!showMoreMenu && !showTypeMenu) return;
+    const onPointer = (event: PointerEvent) => {
+      const target = event.target as Element | null;
+      if (!target) return;
+      if (target.closest('.notes-compose-menu') || target.closest('.notes-compose-pill') || target.closest('.notes-compose-fab')) {
+        return;
+      }
+      setShowMoreMenu(false);
+      setShowTypeMenu(false);
+    };
+    document.addEventListener('pointerdown', onPointer);
+    return () => document.removeEventListener('pointerdown', onPointer);
+  }, [showMoreMenu, showTypeMenu]);
+
   useEffect(() => {
     const fetchGroups = async () => {
       const { data } = await supabase
@@ -629,6 +645,17 @@ export function CreatePostModal({ session, avatarUrl: _avatarUrl, onClose, editP
               <Check size={20} strokeWidth={2.5} />
             </button>
           )}
+          {step === 'cover' && (
+            <button
+              type="button"
+              className="notes-compose-check"
+              aria-label={editingPostId ? (t('saveChanges') || 'Guardar') : (t('postNow') || 'Publicar')}
+              disabled={busy || !hasWritableImageBody}
+              onClick={() => { void handleCreatePost(); }}
+            >
+              <Check size={20} strokeWidth={2.5} />
+            </button>
+          )}
         </div>
       </header>
 
@@ -883,9 +910,12 @@ export function CreatePostModal({ session, avatarUrl: _avatarUrl, onClose, editP
             </PostSlidesEditor>
 
             <div className="notes-compose-cover-actions">
+              <p className="notes-compose-cover-hint">
+                {t('composeCanvaCover') || 'Capa Canva'} — {t('optional') || 'opcional'}
+              </p>
               <button
                 type="button"
-                className="ui-pill ui-pill--primary ui-pill--keep-label"
+                className="notes-compose-cover-btn"
                 onClick={() => setShowCoverPicker(true)}
               >
                 <ImageIcon size={16} />
@@ -893,24 +923,17 @@ export function CreatePostModal({ session, avatarUrl: _avatarUrl, onClose, editP
               </button>
               <button
                 type="button"
-                className="ui-pill"
-                disabled={busy || (!hasWritableImageBody)}
+                className={cn('notes-compose-cover-btn', coverImage && 'notes-compose-cover-btn--accent')}
+                disabled={busy || !hasWritableImageBody}
                 onClick={() => { void handleCreatePost(); }}
               >
-                {busy ? t('posting') : (editingPostId ? (t('saveChanges') || 'Guardar Alterações') : (t('composeSkipCover') || 'Publicar sem capa'))}
+                {busy
+                  ? t('posting')
+                  : coverImage
+                    ? (editingPostId ? (t('saveChanges') || 'Guardar Alterações') : t('postNow'))
+                    : (editingPostId ? (t('saveChanges') || 'Guardar Alterações') : (t('composeSkipCover') || 'Publicar sem capa'))}
                 <Send size={16} />
               </button>
-              {coverImage && (
-                <button
-                  type="button"
-                  className="ui-pill ui-pill--primary ui-pill--keep-label"
-                  disabled={busy}
-                  onClick={() => { void handleCreatePost(); }}
-                >
-                  {busy ? t('posting') : (editingPostId ? (t('saveChanges') || 'Guardar Alterações') : t('postNow'))}
-                  <Send size={16} />
-                </button>
-              )}
             </div>
           </div>
         )}
