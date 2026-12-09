@@ -54,7 +54,8 @@ export function PostPage() {
         .from('posts')
         .select(`
           *,
-          author:profiles(name:full_name, avatar:avatar_url, role, username),
+          // post_audio_listens also links posts↔profiles — name the author FK or PostgREST 300s.
+          author:profiles!posts_author_id_fkey(name:full_name, avatar:avatar_url, role, username),
           stamps:stamps(author_id),
           comments:comments(id),
           reposts:reposts(author_id),

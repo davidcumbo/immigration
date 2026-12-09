@@ -474,7 +474,7 @@ export function Feed() {
       const from = pageParam * EXTERNAL_VIDEO_PAGE_SIZE;
       const { data: rows, error } = await supabase
         .from('posts')
-        .select('id, title, youtube_url, created_at, author_id, author:profiles(full_name, avatar_url)')
+        .select('id, title, youtube_url, created_at, author_id, author:profiles!posts_author_id_fkey(full_name, avatar_url)')
         .eq('status', 'approved')
         .not('youtube_url', 'is', null)
         .order('created_at', { ascending: false })

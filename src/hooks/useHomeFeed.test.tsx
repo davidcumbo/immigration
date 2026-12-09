@@ -345,7 +345,7 @@ describe('the author, on the direct reads', () => {
     await until(() => current.status === 'ready');
 
     expect(selects.length).toBeGreaterThan(0);
-    expect(selects.every((columns) => columns.includes('author:profiles(') && !columns.includes('business'))).toBe(true);
+    expect(selects.every((columns) => columns.includes('author:profiles!posts_author_id_fkey(') && !columns.includes('business'))).toBe(true);
     const item = current.items.find((entry) => entry.id === 'p1');
     expect(item?.authorUserId).toBe('author-p1');
     expect(item?.author).toMatchObject({

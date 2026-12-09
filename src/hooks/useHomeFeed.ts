@@ -360,7 +360,7 @@ export function useHomeFeed({
           id, title, content, image_url, background_id, youtube_url, audio_url, audio_listens_count, created_at, author_id,
           text_align, vertical_align, likes_count, comments_count, reposts_count,
           status, ${POST_MODERATION_SELECT},
-          author:profiles(name:full_name, avatar:avatar_url, role),
+          author:profiles!posts_author_id_fkey(name:full_name, avatar:avatar_url, role),
           ${POST_SLIDES_SELECT}, ${POLL_SELECT}, ${POST_REFERENCE_SELECT}
         `;
     // Full rows come back from `.in(...)` in an arbitrary order — the session's whole point is
