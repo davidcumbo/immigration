@@ -33,6 +33,7 @@ describe('Panfilo CV protocol lives on the server, not in the chat hand-over', (
   it('detects CV creation asks so the Worker tool path is used', () => {
     expect(isPanfiloCvAsk('Quero criar o meu CV')).toBe(true);
     expect(isPanfiloCvAsk('I want to create my CV')).toBe(true);
+    expect(isPanfiloCvAsk('Cria o meu CV')).toBe(true);
     expect(isPanfiloCvAsk('Quero um CV para a vaga «Enfermeira» (/jobs/22222222-2222-4222-8222-222222222222)')).toBe(true);
     expect(isPanfiloCvAsk('Quero viajar para Portugal')).toBe(false);
     expect(isPanfiloCvAsk('Como peço o visto?')).toBe(false);

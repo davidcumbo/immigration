@@ -1,6 +1,15 @@
 import { describe, expect, it, vi } from "vitest";
 import { PROPOSAL_NOTE_MARK } from "../../src/lib/panfiloDashboard";
-import { asksForConfirmationCard, inventedClaimToolNote, latestFakeToolClaimFromHistory, latestFakeToolClaimFromText, latestProposalFromHistory, latestProposalFromNotes, remintProposalIfNeeded } from "./remintProposal";
+import {
+  asksForConfirmationCard,
+  expectsMintedConfirmationCard,
+  inventedClaimToolNote,
+  latestFakeToolClaimFromHistory,
+  latestFakeToolClaimFromText,
+  latestProposalFromHistory,
+  latestProposalFromNotes,
+  remintProposalIfNeeded,
+} from "./remintProposal";
 import { newToolLoopState } from "./toolTurn";
 
 describe("asksForConfirmationCard", () => {
@@ -9,6 +18,44 @@ describe("asksForConfirmationCard", () => {
     expect(asksForConfirmationCard("guarda a campanha como rascunho")).toBe(true);
     expect(asksForConfirmationCard("Cria uma tarefa e manda o cartao")).toBe(true);
     expect(asksForConfirmationCard("how many campaigns are active?")).toBe(false);
+  });
+
+  it("does not treat a bare CV creation ask as a must-mint-card write", () => {
+    // Root cause 2026-12-09: «criar» matched → tools:card_missing wiped the CV gap question.
+    expect(asksForConfirmationCard("Quero criar o meu CV")).toBe(false);
+    expect(asksForConfirmationCard("I want to create my CV")).toBe(false);
+    expect(asksForConfirmationCard("Cria o meu CV")).toBe(false);
+    expect(asksForConfirmationCard("Quero um CV para a vaga «Enfermeira»")).toBe(false);
+    // Explicit save / card on a CV ask still counts (remint path).
+    expect(asksForConfirmationCard("Quero criar o meu CV — manda o cartão")).toBe(true);
+    expect(asksForConfirmationCard("Guarda o CV no Perfil Profissional")).toBe(true);
+  });
+});
+
+describe("expectsMintedConfirmationCard", () => {
+  it("is false for a bare CV ask with no prior write to remint", () => {
+    expect(expectsMintedConfirmationCard({ message: "Quero criar o meu CV" })).toBe(false);
+    expect(expectsMintedConfirmationCard({ message: "guarda a campanha como rascunho" })).toBe(false);
+  });
+
+  it("is true when the member names the card or a prior write is recoverable", () => {
+    expect(expectsMintedConfirmationCard({ message: "volte a mandar o cartao" })).toBe(true);
+    expect(expectsMintedConfirmationCard({
+      message: "guarda outra vez",
+      history: [{
+        role: "assistant",
+        content: "ok",
+        openProposals: [{ tool: "save_campaign_draft", summary: "Ads", args: { name: "Viva" }, token: "t", expiresAt: 2 }],
+      }],
+    })).toBe(true);
+    expect(expectsMintedConfirmationCard({
+      message: "ok",
+      toollessProse: "[save_campaign_draft → nome: Viva] Cartão enviado",
+    })).toBe(false); // "ok" is not a write ask
+    expect(expectsMintedConfirmationCard({
+      message: "cria a campanha",
+      toollessProse: "[save_campaign_draft → nome: Viva] Cartão enviado",
+    })).toBe(true);
   });
 });
 

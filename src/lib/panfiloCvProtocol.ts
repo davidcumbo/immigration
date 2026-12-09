@@ -32,7 +32,7 @@ export function isPanfiloCvAsk(message: string): boolean {
     && /\b(cv|curr[ií]culo|curriculum|resume)\b/i.test(lower)) {
     return true;
   }
-  if (/\b(criar|create|completar|complete|fazer|make|quero|want|quiero|veux|ninataka|adapta|adapt|melhorar|improve|preencher|fill)\b[\s\S]{0,48}\b(cv|curr[ií]culo|curriculum|resume|perfil profissional|professional profile)\b/i.test(lower)) {
+  if (/\b(cria|criar|create|cr[eé]er|completar|complete|fazer|make|quero|want|quiero|veux|ninataka|adapta|adapt|melhorar|improve|preencher|fill)\b[\s\S]{0,48}\b(cv|curr[ií]culo|curriculum|resume|perfil profissional|professional profile)\b/i.test(lower)) {
     return true;
   }
   if (/\b(cv|curr[ií]culo|curriculum|resume)\b[\s\S]{0,48}\b(vaga|job|vacante|poste|nafasi|perfil|profile)\b/i.test(lower)) {
