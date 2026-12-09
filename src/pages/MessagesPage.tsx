@@ -97,6 +97,11 @@ import { chatSessionOpen, SessionChatGate, SessionChatStrip, useChatSession } fr
 import { useSessionPhase } from '../components/mentoring/session/useSessionPhase';
 import { mediaSrc } from '../lib/platform';
 import { fetchEventMyChats, type EventMyChat } from '../lib/eventGroupChat';
+import {
+  IMSG_LOCALE_BY_LANGUAGE as LOCALE_BY_LANGUAGE,
+  imsgChatSeparator as chatSeparator,
+  imsgInboxDate as inboxDate,
+} from '../lib/imsgDates';
 
 /**
  * Explicit column lists replace the previous `select('*')`.
@@ -125,43 +130,6 @@ interface CachedMessageThread {
   messages: any[];
   cursor: MessageCursor | null;
   hasMore: boolean;
-}
-
-const DAY_MS = 86_400_000;
-const startOfDay = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
-const clock = (d: Date, locale: string) => d.toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' });
-
-/** The app's language as a BCP-47 tag, for the date/time formatting Messages does by hand. */
-const LOCALE_BY_LANGUAGE: Record<string, string> = { pt: 'pt-PT', en: 'en-GB', es: 'es-ES', fr: 'fr-FR', sw: 'sw' };
-
-/**
- * The date a row in Messages carries: the time today, "Ontem" yesterday, the weekday's name
- * for the rest of the week, and dd/mm/aa beyond that — Apple's own progression, which is what
- * the reference shows ("Ontem", "quarta-feira", "12/09/26").
- */
-function inboxDate(iso: string, locale: string, yesterdayLabel: string): string {
-  const d = new Date(iso);
-  const days = Math.round((startOfDay(new Date()) - startOfDay(d)) / DAY_MS);
-  if (days <= 0) return clock(d, locale);
-  if (days === 1) return yesterdayLabel;
-  if (days < 7) return d.toLocaleDateString(locale, { weekday: 'long' });
-  return d.toLocaleDateString(locale, { day: '2-digit', month: '2-digit', year: '2-digit' });
-}
-
-/**
- * The centred caption above a run of messages: "segunda-feira, 16:27" inside the last week,
- * "sex., 11/09, 10:11" before that — weekday, date, then the time of the run's first message.
- */
-function chatSeparator(iso: string, locale: string, todayLabel: string): string {
-  const d = new Date(iso);
-  const days = Math.round((startOfDay(new Date()) - startOfDay(d)) / DAY_MS);
-  if (days < 7) {
-    const day = days <= 0 ? todayLabel : d.toLocaleDateString(locale, { weekday: 'long' });
-    return `${day}, ${clock(d, locale)}`;
-  }
-  const weekday = d.toLocaleDateString(locale, { weekday: 'short' });
-  const date = `${d.getDate()}/${String(d.getMonth() + 1).padStart(2, '0')}`;
-  return `${weekday}, ${date}, ${clock(d, locale)}`;
 }
 
 /** A contact's avatar when it has no photo: their initial on the gradient, else the silhouette. */

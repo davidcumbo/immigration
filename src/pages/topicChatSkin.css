@@ -8,6 +8,38 @@
      that strip is the room. */
   box-shadow: 0 100px 0 100px var(--topic-bg);
 }
+/* Message cards reuse the DM bubble chrome (messagesIos.css). The room keeps
+   the topic canvas; only the curl bite needs --imsg-bg = topic bg. */
+.topic-skin.imsg {
+  background: var(--topic-bg);
+  color: var(--topic-text);
+  --imsg-bg: var(--topic-bg);
+  --imsg-fg: var(--topic-text);
+  --imsg-sub: var(--topic-muted);
+  font-family: var(--imsg-font, var(--font-inter, "Inter", ui-sans-serif, system-ui, sans-serif));
+}
+.topic-skin .imsg-sender {
+  margin: 0 4px 4px;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: calc(var(--type-meta-size, 12) * 1px * var(--a11y-text, 1));
+  font-weight: 600;
+  line-height: 1.2;
+  color: var(--imsg-sub, var(--topic-muted));
+}
+.topic-skin .imsg-line--out .imsg-sender { text-align: right; }
+.topic-skin .topic-messages.imsg-messages {
+  /* Keep topic-messages absolute inset + header/composer clearance; drop DM's
+     large head padding (topic header is shorter than the DM chathead). */
+  padding-left: 16px;
+  padding-right: 16px;
+  user-select: none;
+  -webkit-user-select: none;
+  scrollbar-width: none;
+}
+.topic-skin .topic-messages.imsg-messages::-webkit-scrollbar { display: none; }
 /* Header floats over the messages; the composer floats over the bottom.
    Frost + control glass come from `.ui-bar` / org bar rules in surface.css and
    organization.css — this header only points `--ui-bar-frost-base` at the topic

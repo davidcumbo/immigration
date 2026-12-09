@@ -17,7 +17,9 @@ import { enterShortsImmersive, leaveShortsImmersive } from '../lib/shortsImmersi
 import '../components/market/market.css';
 import '../components/organization/organization.css';
 import './topicChatSkin.css';
+import './messagesIos.css';
 import { parseHex, TOPIC_COLORS, topicListFill, topicPalette, topicSkinStyle } from '../lib/topicPalette';
+import { IMSG_LOCALE_BY_LANGUAGE, imsgChatSeparator } from '../lib/imsgDates';
 import { livePinnedTopic, topicIdFromSearch } from '../lib/pinnedTopic';
 import { saveOwnPreferences } from '../lib/ownPreferences';
 import { fetchGroupStories, GROUP_STORIES_LIMIT, type GroupCoverStory } from '../lib/groupStoriesClient';
@@ -95,7 +97,6 @@ import type { ChatMessageEvent } from '../lib/chatHub/protocol';
 import { mediaSrc, siteUrl } from '../lib/platform';
 import { useScreenBack } from '../hooks/useGoBack';
 import { guideSignal } from '../guide/core';
-import { Avatar } from '../components/Avatar';
 import { MentionSuggest, type MentionSuggestItem } from '../components/MentionSuggest';
 import { RichTextBody } from '../components/RichTextBody';
 import { MESSAGE_REACTIONS } from '../lib/quickReactions';
@@ -262,6 +263,7 @@ export function ChatGroupPage() {
   const navigate = useNavigate();
   const location = useLocation();
   const { t, language } = useLanguage();
+  const dateLocale = IMSG_LOCALE_BY_LANGUAGE[language] || 'pt-PT';
   const { addToast } = useToast();
   // Who is looking comes from the session the app already holds. This page used to ask the
   // Auth server (`auth.getUser()`, a network round trip) and re-read the profile row every
@@ -2423,7 +2425,8 @@ export function ChatGroupPage() {
               <div
                 ref={setChatFrame}
                 className={cn(
-                  'topic-skin fixed z-[120] flex flex-col overscroll-none',
+                  /* `imsg` hosts DM bubble tokens; topic-skin keeps the room colour. */
+                  'topic-skin imsg fixed z-[120] flex flex-col overscroll-none',
                   coverBox ? 'top-0 bottom-0' : 'inset-0 w-full'
                 )}
                 style={{
@@ -2662,10 +2665,11 @@ export function ChatGroupPage() {
                   <p className="text-error pointer-events-none absolute left-4 right-4 z-[6] text-sm font-semibold" style={{ top: 'calc(env(safe-area-inset-top) + 52px)' }}>{pinError}</p>
                 )}
 
-                {/* Messages Area (Moved from below) */}
+                {/* Messages Area — DM bubble chrome (imsg-*), topic room clearance. */}
                 <div 
-                  className="topic-messages flex-1 min-h-0 select-none overflow-y-auto px-3 py-4 space-y-2.5 custom-scrollbar relative"
+                  className="topic-messages imsg-messages flex-1 min-h-0 overflow-y-auto custom-scrollbar relative"
                   ref={scrollRef}
+                  onClick={() => setActiveMessageMenuId(null)}
                 >
                   {/* A topic's conversation is for the group's members — the database shows its
                       messages to nobody else (messages_select_authenticated). A visitor is told
@@ -2717,324 +2721,287 @@ export function ChatGroupPage() {
                       </p>
                     </div>
                   ) : (
-                    filteredMessages.map((msg) => {
+                    filteredMessages.map((msg, idx) => {
                       const isOwner = msg.isMe || (Boolean(currentUserId) && msg.senderId === currentUserId);
                       const canDelete = isOwner || isCreator || isAdmin;
                       const isMenuOpen = activeMessageMenuId === msg.id;
+                      const prev = filteredMessages[idx - 1];
+                      const next = filteredMessages[idx + 1];
+                      const msgDay = msg.created_at ? new Date(msg.created_at).toDateString() : null;
+                      const prevDay = prev?.created_at ? new Date(prev.created_at).toDateString() : null;
+                      const nextDay = next?.created_at ? new Date(next.created_at).toDateString() : null;
+                      const showDate = Boolean(msg.created_at) && (idx === 0 || msgDay !== prevDay);
+                      const isLastInGroup = !next
+                        || next.senderId !== msg.senderId
+                        || (msgDay !== null && nextDay !== msgDay);
+                      const isFirstInGroup = !prev
+                        || prev.senderId !== msg.senderId
+                        || (msgDay !== null && prevDay !== msgDay);
+                      const hasText = Boolean(msg.text?.trim());
+                      const isMediaOnly = Boolean(msg.mediaUrl) && msg.type !== 'audio' && !hasText;
+
+                      const parentMsg = msg.replyTo
+                        ? messages.find((m) => m.id === msg.replyTo)
+                        : undefined;
+                      const quoteBody = parentMsg
+                        ? (parentMsg.text
+                          || (parentMsg.type === 'audio' ? (t('catAudio') || 'Áudio') : (t('groupImageLabel') || 'Imagem')))
+                        : (t('groupMessageUnavailable') || 'Mensagem indisponível');
 
                       return (
                         <div
                           key={msg.id}
                           data-message-id={msg.id}
-                          className={cn(
-                            'flex max-w-[82%] items-end gap-2',
-                            msg.isMe ? 'ml-auto flex-row-reverse' : 'mr-auto',
-                            highlightedMessageId === msg.id && 'ring-2 ring-[var(--color-hashtag)] rounded-2xl',
-                          )}
+                          className={cn(highlightedMessageId === msg.id && 'ring-2 ring-[var(--color-hashtag)] rounded-2xl')}
                         >
-                          <button
-                            type="button"
-                            className="mb-1 h-8 w-8 shrink-0 overflow-hidden rounded-full"
-                            disabled={!msg.senderId || msg.isAnonymous}
-                            onClick={() => {
-                              if (msg.senderId && !msg.isAnonymous) navigate(`/profile/${msg.senderId}`);
-                            }}
-                            aria-label={msg.senderName}
-                          >
-                            <Avatar src={msg.isAnonymous ? null : msg.senderAvatar} alt="" userId={msg.isAnonymous ? null : msg.senderId} className="h-8 w-8 rounded-full" />
-                          </button>
-                          <div className={cn('group/msg relative flex min-w-0 flex-col', msg.isMe ? 'items-end' : 'items-start')}>
-                          {!msg.isMe && (
-                            <span className="topic-muted mb-1 ml-2 flex items-center gap-1 text-xs leading-4 font-medium">
-                              <button
-                                type="button"
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  if (msg.senderId && !msg.isAnonymous) {
-                                    navigate(`/profile/${msg.senderId}`);
-                                  }
-                                }}
-                                className={cn(
-                                  "transition-colors text-left font-semibold",
-                                  !msg.isAnonymous && msg.senderId
-                                    ? "hover:text-accent hover:underline cursor-pointer"
-                                    : "cursor-default"
-                                )}
-                                title={!msg.isAnonymous && msg.senderId ? (t('groupViewProfileOf') || 'Ver o perfil de {name}').replace('{name}', msg.senderName) : undefined}
-                              >
-                                {msg.senderName}
-                              </button>
-                              <span>• {msg.timestamp}</span>
-                            </span>
+                          {showDate && msg.created_at && (
+                            <div className="imsg-sep">
+                              {imsgChatSeparator(msg.created_at, dateLocale, t('imsgToday') || 'Hoje')}
+                            </div>
                           )}
-
-                          {/* Message Bubble + Action Trigger Container */}
-                          <div className="relative flex items-center gap-1 group/bubble max-w-full">
-                            {/* Option button on left for my messages */}
-                            {msg.isMe && (
-                              <button
-                                type="button"
-                                onClick={(e) => {
-                                  e.stopPropagation();
+                          <div
+                            className={cn('imsg-line', msg.isMe ? 'imsg-line--out' : 'imsg-line--in')}
+                            data-last={isLastInGroup}
+                          >
+                            <div className="imsg-stack">
+                              {/* Multi-party: name above the first inbound bubble of a run (DM has no peer label). */}
+                              {!msg.isMe && isFirstInGroup && (
+                                <button
+                                  type="button"
+                                  className="imsg-sender"
+                                  disabled={!msg.senderId || msg.isAnonymous}
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    if (msg.senderId && !msg.isAnonymous) navigate(`/profile/${msg.senderId}`);
+                                  }}
+                                >
+                                  {msg.senderName}
+                                </button>
+                              )}
+                              {msg.replyTo && (
+                                <div className={cn('mb-1 max-w-full px-2 opacity-80', msg.isMe ? 'text-right' : 'text-left')}>
+                                  <div className="imsg-quote">
+                                    {(parentMsg?.senderName || (t('groupMessageLabel') || 'Mensagem'))}: "{quoteBody.slice(0, 45)}{quoteBody.length > 45 ? '…' : ''}"
+                                  </div>
+                                </div>
+                              )}
+                              <div
+                                className={cn(
+                                  'imsg-bubble',
+                                  msg.isMe ? 'imsg-bubble--out' : 'imsg-bubble--in',
+                                  isMediaOnly && 'imsg-bubble--media',
+                                )}
+                                data-tail={isLastInGroup && !isMediaOnly}
+                                onClick={(event) => {
+                                  event.stopPropagation();
+                                  if ((event.target as HTMLElement).closest('img')) return;
                                   setActiveMessageMenuId(isMenuOpen ? null : msg.id);
                                 }}
-                                className="p-1.5 rounded-full text-foreground hover:bg-foreground/10 shrink-0"
-                                title={t('messageOptions')}
-                                aria-label={t('messageOptions')}
                               >
-                                <MoreVertical size={14} />
-                              </button>
-                            )}
-
-                            {/* Message Bubble */}
-                            <div
-                              onClick={(event) => {
-                                if ((event.target as HTMLElement).closest('img')) return;
-                                setActiveMessageMenuId(isMenuOpen ? null : msg.id);
-                              }}
-                              className={cn(
-                                "relative max-w-full cursor-pointer break-words text-sm leading-5 transition-colors",
-                                msg.mediaUrl && msg.type !== 'audio'
-                                  ? "bg-transparent p-0"
-                                  : msg.isMe
-                                    ? "topic-own rounded-[18px] rounded-br-md px-3.5 py-2 font-bold"
-                                    : cn(
-                                        "topic-card rounded-[18px] rounded-bl-md px-3.5 py-2",
-                                        /* Audio already has player chrome — no second stroke on the bubble. */
-                                        msg.type !== 'audio' && "border",
-                                      )
-                              )}
-                            >
-                              {/* Quoted Replying Preview inside bubble */}
-                              {msg.replyTo && (() => {
-                                const parentMsg = messages.find(m => m.id === msg.replyTo);
-                                return (
-                                  <div className="topic-quote">
-                                    <p className="font-bold truncate">
-                                      {parentMsg ? parentMsg.senderName : (t('groupMessageLabel') || 'Mensagem')}
-                                    </p>
-                                    <p className="truncate opacity-80">
-                                      {parentMsg ? (parentMsg.text || (parentMsg.type === 'audio' ? t('catAudio') : t('groupImageLabel') || 'Imagem')) : (t('groupMessageUnavailable') || 'Mensagem indisponível')}
-                                    </p>
+                                {msg.type === 'audio' && msg.mediaUrl ? (
+                                  <div className="flex min-w-[200px] flex-col gap-1">
+                                    <VoiceNotePlayer src={msg.mediaUrl} className="h-10 rounded-lg" />
+                                    {hasText && (
+                                      <p className="topic-message-text mt-1">
+                                        <RichTextBody
+                                          text={msg.text}
+                                          mentions={mentionsForDisplay(msg.text, msg.mentions, mentionByUsername)}
+                                          blogMentions={blogMentionsForDisplay(msg.text, msg.blogMentions, blogMentionCacheRef.current)}
+                                        />
+                                      </p>
+                                    )}
                                   </div>
-                                );
-                              })()}
-
-                              {/* Body Content — @mentions + pink #hashtags */}
-                              {msg.type === 'audio' && msg.mediaUrl ? (
-                                <div className="flex flex-col gap-1 min-w-[200px]">
-                                  <VoiceNotePlayer src={msg.mediaUrl!} className="h-10 rounded-lg" />
-                                  {msg.text && (
-                                    <p className="topic-message-text mt-1">
-                                      <RichTextBody
-                                        text={msg.text}
-                                        mentions={mentionsForDisplay(msg.text, msg.mentions, mentionByUsername)} blogMentions={blogMentionsForDisplay(msg.text, msg.blogMentions, blogMentionCacheRef.current)}
-                                      />
-                                    </p>
-                                  )}
-                                </div>
-                              ) : msg.mediaUrl ? (
-                                <div className="space-y-1.5">
-                                  <ChatImage
-                                    src={msg.mediaUrl}
-                                    onOpen={() => {
-                                      setActiveMessageMenuId(null);
-                                      setModalImage(msg.mediaUrl || null);
-                                    }}
-                                  />
-                                  {msg.text && (
-                                    <p className={cn(
-                                      "w-fit max-w-full rounded-[18px] px-3.5 py-2",
-                                      msg.isMe
-                                        ? "topic-own ml-auto rounded-br-md font-bold"
-                                        : "topic-card rounded-bl-md border"
-                                    )}>
+                                ) : msg.mediaUrl ? (
+                                  <div className={cn(hasText && 'space-y-1.5')}>
+                                    <ChatImage
+                                      src={msg.mediaUrl}
+                                      onOpen={() => {
+                                        setActiveMessageMenuId(null);
+                                        setModalImage(msg.mediaUrl || null);
+                                      }}
+                                    />
+                                    {hasText && (
                                       <span className="topic-message-text">
                                         <RichTextBody
                                           text={msg.text}
-                                          mentions={mentionsForDisplay(msg.text, msg.mentions, mentionByUsername)} blogMentions={blogMentionsForDisplay(msg.text, msg.blogMentions, blogMentionCacheRef.current)}
+                                          mentions={mentionsForDisplay(msg.text, msg.mentions, mentionByUsername)}
+                                          blogMentions={blogMentionsForDisplay(msg.text, msg.blogMentions, blogMentionCacheRef.current)}
                                         />
                                       </span>
-                                    </p>
-                                  )}
-                                </div>
-                              ) : (
-                                <span className="topic-message-text">
-                                  <RichTextBody
-                                    text={msg.text}
-                                    mentions={mentionsForDisplay(msg.text, msg.mentions, mentionByUsername)} blogMentions={blogMentionsForDisplay(msg.text, msg.blogMentions, blogMentionCacheRef.current)}
-                                  />
-                                </span>
-                              )}
-
-                            </div>
-
-                            {/* Option button on right for other people's messages */}
-                            {!msg.isMe && (
-                              <button
-                                type="button"
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  setActiveMessageMenuId(isMenuOpen ? null : msg.id);
-                                }}
-                                className="p-1.5 rounded-full text-foreground hover:bg-foreground/10 shrink-0"
-                                title={t('messageOptions')}
-                                aria-label={t('messageOptions')}
-                              >
-                                <MoreVertical size={14} />
-                              </button>
-                            )}
-
-                            {/* Message options use the same responsive sheet as post comments. */}
-                            {isMenuOpen && chatFrame && createPortal(
-                              <div
-                                className="topic-sheet absolute inset-0 z-[40] flex flex-col justify-end"
-                                onClick={() => setActiveMessageMenuId(null)}
-                              >
-                                <motion.div
-                                  initial={{ opacity: 0 }}
-                                  animate={{ opacity: 1 }}
-                                  className="absolute inset-0 bg-black/10 backdrop-blur-md dark:bg-black/45"
-                                />
-                                <motion.div
-                                  initial={{ y: '100%' }}
-                                  animate={{ y: 0 }}
-                                  transition={{ type: 'spring', damping: 28, stiffness: 320 }}
-                                  role="dialog"
-                                  aria-modal="true"
-                                  aria-label={t('messageOptions')}
-                                  onClick={(e) => e.stopPropagation()}
-                                  className="message-bubble ui-liquid-dialog ui-liquid-dialog--sheet relative flex w-full flex-col overflow-hidden text-foreground"
-                                >
-                                  <div className="ui-sheet-head">
-                                    <h3 className="ui-section-label">{t('messageOptions')}</h3>
-                                    <button
-                                      type="button"
-                                      onClick={() => setActiveMessageMenuId(null)}
-                                      className="ui-control"
-                                      aria-label={t('close')}
-                                    >
-                                      <X size={18} />
-                                    </button>
+                                    )}
                                   </div>
+                                ) : (
+                                  <span className="topic-message-text">
+                                    <RichTextBody
+                                      text={msg.text}
+                                      mentions={mentionsForDisplay(msg.text, msg.mentions, mentionByUsername)}
+                                      blogMentions={blogMentionsForDisplay(msg.text, msg.blogMentions, blogMentionCacheRef.current)}
+                                    />
+                                  </span>
+                                )}
 
-                                  <div className="p-2 text-sm">
-                                <div className="mb-2 flex items-center justify-around gap-1 rounded-sm bg-surface-2 p-2">
-                                  {MESSAGE_REACTIONS.map((emoji) => (
+                                {activeMessageMenuId !== msg.id && (
+                                  <button
+                                    type="button"
+                                    onClick={(event) => {
+                                      event.stopPropagation();
+                                      setActiveMessageMenuId(msg.id);
+                                    }}
+                                    className="imsg-more"
+                                    title={t('messageOptions')}
+                                    aria-label={t('messageOptions')}
+                                  >
+                                    <MoreVertical size={15} />
+                                  </button>
+                                )}
+                              </div>
+
+                              {msg.reactions && msg.reactions.length > 0 && (
+                                <div className={cn('topic-reactions', msg.isMe ? 'justify-end' : 'justify-start')}>
+                                  {msg.reactions.map((reaction) => (
                                     <button
-                                      key={emoji}
+                                      key={reaction.emoji}
                                       type="button"
-                                      onClick={() => {
-                                        void handleReaction(msg.id, emoji);
-                                        setActiveMessageMenuId(null);
+                                      onClick={(event) => {
+                                        event.stopPropagation();
+                                        void handleReaction(msg.id, reaction.emoji);
                                       }}
-                                      className="rounded-sm p-2 text-lg transition-transform hover:bg-foreground/20 active:scale-125"
+                                      className={cn(currentUserId && reaction.users.includes(currentUserId) && 'topic-reactions-mine')}
                                     >
-                                      {emoji}
+                                      <span>{reaction.emoji}</span>
+                                      <span>{reaction.count}</span>
                                     </button>
                                   ))}
                                 </div>
-                                {/* Responder / Reply */}
-                                <button
-                                  onClick={() => {
-                                    setReplyingTo(msg);
-                                    setActiveMessageMenuId(null);
-                                  }}
-                                  className="flex w-full items-center gap-3 rounded-sm px-3 py-2.5 text-left font-medium transition-colors hover:bg-surface-2"
-                                >
-                                  <Reply size={15} className="text-accent" />
-                                  <span>{t('reply')}</span>
-                                </button>
+                              )}
+                            </div>
+                          </div>
 
-                                {/* Encaminhar / partilhar — with the existing options, not instead of them. */}
-                                {msg.text?.trim() && (
+                          {/* Message options — same sheet as before (reactions / reply / report / delete). */}
+                          {isMenuOpen && chatFrame && createPortal(
+                            <div
+                              className="topic-sheet absolute inset-0 z-[40] flex flex-col justify-end"
+                              onClick={() => setActiveMessageMenuId(null)}
+                            >
+                              <motion.div
+                                initial={{ opacity: 0 }}
+                                animate={{ opacity: 1 }}
+                                className="absolute inset-0 bg-black/10 backdrop-blur-md dark:bg-black/45"
+                              />
+                              <motion.div
+                                initial={{ y: '100%' }}
+                                animate={{ y: 0 }}
+                                transition={{ type: 'spring', damping: 28, stiffness: 320 }}
+                                role="dialog"
+                                aria-modal="true"
+                                aria-label={t('messageOptions')}
+                                onClick={(e) => e.stopPropagation()}
+                                className="message-bubble ui-liquid-dialog ui-liquid-dialog--sheet relative flex w-full flex-col overflow-hidden text-foreground"
+                              >
+                                <div className="ui-sheet-head">
+                                  <h3 className="ui-section-label">{t('messageOptions')}</h3>
                                   <button
                                     type="button"
-                                    onClick={() => {
-                                      const raw = msg.text.trim();
-                                      setShareTarget({
-                                        url: siteUrl(`/chat-group/${id}`),
-                                        title: t('messageForwarded') || 'Encaminhada',
-                                        messageBody: encodeForwardedMessage(
-                                          parseForwardedMessage(raw).body || raw,
-                                        ),
-                                      });
-                                      setActiveMessageMenuId(null);
-                                    }}
-                                    className="flex w-full items-center gap-3 rounded-sm px-3 py-2.5 text-left font-medium transition-colors hover:bg-surface-2"
+                                    onClick={() => setActiveMessageMenuId(null)}
+                                    className="ui-control"
+                                    aria-label={t('close')}
                                   >
-                                    <Forward size={15} className="text-muted-foreground" />
-                                    <span>{t('forwardMessage') || 'Encaminhar'}</span>
+                                    <X size={18} />
                                   </button>
-                                )}
+                                </div>
 
-                                {/* Copiar texto */}
-                                {msg.text && (
-                                  <button
-                                    onClick={() => {
-                                      void navigator.clipboard.writeText(msg.text);
-                                      addToast(t('groupTextCopied') || 'Texto copiado.', 'info');
-                                      setActiveMessageMenuId(null);
-                                    }}
-                                    className="flex w-full items-center gap-3 rounded-sm px-3 py-2.5 text-left font-medium transition-colors hover:bg-surface-2"
-                                  >
-                                    <Copy size={15} className="text-muted-foreground" />
-                                    <span>{t('copyText')}</span>
-                                  </button>
-                                )}
-
-                                {/* Denunciar (para mensagens de outros) */}
-                                {!isOwner && (
-                                  <button
-                                    onClick={() => {
-                                      setActiveMessageMenuId(null);
-                                      setPendingConfirm({ kind: 'reportMessage', message: msg });
-                                    }}
-                                    className="flex w-full items-center gap-3 rounded-sm px-3 py-2.5 text-left font-medium text-muted-foreground transition-colors hover:bg-surface-2 hover:text-foreground"
-                                  >
-                                    <AlertTriangle size={15} />
-                                    <span>{t('report')}</span>
-                                  </button>
-                                )}
-
-                                {/* Excluir mensagem (para dono ou admin/criador do grupo) */}
-                                {canDelete && (
-                                  <button
-                                    onClick={() => {
-                                      setActiveMessageMenuId(null);
-                                      setPendingConfirm({ kind: 'deleteMessage', message: msg });
-                                    }}
-                                    className="flex w-full items-center gap-3 rounded-sm border-t border-border px-3 py-2.5 text-left font-medium text-muted-foreground transition-colors hover:bg-surface-2 hover:text-foreground"
-                                  >
-                                    <Trash2 size={15} />
-                                    <span>{t('deleteMessage')}</span>
-                                  </button>
-                                )}
+                                <div className="p-2 text-sm">
+                                  <div className="mb-2 flex items-center justify-around gap-1 rounded-sm bg-surface-2 p-2">
+                                    {MESSAGE_REACTIONS.map((emoji) => (
+                                      <button
+                                        key={emoji}
+                                        type="button"
+                                        onClick={() => {
+                                          void handleReaction(msg.id, emoji);
+                                          setActiveMessageMenuId(null);
+                                        }}
+                                        className="rounded-sm p-2 text-lg transition-transform hover:bg-foreground/20 active:scale-125"
+                                      >
+                                        {emoji}
+                                      </button>
+                                    ))}
                                   </div>
-                                </motion.div>
-                              </div>,
-                              chatFrame
-                            )}
-                          </div>
-                          {msg.reactions && msg.reactions.length > 0 && (
-                            <div className={cn('topic-reactions', msg.isMe ? 'justify-end' : 'justify-start')}>
-                              {msg.reactions.map((reaction) => (
-                                <button
-                                  key={reaction.emoji}
-                                  type="button"
-                                  onClick={(event) => {
-                                    event.stopPropagation();
-                                    void handleReaction(msg.id, reaction.emoji);
-                                  }}
-                                  className={cn(currentUserId && reaction.users.includes(currentUserId) && 'topic-reactions-mine')}
-                                >
-                                  <span>{reaction.emoji}</span>
-                                  <span>{reaction.count}</span>
-                                </button>
-                              ))}
-                            </div>
+                                  <button
+                                    onClick={() => {
+                                      setReplyingTo(msg);
+                                      setActiveMessageMenuId(null);
+                                    }}
+                                    className="flex w-full items-center gap-3 rounded-sm px-3 py-2.5 text-left font-medium transition-colors hover:bg-surface-2"
+                                  >
+                                    <Reply size={15} className="text-accent" />
+                                    <span>{t('reply')}</span>
+                                  </button>
+
+                                  {msg.text?.trim() && (
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        const raw = msg.text.trim();
+                                        setShareTarget({
+                                          url: siteUrl(`/chat-group/${id}`),
+                                          title: t('messageForwarded') || 'Encaminhada',
+                                          messageBody: encodeForwardedMessage(
+                                            parseForwardedMessage(raw).body || raw,
+                                          ),
+                                        });
+                                        setActiveMessageMenuId(null);
+                                      }}
+                                      className="flex w-full items-center gap-3 rounded-sm px-3 py-2.5 text-left font-medium transition-colors hover:bg-surface-2"
+                                    >
+                                      <Forward size={15} className="text-muted-foreground" />
+                                      <span>{t('forwardMessage') || 'Encaminhar'}</span>
+                                    </button>
+                                  )}
+
+                                  {msg.text && (
+                                    <button
+                                      onClick={() => {
+                                        void navigator.clipboard.writeText(msg.text);
+                                        addToast(t('groupTextCopied') || 'Texto copiado.', 'info');
+                                        setActiveMessageMenuId(null);
+                                      }}
+                                      className="flex w-full items-center gap-3 rounded-sm px-3 py-2.5 text-left font-medium transition-colors hover:bg-surface-2"
+                                    >
+                                      <Copy size={15} className="text-muted-foreground" />
+                                      <span>{t('copyText')}</span>
+                                    </button>
+                                  )}
+
+                                  {!isOwner && (
+                                    <button
+                                      onClick={() => {
+                                        setActiveMessageMenuId(null);
+                                        setPendingConfirm({ kind: 'reportMessage', message: msg });
+                                      }}
+                                      className="flex w-full items-center gap-3 rounded-sm px-3 py-2.5 text-left font-medium text-muted-foreground transition-colors hover:bg-surface-2 hover:text-foreground"
+                                    >
+                                      <AlertTriangle size={15} />
+                                      <span>{t('report')}</span>
+                                    </button>
+                                  )}
+
+                                  {canDelete && (
+                                    <button
+                                      onClick={() => {
+                                        setActiveMessageMenuId(null);
+                                        setPendingConfirm({ kind: 'deleteMessage', message: msg });
+                                      }}
+                                      className="flex w-full items-center gap-3 rounded-sm border-t border-border px-3 py-2.5 text-left font-medium text-muted-foreground transition-colors hover:bg-surface-2 hover:text-foreground"
+                                    >
+                                      <Trash2 size={15} />
+                                      <span>{t('deleteMessage')}</span>
+                                    </button>
+                                  )}
+                                </div>
+                              </motion.div>
+                            </div>,
+                            chatFrame
                           )}
-                          </div>
                         </div>
                       );
                     })
