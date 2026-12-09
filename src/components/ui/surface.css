@@ -1727,25 +1727,24 @@ body .ui-pill--liquid:not(.ui-pill--primary) {
   }
 }
 
-/* The feed's way back to the top (FeedToTopButton): a round button in the bottom-right corner, the
-   platform's blue with a black arrow (AGENTS.md), above the phone's bottom navigation. */
+/* The feed's way back to the top (FeedToTopButton): a round glass control in the bottom-right
+   corner (same `ui-glass-float ui-glass-float--liquid` as the footer pill — owner, 2026-12-09),
+   above the phone's bottom navigation. Layout/animation only here; fill comes from glass. */
 .feed-to-top {
   position: fixed;
   right: 16px;
   bottom: calc(88px + env(safe-area-inset-bottom));
   z-index: 40;
   display: inline-flex;
-  width: 48px;
-  height: 48px;
+  width: 44px;
+  height: 44px;
   align-items: center;
   justify-content: center;
   border-radius: 999px;
-  background: var(--color-accent);
-  color: #000000;
+  color: var(--color-foreground);
   animation: feed-to-top-in 180ms ease-out both;
 }
-.feed-to-top:hover { background: var(--color-accent-hover); }
-.feed-to-top:focus-visible { outline: 2px solid #ffffff; outline-offset: 2px; }
+.feed-to-top:focus-visible { outline: 2px solid var(--color-foreground); outline-offset: 2px; }
 @media (min-width: 768px) { .feed-to-top { bottom: 24px; right: 24px; } }
 @keyframes feed-to-top-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .feed-to-top { animation: none; } }

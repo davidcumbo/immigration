@@ -58,13 +58,17 @@ describe('the arrow back to the top of the feed', () => {
     expect(host.querySelector('button')).toBeNull();
   });
 
-  it('sits in the bottom-right corner, blue with a black arrow, above the bottom navigation', () => {
+  it('sits in the bottom-right corner as glass like the footer pill, above the bottom navigation', () => {
     const css = readSource('src/components/ui/surface.css');
+    const src = readSource('src/components/FeedToTopButton.tsx');
     const block = css.slice(css.indexOf('.feed-to-top {'), css.indexOf('}', css.indexOf('.feed-to-top {')));
     expect(block).toContain('position: fixed;');
     expect(block).toContain('right: 16px;');
     expect(block).toContain('bottom: calc(88px + env(safe-area-inset-bottom));');
-    expect(block).toContain('background: var(--color-accent);');
-    expect(block).toContain('color: #000000;');
+    expect(block).toContain('width: 44px;');
+    expect(block).toContain('height: 44px;');
+    expect(block).toContain('color: var(--color-foreground);');
+    expect(block).not.toContain('background: var(--color-accent);');
+    expect(src).toContain('feed-to-top ui-glass-float ui-glass-float--liquid');
   });
 });

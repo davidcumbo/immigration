@@ -11,6 +11,7 @@ const IDLE_MS = 700;
  * The way back to the top of a long feed (the owner, 2026-10-30): once the reader is well down the
  * list and stops scrolling, a round arrow appears in the bottom-right corner; a tap takes them to
  * the top. It hides again as soon as they scroll or arrive. Above the bottom navigation on a phone.
+ * Glass matches the footer pill (`ui-glass-float ui-glass-float--liquid`) — owner, 2026-12-09.
  */
 export function FeedToTopButton() {
   const { t } = useLanguage();
@@ -43,7 +44,7 @@ export function FeedToTopButton() {
       }}
       aria-label={t('feedBackToTop') || 'Voltar ao início'}
       title={t('feedBackToTop') || 'Voltar ao início'}
-      className="feed-to-top"
+      className="feed-to-top ui-glass-float ui-glass-float--liquid"
     >
       <ArrowUp size={22} strokeWidth={2.8} aria-hidden="true" />
     </button>
