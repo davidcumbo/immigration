@@ -249,6 +249,23 @@ Verified via Upstash MCP (re-checked after account reconnect): PING, DBSIZE, `hi
 1. ~~Apply `20261209220000_feed_flush_display_counters.sql` then `FEED_COUNTER_FLUSH=on`.~~ **Done** (2026-12-09): function live, `service_role` only; wrangler var `on`.
 2. Optional: client render of `blend` on Home (payload already optional).
 3. Raise `FEED_FOLLOWING_LIST_PERCENT` only after Redis memory headroom.
-4. Deploy Worker from this tip after merge so cron/blend/story fan-out/classify/flush are live.
+4. Deploy Worker from the merged tip so cron/blend/story fan-out/classify/flush are live in production.
+
+### Requirement evidence (2026-12-09)
+
+| Requirement | Evidence |
+| --- | --- |
+| Phase 0 AUDIT.md | This file |
+| Redis schema home/fyp/story/shorts/ads/post:data/seen/dirty/active/trending/classify | `worker/cache/keys.ts` + `redisStructures.ts` (+ tests) |
+| Live Upstash | MCP PING/SCAN; dirty INCRBY+SADD+SPOP; interests SADD/SMEMBERS |
+| Write/fanout | `worker/events/fanout.ts` + story path; celebrity 10k |
+| Engage + flush | `engage.ts` + `flushCounters.ts` + RPC applied; `FEED_COUNTER_FLUSH=on` |
+| Aggregator blend/seen/hydrate | `assembleBlend.ts`, `markSeenWithCounts`, Redis hydrate in `leaves.ts`; `FEED_REDIS_BLEND=on` |
+| Cold-start + classify + FYP | `coldStart.ts` (seed on empty inbox), Level 1–3 + `classifyBatch`, `FEED_FYP_BUILDER` / `FEED_CLASSIFY_BATCH` on |
+| Stories/shorts/ads | Story fan-out TTL; shorts inbox keys; ads list + frequency cap in blend |
+| Free-tier capacity math | §3 of this file (paid fixed_1gb now; math retained) |
+| Tests | `npx vitest run worker/feed` — 143 passed (2026-12-09) |
+| Security gate | `npm run security:check` green after service-key inject |
+| Production deploy | **Pending** merge of #659 then `wrangler deploy --config wrangler.worker.jsonc` from `origin/main` |
 
 Owner gates: R2 entitlement; Upstash memory plan for 5M.
