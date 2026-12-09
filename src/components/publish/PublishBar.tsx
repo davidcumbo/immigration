@@ -123,7 +123,7 @@ export function PublishBar({
                     <img
                       src={mediaSrc(job.thumbnailUrl)}
                       alt=""
-                      className="relative z-[1] h-full w-full object-contain"
+                      className="pointer-events-none absolute inset-x-0 top-1/2 z-[1] h-auto max-h-full w-full -translate-y-1/2 object-contain"
                     />
                   </>
                 ) : (

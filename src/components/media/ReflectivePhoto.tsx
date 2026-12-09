@@ -58,6 +58,7 @@ export function ReflectivePhoto({
         className="pointer-events-none absolute inset-0 bg-black/30 backdrop-blur-md backdrop-saturate-150"
         aria-hidden
       />
+      {/* Width-first contain — same Safari-safe recipe as Shorts / mentoring TrackVideo. */}
       <img
         src={safe}
         alt={alt}
@@ -65,7 +66,7 @@ export function ReflectivePhoto({
         loading={load}
         fetchPriority={priority}
         decoding="async"
-        className="relative z-[1] h-full w-full object-contain"
+        className="pointer-events-none absolute inset-x-0 top-1/2 z-[1] h-auto max-h-full w-full -translate-y-1/2 object-contain"
       />
     </div>
   );

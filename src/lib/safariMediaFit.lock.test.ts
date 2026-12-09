@@ -34,6 +34,8 @@ const FORBIDDEN = [
   'min-height: 200px;\n  max-height: 75vh;\n  object-fit: contain;',
   // Landing cinema must not stretch non-16:9 sources.
   'object-fit: fill;',
+  // Feed ReflectivePhoto / PublishBar: forbid fill+contain (use width-first like Shorts).
+  'relative z-[1] h-full w-full object-contain',
   // Transfer evidence lightbox / dashboard Shorts preview: max-only without auto+contain.
   '.te-lightbox img { max-width: min(90vw, 720px); max-height: 86vh; border-radius: 16px; }',
   '.dc-preview video { width: 100%; max-height: 70vh; border-radius: var(--dash-radius-sm); background: #000000; }',
