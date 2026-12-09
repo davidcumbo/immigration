@@ -38,6 +38,9 @@ describe('group chat DM bubbles', () => {
     expect(SKIN).toContain('.imsg-msg-focus');
     expect(SKIN).toContain('.imsg-react-bar');
     expect(SKIN).toContain('.imsg-msg-menu__row--danger');
+    // Long messages clamp with ellipsis while options are open.
+    expect(SKIN).toContain('-webkit-line-clamp: 5');
+    expect(SKIN).toContain('text-overflow: ellipsis');
   });
 
   it('topic skin wires curl bite, face, coloured header, nested reply, and in-bubble time', () => {

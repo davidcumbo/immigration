@@ -115,10 +115,51 @@
 .topic-skin .imsg-bubble--media {
   position: relative;
 }
-/* Focused bubble: lift above the blur; reaction pill + menu hug the card. */
+/* Focused bubble: lift above the blur; reaction pill + menu hug the card.
+   Long bodies clamp with ellipsis so the options stack stays compact. */
 .topic-skin .imsg-line--focus {
   position: relative;
   z-index: 55;
+}
+.topic-skin .imsg-line--focus .imsg-bubble:not(.imsg-bubble--media) {
+  max-height: 148px;
+  overflow: hidden;
+}
+.topic-skin .imsg-line--focus .imsg-bubble:not(.imsg-bubble--media) .topic-message-text {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 5;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.topic-skin .imsg-line--focus .imsg-bubble-reply__body {
+  -webkit-line-clamp: 1;
+}
+.topic-skin .imsg-line--focus .imsg-bubble-time {
+  /* Keep the clock readable on the clamped face. */
+  position: absolute;
+  right: 12px;
+  bottom: 8px;
+  float: none;
+  margin: 0;
+  z-index: 1;
+  padding: 0 0 0 10px;
+  background: linear-gradient(
+    to right,
+    transparent,
+    var(--imsg-in, #262629) 28%
+  );
+}
+.topic-skin .imsg-line--focus .imsg-bubble--out .imsg-bubble-time {
+  background: linear-gradient(
+    to right,
+    transparent,
+    var(--imsg-out, var(--color-accent, #1d9bf0)) 28%
+  );
+}
+.topic-skin .imsg-line--focus .imsg-bubble:not(.imsg-bubble--media) {
+  position: relative;
+  padding-bottom: 22px;
 }
 .topic-skin .imsg-msg-focus {
   position: absolute;

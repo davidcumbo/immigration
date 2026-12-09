@@ -307,20 +307,27 @@ function GroupMessageFocusMenu({
       if (!bubble) return;
       const fr = frame.getBoundingClientRect();
       const br = bubble.getBoundingClientRect();
-      const width = Math.max(br.width, 240);
+      /* Match the (possibly clamped) bubble width so the menu stays the same size. */
+      const width = Math.min(Math.max(br.width, 220), fr.width - 16);
       const left = isOutgoing
         ? br.right - fr.left - width
         : br.left - fr.left;
       setBox({
         top: br.top - fr.top,
         left: Math.max(8, left),
-        width: Math.min(width, fr.width - 16),
+        width,
         height: br.height,
       });
     };
+    // Clamp CSS applies with --focus; measure again after paint so the slot
+    // uses the ellipsis height, not the full long message.
     measure();
+    const raf = window.requestAnimationFrame(() => measure());
     window.addEventListener('resize', measure);
-    return () => window.removeEventListener('resize', measure);
+    return () => {
+      window.cancelAnimationFrame(raf);
+      window.removeEventListener('resize', measure);
+    };
   }, [frame, messageId, isOutgoing]);
 
   if (!box) return null;
