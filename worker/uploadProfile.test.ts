@@ -215,6 +215,33 @@ describe('/api/upload — raw body (no multipart) is the browser path', () => {
   });
 });
 
+describe('/api/upload — chat photos get a tiny LQIP sibling', () => {
+  it('stores uuid.lqip.webp next to chat_images and group-images uploads', async () => {
+    stubAuth();
+    for (const bucket of ['chat_images', 'group-images'] as const) {
+      const { env, stored, transform } = makeEnv({ images: 'ok' });
+      const source = webp(800, 600);
+      const response = await send(upload(source, 'image/webp', 'chat.webp', { bucket }), env);
+      expect(response.status).toBe(200);
+      expect(stored).toHaveLength(2);
+      expect(stored[0].key.startsWith(`${bucket}/${USER_ID}/`)).toBe(true);
+      expect(stored[1].key).toBe(stored[0].key.replace(/\.[a-z0-9]+$/i, '.lqip.webp'));
+      expect(stored[1].contentType).toBe('image/webp');
+      expect(transform).toHaveBeenCalled();
+    }
+  });
+
+  it('still accepts the full chat photo when LQIP generation is unavailable', async () => {
+    stubAuth();
+    const { env, stored } = makeEnv({ images: 'none' });
+    const source = webp(800, 600);
+    const response = await send(upload(source, 'image/webp', 'chat.webp', { bucket: 'chat_images' }), env);
+    expect(response.status).toBe(200);
+    expect(stored).toHaveLength(1);
+    expect(stored[0].key.startsWith(`chat_images/${USER_ID}/`)).toBe(true);
+  });
+});
+
 describe('/api/upload — video cannot use this route to skip the delivery profile', () => {
   it('refuses WebM, which the server cannot measure', async () => {
     stubAuth();
