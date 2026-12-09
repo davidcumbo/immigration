@@ -12,7 +12,6 @@ import { QUERY_TIMING } from '../../lib/queryPolicy';
 import { fetchHubAnalytics, hubQueryKeys } from '../../lib/professionalHub';
 import { DEFAULT_SHORTS_CONFIG } from '../../lib/shortsConfig';
 import { fetchShortsConfig } from '../../lib/shortsClient';
-import { CreatePostModal } from '../CreatePostModal';
 import { StoryComposer } from '../StoryComposer';
 import { DashCard, DashCluster, DashFigure, DashGrid, DashPage } from '../../dashboard/DashKit';
 import '../../dashboard/hub-agenda.css';
@@ -91,7 +90,7 @@ export function ContentSection() {
       id: 'post',
       label: t('createPost') || 'Criar Publicação',
       icon: FileText,
-      onClick: () => setComposer('post'),
+      onClick: () => navigate('/compose'),
     },
     {
       id: 'story',
@@ -193,12 +192,6 @@ export function ContentSection() {
         )}
       </DashGrid>
 
-      {composer === 'post' && (
-        <CreatePostModal
-          session={session}
-          onClose={() => setComposer(null)}
-        />
-      )}
       {composer === 'story' && (
         <StoryComposer open onClose={() => setComposer(null)} />
       )}

@@ -578,7 +578,8 @@ const PostCardImpl: React.FC<{
 
   const handleEditPost = () => {
     setShowAuthorMenu(false);
-    setShowEditPost(true);
+    // Notes-style editor is a page (`/compose`), not PostEditModal.
+    navigate(`/compose?edit=${encodeURIComponent(post.id)}`);
   };
 
   const confirmDeletePost = async () => {

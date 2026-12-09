@@ -22,7 +22,6 @@ import { warmCanvasEntries } from '../lib/canvas/catalog';
 import { StoriesCoverflow } from './StoriesCoverflow';
 import { PublishBar } from './publish/PublishBar';
 import { StoryComposer } from './StoryComposer';
-import { CreatePostModal } from './CreatePostModal';
 import { TurismoFeedCard } from './TurismoFeedCard';
 import { EventFeedCard } from './EventFeedCard';
 import { CommunityHelpFeedCard } from './CommunityHelpFeedCard';
@@ -174,18 +173,18 @@ export function Feed() {
   // Panfilo.ai's input, open under the create menu: while it is, the buttons above it fold away.
   const [isPanfiloInputOpen, setIsPanfiloInputOpen] = useState(false);
   useEffect(() => { if (!isCreateMenuOpen) setIsPanfiloInputOpen(false); }, [isCreateMenuOpen]);
-  const [showCreatePost, setShowCreatePost] = useState(false);
   const navigate = useNavigate();
 
   // What the "+" does, here and in the platform menu (components/createActions.ts): the bar's own
   // buttons call this, and the menu's "+" asks for it from wherever it was opened — the Feed owns
   // the composers. Only a signed-in reader has the bar, and the menu only offers the "+" to one.
+  // Publication opens `/compose` (Notes-style page), never a modal.
   const performCreate = useCallback((action: CreateAction) => {
     setIsCreateMenuOpen(action === 'journey');
     setIsPanfiloInputOpen(action === 'journey');
     if (action === 'story') setIsComposingStory(true);
-    if (action === 'post') setShowCreatePost(true);
-  }, []);
+    if (action === 'post') navigate('/compose');
+  }, [navigate]);
   useEffect(() => {
     if (!session) return;
     return onCreateRequested(performCreate);
@@ -1209,16 +1208,6 @@ export function Feed() {
       </div>
 
       <StoryComposer open={isComposingStory} onClose={() => setIsComposingStory(false)} />
-
-      {/* Opens right here instead of navigating to /profile?create=true first — the composer
-          is the same component ProfilePage uses, just mounted without the intermediate hop. */}
-      {showCreatePost && (
-        <CreatePostModal
-          session={session}
-          avatarUrl={profile?.avatar_url}
-          onClose={() => setShowCreatePost(false)}
-        />
-      )}
 
       {selectedShort && (
         // No fallback: the modal paints its own full-screen black surface, and a spinner

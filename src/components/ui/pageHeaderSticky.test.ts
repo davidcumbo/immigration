@@ -43,6 +43,7 @@ describe('page headers match profile level + sticky (except Feed)', () => {
       'DeactivatedPage.tsx',
       'CompleteProfilePage.tsx', // Google post-login gate, no chrome bar
       'ShortsPage.tsx', // immersive player
+      'CreatePostPage.tsx', // Notes-style /compose — own floating chrome, no site bar
       'MentoringCallPage.tsx', // call canvas
       'CommunityManagementPage.tsx', // CommunityManagementPanel → PageHeader
       'ProfilePage.tsx', // contact-profile-toolbar (the reference)

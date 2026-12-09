@@ -31,7 +31,7 @@ describe('liquid dialogs', () => {
   it.each([
     'src/components/ui/Modal.tsx',
     'src/components/CommentSection.tsx',
-    'src/components/CreatePostModal.tsx',
+    // CreatePostModal is now the /compose Notes page (not a liquid dialog).
     'src/components/StoryComposer.tsx',
     'src/components/PostCard.tsx',
     'src/components/ShareMenu.tsx',
@@ -41,5 +41,11 @@ describe('liquid dialogs', () => {
     'src/components/StoryLightbox.tsx',
   ])('%s renders its dialog panel as the liquid card', (file) => {
     expect(readSource(file)).toContain('ui-liquid-dialog');
+  });
+
+  it('CreatePostModal is the Notes /compose page, not a liquid dialog sheet', () => {
+    const source = readSource('src/components/CreatePostModal.tsx');
+    expect(source).toContain('notes-compose');
+    expect(source).not.toContain('ui-liquid-dialog');
   });
 });

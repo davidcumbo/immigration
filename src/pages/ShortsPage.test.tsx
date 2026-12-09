@@ -84,7 +84,8 @@ describe('Shorts page', () => {
     // Measured: entering /shorts from another page eased the Navbar's 2rem away over 0.3s,
     // and every control moved 32px under the finger.
     const app = readSource('src/App.tsx');
-    expect(app).toContain('!isShortsRoute && "transition-all duration-300"');
+    // /compose is also bare Notes chrome — same no-slide rule as Shorts.
+    expect(app).toContain('!isShortsRoute && !isComposeRoute && "transition-all duration-300"');
     expect(app).not.toContain('"flex-grow relative transition-all duration-300"');
   });
 

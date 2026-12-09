@@ -1,0 +1,118 @@
+import { describe, expect, it } from 'vitest';
+import { readSource } from '../../test/readSource';
+import {
+  COMPOSE_EDITOR_COLORS,
+  DEFAULT_COMPOSE_EDITOR_COLOR_ID,
+  composeEditorColor,
+  composeEditorColorIdForDocument,
+  isComposeEditorColorId,
+} from '../../lib/composeEditorColors';
+
+/**
+ * Owner lock (2026-12-09): publication editor is a Notes-style `/compose` page —
+ * not a modal — with colour fills from ⋯ and Canva cover only after writing.
+ */
+describe('Notes-style publication composer', () => {
+  it('exposes solid editor colours including blue, gray and pink', () => {
+    expect(DEFAULT_COMPOSE_EDITOR_COLOR_ID).toBe('black');
+    expect(COMPOSE_EDITOR_COLORS.map((c) => c.id)).toEqual(
+      expect.arrayContaining(['black', 'blue', 'gray', 'pink']),
+    );
+    expect(composeEditorColor('blue').bg).toBe('#0B2F6B');
+    expect(composeEditorColor('gray').bg).toBe('#E9E9E6');
+    expect(composeEditorColor('pink').bg).toBe('#F5A8C8');
+    expect(isComposeEditorColorId('blue')).toBe(true);
+    expect(isComposeEditorColorId('nope')).toBe(false);
+    const root = { dataset: {} as DOMStringMap } as HTMLElement;
+    root.dataset.theme = 'dark';
+    expect(composeEditorColorIdForDocument(root)).toBe('blue');
+    root.dataset.theme = 'light';
+    expect(composeEditorColorIdForDocument(root)).toBe('gray');
+    root.dataset.mode = 'pink';
+    expect(composeEditorColorIdForDocument(root)).toBe('pink');
+  });
+
+  it('is a full /compose page with Notes chrome, not a portal modal', () => {
+    const page = readSource('src/pages/CreatePostPage.tsx');
+    const app = readSource('src/App.tsx');
+    const composer = readSource('src/components/CreatePostModal.tsx');
+    const css = readSource('src/components/compose/notesCompose.css');
+
+    expect(page).toContain('<CreatePostModal');
+    expect(page).toContain('/compose');
+    expect(app).toMatch(/path="\/compose"/);
+    expect(app).toContain('isComposeRoute');
+    expect(app).toContain('CreatePostPage');
+
+    expect(composer).not.toContain('createPortal');
+    expect(composer).not.toContain('useScrollLock');
+    expect(composer).not.toContain('ui-liquid-dialog');
+    expect(composer).toContain('notes-compose');
+    expect(composer).toContain("step === 'cover'");
+    expect(composer).toContain("setStep('cover')");
+    expect(composer).toContain('composeCanvaCover');
+    expect(composer).toContain('composeSkipCover');
+    expect(composer).toContain('COMPOSE_EDITOR_COLORS');
+    expect(composer).toContain('notes-compose-check');
+    expect(composer).toContain('MoreHorizontal');
+    expect(composer).toContain('ArrowUpFromLine');
+    expect(composer).toContain('finishWriting');
+    expect(composer).toContain('showCoverPicker');
+
+    expect(css).toContain('.notes-compose');
+    expect(css).toContain('.notes-compose-pill');
+    expect(css).toContain('.notes-compose-check');
+    expect(css).toContain('.notes-compose-swatch');
+    expect(css).toContain('caret-color: #ffd60a');
+    expect(css).toContain('.notes-compose-body .ui-card');
+    expect(css).toContain('--notes-kb');
+    expect(composer).toContain('composeEditorColorIdForDocument');
+    expect(composer).toContain('visualViewport');
+    expect(composer).toContain('keyboardInset');
+  });
+
+  it('routes create/edit entry points to /compose instead of mounting a modal', () => {
+    const feed = readSource('src/components/Feed.tsx');
+    const profile = readSource('src/pages/ProfilePage.tsx');
+    const hub = readSource('src/components/hub/ContentSection.tsx');
+    const blog = readSource('src/pages/BlogPage.tsx');
+    const card = readSource('src/components/PostCard.tsx');
+
+    expect(feed).toContain("navigate('/compose')");
+    expect(feed).not.toContain('<CreatePostModal');
+    expect(profile).toContain('navigate(`/compose?');
+    expect(profile).not.toContain('<CreatePostModal');
+    expect(hub).toContain("navigate('/compose')");
+    expect(hub).not.toContain('<CreatePostModal');
+    expect(blog).toContain('/compose?refArticle=');
+    expect(card).toContain('/compose?edit=');
+  });
+
+  it('locks every owner requirement from the Notes publication goal', () => {
+    const composer = readSource('src/components/CreatePostModal.tsx');
+    const css = readSource('src/components/compose/notesCompose.css');
+    const app = readSource('src/App.tsx');
+    // Full page, not modal
+    expect(app).toMatch(/path="\/compose"/);
+    expect(composer).not.toContain('createPortal');
+    // Floating circular back + share+⋯ capsule + yellow ✓
+    expect(css).toContain('.notes-compose-circle');
+    expect(css).toContain('.notes-compose-pill');
+    expect(css).toContain('.notes-compose-check');
+    expect(css).toMatch(/\.notes-compose-check[\s\S]*?#ffd60a/);
+    // Full canvas body + floating bottom formatting capsule + glass
+    expect(css).toContain('.notes-compose-body');
+    expect(css).toContain('.notes-compose-tools');
+    expect(css).toContain('backdrop-filter');
+    // Cover only after writing; Canva optional
+    expect(composer).toContain("setStep('cover')");
+    expect(composer).toContain('composeCanvaCover');
+    expect(composer).toContain('composeSkipCover');
+    expect(composer).toContain('optionalLabel');
+    // Background colours from ⋯ on the whole editor
+    expect(composer).toContain('showMoreMenu');
+    expect(composer).toContain('COMPOSE_EDITOR_COLORS');
+    expect(composer).toContain('--notes-bg');
+    expect(css).toContain('.notes-compose-swatch');
+  });
+});
