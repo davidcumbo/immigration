@@ -71,7 +71,7 @@ export const HOME_RAIL_SECTIONS = Object.freeze([
 ] as const);
 
 /**
- * The stories gallery's frame: the full-width white band behind the feed sheet (Destinos
+ * The stories gallery's frame: the full-width black band behind the feed sheet (Destinos
  * country peek — carousel like the map, sheet overlapping with a rounded top).
  *
  * The band keeps its height while loading and while empty on purpose: it is part of the
@@ -118,7 +118,7 @@ export function StoriesStripFrame({ children, empty = false, collapsed = false }
           (`overflow-x-clip`, App.tsx): no horizontal scrollbar. */}
       <div
         aria-hidden
-        className="home-stories-band absolute inset-y-0 right-0 left-0 md:-left-[100vw] md:-right-[100vw] bg-white"
+        className="home-stories-band absolute inset-y-0 right-0 left-0 md:-left-[100vw] md:-right-[100vw] bg-black"
       />
       {/* Contents sit in the very same box as the feed column below (HOME_FEED_LAYOUT), so the
           cards line up with the Texto/Vídeos bar rather than with the viewport's centre. */}
