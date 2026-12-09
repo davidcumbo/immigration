@@ -2,12 +2,17 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.402** |
-| **Name** | **Panfilo CV ask short — protocol on server** |
+| **Version** | **1.0.403** |
+| **Name** | **Talent Guardadas in page header** |
 | **Declared** | 2026-12-09
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.403 — Talent Guardadas in page header
+
+- Saved jobs control moves from the Talent tab row to the PageHeader top-right (bookmark)
+- Tab row keeps Vagas · Candidaturas · Perfil Profissional
 
 ## 1.0.402 — Panfilo CV ask short — protocol on server
 

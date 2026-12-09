@@ -1,18 +1,34 @@
-import { NavLink } from 'react-router-dom';
+import { Link, NavLink } from 'react-router-dom';
 import { Bookmark, Briefcase, FileText, IdCard } from 'lucide-react';
 import { useLanguage } from '../../lib/LanguageContext';
 
 /**
- * HIMMIH Talent's four places on immitrip.com, one row of tabs on every Talent page:
- * jobs, the member's applications, their saved jobs (the Saved page, filtered) and their
- * Professional Profile.
+ * HIMMIH Talent's places on immitrip.com: jobs, applications and Professional Profile as
+ * one row of tabs. Saved jobs sit in the page header (top-right), not in this row.
  */
 const TABS = [
   { to: '/jobs', key: 'tpTabJobs', icon: Briefcase, end: true },
   { to: '/jobs/applications', key: 'tpTabApplications', icon: FileText, end: true },
-  { to: '/saved/all?filter=jobs', key: 'tpTabSaved', icon: Bookmark, end: true },
   { to: '/jobs/profile', key: 'tpTabProfile', icon: IdCard, end: false },
 ] as const;
+
+export const TALENT_SAVED_PATH = '/saved/all?filter=jobs';
+
+/** Round header control — bookmark to the member's saved jobs (PageHeader `right`). */
+export function TalentSavedHeaderButton() {
+  const { t } = useLanguage();
+  return (
+    <Link
+      to={TALENT_SAVED_PATH}
+      className="ui-control"
+      aria-label={t('tpTabSaved')}
+      title={t('tpTabSaved')}
+      data-guide="talent-saved"
+    >
+      <Bookmark size={18} aria-hidden="true" />
+    </Link>
+  );
+}
 
 export function TalentTabs({ signedIn }: { signedIn: boolean }) {
   const { t } = useLanguage();

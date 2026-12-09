@@ -12,7 +12,7 @@ import { PageHeader } from '../components/ui/PageHeader';
 import { FilterDialog, filterInputClassName, filterSelectClassName } from '../components/ui/PageFilters';
 import { UiEmptyState } from '../components/ui/Surface';
 import { JobCardSkeleton } from '../components/ui/Skeleton';
-import { TalentTabs } from '../components/talentProfile/TalentTabs';
+import { TalentSavedHeaderButton, TalentTabs } from '../components/talentProfile/TalentTabs';
 import type { TalentProfile } from '../talentProfile/model';
 import { VerifiedBadge } from '../components/VerifiedBadge';
 import { organizationPath } from '../lib/organizationPage';
@@ -231,6 +231,7 @@ function JobsList() {
         <PageHeader
           title={t('talentJobsTitle')}
           subtitle={t('talentJobsSubtitle')}
+          right={session ? <TalentSavedHeaderButton /> : undefined}
           search={{
             open: showSearch,
             value: query,
@@ -582,7 +583,7 @@ function MyApplications() {
 
   return (
     <div className="ui-shell">
-      <PageHeader title={t('talentMyApplications')} backTo="/jobs" />
+      <PageHeader title={t('talentMyApplications')} backTo="/jobs" right={<TalentSavedHeaderButton />} />
       <TalentTabs signedIn />
       {items === null ? <JobCardSkeleton /> : error ? (
         <UiEmptyState icon={<FileText size={28} />} title={t('talentError')} />

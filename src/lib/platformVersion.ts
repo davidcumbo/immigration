@@ -21,10 +21,10 @@ export type PlatformLocale = 'en' | 'pt' | 'fr' | 'es';
 export function platformVersionCopy(lang: PlatformLocale, productLine?: string) {
   const year = new Date().getFullYear();
   const release =
-    lang === 'pt' ? 'Panfilo CV ask short — protocol on server'
-      : lang === 'fr' ? 'Panfilo CV ask short — protocol on server'
-        : lang === 'es' ? 'Panfilo CV ask short — protocol on server'
-          : 'Panfilo CV ask short — protocol on server';
+    lang === 'pt' ? 'Talent Guardadas in page header'
+      : lang === 'fr' ? 'Talent Guardadas in page header'
+        : lang === 'es' ? 'Talent Guardadas in page header'
+          : 'Talent Guardadas in page header';
   const version =
     lang === 'pt' ? `Versão ${PLATFORM_VERSION}`
       : lang === 'fr' ? `Version ${PLATFORM_VERSION}`
