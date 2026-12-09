@@ -15,6 +15,7 @@ import { queryKeys } from '../lib/queryKeys';
 import { useReconnectEffect } from '../lib/networkStatus';
 import { formatNotificationTime } from '../lib/notificationTime';
 import { subscribeNotificationArrivals } from '../lib/notificationBroadcast';
+import { freshAccessToken } from '../lib/freshAccessToken';
 import { patchUnreadCounts, useUnreadCountsState } from '../lib/unreadCounts';
 import { syncUnreadCounts } from '../lib/unreadCountSync';
 import {
@@ -129,8 +130,7 @@ export function NotificationsPage() {
       await markPageRead(head);
       // The reader opened the tray: clear the bell without waiting for the next poll.
       patchUnreadCounts({ notifications: 0 });
-      void supabase.auth.getSession().then(({ data }) => {
-        const token = data.session?.access_token;
+      void freshAccessToken().then((token) => {
         if (token) void syncUnreadCounts(token, { notifications: 0 });
       });
     } catch (error) { console.error('Error fetching notifications:', error); }

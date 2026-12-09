@@ -142,7 +142,7 @@
 .imsg-unread {
   position: absolute; left: 4px; top: 30px; min-width: 16px; height: 16px; padding: 0 4px;
   border-radius: 999px; background: var(--imsg-blue);
-  color: #000; font-size: calc(10px * var(--a11y-text, 1)); font-weight: 800;
+  color: #000; font-size: calc(10px * var(--a11y-text, 1)); font-weight: 700;
   line-height: 16px; text-align: center; tabular-nums;
 }
 .imsg-unread:not(.imsg-unread--count) { width: 11px; height: 11px; min-width: 11px; padding: 0; left: 8px; top: 34px; }

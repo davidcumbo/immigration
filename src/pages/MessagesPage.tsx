@@ -98,6 +98,7 @@ import {
   type MessageTable,
 } from '../lib/messageInbox';
 import { openInsertChannel } from '../lib/chatBroadcast';
+import { freshAccessToken } from '../lib/freshAccessToken';
 import { getUnreadCounts, patchUnreadCounts, refreshUnreadCounts } from '../lib/unreadCounts';
 import { syncUnreadCounts } from '../lib/unreadCountSync';
 import { formatUnreadBadgeCount } from '../components/UnreadBadge';
@@ -606,8 +607,7 @@ export function MessagesPage({
   const syncMessagesBadge = (list: Conversation[]) => {
     const total = list.reduce((sum, conv) => sum + (conv.unreadCount || 0), 0);
     patchUnreadCounts({ messages: total });
-    void supabase.auth.getSession().then(({ data }) => {
-      const token = data.session?.access_token;
+    void freshAccessToken().then((token) => {
       if (!token) return;
       void syncUnreadCounts(token, { messages: total });
     });
