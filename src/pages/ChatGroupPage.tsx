@@ -2792,13 +2792,6 @@ export function ChatGroupPage() {
                               )
                             )}
                             <div className="imsg-stack">
-                              {msg.replyTo && (
-                                <div className={cn('mb-1 max-w-full px-2 opacity-80', msg.isMe ? 'text-right' : 'text-left')}>
-                                  <div className="imsg-quote">
-                                    {(parentMsg?.senderName || (t('groupMessageLabel') || 'Mensagem'))}: "{quoteBody.slice(0, 45)}{quoteBody.length > 45 ? '…' : ''}"
-                                  </div>
-                                </div>
-                              )}
                               <div
                                 className={cn(
                                   'imsg-bubble',
@@ -2828,6 +2821,35 @@ export function ChatGroupPage() {
                                     {msg.senderName}
                                   </button>
                                 )}
+                                {/* Reply preview nested inside the card — under the name, above the body. */}
+                                {msg.replyTo && !isMediaOnly && (() => {
+                                  const quotedName = parentMsg?.senderName || (t('groupMessageLabel') || 'Mensagem');
+                                  const quotedColor = chatSenderNameColor(
+                                    parentMsg?.senderId || quotedName,
+                                    lightNameBubble,
+                                  );
+                                  const preview = `${quoteBody.slice(0, 80)}${quoteBody.length > 80 ? '…' : ''}`;
+                                  return (
+                                    <button
+                                      type="button"
+                                      className="imsg-bubble-reply"
+                                      style={{ ['--imsg-reply-accent' as string]: quotedColor }}
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        if (!msg.replyTo) return;
+                                        const el = document.querySelector(`[data-message-id="${msg.replyTo}"]`);
+                                        if (el) {
+                                          el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                                          setHighlightedMessageId(msg.replyTo);
+                                        }
+                                      }}
+                                      aria-label={`${quotedName}: ${preview}`}
+                                    >
+                                      <span className="imsg-bubble-reply__name">{quotedName}</span>
+                                      <span className="imsg-bubble-reply__body">{preview}</span>
+                                    </button>
+                                  );
+                                })()}
                                 {msg.type === 'audio' && msg.mediaUrl ? (
                                   <div className="flex min-w-[200px] flex-col gap-1">
                                     <VoiceNotePlayer src={msg.mediaUrl} className="h-10 rounded-lg" />

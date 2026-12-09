@@ -28,10 +28,12 @@ describe('group chat DM bubbles', () => {
     expect(PAGE).not.toMatch(/filteredMessages\.map[\s\S]{0,800}topic-own/);
   });
 
-  it('topic skin wires curl bite, face, and coloured bubble header', () => {
+  it('topic skin wires curl bite, face, coloured header, and nested reply', () => {
     expect(SKIN).toContain('.topic-skin.imsg');
     expect(SKIN).toContain('--imsg-bg: var(--topic-bg)');
     expect(SKIN).toContain('.imsg-face');
     expect(SKIN).toContain('.imsg-bubble-head');
+    expect(SKIN).toContain('.imsg-bubble-reply');
+    expect(PAGE).toContain('imsg-bubble-reply');
   });
 });

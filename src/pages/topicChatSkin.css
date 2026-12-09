@@ -42,6 +42,49 @@
   /* A little more top room so the name sits as a true card header. */
   padding-top: 8px;
 }
+/* Nested reply: inside the bubble, under the name, above the body.
+   Coloured rail uses the quoted sender's name colour. */
+.topic-skin .imsg-bubble-reply {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 2px;
+  width: 100%;
+  margin: 0 0 8px;
+  padding: 6px 10px 6px 10px;
+  border: 0;
+  border-radius: 10px;
+  border-left: 3px solid var(--imsg-reply-accent, var(--color-accent, #1d9bf0));
+  background: color-mix(in srgb, currentColor 10%, transparent);
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.topic-skin .imsg-bubble--out .imsg-bubble-reply {
+  background: color-mix(in srgb, var(--imsg-out-fg, #000) 12%, transparent);
+}
+.topic-skin .imsg-bubble--in .imsg-bubble-reply {
+  background: color-mix(in srgb, var(--imsg-in-fg, #fff) 10%, transparent);
+}
+.topic-skin .imsg-bubble-reply__name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: calc(12px * var(--a11y-text, 1));
+  font-weight: 700;
+  line-height: 1.2;
+  color: var(--imsg-reply-accent, var(--color-accent, #1d9bf0));
+}
+.topic-skin .imsg-bubble-reply__body {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  font-size: calc(12.5px * var(--a11y-text, 1));
+  font-weight: 500;
+  line-height: 1.3;
+  opacity: 0.78;
+}
 /* Face on the inbound curl: bottom-aligned with the last bubble of a run.
    A shorter curl than DMs so the bite does not paint over the 28px face. */
 .topic-skin .imsg-line--in {
