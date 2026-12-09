@@ -2797,9 +2797,9 @@ const handleDirectMessage = (request: Request, env: Env, ctx: ExecutionContext) 
 const handleAdminMessage = (request: Request, env: Env, ctx: ExecutionContext) => handleMessageCreate(request, env, "admin", ctx);
 
 // =====================================================================================
-// Direct-message reactions — same six emoji + two-per-person cap as group
-// message_reactions. Toggle semantics: tap again to remove; a third emoji drops
-// the viewer's oldest before inserting. Mutations go through the Worker so the
+// Direct-message reactions — same six emoji + one-per-person as group
+// message_reactions. Toggle semantics: tap again to remove; a different emoji
+// replaces the viewer's prior reaction. Mutations go through the Worker so the
 // browser does not gain a new supabase.from call (no-direct-database).
 // =====================================================================================
 const DM_REACTION_EMOJIS = new Set(["👍", "❤️", "😂", "🔥", "😮", "🙏"]);
@@ -2891,10 +2891,12 @@ async function handleDirectMessageReact(request: Request, env: Env): Promise<Res
     return json({ success: true, state: false });
   }
 
-  if (mine.length >= 2 && typeof mine[0]?.emoji === "string") {
-    const drop = await deleteOne(mine[0].emoji);
+  /* One emoji per person: drop every prior reaction before inserting the new one. */
+  for (const row of mine) {
+    if (typeof row.emoji !== "string") continue;
+    const drop = await deleteOne(row.emoji);
     if (!drop.ok) {
-      console.error("dm react cap drop failed:", drop.status, await drop.text().catch(() => ""));
+      console.error("dm react replace drop failed:", drop.status, await drop.text().catch(() => ""));
       return json({ error: "Could not update the reaction.", code: "SERVER_ERROR" }, 502);
     }
   }

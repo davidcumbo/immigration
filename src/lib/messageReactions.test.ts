@@ -17,15 +17,15 @@ describe('messageReactions', () => {
     ]);
   });
 
-  it('toggles on, replaces the oldest when a third is added, and toggles off', () => {
+  it('toggles on, replaces the prior emoji, and toggles off', () => {
     let next = withToggledReaction(undefined, '👍', 'u1');
     expect(next).toEqual([{ emoji: '👍', count: 1, users: ['u1'] }]);
     next = withToggledReaction(next, '❤️', 'u1');
-    expect(next.map((r) => r.emoji)).toEqual(['👍', '❤️']);
-    next = withToggledReaction(next, '😂', 'u1');
-    expect(next.map((r) => r.emoji)).toEqual(['❤️', '😂']);
-    next = withToggledReaction(next, '😂', 'u1');
     expect(next).toEqual([{ emoji: '❤️', count: 1, users: ['u1'] }]);
+    next = withToggledReaction(next, '😂', 'u1');
+    expect(next).toEqual([{ emoji: '😂', count: 1, users: ['u1'] }]);
+    next = withToggledReaction(next, '😂', 'u1');
+    expect(next).toEqual([]);
   });
 
   it('accepts only the known palette', () => {

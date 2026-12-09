@@ -21,8 +21,8 @@ export function groupMessageReactions(
 }
 
 /**
- * Optimistic toggle: same emoji removes; a third emoji replaces the oldest of
- * the viewer's two (mirrors the DB cap of 2).
+ * Optimistic toggle: same emoji removes; any other emoji replaces the
+ * viewer's single reaction (one emoji per person per message).
  */
 export function withToggledReaction(
   reactions: MessageReactionGroup[] | undefined,
@@ -37,7 +37,7 @@ export function withToggledReaction(
   });
   let next = (reactions ?? []).map((reaction) => ({ ...reaction, users: [...reaction.users] }));
   if (mine.some((reaction) => reaction.emoji === emoji)) return drop(next, emoji);
-  if (mine.length >= 2) next = drop(next, mine[0].emoji);
+  for (const prior of mine) next = drop(next, prior.emoji);
   const existing = next.find((reaction) => reaction.emoji === emoji);
   if (existing) {
     existing.users.push(userId);

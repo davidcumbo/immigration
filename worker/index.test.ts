@@ -3586,21 +3586,18 @@ describe('Direct message reactions', () => {
     expect(calls.some((c) => c.method === 'POST' && c.url.includes('/rest/v1/direct_message_reactions'))).toBe(false);
   });
 
-  it('drops the oldest when adding a third reaction', async () => {
+  it('replaces the prior emoji when reacting with a different one', async () => {
     const calls = stubReactFetch({
       userId: 'user-1',
-      mine: [
-        { emoji: '👍', created_at: '2026-01-01T00:00:00Z' },
-        { emoji: '❤️', created_at: '2026-01-01T00:01:00Z' },
-      ],
+      mine: [{ emoji: '👍', created_at: '2026-01-01T00:00:00Z' }],
     });
-    const response = await post({ messageId: MESSAGE_ID, emoji: '😂' });
+    const response = await post({ messageId: MESSAGE_ID, emoji: '❤️' });
     expect(response.status).toBe(200);
     const deletes = calls.filter((c) => c.method === 'DELETE');
     expect(deletes.length).toBe(1);
     expect(deletes[0].url).toContain('emoji=eq.');
     const insert = calls.find((c) => c.method === 'POST');
-    expect(JSON.parse(insert!.body!).emoji).toBe('😂');
+    expect(JSON.parse(insert!.body!).emoji).toBe('❤️');
   });
 });
 
