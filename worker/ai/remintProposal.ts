@@ -1,3 +1,4 @@
+import { isPanfiloCvAsk } from "../../src/lib/panfiloCvProtocol";
 import { PROPOSAL_NOTE_MARK } from "../../src/lib/panfiloDashboard";
 import type { StoredProposalCard } from "../../src/lib/panfiloProposals";
 import type { TurnHistoryMessage } from "./assistant";
@@ -10,9 +11,49 @@ import type { ToolRunOutcome } from "./tools/executor";
  * and mint a fresh card through the same executor the model should have called (Business + Social).
  */
 
-/** True when the member is asking for a write / a card again — not a pure read. */
+/** Explicit remint / confirm-the-card words (not generic “criar”). */
+const EXPLICIT_CARD_OR_SAVE =
+  /\b(cart[aã]o|card|reenviar|reenvia|guarda|guardar|salvar|save|confirma|confirmar|confirm)\b/i;
+
+/**
+ * True when the member is asking for a write / a card again — not a pure read.
+ *
+ * IMPORTANT: bare «criar / create» matches CV asks («Quero criar o meu CV»). Those turns must
+ * read the profile and ask gaps first — a card is only minted later via save_talent_profile when
+ * there is something to write. Treating every “criar” as “must mint a card this turn” replaced
+ * the useful answer with tools:card_missing (2026-12-09).
+ */
 export function asksForConfirmationCard(message: string): boolean {
-  return /\b(cart[aã]o|card|confirm|confirma|confirmar|guardar|salvar|save|rascunho|draft|publicar|publish|pause|pausar|retomar|resume|retirar|withdraw|reenviar|reenvia|voltar|mande|manda|envia|enviar|cria|criar|create|attach|associar|submeter|submit|ligar|link|desligar|unlink|candidat|aplicar|apply|reserv|book|cancel|reagendar|reschedule|juntar|join|comprar|buy)\b/i.test(message);
+  if (!/\b(cart[aã]o|card|confirm|confirma|confirmar|guarda|guardar|salvar|save|rascunho|draft|publicar|publish|pause|pausar|retomar|resume|retirar|withdraw|reenviar|reenvia|voltar|mande|manda|envia|enviar|cria|criar|create|attach|associar|submeter|submit|ligar|link|desligar|unlink|candidat|aplicar|apply|reserv|book|cancel|reagendar|reschedule|juntar|join|comprar|buy)\b/i.test(message)) {
+    return false;
+  }
+  // CV / Professional Profile creation asks are reads + questions until there is form data to save.
+  if (isPanfiloCvAsk(message) && !EXPLICIT_CARD_OR_SAVE.test(message)) {
+    return false;
+  }
+  return true;
+}
+
+/**
+ * True when this turn must still produce a confirmation card (force tool call / card_missing sorry).
+ *
+ * Panfilo stays self-sufficient on every real write (tarefa, campanha, reserva, candidatura, …):
+ * if the member asked for a change, we force the write tool and surface card_missing when minting
+ * still fails. The only carve-out is bare CV / Professional Profile asks — those live in
+ * `asksForConfirmationCard` (reads + gap questions first; cards via save_talent_profile later).
+ *
+ * `history` / `toollessProse` / notes stay available for remint hints; they do not gate capability.
+ */
+export function expectsMintedConfirmationCard(input: {
+  message: string;
+  history?: readonly TurnHistoryMessage[];
+  earlierToolNotes?: readonly string[];
+  toollessProse?: string | null;
+}): boolean {
+  void input.history;
+  void input.earlierToolNotes;
+  void input.toollessProse;
+  return asksForConfirmationCard(input.message);
 }
 
 export type RecoveredWrite = { tool: string; args: Record<string, unknown>; summary: string };

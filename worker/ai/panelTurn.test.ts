@@ -594,3 +594,60 @@ describe('the panel chat: links', () => {
     expect((await stored()).at(-1)?.content).toBe('Experimenta este ou a secção [Empregos](/jobs).');
   });
 });
+
+describe('the panel chat: confirmation cards (CV carve-out vs real writes)', () => {
+  it('never replaces a bare CV ask with tools:card_missing — gap questions stay', async () => {
+    // 2026-12-09: «criar» matched asksForConfirmationCard → sorry wiped the useful answer.
+    const gap = 'Qual é a tua experiência profissional mais recente?';
+    const { run, settle, events, stored } = harness({ first: [written(gap)] });
+    const seen = await events(await run('Quero criar o meu CV'));
+    await settle();
+    const text = seen.filter((e) => e.type === 'delta').map((e) => e.text).join('')
+      || (seen.at(-1)?.text as string | undefined)
+      || '';
+    const storedText = (await stored()).at(-1)?.content ?? '';
+    const body = text || storedText;
+    expect(body).toContain('experiência');
+    expect(body).not.toMatch(/Não consegui gerar o cartão de confirmação/);
+    expect(body).not.toMatch(/card must appear here before anything changes/i);
+  });
+
+  it('still forces card_missing when a real write ask mints nothing', async () => {
+    // Capability kept: tarefa/campanha/… writes that fail to mint still surface the sorry — Panfilo stays
+    // honest that the card did not appear (instead of narrating a fake one).
+    const { run, settle, events, stored } = harness({
+      first: [written('Vou criar a tarefa no cartão.')],
+      // Forced tool round (streamRound undefined) uses callModelWithTools → empty rounds → no proposal.
+      rounds: [],
+    });
+    const seen = await events(await run('Cria uma tarefa para pedir o passaporte'));
+    await settle();
+    const body = seen.filter((e) => e.type === 'delta').map((e) => e.text).join('')
+      || (seen.at(-1)?.text as string | undefined)
+      || (await stored()).at(-1)?.content
+      || '';
+    expect(body).toMatch(/Não consegui gerar o cartão de confirmação/);
+  });
+
+  it('mints a real confirmation card when the write tool succeeds', async () => {
+    const proposal: ToolRunOutcome = {
+      status: 'confirmation_required',
+      name: 'create_or_update_task',
+      args: { title: 'Pedir o passaporte' },
+      token: '1800000600000.' + 'b'.repeat(64),
+      expiresAt: 1800000600000,
+      summary: 'Criar a tarefa "Pedir o passaporte"',
+    };
+    const { run, settle, events } = harness({
+      first: [
+        { kind: 'round', round: { ok: true, calls: [{ id: 'c0', name: 'create_or_update_task', arguments: '{"title":"Pedir o passaporte"}' }], text: null, usage: usage(900, 40) } },
+        written('Confirma a tarefa no cartão.'),
+      ],
+      outcomes: { create_or_update_task: proposal },
+    });
+    const seen = await events(await run('Cria uma tarefa para pedir o passaporte'));
+    await settle();
+    expect(seen.map((e) => e.type)).toContain('proposals');
+    expect(seen.some((e) => e.type === 'proposals' && e.items?.[0]?.tool === 'create_or_update_task')).toBe(true);
+  });
+});

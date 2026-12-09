@@ -3,7 +3,7 @@ import { withServerSafetyRules } from "../../ai/safety";
 import { PROPOSAL_NOTE_MARK } from "../../../src/lib/panfiloDashboard";
 import { scrubFakeToolProse, scrubUnmintedCardClaims } from "../../../src/lib/panfiloProposals";
 import {
-  asksForConfirmationCard,
+  expectsMintedConfirmationCard,
   inventedClaimToolNote,
   latestFakeToolClaimFromHistory,
   latestFakeToolClaimFromText,
@@ -206,8 +206,14 @@ export function businessPanfiloPlan(input: { language: string; now: string; orgI
               offered: new Set(toolNames),
             });
           }
-          // Still nothing: one plain forced tool round — the model must call the write, not narrate it.
-          if (!signal?.aborted && loop.proposals.length === 0 && asksForConfirmationCard(message)) {
+          // Still nothing: force / card_missing only when a card is truly owed (not bare «criar»).
+          const mustMintCard = expectsMintedConfirmationCard({
+            message,
+            history,
+            earlierToolNotes,
+            toollessProse: loop.toollessProse,
+          });
+          if (!signal?.aborted && loop.proposals.length === 0 && mustMintCard) {
             const fake = latestFakeToolClaimFromText(loop.toollessProse) ?? latestFakeToolClaimFromHistory(history);
             const hint = fake
               ? ` The model invented this without minting a card: ${fake.claim}. Call tool "${fake.tool}" now with full schema arguments derived from that claim and the conversation.`
@@ -231,7 +237,7 @@ export function businessPanfiloPlan(input: { language: string; now: string; orgI
             toolsUnavailable = toolsUnavailable || forced.toolsUnavailable;
           }
           // Never let the model claim a card that was not minted — the page would show buttons that do not exist.
-          if (loop.proposals.length === 0 && asksForConfirmationCard(message)) {
+          if (loop.proposals.length === 0 && mustMintCard) {
             console.warn(JSON.stringify({ event: "business_panfilo_card_missing", org: input.orgId }));
             const sorry = input.language === "pt"
               ? "Não consegui gerar o cartão de confirmação nesta resposta. Diz outra vez o que queres guardar (nome da campanha, orçamento, países) e eu volto a tentar — o cartão tem de aparecer aqui no chat antes de qualquer gravação."
