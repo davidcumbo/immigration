@@ -6451,6 +6451,7 @@ const umb: Record<string, string> = {
   "settingsHimmihBusinessDesc": "Yove company's conta, aci nda onjila ku a osonehi ocisanango",
   "settingsHimmihAdsDesc": "Advertise ko HIMMIH TRIP",
   "settingsHimmihTalentDesc": "Ovupange posted la ovepata ko the osoma",
+  "settingsTalentProfileDesc": "CV yove yocikalelo yokutuma ovupange ku HIMMIH Talent",
   "settingsPanfiloDesc": "Olweñe la emigration elinga assistant",
   "settingsLeadAccount": "Yove e-mail, the accounts ove Yula la, la ku tunda yove conta.",
   "settingsLeadSecurity": "Two-elinga okusinsinika, yove senha la the sessions kuyula ko cañame devices.",

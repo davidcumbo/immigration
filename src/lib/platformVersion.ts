@@ -21,10 +21,10 @@ export type PlatformLocale = 'en' | 'pt' | 'fr' | 'es';
 export function platformVersionCopy(lang: PlatformLocale, productLine?: string) {
   const year = new Date().getFullYear();
   const release =
-    lang === 'pt' ? 'Bump unread on notification insert'
-      : lang === 'fr' ? 'Bump unread on notification insert'
-        : lang === 'es' ? 'Bump unread on notification insert'
-          : 'Bump unread on notification insert';
+    lang === 'pt' ? 'Settings: Professional Profile in account'
+      : lang === 'fr' ? 'Settings: Professional Profile in account'
+        : lang === 'es' ? 'Settings: Professional Profile in account'
+          : 'Settings: Professional Profile in account';
   const version =
     lang === 'pt' ? `Versão ${PLATFORM_VERSION}`
       : lang === 'fr' ? `Version ${PLATFORM_VERSION}`

@@ -6451,6 +6451,7 @@ const fon: Record<string, string> = {
   "settingsHimmihBusinessDesc": "Tòwé company's akɔ̀nta, which can link nú a specialist page",
   "settingsHimmihAdsDesc": "Advertise jí HIMMIH TRIP",
   "settingsHimmihTalentDesc": "Azɔ̌ lɛ́ posted by organizations jí the platform",
+  "settingsTalentProfileDesc": "CV towe azɔwatɔ́ tɔn ɖò HIMMIH Talent jí",
   "settingsPanfiloDesc": "Travel kpó emigration process assistant",
   "settingsLeadAccount": "Tòwé e-mail, the accounts à sign mɛ̀ kpó, kpó deleting tòwé akɔ̀nta.",
   "settingsLeadSecurity": "Two-step verification, tòwé xóbló kpó the sessions hùn jí other devices.",

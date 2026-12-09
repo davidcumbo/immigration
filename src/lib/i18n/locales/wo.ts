@@ -6451,6 +6451,7 @@ const wo: Record<string, string> = {
   "settingsHimmihBusinessDesc": "Sa company's konto, which can link ci a specialist page",
   "settingsHimmihAdsDesc": "Advertise ci HIMMIH TRIP",
   "settingsHimmihTalentDesc": "Liggéey posted by organizations ci the platform",
+  "settingsTalentProfileDesc": "Sa CV liggéeykat ngir jëfandikoo ci HIMMIH Talent",
   "settingsPanfiloDesc": "Travel ak emigration process assistant",
   "settingsLeadAccount": "Sa e-mail, the accounts yaw sign ci ak, ak deleting sa konto.",
   "settingsLeadSecurity": "Two-step verification, sa password ak the sessions ubbi ci other devices.",

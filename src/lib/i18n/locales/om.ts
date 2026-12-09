@@ -6451,6 +6451,7 @@ const om: Record<string, string> = {
   "settingsHimmihBusinessDesc": "Kee company's herrega, which can link gara a specialist page",
   "settingsHimmihAdsDesc": "Advertise irratti HIMMIH TRIP",
   "settingsHimmihTalentDesc": "Hojiiwwan posted by organizations irratti the platform",
+  "settingsTalentProfileDesc": "CV kee hojjettootaa himmih Talent irratti iyyannoo hojii tiif",
   "settingsPanfiloDesc": "Travel fi emigration process assistant",
   "settingsLeadAccount": "Kee e-mail, the accounts ati sign keessa waliin, fi deleting kee herrega.",
   "settingsLeadSecurity": "Two-step verification, kee password fi the sessions bani irratti other devices.",

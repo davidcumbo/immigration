@@ -6451,6 +6451,7 @@ const zgh: Record<string, string> = {
   "settingsHimmihBusinessDesc": "ⴽⵓⵏⵜⵉr company's ⴰⵎⵉⴹⴰⵏ, which can ⴰⵙⴰⵜⵉ to a ⵜⴰⵎⴰⵙⵙⴰⵢⵜ ⴰⵙⴻⴱⵜⴻⵔ",
   "settingsHimmihAdsDesc": "Advertise ⴷⴰⵔ HIMMIH TRIP",
   "settingsHimmihTalentDesc": "ⵜⵉⵡⵓⵔⵉⵡⵉⵏ ⵉⵜⵜⵓⵙⴽⵜⵔ ⵙⴳ ⵏⴻⵖganizⴷⴻⴳions ⴷⴰⵔ the plⴷⴻⴳfⵏⴻⵖm",
+  "settingsTalentProfileDesc": "CV-nnek n umahil i HIMMIH Talent",
   "settingsPanfiloDesc": "ⴰⵙⴰⵢⵔⴰⵔ and emigrⴷⴻⴳion ⵅⴷⴻⵎ assistant",
   "settingsLeadAccount": "ⴽⵓⵏⵜⵉr ⴰⴱⵔⵉⴷ ⵉⵍⵉⴽⵜⵔⵓⵏⵉ, the accounts ⴽⵓⵏⵜⵉ sign in with, and deleting your ⴰⵎⵉⴹⴰⵏ.",
   "settingsLeadSecurity": "ⴰⵙⴷⵓⵙ ⵙ ⵙⵉⵏ ⵉⵙⵡⵉⵔⵏ, your passwⵏⴻⵖd and the sessions ⵕⵥⵎ ⴷⴰⵔ ⵢⴰⴹⵏⵉⵏ devices.",

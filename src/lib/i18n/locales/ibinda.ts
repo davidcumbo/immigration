@@ -6451,6 +6451,7 @@ const ibinda: Record<string, string> = {
   "settingsHimmihBusinessDesc": "A konti ya ya nge empresa, que se pode ligar a mosi página ya muntu ya mayele",
   "settingsHimmihAdsDesc": "Anuncia na HIMMIH TRIP",
   "settingsHimmihTalentDesc": "Bisalu publicados por baorganisation na plataforma",
+  "settingsTalentProfileDesc": "CV di ngeye di kisalu sambu na ba candidaturas na HIMMIH Talent",
   "settingsPanfiloDesc": "Assistente ya viagens mpe ya processos ya emigração",
   "settingsLeadAccount": "O ya nge email, as bakonti ti que entras mpe a eliminação ya konti.",
   "settingsLeadSecurity": "A verificação na dois passos, a kilandi mpe as sessões abertas noutros dispositivos.",
