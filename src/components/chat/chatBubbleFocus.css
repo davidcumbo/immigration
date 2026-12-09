@@ -7,6 +7,7 @@
 
 .imsg-line--focus {
   position: relative;
+  /* Above the dim (50), below the options chrome (60) — never cover the menu. */
   z-index: 55;
   /* Shift with the centred focus chrome so the bubble never sits under a clip. */
   transform: translateX(var(--imsg-focus-dx, 0px));
@@ -48,76 +49,22 @@
 }
 
 /*
- * Focus face keeps a tapering side curl without a page-coloured bite (that
- * read as a black tile on the dim): longer skewed wedge (::before) + small
- * elliptical tip (::after) that reads as a pointed flick, not a round dot.
+ * Focus curl: hide BOTH idle pseudos. The page-bite reads as a black shard
+ * on the dim, and a lone ::before tip floated off the corner. A tight near-
+ * edge radius keeps a Messages-like seat without a detached stub.
  */
 .imsg-line--focus .imsg-bubble[data-tail='true']::before,
 .imsg-line--focus .imsg-bubble[data-tail='true']::after {
-  display: block;
-  content: '';
-  position: absolute;
-  pointer-events: none;
-  z-index: 0;
-}
-
-.imsg-line--focus .imsg-bubble[data-tail='true']::before {
-  /* Thin tapering neck — keep the wedge outside the bubble body. */
-  bottom: 0;
-  width: 10px;
-  height: 16px;
-}
-
-.imsg-line--focus.imsg-line--in .imsg-bubble[data-tail='true']::before {
-  left: -9px;
-  background: var(--imsg-in, #262629);
-  border-bottom-right-radius: 10px 16px;
-  transform: skewX(-36deg);
-  transform-origin: bottom right;
-  filter: brightness(1.2);
-}
-
-.imsg-line--focus.imsg-line--out .imsg-bubble[data-tail='true']::before {
-  right: -9px;
-  left: auto;
-  background: var(--imsg-out, var(--color-accent, #1d9bf0));
-  border-bottom-left-radius: 10px 16px;
-  transform: skewX(36deg);
-  transform-origin: bottom left;
-  filter: brightness(1.08);
-}
-
-.imsg-line--focus .imsg-bubble[data-tail='true']::after {
-  /* Pointed tip ~3–4pt wide. */
-  bottom: 0;
-  width: 4px;
-  height: 10px;
-  border-radius: 80% 20% 70% 30%;
-}
-
-.imsg-line--focus.imsg-line--in .imsg-bubble[data-tail='true']::after {
-  left: -12px;
-  background: var(--imsg-in, #262629);
-  transform: rotate(-28deg);
-  transform-origin: bottom right;
-  filter: brightness(1.22);
-}
-
-.imsg-line--focus.imsg-line--out .imsg-bubble[data-tail='true']::after {
-  right: -12px;
-  left: auto;
-  background: var(--imsg-out, var(--color-accent, #1d9bf0));
-  transform: rotate(28deg);
-  transform-origin: bottom left;
-  filter: brightness(1.1);
+  display: none !important;
+  content: none !important;
 }
 
 .imsg-line--focus.imsg-line--in .imsg-bubble[data-tail='true']:not(.imsg-bubble--media) {
-  border-bottom-left-radius: 4px;
+  border-bottom-left-radius: 6px;
 }
 
 .imsg-line--focus.imsg-line--out .imsg-bubble[data-tail='true']:not(.imsg-bubble--media) {
-  border-bottom-right-radius: 4px;
+  border-bottom-right-radius: 6px;
 }
 
 .imsg-line--focus .imsg-bubble:not(.imsg-bubble--media) .topic-message-text,
@@ -157,16 +104,23 @@
   );
 }
 
+/*
+ * No z-index on the focus root — a z-index here would trap the chrome inside
+ * a stacking context below `.imsg-line--focus` (55), so the bubble covered
+ * the top of the options sheet (DM + group). Dim / line / chrome stack as
+ * siblings in the frame: dim 50 < bubble 55 < chrome 60.
+ */
 .imsg-msg-focus {
   position: absolute;
   inset: 0;
-  z-index: 50;
-  pointer-events: auto;
+  pointer-events: none;
 }
 
 .imsg-msg-focus__dim {
   position: absolute;
   inset: 0;
+  z-index: 50;
+  pointer-events: auto;
   /* Heavy frosted glass — matches the reference long-press focus. */
   background: rgba(0, 0, 0, 0.48);
   -webkit-backdrop-filter: blur(20px) saturate(1.25) brightness(0.55);
@@ -175,13 +129,13 @@
 
 .imsg-msg-focus__chrome {
   position: absolute;
-  z-index: 56;
+  z-index: 60;
   display: flex;
   flex-direction: column;
   /* Centred stack: sheet and pill span the chrome width. */
   align-items: stretch;
-  /* Pill ↔ bubble slot ↔ menu — same clear air as the JS gap constants. */
-  gap: 12px;
+  /* Pill ↔ bubble slot ↔ menu — match JS gaps (14). */
+  gap: 14px;
   pointer-events: auto;
 }
 
@@ -291,9 +245,11 @@
   align-items: center;
   gap: 12px;
   width: 100%;
+  box-sizing: border-box;
   /* Reference option rows ≈ 41–42pt pitch. */
   min-height: 42px;
-  padding: 3px 16px;
+  /* Keep icons fully inside the sheet (never clipped at the left edge). */
+  padding: 4px 18px;
   border: 0;
   /* Reference: no hairline between ordinary rows. */
   border-bottom: 0;
@@ -304,6 +260,16 @@
   letter-spacing: -0.01em;
   text-align: left;
   cursor: pointer;
+  /* Never crush Portuguese labels into vertical scraps on a short bubble. */
+  white-space: nowrap;
+}
+
+.imsg-msg-menu__row > span {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .imsg-msg-menu__row:active {
