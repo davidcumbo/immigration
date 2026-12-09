@@ -145,7 +145,7 @@ export function CreativeForm({ accountId, advertiser, initial, onSaved, onCancel
           </label>
           {assetVideo && !uploading && (
             <video src={assetVideo} poster={mediaUrl(asset?.poster_key) ?? undefined} controls muted playsInline preload="metadata"
-              className="mt-3 max-h-56 rounded-md border border-ads-border bg-black" />
+              className="mt-3 h-auto w-full max-h-56 rounded-md border border-ads-border bg-black object-contain" />
           )}
         </Field>
         <div className="grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2">

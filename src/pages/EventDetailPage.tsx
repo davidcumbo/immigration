@@ -560,7 +560,7 @@ export function EventDetailPage() {
             {registration?.status === 'inscrito' && qrDataUrl && (
               <section className="ui-card">
                 <div className="ui-row ui-row--actions">
-                  <img src={mediaSrc(qrDataUrl)} alt="QR Code" className="mx-auto w-full max-w-[220px] bg-white" />
+                  <img src={mediaSrc(qrDataUrl)} alt="QR Code" className="mx-auto aspect-square h-auto w-full max-w-[220px] bg-white object-contain" />
                   <p className="ui-row-desc text-center">{t('oneTimeUseQr')}</p>
                   <div className="grid grid-cols-2 gap-2">
                     <button onClick={handleDownloadImage} className="ui-pill ui-pill--keep-label">

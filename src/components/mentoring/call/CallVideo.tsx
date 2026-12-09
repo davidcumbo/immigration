@@ -7,7 +7,10 @@ interface VideoSource {
   deregisterVideoElement(element?: HTMLVideoElement): void;
 }
 
-const VIDEO_CLASS = 'pointer-events-none absolute inset-0 h-full w-full bg-transparent';
+const COVER_CLASS = 'pointer-events-none absolute inset-0 h-full w-full bg-transparent object-cover';
+/** Width-first contain — Safari collapses inset-0 + h-full + object-contain (landscape in portrait). */
+const CONTAIN_CLASS =
+  'pointer-events-none absolute inset-x-0 top-1/2 w-full h-auto -translate-y-1/2 bg-transparent object-contain';
 
 /**
  * A participant's camera. The SDK owns the element's stream once registered — it puts the track
@@ -23,7 +26,7 @@ export function ParticipantVideo({ source, mirror = false, className }: { source
     source.registerVideoElement(element);
     return () => source.deregisterVideoElement(element);
   }, [source]);
-  return <video ref={ref} autoPlay playsInline muted className={cn(VIDEO_CLASS, 'object-cover', mirror && '-scale-x-100', className)} />;
+  return <video ref={ref} autoPlay playsInline muted className={cn(COVER_CLASS, mirror && '-scale-x-100', className)} />;
 }
 
 /**
@@ -41,5 +44,5 @@ export function TrackVideo({ track, className }: { track: MediaStreamTrack; clas
       element.srcObject = null;
     };
   }, [track]);
-  return <video ref={ref} autoPlay playsInline muted className={cn(VIDEO_CLASS, 'object-contain', className)} />;
+  return <video ref={ref} autoPlay playsInline muted className={cn(CONTAIN_CLASS, className)} data-testid="call-track-video" />;
 }

@@ -40,6 +40,8 @@ export function ImageCropperModal({
 
   const containerRef = useRef<HTMLDivElement>(null);
   const imageRef = useRef<HTMLImageElement>(null);
+  /** Pixel frame size — Safari can fail dual-% cover boxes; preview uses the same px math as crop. */
+  const [framePx, setFramePx] = useState<{ width: number; height: number } | null>(null);
 
   // The ratio the crop frame actually uses. Fixed presets impose theirs; 'original'
   // borrows the photo's, which is only known once the file has decoded.
@@ -71,6 +73,21 @@ export function ImageCropperModal({
       URL.revokeObjectURL(url);
     };
   }, [imageFile]);
+
+  // Measure the crop frame in pixels so the cover preview never relies on dual %.
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!el || typeof ResizeObserver === 'undefined') return undefined;
+    const measure = () => {
+      const width = el.clientWidth;
+      const height = el.clientHeight;
+      if (width > 0 && height > 0) setFramePx({ width, height });
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [frameAspect, imageUrl]);
 
   // Handle image load to center it and compute aspect ratio
   const handleImageLoad = (e: React.SyntheticEvent<HTMLImageElement>) => {
@@ -216,8 +233,15 @@ export function ImageCropperModal({
 
   const imageAspect = natural ? natural.width / natural.height : frameAspect;
   const isWider = imageAspect > frameAspect;
-  const imgWidthStyle = isWider ? `${(imageAspect / frameAspect) * 100}%` : '100%';
-  const imgHeightStyle = isWider ? '100%' : `${(frameAspect / imageAspect) * 100}%`;
+  // Prefer pixel cover box (Safari-safe). Fall back to % only before the first measure.
+  const coverBox =
+    framePx && framePx.width > 0 && framePx.height > 0
+      ? isWider
+        ? { width: framePx.height * imageAspect, height: framePx.height }
+        : { width: framePx.width, height: framePx.width / imageAspect }
+      : null;
+  const imgWidthStyle = coverBox ? coverBox.width : isWider ? `${(imageAspect / frameAspect) * 100}%` : '100%';
+  const imgHeightStyle = coverBox ? coverBox.height : isWider ? '100%' : `${(frameAspect / imageAspect) * 100}%`;
 
   return (
     <div className="fixed inset-0 z-[200] bg-black/90 backdrop-blur-sm flex flex-col items-center justify-center p-4">
@@ -278,6 +302,7 @@ export function ImageCropperModal({
                     style={{
                       width: imgWidthStyle,
                       height: imgHeightStyle,
+                      objectFit: 'cover',
                       transform: `translate(${offset.x}px, ${offset.y}px) scale(${zoom})`,
                       transformOrigin: 'center center',
                     }}
@@ -298,6 +323,7 @@ export function ImageCropperModal({
                       style={{
                         width: imgWidthStyle,
                         height: imgHeightStyle,
+                        objectFit: 'cover',
                         transform: `translate(${offset.x}px, ${offset.y}px) scale(${zoom})`,
                         transformOrigin: 'center center',
                       }}

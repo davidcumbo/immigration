@@ -180,6 +180,8 @@ describe('module graph isolation', () => {
       'src/lib/dataUsage.ts',
       // Frosted contain wash shared with stories/Shorts (platform.ts only).
       'src/components/media/ReflectiveMediaWash.tsx',
+      // Pixel sharp story media (same math as the wash; platform.ts only).
+      'src/components/media/StorySharpMedia.tsx',
     ]);
     // The dashboard kit, shared with HIMMIH Business and the staff console (React and CSS only).
     // And the bank-transfer evidence's question, selfie countdown and staff panel (React and CSS only, words from each app),

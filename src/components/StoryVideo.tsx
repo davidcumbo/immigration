@@ -3,6 +3,7 @@ import { Play } from 'lucide-react';
 import { storyVideoUrl, type StoryPlaybackToken } from '../lib/storyVideoUpload';
 import { mediaSrc } from '../lib/platform';
 import { ReflectiveMediaWash } from './media/ReflectiveMediaWash';
+import { StorySharpImage, StorySharpVideo } from './media/StorySharpMedia';
 import { cn } from '../lib/utils';
 
 /** Waits before each automatic reload of a story video that errored; then it asks. */
@@ -88,8 +89,8 @@ export function StoryVideo({
   onError,
   alt,
   playLabel,
-  // inset + object-contain — Safari breaks absolute + max-h% + translate centering.
-  className = 'absolute inset-0 z-[1] h-full w-full object-contain',
+  // Kept for callers; sharp media uses pixel layout (StorySharp*). Positioning classes ignored.
+  className = '',
   onProgress,
   onEnded,
   holdPaused = false,
@@ -273,39 +274,42 @@ export function StoryVideo({
     return posterUrl ? (
       <>
         <ReflectiveMediaWash src={posterUrl} />
-        <img src={mediaSrc(posterUrl)} alt={alt} referrerPolicy="no-referrer" className={className} />
+        <StorySharpImage src={posterUrl} alt={alt} className={className} />
       </>
     ) : (
-      <div className={cn(className, 'bg-black')} aria-label={alt} />
+      <div className={cn(className, 'absolute inset-0 bg-black')} aria-label={alt} />
     );
   }
 
   return (
     <>
       <ReflectiveMediaWash src={posterUrl} />
-      <video
-        ref={videoRef}
+      <StorySharpVideo
         key={storyId}
-        src={mediaSrc(src)}
-        poster={mediaSrc(posterUrl || undefined)}
-        loop={!onEnded}
-        muted={muted}
-        playsInline
-        // Nothing but the header until the viewer asks for the video. With no autoplay there
-        // is no reason to spend anyone's mobile data on a story they may never open.
-        preload="metadata"
-        onPlay={() => { setPaused(false); onPlay?.(); }}
-        onPause={() => setPaused(true)}
-        onPlaying={() => { setBuffering(false); attempts.current = 0; }}
-        onWaiting={() => { if (wantsPlay.current) setBuffering(true); }}
-        onTimeUpdate={handleTimeUpdate}
-        onEnded={handleEnded}
-        onPointerDown={onPointerDown}
-        onPointerMove={onPointerMove}
-        onClick={activate}
-        onError={recover}
-        aria-label={alt}
+        src={src}
+        probeSrc={posterUrl}
+        alt={alt}
         className={className}
+        videoRef={videoRef}
+        videoProps={{
+          poster: mediaSrc(posterUrl || undefined) || undefined,
+          loop: !onEnded,
+          muted,
+          playsInline: true,
+          // Nothing but the header until the viewer asks for the video. With no autoplay there
+          // is no reason to spend anyone's mobile data on a story they may never open.
+          preload: 'metadata',
+          onPlay: () => { setPaused(false); onPlay?.(); },
+          onPause: () => setPaused(true),
+          onPlaying: () => { setBuffering(false); attempts.current = 0; },
+          onWaiting: () => { if (wantsPlay.current) setBuffering(true); },
+          onTimeUpdate: handleTimeUpdate,
+          onEnded: handleEnded,
+          onPointerDown,
+          onPointerMove,
+          onClick: activate,
+          onError: recover,
+        }}
       />
 
       {buffering && !failed && (

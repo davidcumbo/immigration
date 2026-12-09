@@ -12,10 +12,9 @@ import {
 import type { AdSlotChoice } from '../../lib/ads/types';
 import { StoryVideo } from '../StoryVideo';
 import { ReflectiveMediaWash } from '../media/ReflectiveMediaWash';
+import { StorySharpImage } from '../media/StorySharpMedia';
 import { AD_MARK_STYLE, adCtaLabel, advertiserInitial } from './adCopy';
 import { AdShareButton } from './AdShareButton';
-import { mediaSrc } from '../../lib/platform';
-
 const AdMenu = lazy(() => import('./AdMenu').then((m) => ({ default: m.AdMenu })));
 
 /** A public ad clip has no token to renew: a failed load simply retries the same URL. */
@@ -128,15 +127,7 @@ export function StoryAdSlide({
             ) : unit.image && (
               <>
                 <ReflectiveMediaWash src={unit.image.url} />
-                <img
-                  src={mediaSrc(unit.image.url)}
-                  alt={unit.headline}
-                  width={unit.image.width ?? undefined}
-                  height={unit.image.height ?? undefined}
-                  decoding="async"
-                  draggable={false}
-                  className="absolute inset-0 z-[1] h-full w-full object-contain"
-                />
+                <StorySharpImage src={unit.image.url} alt={unit.headline} />
               </>
             )}
             <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-black/50 via-transparent to-black/60" />

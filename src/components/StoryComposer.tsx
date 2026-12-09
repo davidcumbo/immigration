@@ -49,6 +49,7 @@ import { useAuth } from '../lib/AuthContext';
 import { useArticleMentionComposer } from '../hooks/useArticleMentionComposer';
 import { Avatar } from './Avatar';
 import { ReflectiveMediaWash } from './media/ReflectiveMediaWash';
+import { StorySharpImage, StorySharpVideo } from './media/StorySharpMedia';
 import { MentionSuggest } from './MentionSuggest';
 import { StoryTextLayer } from './story/StoryTextLayer';
 import { StoryTextEditor, type StoryEditorBox } from './story/StoryTextEditor';
@@ -857,7 +858,7 @@ export function StoryComposer({ open, onClose, onPosted, onError, initialFile }:
       return (
         <>
           <ReflectiveMediaWash src={mediaUrl} />
-          <img src={mediaSrc(mediaUrl)} alt={t('previewAlt')} className="story-ed-fill story-ed-fill--photo" draggable={false} />
+          <StorySharpImage src={mediaUrl} alt={t('previewAlt')} />
         </>
       );
     }
@@ -866,16 +867,19 @@ export function StoryComposer({ open, onClose, onPosted, onError, initialFile }:
       return (
         <>
           <ReflectiveMediaWash src={videoWashUrl} />
-          <video
-            ref={videoRef}
-            src={mediaSrc(mediaUrl)}
-            className="story-ed-fill story-ed-fill--photo"
-            autoPlay
-            loop
-            muted
-            playsInline
-            preload="auto"
-            onLoadedData={captureVideoWashFrame}
+          <StorySharpVideo
+            src={mediaUrl}
+            probeSrc={videoWashUrl || mediaUrl}
+            alt={t('previewAlt')}
+            videoRef={videoRef}
+            videoProps={{
+              autoPlay: true,
+              loop: true,
+              muted: true,
+              playsInline: true,
+              preload: 'auto',
+              onLoadedData: captureVideoWashFrame,
+            }}
           />
         </>
       );

@@ -19,6 +19,34 @@ const FORBIDDEN = [
   // CSS equivalent of the story-editor squash (pre-1.0.397).
   'left: 50%;\n  top: 50%;\n  width: auto;\n  height: auto;\n  max-width: 100%;\n  max-height: 100%;',
   'left: 50%; top: 50%; width: auto; height: auto; max-width: 100%; max-height: 100%;',
+  // twMerge: `relative` drops `absolute` from shortFitMediaClass (composer / poster).
+  "cn(sharpClassName, 'relative z-[1]')",
+  "cn(fitClass, 'relative z-[1]')",
+  "cn(fitClass, 'relative')",
+  // Story cube (will-change-transform + backface-hidden): inset fill + object-contain
+  // still collapses sharp media on iOS Safari (black stage + letterbox sky sliver).
+  // Sharp layers must use StorySharpMedia pixel boxes — forbid the old CSS fill string.
+  'absolute inset-0 z-[1] h-full w-full object-contain',
+  // Chat revealed must not share LQIP's height:100% (indefinite wrap → Safari squash).
+  '.imsg-lazy-media__lqip,\n.imsg-lazy-media__full {',
+  '.imsg-lazy-media__lqip, .imsg-lazy-media__full {',
+  // Legacy bubble imgs: max-only + cover squash on Safari; require width/height auto + contain.
+  'display: block; max-width: 100%; max-height: 320px; border-radius: 18px; object-fit: cover;',
+
+  // Market hero: min-height belongs on the frame, not the <img>.
+  'min-height: 200px;\n  max-height: 75vh;\n  object-fit: contain;',
+  // Landing cinema must not stretch non-16:9 sources.
+  'object-fit: fill;',
+  // Feed ReflectivePhoto / PublishBar: forbid fill+contain (use width-first like Shorts).
+  'relative z-[1] h-full w-full object-contain',
+  // Ads AdPreview video: width-first, not in-flow fill+contain.
+  'h-full w-full bg-black object-contain',
+  // Topic photo lightbox: width-first, not dual-% fill+contain.
+  '.topic-skin .topic-photo img {\n  /* Definite fill of the inset:0 overlay — avoid max-% only on replaced media (Safari). */\n  width: 100%;\n  height: 100%;\n  object-fit: contain;\n}',
+
+  // Transfer evidence lightbox / dashboard Shorts preview: max-only without auto+contain.
+  '.te-lightbox img { max-width: min(90vw, 720px); max-height: 86vh; border-radius: 16px; }',
+  '.dc-preview video { width: 100%; max-height: 70vh; border-radius: var(--dash-radius-sm); background: #000000; }',
 ];
 
 const SKIP_DIR = new Set(['node_modules', 'dist', 'dist-console', '.git']);
@@ -43,6 +71,7 @@ describe('Safari media fit — forbid dual-axis max% + translate contain', () =>
       // This lock file documents the forbidden strings.
       if (file.endsWith('safariMediaFit.lock.test.ts')) continue;
       if (file.endsWith('storyReflectiveMirror.lock.test.ts')) continue;
+      if (file.endsWith('StorySharpMedia.test.ts')) continue;
       const text = readFileSync(file, 'utf8');
       for (const needle of FORBIDDEN) {
         if (text.includes(needle)) hits.push(`${relative(srcRoot, file)}: ${needle}`);

@@ -2348,7 +2348,7 @@ export function ChatGroupPage() {
                               </span>
                               {words && <p className="mt-2 line-clamp-3 text-sm font-medium">{words}</p>}
                               {post.image_url && (
-                                <img src={mediaSrc(post.image_url)} alt="" className="mt-2 max-h-56 w-full rounded-xl object-cover" loading="lazy" />
+                                <img src={mediaSrc(post.image_url)} alt="" className="mt-2 h-auto max-h-56 w-full rounded-xl object-cover" loading="lazy" />
                               )}
                             </Link>
                             {comment}
