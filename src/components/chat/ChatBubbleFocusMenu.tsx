@@ -5,7 +5,7 @@ import { Plus } from 'lucide-react';
 import './chatBubbleFocus.css';
 
 /* Reference stack: compact pill, bubble, then a sheet sharing the bubble’s edge. */
-const REACT_BAR_H = 46;
+const REACT_BAR_H = 44; /* matches .imsg-react-bar min-height */
 const PILL_TO_BUBBLE_GAP = 8;
 const BUBBLE_TO_MENU_GAP = 5;
 /* Sheet may be a little wider than the bubble; extra grows away from the curl. */

@@ -11,7 +11,7 @@ import {
   Ban,
   Bookmark,
   Forward,
-  Reply,
+  CornerUpLeft,
   Copy,
   X,
   Calendar,
@@ -1855,7 +1855,7 @@ export function MessagesPage({
                                 focusActions.push({
                                   key: 'reply',
                                   label: t('replyTitle') || t('reply') || 'Responder',
-                                  icon: <Reply size={20} strokeWidth={1.75} />,
+                                  icon: <CornerUpLeft size={20} strokeWidth={1.75} />,
                                   onClick: () => {
                                     setReplyingTo(msg);
                                     setActiveMessageActionsId(null);
@@ -1897,7 +1897,7 @@ export function MessagesPage({
                                 });
                                 focusActions.push({
                                   key: 'copy',
-                                  label: t('copyText') || 'Copiar',
+                                  label: t('copyText') || 'Copiar texto',
                                   icon: <Copy size={20} strokeWidth={1.75} />,
                                   onClick: () => {
                                     void navigator.clipboard.writeText(msg.message || '');

@@ -48,7 +48,7 @@ import {
   Mic,
   Send,
   Trash2,
-  Reply,
+  CornerUpLeft,
   Forward,
   Copy,
   X,
@@ -2923,7 +2923,7 @@ export function ChatGroupPage() {
                               {
                                 key: 'reply',
                                 label: t('reply'),
-                                icon: <Reply size={20} strokeWidth={1.75} />,
+                                icon: <CornerUpLeft size={20} strokeWidth={1.75} />,
                                 onClick: () => {
                                   setReplyingTo(msg);
                                   setActiveMessageMenuId(null);
@@ -2962,7 +2962,7 @@ export function ChatGroupPage() {
                             if (msg.text) {
                               focusActions.push({
                                 key: 'copy',
-                                label: t('copyText') || 'Copiar',
+                                label: t('copyText') || 'Copiar texto',
                                 icon: <Copy size={20} strokeWidth={1.75} />,
                                 onClick: () => {
                                   void navigator.clipboard.writeText(msg.text);
