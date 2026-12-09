@@ -228,10 +228,18 @@ Client: `worker/cache/redis.ts` + `redisStructures.ts` (pipeline, fail-open). Sp
 
 ---
 
-## 7. Stop / go
+## 7. Implementation progress (post-audit)
 
-Phase 0 audit complete with **live Upstash evidence** (PING/ZADD/ZRANGE/DEL + plan/stats).
+| Phase | Status | Notes |
+| --- | --- | --- |
+| 0 Audit | **Done** | This file + live Upstash PING/ZADD/HSET |
+| 1 Redis schema | **Done** | `keys.ts` + `redisStructures.ts` (home/fyp/story/shorts/ads/post:data/seen counts/interests/trending) |
+| 2 Write / engage / flush | **Done (libs)** | Fan-out seeds `post:data`; `engage.ts` Redis-first; `flushCounters.ts` planner |
+| 3 Aggregator blend / seen / hydrate | **Partial** | `blending.ts`, `seenFilter.ts`, `parallelRedisFeed.ts`; Home merge now includes FYP + `markSeenWithCounts` |
+| 4 Cold start | **Done (libs)** | `coldStart.ts` + tests |
+| 5 Classify + FYP cron | **Done (libs)** | `classify3Levels.ts`, `keywords.ts`, `fypCron.ts` (glm Level 3; no llama switch) |
+| 6 Stories / shorts / ads | **Partial** | Story fan-out + ads list/cap helpers; cleanupStories; full Ads auction still in Ads service |
 
-Next (goal: finish when everything works): Phase 1 Redis schema alignment → write/fan-out/engage/flush → aggregator blend/seen/hydrate → cold-start + classify + FYP → stories/shorts/ads → verify with tests.
+Unit tests green for new modules + existing fan-out/aggregator suites.
 
 Owner gates before raising Redis percent or memory spend: confirm R2 entitlement and Upstash memory plan for 5M.

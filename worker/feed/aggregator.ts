@@ -47,7 +47,7 @@ import { loadFeedPage, type FeedPagePayload } from '../cache/feed';
 import { cacheKeys } from '../cache/keys';
 import { coloGet, coloPut } from './edgeCache';
 import { loadPlaybackFacts, type PlaybackFact } from '../cache/playback';
-import { followingList, markSeen, seenAmong } from '../cache/redisStructures';
+import { followingList, fypList, markSeenWithCounts, parseFeedMember, seenAmong } from '../cache/redisStructures';
 import { inRollout, parseRolloutPercent } from '../platform/rollout';
 import { callUserRpc } from '../supabaseRpc';
 import { mintPlaybackToken, SHORTS_HARD_LIMITS } from '../shorts';
@@ -759,18 +759,25 @@ export async function assembleHomePage(input: AssembleInput): Promise<HomePagePa
       new Promise<T>((resolve) => setTimeout(() => resolve(fallback), REDIS_BUDGET_MS)),
     ]);
 
-  const [settings, vector, postPool, storyPool, shortPool, shared, following] = await Promise.all([
+  const [settings, vector, postPool, storyPool, shortPool, shared, following, fypMembers] = await Promise.all([
     loadRankerSettings(env, token),
     loadViewerVector(env, token, userId),
     loadPostPool(env, token),
     loadStoryPool(env, token),
     loadShortPool(env, token),
     loadFeedPage(env, token, sharedPage, turismoCursor).catch(() => EMPTY_PAGE),
-    // Only a new session ranks, so only page 0 reads the viewer's following list.
+    // Only a new session ranks, so only page 0 reads the viewer's following + FYP lists.
     withRedis && !decoded
       ? withRedisBudget(followingList(env, userId, FOLLOWING_MERGE_MAX), [])
       : Promise.resolve<string[]>([]),
+    withRedis && !decoded
+      ? withRedisBudget(fypList(env, userId, FOLLOWING_MERGE_MAX), [])
+      : Promise.resolve<string[]>([]),
   ]);
+  const fypPostIds = fypMembers
+    .map((member) => parseFeedMember(member))
+    .filter((row): row is { kind: 'post' | 'short'; id: string } => Boolean(row) && row!.kind === 'post')
+    .map((row) => row.id);
 
   // The session: page 0 (or an unknown/expired cursor) ranks and freezes; later pages read.
   let session: FeedSession | null = decoded ? await loadSession(env, userId, decoded.s) : null;
@@ -780,7 +787,8 @@ export async function assembleHomePage(input: AssembleInput): Promise<HomePagePa
   let continuingArchive = false;
   if (!session) {
     const pool = await withPostsNewerThan(env, token, postPool);
-    const extra = await followingCandidates(env, token, pool, following);
+    const inboxIds = Array.from(new Set([...following, ...fypPostIds]));
+    const extra = await followingCandidates(env, token, pool, inboxIds);
     // Rank/seen only the recent+viral cut (HOME_SESSION_MAX_IDS), not the full 20k shared pool —
     // mapping 20k ids + Redis SISMEMBER + dual sorts was the isolate OOM path under soak.
     const cut = selectPostCandidates(pool, HOME_SESSION_MAX_IDS);
@@ -849,9 +857,9 @@ export async function assembleHomePage(input: AssembleInput): Promise<HomePagePa
   const shorts = rankedShorts.filter((short) => !short.author_user_id || !blocked.has(short.author_user_id));
   const tokens = await shortTokens(env, token, shorts);
 
-  // Remember what was shown — after the response, fail-open, Redis only.
+  // Remember what was shown — after the response, fail-open, Redis only (seen set + per-id counts).
   if (withRedis && pageIds.length > 0) {
-    const remember = markSeen(env, userId, pageIds).then(() => undefined, () => undefined);
+    const remember = markSeenWithCounts(env, userId, pageIds).then(() => undefined, () => undefined);
     if (input.waitUntil) input.waitUntil(remember); else void remember;
   }
 

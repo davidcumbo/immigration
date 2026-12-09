@@ -29,7 +29,7 @@
  * cannot make Redis appear). Postgres unavailable: retried with the consumer's backoff.
  */
 
-import { fanOutToFollowing } from '../cache/redisStructures';
+import { fanOutToFollowing, setPostData } from '../cache/redisStructures';
 import { redisCacheIsEnabled } from '../cache/redis';
 import { edgeDbCall } from '../db/hyperdrive';
 import { edgeTransportFor, noteEdgeAnswer, type EdgeTransportEnv, type Transport } from '../db/transport';
@@ -157,6 +157,12 @@ export async function fanOutPublishedPost(env: FanoutEnv, event: FeedEventV1, do
   if (total > FANOUT_MAX_FOLLOWERS) return { status: 'skipped', reason: 'celebrity' };
 
   const publishedAtMs = Date.parse(event.published_at) || Date.now();
+  // Hydration seed — ids and timestamps only; full caption/media filled on first hydrate miss.
+  await setPostData(env, event.post_id, {
+    author_id: event.author_id ?? event.business_id ?? undefined,
+    type: 'post',
+    created_at: event.published_at,
+  }).catch(() => false);
   let lists = 0;
   for (const { source, count } of counted) {
     let after: string | null = null;

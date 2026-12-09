@@ -14,7 +14,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 type EdgeAnswer = Parameters<typeof noteEdgeAnswer>[1];
 
 const fanOutToFollowing = vi.fn(async (_env: unknown, followers: readonly string[]) => followers.length);
-vi.mock('../cache/redisStructures', () => ({ fanOutToFollowing: (...args: any[]) => fanOutToFollowing(...(args as [unknown, readonly string[]])) }));
+const setPostData = vi.fn(async () => true);
+vi.mock('../cache/redisStructures', () => ({
+  fanOutToFollowing: (...args: any[]) => fanOutToFollowing(...(args as [unknown, readonly string[]])),
+  setPostData: (...args: any[]) => setPostData(...(args as [unknown, string, Record<string, string>])),
+}));
 
 const edgeDbCall = vi.fn<(env: unknown, fn: string, args: Record<string, unknown>, options?: { units?: number }) => Promise<EdgeAnswer>>();
 vi.mock('../db/hyperdrive', () => ({

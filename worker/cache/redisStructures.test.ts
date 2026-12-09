@@ -10,6 +10,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 type ZSet = Map<string, number>;
 const zsets = new Map<string, ZSet>();
 const sets = new Map<string, Set<string>>();
+const hashes = new Map<string, Map<string, string>>();
+const lists = new Map<string, string[]>();
 const counters = new Map<string, number>();
 const ttls = new Map<string, number>();
 let failNext = false;
@@ -74,6 +76,43 @@ const commands = {
     counters.set(key, value);
     return value;
   },
+  get(key: string) {
+    return counters.has(key) ? counters.get(key)! : null;
+  },
+  lpush(key: string, ...members: string[]) {
+    const list = lists.get(key) ?? [];
+    for (let i = members.length - 1; i >= 0; i -= 1) list.unshift(members[i]);
+    lists.set(key, list);
+    return list.length;
+  },
+  ltrim(key: string, start: number, stop: number) {
+    const list = lists.get(key) ?? [];
+    lists.set(key, list.slice(start, stop + 1));
+    return 'OK';
+  },
+  lrange(key: string, start: number, stop: number) {
+    const list = lists.get(key) ?? [];
+    const [s, e] = normalizeRange(list.length, start, stop);
+    return s > e ? [] : list.slice(s, e + 1);
+  },
+  hset(key: string, fields: Record<string, string>) {
+    const hash = hashes.get(key) ?? new Map<string, string>();
+    let added = 0;
+    for (const [field, value] of Object.entries(fields)) {
+      if (!hash.has(field)) added += 1;
+      hash.set(field, value);
+    }
+    hashes.set(key, hash);
+    return added;
+  },
+  hgetall(key: string) {
+    const hash = hashes.get(key);
+    if (!hash || hash.size === 0) return null;
+    return Object.fromEntries(hash.entries());
+  },
+  smembers(key: string) {
+    return Array.from(sets.get(key) ?? []);
+  },
 };
 
 vi.mock('@upstash/redis/cloudflare', () => ({
@@ -86,7 +125,13 @@ vi.mock('@upstash/redis/cloudflare', () => ({
     sadd = (...args: any[]) => run('sadd', args);
     smismember = (...args: any[]) => run('smismember', args);
     incrby = (...args: any[]) => run('incrby', args);
-    get = async () => null;
+    get = (...args: any[]) => run('get', args);
+    lpush = (...args: any[]) => run('lpush', args);
+    ltrim = (...args: any[]) => run('ltrim', args);
+    lrange = (...args: any[]) => run('lrange', args);
+    hset = (...args: any[]) => run('hset', args);
+    hgetall = (...args: any[]) => run('hgetall', args);
+    smembers = (...args: any[]) => run('smembers', args);
     set = async () => 'OK';
     del = async () => 1;
     pipeline() {
@@ -110,7 +155,12 @@ async function run(name: keyof typeof commands, args: any[]) {
 }
 
 import {
-  FOLLOWING_LIST_CAP, bumpCounter, fanOutToFollowing, followingList, markSeen, removeFromFollowing, seenAmong, structureKeys,
+  FOLLOWING_LIST_CAP, POST_DATA_TTL_SECONDS, STORY_LIST_TTL_SECONDS,
+  adsList, bumpAdImpression, bumpCounter, fanOutToFollowing, feedMember, followingList, fypList,
+  getPostData, getPostDataMany, homeList, markSeen, markSeenWithCounts, parseFeedMember, pushAds,
+  pushFyp, pushShort, pushStory, removeFromFollowing, seenAmong, seenCount, setPostData,
+  setTrendingScore, setUserInterests, shortsList, storyList, structureKeys, trendingList,
+  userInterests,
 } from './redisStructures';
 import { resetCircuitBreaker, resetRedisClient } from './redis';
 
@@ -121,7 +171,7 @@ const ENV = { UPSTASH_REDIS_REST_URL: 'https://redis.test', UPSTASH_REDIS_REST_T
 const OFF = {};
 
 beforeEach(() => {
-  zsets.clear(); sets.clear(); counters.clear(); ttls.clear(); failNext = false;
+  zsets.clear(); sets.clear(); hashes.clear(); lists.clear(); counters.clear(); ttls.clear(); failNext = false;
   resetRedisClient(); resetCircuitBreaker();
 });
 afterEach(() => vi.restoreAllMocks());
@@ -129,8 +179,19 @@ afterEach(() => vi.restoreAllMocks());
 describe('structureKeys', () => {
   it('build namespaced keys from opaque uuids only', () => {
     expect(structureKeys.following(VIEWER)).toBe(`himmi:v2:feed:following:${VIEWER}`);
+    expect(structureKeys.home(VIEWER)).toBe(structureKeys.following(VIEWER));
+    expect(structureKeys.fyp(VIEWER)).toBe(`himmi:v2:feed:fyp:${VIEWER}`);
+    expect(structureKeys.story(VIEWER)).toBe(`himmi:v2:feed:story:${VIEWER}`);
+    expect(structureKeys.shorts(VIEWER)).toBe(`himmi:v2:feed:shorts:${VIEWER}`);
+    expect(structureKeys.ads(VIEWER)).toBe(`himmi:v2:feed:ads:${VIEWER}`);
     expect(structureKeys.seen(VIEWER)).toBe(`himmi:v2:feed:seen:${VIEWER}`);
+    expect(structureKeys.postData(uuid(9))).toBe(`himmi:v2:post:data:${uuid(9)}`);
+    expect(structureKeys.trending('pt', 'porto')).toBe('himmi:v2:trending:global:pt:porto');
+    expect(structureKeys.interests(VIEWER)).toBe(`himmi:v2:user:interests:${VIEWER}`);
     expect(structureKeys.counter('post_likes', uuid(9))).toBe(`himmi:v2:counter:post_likes:${uuid(9)}`);
+    expect(structureKeys.postLikes(uuid(9))).toBe(structureKeys.counter('post_likes', uuid(9)));
+    expect(feedMember('post', uuid(3))).toBe(`post:${uuid(3)}`);
+    expect(parseFeedMember(`short:${uuid(4)}`)).toEqual({ kind: 'short', id: uuid(4) });
   });
 });
 
@@ -216,5 +277,71 @@ describe('display counters', () => {
     expect(await bumpCounter(ENV, 'Post Likes', uuid(5), 1)).toBeNull();
     expect(await bumpCounter(ENV, 'post_likes', 'five', 1)).toBeNull();
     expect(await bumpCounter(ENV, 'post_likes', uuid(5), 1.5)).toBeNull();
+  });
+});
+
+describe('fyp / story / shorts / ads inboxes', () => {
+  it('stores FYP members with typed prefixes, newest relevance first', async () => {
+    expect(await pushFyp(ENV, VIEWER, 'post', uuid(20), 0.9)).toBe(true);
+    expect(await pushFyp(ENV, VIEWER, 'short', uuid(21), 0.4)).toBe(true);
+    expect(await fypList(ENV, VIEWER)).toEqual([`post:${uuid(20)}`, `short:${uuid(21)}`]);
+    expect(await homeList(ENV, VIEWER)).toEqual([]);
+  });
+
+  it('fans stories to followers with a 24h TTL', async () => {
+    expect(await pushStory(ENV, [VIEWER, OTHER], uuid(30), 5_000)).toBe(2);
+    expect(await storyList(ENV, VIEWER)).toEqual([uuid(30)]);
+    expect(ttls.get(structureKeys.story(VIEWER))).toBe(STORY_LIST_TTL_SECONDS);
+  });
+
+  it('keeps a shorts ZSET and an ads list for blending', async () => {
+    expect(await pushShort(ENV, VIEWER, uuid(40), 99)).toBe(true);
+    expect(await shortsList(ENV, VIEWER)).toEqual([uuid(40)]);
+    expect(await pushAds(ENV, VIEWER, [uuid(50), uuid(51)])).toBe(true);
+    expect(await adsList(ENV, VIEWER, 2)).toEqual([uuid(51), uuid(50)]);
+    expect(await bumpAdImpression(ENV, VIEWER, uuid(50), '2026-12-09')).toBe(1);
+    expect(await bumpAdImpression(ENV, VIEWER, uuid(50), '2026-12-09')).toBe(2);
+  });
+
+  it('fail-opens when Redis is off', async () => {
+    expect(await pushFyp(OFF, VIEWER, 'post', uuid(20), 1)).toBe(false);
+    expect(await fypList(OFF, VIEWER)).toEqual([]);
+    expect(await pushStory(OFF, [VIEWER], uuid(30), 1)).toBe(0);
+    expect(await pushAds(OFF, VIEWER, [uuid(50)])).toBe(false);
+  });
+});
+
+describe('post:data hydrate + seen counts + interests + trending', () => {
+  it('writes and reads a post:data HASH without media bytes', async () => {
+    expect(await setPostData(ENV, uuid(60), {
+      author_id: VIEWER,
+      caption: 'Olá',
+      media_url: '/media/x.jpg',
+      media_type: 'image',
+      type: 'post',
+      likes_count: '3',
+      topics: 'visto,trabalho',
+      created_at: '2026-12-09T00:00:00Z',
+    })).toBe(true);
+    expect(await getPostData(ENV, uuid(60))).toMatchObject({ caption: 'Olá', media_type: 'image' });
+    expect(ttls.get(structureKeys.postData(uuid(60)))).toBe(POST_DATA_TTL_SECONDS);
+    const many = await getPostDataMany(ENV, [uuid(60), uuid(61)]);
+    expect(many.get(uuid(60))?.caption).toBe('Olá');
+    expect(many.has(uuid(61))).toBe(false);
+  });
+
+  it('tracks per-id seen counts alongside the seen set', async () => {
+    expect(await markSeenWithCounts(ENV, VIEWER, [uuid(70), uuid(71)])).toBe(true);
+    expect(await seenCount(ENV, VIEWER, uuid(70))).toBe(1);
+    await markSeenWithCounts(ENV, VIEWER, [uuid(70)]);
+    expect(await seenCount(ENV, VIEWER, uuid(70))).toBe(2);
+    expect((await seenAmong(ENV, VIEWER, [uuid(70), uuid(71)])).size).toBe(2);
+  });
+
+  it('stores interests and trending place scores', async () => {
+    expect(await setUserInterests(ENV, VIEWER, ['visto', 'HUMOR', 'bad topic!', 'trabalho'])).toBe(true);
+    expect((await userInterests(ENV, VIEWER)).sort()).toEqual(['humor', 'trabalho', 'visto']);
+    expect(await setTrendingScore(ENV, 'pt', 'porto', uuid(80), 12.5)).toBe(true);
+    expect(await trendingList(ENV, 'pt', 'porto')).toEqual([uuid(80)]);
   });
 });
