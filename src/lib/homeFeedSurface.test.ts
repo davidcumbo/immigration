@@ -124,12 +124,14 @@ describe('one Home shape before and after the data', () => {
     expect(CSS).toMatch(/\.home-feed-sheet\s*\{[^}]*box-shadow:\s*0\s+-8px\s+28px/);
     expect(CSS).toMatch(/\.home-feed-sheet\s*\{[^}]*overflow:\s*visible/);
     expect(CSS).toContain('home-feed-sheet-top--away');
-    expect(CSS).toMatch(/\.home-feed-sheet-top\.home-feed-sheet-top--away[\s\S]*?translateY\(calc\(-100%/);
+    expect(CSS).toMatch(/\.home-feed-sheet-top\.home-feed-sheet-top--away[\s\S]*?top:\s*-8rem\s*!important/);
+    expect(CSS).toMatch(/\.home-feed-sheet-top\.home-feed-sheet-top--away[\s\S]*?opacity:\s*0\s*!important/);
     expect(FEED).toContain('useScrollIdleVisibility');
     expect(FEED).toContain('home-feed-sheet-top--away');
-    // Hide on scroll / soft return on idle is wired in the shared hook.
+    // Hide for the whole gesture; return on scrollend / long idle (not short momentum gaps).
     expect(IDLE).toContain('touchmove');
-    expect(IDLE).toContain('SCROLL_IDLE_MS');
+    expect(IDLE).toContain('scrollend');
+    expect(IDLE).toContain('SCROLL_IDLE_MS = 900');
     // Continuous black under the bar (no nest overlay).
     expect(CSS).toMatch(/\.home-feed-page[\s\S]*?margin-top:\s*0/);
     expect(CSS).not.toMatch(/\.home-feed-page[\s\S]*?margin-top:\s*calc\(-1 \* var\(--home-sheet-radius\)\)/);

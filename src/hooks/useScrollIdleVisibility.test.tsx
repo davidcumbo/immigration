@@ -2,7 +2,11 @@
 import React, { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { SCROLL_IDLE_MS, useScrollIdleVisibility } from './useScrollIdleVisibility';
+import {
+  SCROLL_END_SHOW_MS,
+  SCROLL_IDLE_MS,
+  useScrollIdleVisibility,
+} from './useScrollIdleVisibility';
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 
@@ -13,7 +17,11 @@ beforeEach(() => {
   y = 0;
   vi.useFakeTimers();
   Object.defineProperty(window, 'scrollY', { configurable: true, get: () => y });
-  Object.defineProperty(document.documentElement, 'scrollTop', { configurable: true, get: () => y, set: () => {} });
+  Object.defineProperty(document.documentElement, 'scrollTop', {
+    configurable: true,
+    get: () => y,
+    set: () => {},
+  });
   host = document.createElement('div');
   document.body.appendChild(host);
   root = createRoot(host);
@@ -27,7 +35,13 @@ afterEach(() => {
 });
 
 const scrollTo = (next: number) => act(() => { y = next; window.dispatchEvent(new Event('scroll')); });
-const touchMoveAt = (next: number) => act(() => { y = next; window.dispatchEvent(new Event('touchmove')); });
+const touchMoveAt = (next: number) => act(() => {
+  y = next;
+  window.dispatchEvent(new Event('touchstart'));
+  window.dispatchEvent(new Event('touchmove'));
+});
+const touchEnd = () => act(() => { window.dispatchEvent(new Event('touchend')); });
+const scrollEnd = () => act(() => { window.dispatchEvent(new Event('scrollend')); });
 
 function Reader({ id }: { id: string }) {
   return <span data-id={id}>{useScrollIdleVisibility() ? 'shown' : 'hidden'}</span>;
@@ -35,7 +49,7 @@ function Reader({ id }: { id: string }) {
 const read = (id: string) => host.querySelector(`[data-id="${id}"]`)?.textContent;
 
 describe('useScrollIdleVisibility — Home mode bar returns when scrolling stops', () => {
-  it('hides while scrolling down past the top, then shows after idle', () => {
+  it('hides while scrolling down past the top, then shows after long idle', () => {
     act(() => root.render(<Reader id="bar" />));
     expect(read('bar')).toBe('shown');
     scrollTo(300);
@@ -52,24 +66,37 @@ describe('useScrollIdleVisibility — Home mode bar returns when scrolling stops
     expect(read('bar')).toBe('shown');
   });
 
-  it('keeps hiding if scroll events keep arriving before idle', () => {
+  it('does not reappear during short gaps between scroll events (iOS momentum)', () => {
     act(() => root.render(<Reader id="bar" />));
     scrollTo(400);
     expect(read('bar')).toBe('hidden');
-    act(() => { vi.advanceTimersByTime(Math.floor(SCROLL_IDLE_MS * 0.6)); });
-    scrollTo(500);
+    // Old 320ms timer would have shown the bar here; momentum gaps are longer.
+    act(() => { vi.advanceTimersByTime(400); });
     expect(read('bar')).toBe('hidden');
-    act(() => { vi.advanceTimersByTime(Math.floor(SCROLL_IDLE_MS * 0.6)); });
+    scrollTo(500);
     expect(read('bar')).toBe('hidden');
     act(() => { vi.advanceTimersByTime(SCROLL_IDLE_MS); });
     expect(read('bar')).toBe('shown');
   });
 
-  it('hides on touchmove past the top (phones during the gesture)', () => {
+  it('stays hidden while the finger is down, even after idle would have fired', () => {
     act(() => root.render(<Reader id="bar" />));
     touchMoveAt(220);
     expect(read('bar')).toBe('hidden');
+    act(() => { vi.advanceTimersByTime(SCROLL_IDLE_MS + 200); });
+    expect(read('bar')).toBe('hidden');
+    touchEnd();
     act(() => { vi.advanceTimersByTime(SCROLL_IDLE_MS); });
+    expect(read('bar')).toBe('shown');
+  });
+
+  it('returns soon after scrollend once the finger is up', () => {
+    act(() => root.render(<Reader id="bar" />));
+    scrollTo(300);
+    expect(read('bar')).toBe('hidden');
+    scrollEnd();
+    expect(read('bar')).toBe('hidden');
+    act(() => { vi.advanceTimersByTime(SCROLL_END_SHOW_MS); });
     expect(read('bar')).toBe('shown');
   });
 });

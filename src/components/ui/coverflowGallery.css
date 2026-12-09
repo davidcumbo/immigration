@@ -264,9 +264,13 @@
   background: var(--color-background, #000);
   border-radius: var(--home-sheet-radius);
   overflow: visible;
-  /* Reappear: soft ease-out. Hide uses the faster curve on --away. */
-  transition: transform 0.38s cubic-bezier(0.22, 1, 0.36, 1);
-  will-change: transform;
+  opacity: 1;
+  /* Reappear: soft ease-out on top + opacity (transform alone is flaky on sticky/iOS). */
+  transition:
+    top 0.38s cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 0.38s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 0.38s cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: top, opacity, transform;
 }
 @media (width >= 48rem) {
   :is(#root, body) .home-feed-sheet-top {
@@ -274,10 +278,15 @@
   }
 }
 :is(#root, body) .home-feed-sheet-top.home-feed-sheet-top--away {
-  /* Clear the sticky edge completely so it never looks glued mid-scroll. */
-  transform: translateY(calc(-100% - 12px));
-  pointer-events: none;
-  transition-duration: 0.22s;
+  /*
+   * Sticky + transform alone often stays painted on iOS. Move the sticky `top`
+   * off-screen and fade out so the bar cannot stay glued mid-scroll.
+   */
+  top: -8rem !important;
+  opacity: 0 !important;
+  transform: translate3d(0, -100%, 0) !important;
+  pointer-events: none !important;
+  transition-duration: 0.2s;
   transition-timing-function: cubic-bezier(0.4, 0, 1, 1);
 }
 @media (prefers-reduced-motion: reduce) {
