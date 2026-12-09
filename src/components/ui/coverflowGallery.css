@@ -112,12 +112,12 @@
   height: var(--cf-h);
   flex: 0 0 auto;
   box-sizing: border-box;
-  /* Gap plate matches the stories band surface so the rim reads in every look. */
-  --color-background: var(--color-surface-2);
+  /* Gap plate matches the stories band fill (blue / white-gray / pink). */
+  --color-background: var(--home-stories-band-bg, var(--color-surface-2));
 }
 :is(#root, body) .cf-avatar .avatar-story-ring-gap,
 :is(#root, body) .cf-avatar .avatar-story-ring-face {
-  background: var(--color-surface-2);
+  background: var(--home-stories-band-bg, var(--color-surface-2));
 }
 /* Unseen rim: purple → magenta → orange → yellow (same stops as Avatar rings). */
 :is(#root, body) .cf-avatar.avatar-story-ring--unseen::before {
