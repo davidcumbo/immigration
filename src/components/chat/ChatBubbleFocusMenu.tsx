@@ -1,11 +1,23 @@
 import React, { useLayoutEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { motion } from 'motion/react';
+import { Plus } from 'lucide-react';
 import './chatBubbleFocus.css';
 
-const REACT_BAR_H = 56;
-/* Small air between pill ↔ bubble and bubble ↔ menu (reference floating stack). */
-const FOCUS_GAP = 14;
+/* Reference stack: pill (widest) → air → bubble → air → menu (slightly narrower). */
+const REACT_BAR_H = 42;
+/* Even open air between pill ↔ bubble ↔ sheet (reference ~12–14px). */
+const PILL_TO_BUBBLE_GAP = 12;
+const BUBBLE_TO_MENU_GAP = 12;
+/** Leading margin — reference stack sits ~15% from the left. */
+const FRAME_INSET = 59;
+/** Trailing margin for the wide pill — smaller so the pill can overshoot right. */
+const RIGHT_INSET = 4;
+/** Pill column wider than the bubble; menu sits under the bubble width. */
+const PILL_OVERSHOOT = 68;
+/** Menu / bubble ≈ 0.93 on the reference stack. */
+const MENU_UNDERSHOOT = 22;
+const CHROME_MIN_WIDTH = 248;
 
 export type ChatBubbleFocusAction = {
   key: string;
@@ -13,12 +25,15 @@ export type ChatBubbleFocusAction = {
   icon: React.ReactNode;
   onClick: () => void;
   danger?: boolean;
+  /** Draw a hairline above this row (reference: only before the last group). */
+  sepBefore?: boolean;
 };
 
 /**
- * Focus chrome shared by group topic chat and DMs: dim blur, optional reaction
- * pill above the bubble, action list under it. Measures the (clamped) bubble
- * so the menu width matches the card.
+ * Focus chrome shared by group topic chat and DMs: dim blur, reaction pill
+ * above the bubble, action sheet under it. The stack is centred in the chat
+ * frame with a safe inset so nothing clips; the real bubble shifts with
+ * `--imsg-focus-dx` to keep the leading edge under the sheet.
  */
 export function ChatBubbleFocusMenu({
   messageId,
@@ -28,6 +43,7 @@ export function ChatBubbleFocusMenu({
   optionsLabel,
   reactions,
   onReact,
+  onMoreReactions,
   actions,
 }: {
   messageId: string;
@@ -37,40 +53,99 @@ export function ChatBubbleFocusMenu({
   optionsLabel: string;
   reactions?: readonly string[];
   onReact?: (emoji: string) => void;
+  onMoreReactions?: () => void;
   actions: ChatBubbleFocusAction[];
 }) {
-  const [box, setBox] = useState<{ top: number; left: number; width: number; height: number } | null>(null);
+  const [box, setBox] = useState<{
+    top: number;
+    height: number;
+    chromeLeft: number;
+    chromeWidth: number;
+    menuWidth: number;
+  } | null>(null);
   const showReactions = Boolean(reactions?.length && onReact);
-  const topOffset = showReactions ? REACT_BAR_H + FOCUS_GAP : 0;
+  const topOffset = showReactions ? REACT_BAR_H + PILL_TO_BUBBLE_GAP : 0;
 
   useLayoutEffect(() => {
+    const line = frame.querySelector(
+      `[data-message-id="${messageId}"]`,
+    ) as HTMLElement | null;
+
+    frame.setAttribute('data-imsg-focus', 'true');
+
+    const clearShift = () => {
+      if (!line) return;
+      line.style.removeProperty('--imsg-focus-dx');
+    };
+
     const measure = () => {
-      const bubble = frame.querySelector(`[data-message-id="${messageId}"] .imsg-bubble`) as HTMLElement | null;
-      if (!bubble) return;
+      const bubble = frame.querySelector(
+        `[data-message-id="${messageId}"] .imsg-bubble`,
+      ) as HTMLElement | null;
+      if (!bubble || !line) return;
+
+      line.style.setProperty('--imsg-focus-dx', '0px');
       const fr = frame.getBoundingClientRect();
       const br = bubble.getBoundingClientRect();
-      /* Menu width matches the (possibly clamped) bubble — same width as the card. */
-      const width = Math.min(Math.max(br.width, 160), fr.width - 16);
-      const left = isOutgoing
-        ? br.right - fr.left - width
-        : br.left - fr.left;
+
+      /* Left-aligned stepped stack: pill may run farther right than the bubble. */
+      const maxWidth = Math.max(120, fr.width - FRAME_INSET - RIGHT_INSET);
+      const chromeWidth = Math.min(
+        Math.max(br.width + PILL_OVERSHOOT, CHROME_MIN_WIDTH),
+        maxWidth,
+      );
+      const menuWidth = Math.min(
+        Math.max(br.width - MENU_UNDERSHOOT, Math.min(br.width, CHROME_MIN_WIDTH - 24)),
+        chromeWidth,
+      );
+      let chromeLeft = FRAME_INSET;
+      if (chromeLeft + chromeWidth > fr.width - RIGHT_INSET) {
+        chromeLeft = Math.max(0, fr.width - chromeWidth - RIGHT_INSET);
+      }
+
+      /* Seat the bubble left-aligned under the pill (reference stepped stack). */
+      const bubbleLeft = br.left - fr.left;
+      const dx = chromeLeft - bubbleLeft;
+      line.style.setProperty('--imsg-focus-dx', `${dx}px`);
+
+      const menuEstimate = Math.max(180, actions.length * 42 + 12);
+      const stackH =
+        (showReactions ? REACT_BAR_H + PILL_TO_BUBBLE_GAP : 0) +
+        br.height +
+        BUBBLE_TO_MENU_GAP +
+        menuEstimate;
+      let top = br.top - fr.top;
+      const chromeTop = top - (showReactions ? REACT_BAR_H + PILL_TO_BUBBLE_GAP : 0);
+      if (chromeTop < FRAME_INSET) {
+        top = FRAME_INSET + (showReactions ? REACT_BAR_H + PILL_TO_BUBBLE_GAP : 0);
+      } else if (chromeTop + stackH > fr.height - FRAME_INSET) {
+        top = Math.max(
+          FRAME_INSET + (showReactions ? REACT_BAR_H + PILL_TO_BUBBLE_GAP : 0),
+          fr.height - FRAME_INSET - stackH + (showReactions ? REACT_BAR_H + PILL_TO_BUBBLE_GAP : 0),
+        );
+      }
+
       setBox({
-        top: br.top - fr.top,
-        left: Math.max(8, left),
-        width,
+        top,
         height: br.height,
+        chromeLeft,
+        chromeWidth,
+        menuWidth,
       });
     };
-    // Clamp CSS applies with --focus; measure again after paint so the slot
-    // uses the ellipsis height, not the full long message.
+
     measure();
     const raf = window.requestAnimationFrame(() => measure());
     window.addEventListener('resize', measure);
+    frame.addEventListener('scroll', measure, true);
     return () => {
       window.cancelAnimationFrame(raf);
       window.removeEventListener('resize', measure);
+      frame.removeEventListener('scroll', measure, true);
+      frame.removeAttribute('data-imsg-focus');
+      clearShift();
     };
-  }, [frame, messageId, isOutgoing]);
+  }, [frame, messageId, isOutgoing, showReactions, actions.length]);
 
   if (!box) return null;
 
@@ -83,13 +158,14 @@ export function ChatBubbleFocusMenu({
       />
       <div
         className="imsg-msg-focus__chrome message-bubble"
+        data-outgoing={isOutgoing ? 'true' : undefined}
         role="dialog"
         aria-modal="true"
         aria-label={optionsLabel}
         style={{
-          top: Math.max(8, box.top - topOffset),
-          left: box.left,
-          width: box.width,
+          top: Math.max(FRAME_INSET, box.top - topOffset),
+          left: box.chromeLeft,
+          width: box.chromeWidth,
         }}
         onClick={(e) => e.stopPropagation()}
       >
@@ -105,27 +181,39 @@ export function ChatBubbleFocusMenu({
                 {emoji}
               </button>
             ))}
+            {onMoreReactions && (
+              <button
+                type="button"
+                className="imsg-react-bar__more"
+                aria-label={optionsLabel}
+                onClick={onMoreReactions}
+              >
+                <Plus size={16} strokeWidth={2.6} />
+              </button>
+            )}
           </div>
         )}
         <div
           className="imsg-msg-focus__slot"
-          style={{ height: box.height + FOCUS_GAP }}
+          style={{ height: box.height }}
           aria-hidden="true"
         />
         <motion.div
-          initial={{ opacity: 0, y: 8 }}
+          initial={{ opacity: 0, y: 4 }}
           animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.14 }}
           className="imsg-msg-menu"
+          style={{ width: box.menuWidth, alignSelf: 'flex-start' }}
         >
           {actions.map((action) => (
             <button
               key={action.key}
               type="button"
-              className={
-                action.danger
-                  ? 'imsg-msg-menu__row imsg-msg-menu__row--danger'
-                  : 'imsg-msg-menu__row'
-              }
+              className={[
+                'imsg-msg-menu__row',
+                action.danger ? 'imsg-msg-menu__row--danger' : '',
+                action.sepBefore ? 'imsg-msg-menu__row--sep' : '',
+              ].filter(Boolean).join(' ')}
               onClick={action.onClick}
             >
               {action.icon}

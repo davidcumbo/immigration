@@ -10,7 +10,7 @@ import {
   MoreHorizontal,
   Ban,
   Bookmark,
-  Forward,
+  CircleEllipsis,
   Reply,
   Copy,
   X,
@@ -1742,7 +1742,9 @@ export function MessagesPage({
                                     msg.pending && 'imsg-bubble--pending',
                                     msg.failed && 'imsg-bubble--failed',
                                   )}
-                                  data-tail={isLastInGroup && !isMediaOnly}
+                                  /* Focus chrome always shows the real bubble with its curl,
+                                     even when this row is mid-run (no idle tail). */
+                                  data-tail={(isLastInGroup || isMenuOpen) && !isMediaOnly}
                                   onClick={(event) => {
                                     event.stopPropagation();
                                     if ((event.target as HTMLElement).closest('img,button,a')) return;
@@ -1855,7 +1857,7 @@ export function MessagesPage({
                                 focusActions.push({
                                   key: 'reply',
                                   label: t('replyTitle') || t('reply') || 'Responder',
-                                  icon: <Reply size={18} />,
+                                  icon: <Reply size={20} strokeWidth={1.75} />,
                                   onClick: () => {
                                     setReplyingTo(msg);
                                     setActiveMessageActionsId(null);
@@ -1867,7 +1869,7 @@ export function MessagesPage({
                                 label: t('save') || 'Guardar',
                                 icon: (
                                   <Bookmark
-                                    size={18}
+                                    size={20} strokeWidth={1.75}
                                     fill={savedMessageIds.has(msg.id) ? 'currentColor' : 'none'}
                                   />
                                 ),
@@ -1883,7 +1885,7 @@ export function MessagesPage({
                                 focusActions.push({
                                   key: 'forward',
                                   label: t('forwardMessage') || 'Encaminhar',
-                                  icon: <Forward size={18} />,
+                                  icon: <Reply size={20} strokeWidth={1.75} className="-scale-x-100" />,
                                   onClick: () => {
                                     const raw = (msg.message || '').trim();
                                     setForwardShare({
@@ -1897,8 +1899,8 @@ export function MessagesPage({
                                 });
                                 focusActions.push({
                                   key: 'copy',
-                                  label: t('copyText') || 'Copiar',
-                                  icon: <Copy size={18} />,
+                                  label: t('copy') || t('copyText') || 'Copiar',
+                                  icon: <Copy size={20} strokeWidth={1.75} />,
                                   onClick: () => {
                                     void navigator.clipboard.writeText(msg.message || '');
                                     addToast(t('groupTextCopied') || 'Texto copiado.', 'info');
@@ -1906,6 +1908,13 @@ export function MessagesPage({
                                   },
                                 });
                               }
+                              focusActions.push({
+                                key: 'more',
+                                label: t('moreOptions') || 'Mais…',
+                                icon: <CircleEllipsis size={20} strokeWidth={1.75} />,
+                                sepBefore: true,
+                                onClick: () => setActiveMessageActionsId(null),
+                              });
                               const canReact = msg.type === 'direct' && !msg.pending && !msg.failed;
                               return (
                                 <ChatBubbleFocusMenu
@@ -1919,6 +1928,7 @@ export function MessagesPage({
                                     void handleDirectReaction(msg.id, emoji);
                                     setActiveMessageActionsId(null);
                                   } : undefined}
+                                  onMoreReactions={canReact ? () => setActiveMessageActionsId(null) : undefined}
                                   actions={focusActions}
                                 />
                               );

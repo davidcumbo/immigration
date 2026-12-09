@@ -23,7 +23,7 @@ describe('group chat DM bubbles', () => {
     expect(PAGE).toContain("'imsg-bubble'");
     expect(PAGE).toContain("'imsg-bubble--out'");
     expect(PAGE).toContain("'imsg-bubble--in'");
-    expect(PAGE).toContain('data-tail={isLastInGroup');
+    expect(PAGE).toMatch(/data-tail=\{\(isLastInGroup \|\| isMenuOpen\) && !isMediaOnly\}/);
     expect(PAGE).toContain('imsg-face');
     expect(PAGE).toContain('imsg-bubble-head');
     expect(PAGE).toContain('imsg-bubble-time');
@@ -37,10 +37,17 @@ describe('group chat DM bubbles', () => {
     expect(PAGE).toContain('MESSAGE_REACTIONS');
     expect(PAGE).not.toContain('ui-liquid-dialog--sheet relative flex w-full flex-col overflow-hidden text-fix');
     expect(FOCUS_MENU).toContain('imsg-react-bar');
+    expect(FOCUS_MENU).toContain('imsg-react-bar__more');
+    expect(FOCUS_MENU).toContain('FRAME_INSET');
+    expect(FOCUS_MENU).toContain('--imsg-focus-dx');
     expect(FOCUS_MENU).toContain('imsg-msg-menu');
+    expect(PAGE).toContain('onMoreReactions');
+    expect(PAGE).toContain("key: 'more'");
     expect(FOCUS).toContain('.imsg-msg-focus');
     expect(FOCUS).toContain('.imsg-react-bar');
     expect(FOCUS).toContain('.imsg-msg-menu__row--danger');
+    expect(FOCUS).toContain('.imsg-msg-menu__row--sep');
+    expect(FOCUS).toMatch(/backdrop-filter:\s*blur/);
     // Long messages clamp with ellipsis while options are open.
     expect(FOCUS).toContain('-webkit-line-clamp: 5');
     expect(FOCUS).toContain('text-overflow: ellipsis');

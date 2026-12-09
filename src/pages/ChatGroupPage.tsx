@@ -49,7 +49,8 @@ import {
   Send,
   Trash2,
   Reply,
-  Forward,
+  CircleEllipsis,
+  UserRound,
   Copy,
   X,
   Shield,
@@ -2780,7 +2781,9 @@ export function ChatGroupPage() {
                                   isMediaOnly && 'imsg-bubble--media',
                                   !msg.isMe && !isMediaOnly && 'imsg-bubble--headed',
                                 )}
-                                data-tail={isLastInGroup && !isMediaOnly}
+                                /* Focus chrome always shows the real bubble with its curl,
+                                   even when this row is mid-run (no idle tail). */
+                                data-tail={(isLastInGroup || isMenuOpen) && !isMediaOnly}
                                 onClick={(event) => {
                                   event.stopPropagation();
                                   if ((event.target as HTMLElement).closest('img,button')) return;
@@ -2923,18 +2926,29 @@ export function ChatGroupPage() {
                               {
                                 key: 'reply',
                                 label: t('reply'),
-                                icon: <Reply size={18} />,
+                                icon: <Reply size={20} strokeWidth={1.75} />,
                                 onClick: () => {
                                   setReplyingTo(msg);
                                   setActiveMessageMenuId(null);
                                 },
                               },
                             ];
+                            if (!msg.isMe && msg.senderId) {
+                              focusActions.push({
+                                key: 'reply-private',
+                                label: t('replyPrivately') || 'Responder em privado',
+                                icon: <UserRound size={20} strokeWidth={1.75} />,
+                                onClick: () => {
+                                  setActiveMessageMenuId(null);
+                                  navigate(`/messages?user=${encodeURIComponent(msg.senderId)}`);
+                                },
+                              });
+                            }
                             if (msg.text?.trim()) {
                               focusActions.push({
                                 key: 'forward',
-                                label: t('forwardMessage') || 'Encaminhar',
-                                icon: <Forward size={18} />,
+                                label: t('forwardMessage') || 'Reencaminhar',
+                                icon: <Reply size={20} strokeWidth={1.75} className="-scale-x-100" />,
                                 onClick: () => {
                                   const raw = msg.text.trim();
                                   setShareTarget({
@@ -2951,8 +2965,8 @@ export function ChatGroupPage() {
                             if (msg.text) {
                               focusActions.push({
                                 key: 'copy',
-                                label: t('copyText'),
-                                icon: <Copy size={18} />,
+                                label: t('copy') || t('copyText') || 'Copiar',
+                                icon: <Copy size={20} strokeWidth={1.75} />,
                                 onClick: () => {
                                   void navigator.clipboard.writeText(msg.text);
                                   addToast(t('groupTextCopied') || 'Texto copiado.', 'info');
@@ -2964,7 +2978,7 @@ export function ChatGroupPage() {
                               focusActions.push({
                                 key: 'report',
                                 label: t('report'),
-                                icon: <AlertTriangle size={18} />,
+                                icon: <AlertTriangle size={20} strokeWidth={1.75} />,
                                 onClick: () => {
                                   setActiveMessageMenuId(null);
                                   setPendingConfirm({ kind: 'reportMessage', message: msg });
@@ -2975,7 +2989,7 @@ export function ChatGroupPage() {
                               focusActions.push({
                                 key: 'delete',
                                 label: t('deleteMessage'),
-                                icon: <Trash2 size={18} />,
+                                icon: <Trash2 size={20} strokeWidth={1.75} />,
                                 onClick: () => {
                                   setActiveMessageMenuId(null);
                                   setPendingConfirm({ kind: 'deleteMessage', message: msg });
@@ -2983,6 +2997,13 @@ export function ChatGroupPage() {
                                 danger: true,
                               });
                             }
+                            focusActions.push({
+                              key: 'more',
+                              label: t('moreOptions') || 'Mais…',
+                              icon: <CircleEllipsis size={20} strokeWidth={1.75} />,
+                              sepBefore: true,
+                              onClick: () => setActiveMessageMenuId(null),
+                            });
                             return (
                               <ChatBubbleFocusMenu
                                 messageId={msg.id}
@@ -2995,6 +3016,7 @@ export function ChatGroupPage() {
                                   void handleReaction(msg.id, emoji);
                                   setActiveMessageMenuId(null);
                                 }}
+                                onMoreReactions={() => setActiveMessageMenuId(null)}
                                 actions={focusActions}
                               />
                             );
