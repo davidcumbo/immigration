@@ -40,10 +40,10 @@ describe('Home stories coverflow — story ring + label', () => {
     expect(GALLERY).not.toContain('const TILT');
   });
 
-  it('matches the live-story reference: black band gap, white labels, thin gradient rim', () => {
-    expect(CSS).toMatch(/\.cf-avatar[\s\S]*?--color-background:\s*#000000/);
-    expect(CSS).toMatch(/\.cf-avatar \.avatar-story-ring-gap[\s\S]*?background:\s*#000000/);
-    expect(CSS).toMatch(/\.cf-label[\s\S]*?color:\s*#ffffff/);
+  it('matches the live-story row: mode-adaptive gap plate, ink labels, thin gradient rim', () => {
+    expect(CSS).toMatch(/\.cf-avatar[\s\S]*?--color-background:\s*var\(--color-surface-2\)/);
+    expect(CSS).toMatch(/\.cf-avatar \.avatar-story-ring-gap[\s\S]*?background:\s*var\(--color-surface-2\)/);
+    expect(CSS).toMatch(/\.cf-label[\s\S]*?color:\s*var\(--color-foreground\)/);
     expect(CSS).toMatch(/--story-ring-width:\s*2px/);
     expect(CSS).toMatch(/--story-ring-gap:\s*2px/);
     expect(CSS).toContain('conic-gradient(');

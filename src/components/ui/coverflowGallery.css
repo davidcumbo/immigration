@@ -21,16 +21,15 @@
   /* Compact username so it clears the overlapping feed bar. */
   --cf-label-gap: 3px;
   --cf-label-h: 11px;
-  /* Thin colourful rim + black gap (index.css `.avatar-story-ring`). */
+  /* Thin colourful rim; gap plate follows the band surface (mode-adaptive). */
   --story-ring-width: 2px;
   --story-ring-gap: 2px;
-  /* Dark glass for the mouse arrows over the black band. */
-  --ui-glass-bg: rgba(28, 28, 30, 0.78);
-  --ui-glass-border: rgba(255, 255, 255, 0.14);
-  --ui-glass-highlight: inset 0 1px 0.5px rgba(255, 255, 255, 0.2), inset 0 -1px 0.5px rgba(0, 0, 0, 0.35);
-  --ui-glass-lift-sm: 0 2px 8px rgba(0, 0, 0, 0.35);
-  --color-border: rgba(255, 255, 255, 0.18);
-  --color-muted-foreground: rgba(255, 255, 255, 0.55);
+  /* Glass arrows track the look (Escuro / Claro / Rosa). */
+  --ui-glass-bg: color-mix(in srgb, var(--color-surface) 78%, transparent);
+  --ui-glass-border: color-mix(in srgb, var(--color-foreground) 12%, transparent);
+  --ui-glass-highlight: inset 0 1px 0.5px color-mix(in srgb, var(--color-foreground) 14%, transparent),
+    inset 0 -1px 0.5px color-mix(in srgb, var(--color-background) 35%, transparent);
+  --ui-glass-lift-sm: 0 2px 8px color-mix(in srgb, var(--color-background) 45%, transparent);
   position: relative;
   /* Its own stacking context: the cards' z-indexes stay inside the strip, under the fixed
      header and bottom bar (z-50) and the feed's sticky mode bar (z-20). */
@@ -43,7 +42,7 @@
   width: 100%;
   height: 100%;
   outline: none;
-  color: #ffffff;
+  color: var(--color-foreground);
 }
 /* Tailwind's own `sm` query, in its own unit (rem), so the band's sm: height and the cards
    switch at exactly the same width whatever the browser's font size. */
@@ -113,12 +112,12 @@
   height: var(--cf-h);
   flex: 0 0 auto;
   box-sizing: border-box;
-  /* Black gap plate between rim and photo (reference live-story contour). */
-  --color-background: #000000;
+  /* Gap plate matches the stories band surface so the rim reads in every look. */
+  --color-background: var(--color-surface-2);
 }
 :is(#root, body) .cf-avatar .avatar-story-ring-gap,
 :is(#root, body) .cf-avatar .avatar-story-ring-face {
-  background: #000000;
+  background: var(--color-surface-2);
 }
 /* Unseen rim: purple → magenta → orange → yellow (same stops as Avatar rings). */
 :is(#root, body) .cf-avatar.avatar-story-ring--unseen::before {
@@ -160,7 +159,7 @@
 }
 :is(#root, body) .cf-photo[data-loaded="true"] { opacity: 1; }
 
-/* Username under the ring — ellipsis truncation, centred, white on the black band. */
+/* Username under the ring — ellipsis truncation, centred; ink follows the look. */
 :is(#root, body) .cf-label {
   display: block;
   box-sizing: border-box;
@@ -170,7 +169,7 @@
   margin: var(--cf-label-gap) 0 0;
   padding: 0 1px;
   overflow: hidden;
-  color: #ffffff;
+  color: var(--color-foreground);
   font-size: 10px;
   font-weight: 400;
   letter-spacing: 0.01em;
@@ -198,7 +197,7 @@
   padding: 0;
   border: 1px solid var(--ui-glass-border);
   border-radius: 999px;
-  color: #ffffff;
+  color: var(--color-foreground);
   background: var(--ui-glass-bg);
   box-shadow: var(--ui-glass-highlight), var(--ui-glass-lift-sm);
   -webkit-backdrop-filter: blur(16px) saturate(1.4);
@@ -212,7 +211,9 @@
 :is(#root, body) .cf-arrow--prev { left: 10px; }
 :is(#root, body) .cf-arrow--next { right: 10px; }
 :is(#root, body) .cf-arrow svg { width: 16px; height: 16px; }
-:is(#root, body) .cf-arrow:hover { background: rgba(48, 48, 50, 0.95); }
+:is(#root, body) .cf-arrow:hover {
+  background: color-mix(in srgb, var(--color-surface) 92%, var(--color-foreground) 8%);
+}
 :is(#root, body) .cf-arrow:active { transform: translateY(-50%) scale(0.94); }
 @media (hover: hover) and (pointer: fine) {
   :is(#root, body) .cf-arrow { display: grid; }
@@ -241,7 +242,7 @@
   height: var(--cf-h);
   flex: 0 0 auto;
   border-radius: 50%;
-  background: #1a1a1a;
+  background: color-mix(in srgb, var(--color-surface) 55%, var(--color-foreground) 8%);
 }
 :is(#root, body) .cf-skeleton .cf-card::after {
   content: "";
@@ -250,7 +251,7 @@
   height: 8px;
   margin-top: var(--cf-label-gap);
   border-radius: 4px;
-  background: #2a2a2a;
+  background: color-mix(in srgb, var(--color-foreground) 14%, transparent);
   opacity: 0.9;
 }
 
