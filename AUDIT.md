@@ -157,20 +157,21 @@ Free tier 500k/month would last **minutes**, not hours. Current paid plan has no
 
 Prod Pack (SLA / multi-zone / metrics): optional paid add-on — raise only with owner confirmation of price ([Upstash Redis pricing](https://upstash.com/pricing/redis.md)).
 
-### Key schema today vs target
+### Key schema today vs target (updated 2026-12-09 after Phases 1–6)
 
-| Target key | Today | Gap |
+| Target key | Today | Status |
 | --- | --- | --- |
-| `feed:home:{user}` | Implemented as `himmi:v2:feed:following:{viewer}` ZSET | Rename/alias or dual-write; same shape |
-| `feed:fyp:{user}` | Missing | Phase 1 + FYP cron |
-| `feed:story:{user}` | Missing (stories from leaves / strip RPCs) | Phase 1 + story fan-out |
-| `feed:shorts:{user}` | Missing (viral Shorts leaf) | Phase 1 |
-| `feed:ads:{user}` | Missing | Phase 1 + Ads inject |
-| `post:data:{id}` HASH | KV/cache leaf `feed:post:{id}` (not Redis HASH) | Phase 1 Redis hydrate cache |
-| `post:likes` / views / comments | `himmi:v2:counter:{kind}:{id}` | Align names; add flush cron |
-| `user:seen:{user}` | `himmi:v2:feed:seen:{viewer}` SET, 7d TTL | Align; add per-id seen count |
-| `trending:global:{country}:{city}` | Missing | Phase 1 + cron |
-| `user:interests:{user}` | Missing | Phase 4 |
+| `feed:home:{user}` | `himmi:v2:feed:following:{viewer}` ZSET (`feedHome` alias) | **Done** |
+| `feed:fyp:{user}` | `himmi:v2:feed:fyp:{viewer}` — FYP cron + cold-start | **Done** |
+| `feed:story:{user}` | `himmi:v2:feed:story:{viewer}` — story fan-out, 24h TTL | **Done** |
+| `feed:shorts:{user}` | `himmi:v2:feed:shorts:{viewer}` — blend reads; write via `pushShort` / FYP `short:` | **Done** (viral leaf still SoT for discovery) |
+| `feed:ads:{user}` | `himmi:v2:feed:ads:{viewer}` LIST + frequency cap in blend | **Done** (auction stays Ads service) |
+| `post:data:{id}` HASH | `himmi:v2:post:data:{id}` — fan-out seed + hydrate | **Done** |
+| `post:likes` / views / comments | `himmi:v2:counter:{kind}:{id}` + dirty SET + flush RPC | **Done** |
+| `user:seen:{user}` | `himmi:v2:feed:seen:{viewer}` + per-id seen counts | **Done** |
+| `trending:global…` | `himmi:v2:trending:global…` + engage zincrby | **Done** |
+| `user:interests:{user}` | `himmi:v2:user:interests:{viewer}` via cold-start | **Done** |
+| `classify:pending` | `himmi:v2:classify:pending` LIST — Level 3 batch | **Done** |
 
 Client: `worker/cache/redis.ts` + `redisStructures.ts` (pipeline, fail-open). Spec’s `/lib/redis.ts` maps here — **do not** add a second client.
 

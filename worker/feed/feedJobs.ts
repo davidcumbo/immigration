@@ -7,6 +7,7 @@
 
 import { sampleActiveViewers, trendingList, userInterests, type RedisEnv } from '../cache/redisStructures';
 import { runClassifyBatch, CLASSIFY_BATCH_LIMIT } from './classifyBatch';
+import { pruneExpiredStories } from './cleanupStories';
 import { buildFypForViewers } from './fypCron';
 import { FLUSH_EVERY_INCRS, flushDirtyCounters, type CounterFlushRow } from './flushCounters';
 
@@ -27,6 +28,7 @@ export type FeedJobsOutcome = {
   fyp: 'skipped' | 'noop' | 'ran';
   flush: 'skipped' | 'noop' | 'ran' | 'failed';
   classify: 'skipped' | 'noop' | 'ran' | 'failed';
+  stories: 'noop' | 'ran' | 'failed';
   flushEvery: number;
   flushDirty?: number;
   flushApplied?: number;
@@ -36,6 +38,8 @@ export type FeedJobsOutcome = {
   classifyPending?: number;
   classifyDone?: number;
   classifyFailed?: number;
+  storiesViewers?: number;
+  storiesPruned?: number;
 };
 
 async function runFypBuilder(env: FeedJobsEnv): Promise<{ viewers: number; written: number }> {
@@ -72,6 +76,7 @@ export async function runFeedRedisJobs(env: FeedJobsEnv, deps: FeedJobsDeps = {}
     fyp: fypOn ? 'noop' : 'skipped',
     flush: flushOn ? 'noop' : 'skipped',
     classify: classifyOn ? 'noop' : 'skipped',
+    stories: 'noop',
     flushEvery: FLUSH_EVERY_INCRS,
   };
 
@@ -122,6 +127,16 @@ export async function runFeedRedisJobs(env: FeedJobsEnv, deps: FeedJobsDeps = {}
         outcome.classify = 'failed';
       }
     }
+  }
+
+  // Always try a light story-tray prune for today's active viewers (fail-open).
+  try {
+    const pruned = await pruneExpiredStories(env);
+    outcome.stories = 'ran';
+    outcome.storiesViewers = pruned.viewers;
+    outcome.storiesPruned = pruned.pruned;
+  } catch {
+    outcome.stories = 'failed';
   }
 
   return outcome;

@@ -7,6 +7,7 @@ describe('runFeedRedisJobs', () => {
       fyp: 'skipped',
       flush: 'skipped',
       classify: 'skipped',
+      stories: 'ran',
       flushEvery: 100,
     });
   });
