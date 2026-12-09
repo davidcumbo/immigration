@@ -2,12 +2,18 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.418** |
-| **Name** | **Messages — open chat at newest (bottom)** |
+| **Version** | **1.0.419** |
+| **Name** | **Business — Abrir esta Vaga on closed jobs** |
 | **Declared** | 2026-12-09
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.419 — Business — Abrir esta Vaga on closed jobs
+
+- CLOSED jobs can reopen: `business_talent_reopen_job` sets a new `closes_at` (or none) and opens
+- Job page: **Abrir esta Vaga** dialog (date + confirm); edit stays available when closed
+- Close confirm no longer says the job cannot be reopened
 
 ## 1.0.418 — Messages — open chat at newest (bottom)
 

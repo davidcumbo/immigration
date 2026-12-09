@@ -184,6 +184,7 @@ export const BUSINESS_RPC_ALLOWLIST: Record<string, RateClass> = {
   business_talent_view_profile: "talent_search",
   business_talent_save_job: "talent_write",
   business_talent_set_job_status: "talent_write",
+  business_talent_reopen_job: "talent_write",
   business_talent_move_application: "write",
   business_talent_add_note: "write",
   business_talent_schedule_interview: "talent_write",
