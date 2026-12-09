@@ -111,12 +111,12 @@ describe('one Home shape before and after the data', () => {
     expect(CSS).toMatch(/\.home-feed-sheet-top\s*\{[^}]*position:\s*sticky/);
     expect(CSS).toMatch(/\.home-feed-sheet-top[\s\S]*?background:\s*var\(--color-background/);
     expect(CSS).toMatch(/\.home-feed-sheet-top[\s\S]*?padding:\s*0\s*;/);
-    // No sticky card plate that follows the bar while scrolling.
-    expect(CSS).toMatch(/\.home-feed-sheet-top[\s\S]*?border-radius:\s*0\s*;/);
+    // Black sticky bar: radius on every corner (top + bottom contours).
+    expect(CSS).toMatch(/\.home-feed-sheet-top[\s\S]*?border-radius:\s*var\(--home-sheet-radius\)\s*;/);
     // Mode bar is not a surface card under the pills.
     expect(CSS).toMatch(/\.home-feed-mode-bar[\s\S]*?border-radius:\s*0\s*;/);
     expect(CSS).toMatch(/\.home-feed-mode-bar[\s\S]*?background:\s*transparent\s*;/);
-    // Black fundo (.home-feed-sheet) must stay intact — only card chrome was removed.
+    // Black fundo (.home-feed-sheet) keeps its top curve.
     expect(CSS).toMatch(/\.home-feed-sheet\s*\{[^}]*border-radius:\s*var\(--home-sheet-radius\)\s+var\(--home-sheet-radius\)\s+0\s+0/);
     expect(CSS).toMatch(/\.home-feed-sheet\s*\{[^}]*background:\s*var\(--color-background/);
     expect(CSS).toMatch(/\.home-feed-sheet\s*\{[^}]*margin-top:\s*-3\.75rem/);
