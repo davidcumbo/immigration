@@ -2,12 +2,21 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.411** | |
-| **Name** | **Event feed: glass + Canvas covers** | |
+| **Version** | **1.0.412** |
+| **Name** | **Chat read clears badge + visualized mark** |
 | **Declared** | 2026-12-09
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.412 — Chat read clears badge + visualized mark
+
+- Opening a DM clears the messages badge with an absolute SET only (no follow-up GET that could relight a stale "1")
+- A message arriving on an open thread is marked read and the badge is re-SET from the inbox list
+- Own bubbles show delivered (one tick) and visualized (double tick, accent) beside the clock when the peer reads; Broadcast UPDATE on `is_read`
+- Notification rows show the same visualized ticks beside the time once the tray has marked them read
+- Foreground tabs re-check `index.html` about once a minute; Service Worker update polls on visibility so a publish reaches the open phone
+- Hub accounts keep the private Broadcast open so visualized ticks still arrive live
 
 ## 1.0.411 — Event feed: glass + Canvas covers
 

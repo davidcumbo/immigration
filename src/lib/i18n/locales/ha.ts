@@ -1642,6 +1642,8 @@ const ha: Record<string, string> = {
   "noMessagesYet": "Babu saƙonni tukuna.",
   "typeMessage": "Rubuta saƙo...",
   "messageSent": "An aika sako",
+  "messageDelivered": "An kai",
+  "messageVisualized": "An gani",
   "messageReason": "Saƙo / Dalili",
   "errorSendingMessage": "Kuskuren aika sako",
   "replyingTo": "Amsa zuwa ga",

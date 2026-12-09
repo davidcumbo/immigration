@@ -21,10 +21,10 @@ export type PlatformLocale = 'en' | 'pt' | 'fr' | 'es';
 export function platformVersionCopy(lang: PlatformLocale, productLine?: string) {
   const year = new Date().getFullYear();
   const release =
-    lang === 'pt' ? 'Event feed: glass + Canvas covers'
-      : lang === 'fr' ? 'Event feed: glass + Canvas covers'
-        : lang === 'es' ? 'Event feed: glass + Canvas covers'
-          : 'Event feed: glass + Canvas covers';
+    lang === 'pt' ? 'Chat read clears badge + visualized mark'
+      : lang === 'fr' ? 'Chat read clears badge + visualized mark'
+        : lang === 'es' ? 'Chat read clears badge + visualized mark'
+          : 'Chat read clears badge + visualized mark';
   const version =
     lang === 'pt' ? `Versão ${PLATFORM_VERSION}`
       : lang === 'fr' ? `Version ${PLATFORM_VERSION}`

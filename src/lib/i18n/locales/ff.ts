@@ -1642,6 +1642,8 @@ const ff: Record<string, string> = {
   "noMessagesYet": "Alaa mesasuuji tawo.",
   "typeMessage": "Winndu mesaas...",
   "messageSent": "Mesaas neldaama",
+  "messageDelivered": "Neldaama",
+  "messageVisualized": "Yiyaama",
   "messageReason": "Mesaas / Sabaabu",
   "errorSendingMessage": "Juumre neldude mesaas",
   "replyingTo": "Jaabtaade to",

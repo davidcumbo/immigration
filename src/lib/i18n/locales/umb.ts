@@ -1642,6 +1642,8 @@ const umb: Record<string, string> = {
   "noMessagesYet": "Noke ovasapulo yet.",
   "typeMessage": "Soneha esapulo ũmõsi…",
   "messageSent": "Esapulo lya tindiwile",
+  "messageDelivered": "Yapangiwa",
+  "messageVisualized": "Ya monihã",
   "messageReason": "Esapulo / Reason",
   "errorSendingMessage": "Ocivanda wokutinda esapulo",
   "replyingTo": "Replying ku",

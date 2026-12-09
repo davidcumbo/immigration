@@ -1656,6 +1656,8 @@ const am: Record<string, string> = {
   "noMessagesYet": "እስካሁን መልዕክት የለም።",
   "typeMessage": "መልዕክት ይጻፉ...",
   "messageSent": "መልዕክት ተልኳል",
+  "messageDelivered": "ተልኳል",
+  "messageVisualized": "ታይቷል",
   "messageReason": "መልዕክት / ምክንያት",
   "errorSendingMessage": "መልዕክት ላክ ስህተት",
   "replyingTo": "ምላሽ ለ",

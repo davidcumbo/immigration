@@ -1649,6 +1649,8 @@ const sw: Record<string, string> = {
   "noMessagesYet": "Bado hakuna ujumbe.",
   "typeMessage": "Andika ujumbe...",
   "messageSent": "Ujumbe umetumwa",
+  "messageDelivered": "Imefika",
+  "messageVisualized": "Imeonekana",
   "messageReason": "Ujumbe / Sababu",
   "errorSendingMessage": "Hitilafu wakati wa kutuma ujumbe",
   "replyingTo": "Unamjibu",

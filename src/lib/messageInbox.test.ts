@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   applyIncomingToConversations,
+  applyReadReceiptToMessages,
   counterpartOf,
   inboxBroadcastTopics,
   markConversationRead,
@@ -90,6 +91,21 @@ describe('markConversationRead', () => {
     expect(markConversationRead(list, B)[0].unreadCount).toBe(0);
     expect(markConversationRead(list, C)).toBe(list);
     expect(markConversationRead(list, 'nobody')).toBe(list);
+  });
+});
+
+describe('applyReadReceiptToMessages', () => {
+  const thread = [
+    { id: 'm1', sender_id: ME, receiver_id: B, is_read: false },
+    { id: 'm2', sender_id: B, receiver_id: ME, is_read: true },
+  ];
+
+  it('marks the viewer\'s own row as visualized and returns the same array otherwise', () => {
+    const next = applyReadReceiptToMessages(thread, { id: 'm1', sender_id: ME, is_read: true }, ME);
+    expect(next[0].is_read).toBe(true);
+    expect(next).not.toBe(thread);
+    expect(applyReadReceiptToMessages(thread, { id: 'm2', sender_id: B, is_read: true }, ME)).toBe(thread);
+    expect(applyReadReceiptToMessages(thread, { id: 'm1', sender_id: ME, is_read: false }, ME)).toBe(thread);
   });
 });
 

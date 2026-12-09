@@ -22,6 +22,10 @@ type UpdateListener = (available: boolean) => void;
 let updateAvailable = false;
 const listeners = new Set<UpdateListener>();
 let waitingWorker: ServiceWorker | null = null;
+/** Last successful registration — used to poll for a waiting worker after a deploy. */
+let activeRegistration: ServiceWorkerRegistration | null = null;
+let lastUpdateCheckAt = 0;
+const UPDATE_CHECK_MIN_GAP_MS = 30_000;
 
 function setUpdateAvailable(worker: ServiceWorker | null): void {
   waitingWorker = worker;
@@ -32,6 +36,7 @@ function setUpdateAvailable(worker: ServiceWorker | null): void {
 }
 
 function watchRegistration(registration: ServiceWorkerRegistration): void {
+  activeRegistration = registration;
   // A worker may already be sitting in `waiting` if it finished installing
   // while this tab was in the background.
   if (registration.waiting) setUpdateAvailable(registration.waiting);
@@ -50,13 +55,39 @@ function watchRegistration(registration: ServiceWorkerRegistration): void {
   });
 }
 
+/**
+ * Ask the browser whether a newer `/sw.js` is waiting. Call after a deploy is
+ * noticed (or when the tab returns) so "Nova versão disponível" appears without
+ * requiring a full leave/re-enter of the platform. Fail-open, throttled.
+ */
+export function checkForServiceWorkerUpdate(): void {
+  if (!activeRegistration) return;
+  const now = Date.now();
+  if (now - lastUpdateCheckAt < UPDATE_CHECK_MIN_GAP_MS) return;
+  lastUpdateCheckAt = now;
+  void activeRegistration.update().catch(() => { /* fail open */ });
+  if (activeRegistration.waiting) setUpdateAvailable(activeRegistration.waiting);
+}
+
 export function registerServiceWorker(): void {
   if (!('serviceWorker' in navigator)) return;
 
   window.addEventListener('load', () => {
     navigator.serviceWorker
       .register('/sw.js')
-      .then(watchRegistration)
+      .then((registration) => {
+        watchRegistration(registration);
+        // Foreground tabs used to keep a post-deploy shell for many minutes:
+        // registration.update() only ran on the next full load. Poll when the
+        // tab is visible so the update banner can light without leave/re-enter.
+        const onVisible = () => {
+          if (typeof document !== 'undefined' && document.visibilityState === 'visible') {
+            checkForServiceWorkerUpdate();
+          }
+        };
+        document.addEventListener('visibilitychange', onVisible);
+        window.setInterval(onVisible, 60_000);
+      })
       .catch(() => { /* fail open — see module docstring */ });
   });
 }

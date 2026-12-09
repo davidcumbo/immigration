@@ -192,7 +192,7 @@ describe('prevention', () => {
     stop();
   });
 
-  it('does not ask again once it knows, nor more often than every two minutes', async () => {
+  it('does not ask again once it knows, nor more often than CHECK_MIN_GAP_MS', async () => {
     deployed(OLD);
     const stop = watchForNewerVersion();
     document.dispatchEvent(new Event('visibilitychange'));

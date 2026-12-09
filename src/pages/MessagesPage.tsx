@@ -22,6 +22,7 @@ import {
   ChevronRight,
   ListFilter,
   Check,
+  CheckCheck,
   Minus,
   Pencil,
   Plus,
@@ -90,6 +91,7 @@ import {
 } from '../lib/messagePagination';
 import {
   applyIncomingToConversations,
+  applyReadReceiptToMessages,
   counterpartOf,
   inboxBroadcastTopics,
   markConversationRead,
@@ -99,7 +101,7 @@ import {
 } from '../lib/messageInbox';
 import { openInsertChannel } from '../lib/chatBroadcast';
 import { freshAccessToken } from '../lib/freshAccessToken';
-import { getUnreadCounts, patchUnreadCounts, refreshUnreadCounts } from '../lib/unreadCounts';
+import { getUnreadCounts, patchUnreadCounts } from '../lib/unreadCounts';
 import { syncUnreadCounts } from '../lib/unreadCountSync';
 import { formatUnreadBadgeCount } from '../components/UnreadBadge';
 import { openConversationChannel } from '../lib/chatHub/transport';
@@ -772,6 +774,8 @@ export function MessagesPage({
 
     // The digit goes out as the thread opens; the writes follow. If one fails, the next
     // reconcile of the list simply puts the count back.
+    // Absolute SET into himmih-unread-counters (like NotificationsPage) — do NOT force a
+    // GET afterwards: the queue may still hold the pre-clear total and would relight "1".
     const applyRead = (list: Conversation[]) => markConversationRead(list, conversationId);
     setConversations((current) => {
       const next = applyRead(current);
@@ -788,10 +792,6 @@ export function MessagesPage({
       supabase.from('direct_messages').update({ is_read: true }).eq('receiver_id', userId).eq('sender_id', conversationId).eq('is_read', false),
     ]).finally(() => {
       markingReadRef.current.delete(conversationId);
-      // The navigation badge is the server's answer, not this list's guess: ask it now that
-      // the rows are written, rather than leave the badge lit until the next pulse — from the
-      // database (`fresh`), since an edge-cached answer could still predate these writes.
-      void refreshUnreadCounts({ force: true });
     });
   };
 
@@ -828,9 +828,13 @@ export function MessagesPage({
         // delivery — or the echo of a message this tab sent optimistically —
         // cannot re-render the thread. It also caps retention.
         setMessages(prev => appendRealtimeMessage(prev, incoming));
-        // It arrived on screen, so it is read.
+        // It arrived on screen, so it is read. Re-SET the messages badge from
+        // the list so a Worker +1 bump on send cannot leave the Navbar at "1"
+        // while the viewer is already looking at the bubble.
         if (addressedToViewer) {
-          supabase.from(table).update({ is_read: true }).eq('id', incoming.id).then();
+          void supabase.from(table).update({ is_read: true }).eq('id', incoming.id).then(() => {
+            syncMessagesBadge(conversationsRef.current);
+          });
         }
       } else {
         // Not on screen: add it to that thread's cached copy, if it has one, so opening it
@@ -873,7 +877,24 @@ export function MessagesPage({
       opening = true;
       void (async () => {
         for (const binding of inboxBroadcastTopics(userId)) {
-          const channel = await openInsertChannel(binding.topic, (row) => onInsert(binding.table)({ new: row }));
+          const channel = await openInsertChannel(binding.topic, {
+            onInsert: (row) => onInsert(binding.table)({ new: row }),
+            onUpdate: (row) => {
+              // Visualized mark: peer flipped is_read on a row this account sent.
+              if (row.is_read !== true || row.sender_id !== userId) return;
+              const peerId = typeof row.receiver_id === 'string' ? row.receiver_id : null;
+              if (!peerId) return;
+              setMessages((prev) => applyReadReceiptToMessages(prev, row, userId));
+              queryClient.setQueryData<CachedMessageThread>(
+                queryKeys.messages.thread(userId, peerId),
+                (current) => {
+                  if (!current?.messages) return current;
+                  const next = applyReadReceiptToMessages(current.messages, row, userId);
+                  return next === current.messages ? current : { ...current, messages: next };
+                },
+              );
+            },
+          });
           if (cancelled) {
             void supabase.removeChannel(channel);
             continue;
@@ -885,8 +906,10 @@ export function MessagesPage({
 
     // The chat hub (lib/chatHub/transport.ts): the account's mailbox object receives both pair
     // tables' events as the Worker publishes them. Decided per account by the ticket route.
+    // Legacy Broadcast always opens too: INSERT is deduped by id, and UPDATE carries the
+    // visualized mark (is_read) which the hub does not publish.
     const hub = openConversationChannel({ kind: 'inbox', userId }, {
-      onMode: (mode) => { if (mode !== 'hub') openLegacy(); },
+      onMode: () => { openLegacy(); },
       onEvent: (event: ChatMessageEvent) => {
         const table: MessageTable = event.table === 'admin_user_messages' ? 'admin_user_messages' : 'direct_messages';
         onInsert(table)({ new: pairRowFromEvent(event) });
@@ -1819,7 +1842,22 @@ export function MessagesPage({
 
                                   {clock && (
                                     <time className="imsg-bubble-time" dateTime={msg.created_at || undefined}>
-                                      {clock}
+                                      <span>{clock}</span>
+                                      {isMe && !msg.pending && !msg.failed && (
+                                        msg.is_read ? (
+                                          <CheckCheck
+                                            size={13}
+                                            className="imsg-read imsg-read--seen"
+                                            aria-label={t('messageVisualized') || 'Visualizado'}
+                                          />
+                                        ) : (
+                                          <Check
+                                            size={13}
+                                            className="imsg-read"
+                                            aria-label={t('messageDelivered') || 'Entregue'}
+                                          />
+                                        )
+                                      )}
                                     </time>
                                   )}
 
@@ -1857,7 +1895,7 @@ export function MessagesPage({
                                     ))}
                                   </div>
                                 )}
-                                {/* Pending / failed send states beside the bubble. */}
+                                {/* Pending / failed stay beside the bubble. Read ticks sit next to the clock. */}
                                 {isMe && (msg.pending || msg.failed) && (
                                   <div className={cn('imsg-status', msg.failed && 'imsg-status--failed')}>
                                     {msg.pending ? (

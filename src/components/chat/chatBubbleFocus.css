@@ -325,14 +325,36 @@
 .imsg-bubble-time {
   float: right;
   clear: right;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
   margin: 6px 0 0 10px;
   font-size: calc(11px * var(--a11y-text, 1));
   font-weight: 600;
   font-variant-numeric: tabular-nums;
   line-height: 1.2;
   letter-spacing: 0.02em;
-  opacity: 0.55;
+  color: color-mix(in srgb, currentColor 55%, transparent);
   white-space: nowrap;
+}
+.imsg-read {
+  flex: none;
+  display: block;
+  width: 14px;
+  height: 14px;
+  /* Outgoing blue bubbles: ticks must stay visible on --imsg-out-fg. */
+  color: color-mix(in srgb, currentColor 88%, transparent);
+  stroke-width: 2.75;
+}
+.imsg-bubble--out .imsg-read {
+  color: color-mix(in srgb, var(--imsg-out-fg, #ffffff) 90%, transparent);
+}
+.imsg-read--seen {
+  color: var(--color-accent, #1d9bf0);
+}
+.imsg-bubble--out .imsg-read--seen {
+  /* Light blue on the blue bubble — same “visualized” cue as the reference. */
+  color: #b8e7ff;
 }
 
 .imsg-bubble--media .imsg-bubble-time {
@@ -347,6 +369,9 @@
   background: rgba(0, 0, 0, 0.55);
   color: #ffffff;
   opacity: 1;
+}
+.imsg-bubble--media .imsg-read--seen {
+  color: #7dd3fc;
 }
 
 .imsg-bubble--media {

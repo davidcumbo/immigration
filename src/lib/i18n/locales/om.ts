@@ -1642,6 +1642,8 @@ const om: Record<string, string> = {
   "noMessagesYet": "Ammatti ergaan hin jiru.",
   "typeMessage": "Ergaa barreessi...",
   "messageSent": "Ergaa ergame",
+  "messageDelivered": "Ergameera",
+  "messageVisualized": "Argameera",
   "messageReason": "Ergaa / Sababa",
   "errorSendingMessage": "Dogoggora ergaa erguu",
   "replyingTo": "Deebii kennuudhaan",

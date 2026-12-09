@@ -1642,6 +1642,8 @@ const fon: Record<string, string> = {
   "noMessagesYet": "Ǎo wɛn lɛ́ yet.",
   "typeMessage": "Type a wɛn...",
   "messageSent": "Wɛn sent",
+  "messageDelivered": "E sɔ́",
+  "messageVisualized": "E mɔ́",
   "messageReason": "Wɛn / Reason",
   "errorSendingMessage": "Nǔ e ma jɛ́n ǎ sending wɛn",
   "replyingTo": "Replying nú",

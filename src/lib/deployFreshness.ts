@@ -146,8 +146,10 @@ const CHUNK_RELOAD_KEY = 'vite-chunk-reload-once';
 
 let staleKnown = false;
 let lastCheck = 0;
-const CHECK_MIN_GAP_MS = 2 * 60 * 1000;
-const CHECK_INTERVAL_MS = 10 * 60 * 1000;
+/** How soon a foreground tab may re-ask index.html after a deploy (was 2 min). */
+export const CHECK_MIN_GAP_MS = 30_000;
+/** Periodic check while the tab stays visible (was 10 min — phones kept the old shell). */
+export const CHECK_INTERVAL_MS = 60_000;
 
 /** Set once a newer version has been seen; the next in-app navigation acts on it. */
 export function newerVersionKnown(): boolean {
@@ -160,12 +162,15 @@ async function check(): Promise<void> {
   if (now - lastCheck < CHECK_MIN_GAP_MS) return;
   lastCheck = now;
   if (await newerVersionIsDeployed()) staleKnown = true;
+  // Service Worker update polling lives in registerServiceWorker (visibility +
+  // ~60s) — never import serviceWorker from here: deployFreshness is reachable
+  // from the staff console, and that module is console-forbidden.
 }
 
 /**
  * Starts watching for a newer deployment: when the tab comes back to the foreground, and
- * every ten minutes while it stays there. One small request each time, never more often
- * than every two minutes, and none at all once the answer is known.
+ * about once a minute while it stays there. One small request each time, never more often
+ * than CHECK_MIN_GAP_MS, and none at all once the answer is known.
  */
 export function watchForNewerVersion(): () => void {
   if (typeof document === 'undefined') return () => {};

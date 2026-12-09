@@ -134,6 +134,25 @@ export function markConversationRead<Conversation extends InboxConversation>(
   return next;
 }
 
+/**
+ * Applies a read-receipt UPDATE (is_read → true) to messages this viewer sent.
+ * Returns the SAME array when nothing changes so React skips a re-render.
+ */
+export function applyReadReceiptToMessages<T extends { id: string; sender_id?: string; is_read?: boolean }>(
+  messages: T[],
+  row: { id?: unknown; sender_id?: unknown; is_read?: unknown },
+  viewerId: string,
+): T[] {
+  if (typeof row.id !== 'string' || !row.id) return messages;
+  if (row.sender_id !== viewerId) return messages;
+  if (row.is_read !== true) return messages;
+  const index = messages.findIndex((message) => message.id === row.id);
+  if (index === -1 || messages[index].is_read === true) return messages;
+  const next = messages.slice();
+  next[index] = { ...next[index], is_read: true };
+  return next;
+}
+
 interface LocalMessageState {
   pending?: boolean;
   failed?: boolean;

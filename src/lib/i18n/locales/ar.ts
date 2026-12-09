@@ -1642,6 +1642,8 @@ const ar: Record<string, string> = {
   "noMessagesYet": "لا توجد رسائل حتى الآن.",
   "typeMessage": "اكتب رسالة...",
   "messageSent": "تم إرسال الرسالة",
+  "messageDelivered": "تم التسليم",
+  "messageVisualized": "تمت الرؤية",
   "messageReason": "الرسالة / السبب",
   "errorSendingMessage": "حدث خطأ أثناء إرسال الرسالة",
   "replyingTo": "الرد على",

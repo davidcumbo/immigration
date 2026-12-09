@@ -1642,6 +1642,8 @@ const kg: Record<string, string> = {
   "noMessagesYet": "Ve bamesaji yet.",
   "typeMessage": "Type a mesaji...",
   "messageSent": "Mesaji sent",
+  "messageDelivered": "Mekisilu",
+  "messageVisualized": "Metalu",
   "messageReason": "Mesaji / Reason",
   "errorSendingMessage": "Difu sending mesaji",
   "replyingTo": "Replying na",
