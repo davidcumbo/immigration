@@ -134,10 +134,11 @@ describe('one Home shape before and after the data', () => {
     expect(surface).toContain('animation: feed-to-top-in 180ms ease-out both;');
     expect(FEED).toContain('useScrollIdleVisibility');
     expect(FEED).toContain('home-feed-sheet-top--away');
-    // Hide for the whole gesture; return on scrollend / long idle (not short momentum gaps).
-    expect(IDLE).toContain('touchmove');
-    expect(IDLE).toContain('scrollend');
-    expect(IDLE).toContain('SCROLL_IDLE_MS = 900');
+    // Scroll-motion only — same idle model as FeedToTopButton (not finger-on-screen).
+    expect(IDLE).toContain("addEventListener('scroll'");
+    expect(IDLE).not.toContain('touchstart');
+    expect(IDLE).not.toContain('touching');
+    expect(IDLE).toContain('SCROLL_IDLE_MS = 700');
     // Continuous black under the bar (no nest overlay).
     expect(CSS).toMatch(/\.home-feed-page[\s\S]*?margin-top:\s*0/);
     expect(CSS).not.toMatch(/\.home-feed-page[\s\S]*?margin-top:\s*calc\(-1 \* var\(--home-sheet-radius\)\)/);
