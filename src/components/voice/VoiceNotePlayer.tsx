@@ -6,10 +6,13 @@ import { cn } from '../../lib/utils';
 export function VoiceNotePlayer({
   src,
   className,
+  /** Feed post: full-bleed inside `feed-post-face` so the card radius clips the controls. */
+  variant = 'inline',
   'aria-label': ariaLabel,
 }: {
   src: string;
   className?: string;
+  variant?: 'inline' | 'card';
   'aria-label'?: string;
 }) {
   return (
@@ -17,7 +20,12 @@ export function VoiceNotePlayer({
       src={mediaSrc(src)}
       controls
       preload="metadata"
-      className={cn('w-full h-8 max-w-[260px]', className)}
+      className={cn(
+        variant === 'card'
+          ? 'voice-note-player--card block h-12 w-full max-w-none'
+          : 'h-8 w-full max-w-[260px]',
+        className,
+      )}
       aria-label={ariaLabel}
     />
   );

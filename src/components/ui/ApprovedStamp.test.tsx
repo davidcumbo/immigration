@@ -70,7 +70,9 @@ describe('ApprovedStamp — a like stamps the post, Short or story', () => {
     expect(css).toContain('max-width: 58%;');
     // Over everything in the card, under a Short's sheets; the post card isolates it.
     expect(css).toContain('z-index: 35;');
-    expect(readSource('src/components/PostCard.tsx')).toContain('aspect-[4/5] flex flex-col relative isolate');
+    // Photo/video/slides keep the tall face; voice posts drop aspect-[4/5]. Isolate stays.
+    expect(readSource('src/components/PostCard.tsx')).toContain('feed-post-face flex flex-col relative isolate');
+    expect(readSource('src/components/PostCard.tsx')).toContain("!isAudioPost && 'aspect-[4/5]'");
     // The rules only: the file's own comment says "No red".
     expect(css.replace(/\/\*[\s\S]*?\*\//g, '')).not.toMatch(/#ff|rgb\(255, ?\d+, ?\d+\)|\bred\b/i);
     expect(readSource('src/components/PostCard.tsx')).toContain('<ApprovedStamp active={isStamped} replays={stampReplays} />');
