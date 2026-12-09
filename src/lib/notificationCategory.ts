@@ -8,7 +8,7 @@ export function notificationCategory(type: string | null | undefined): Notificat
   const value = type ?? '';
   if (/(journey|document|panfilo|relocation|talent|application)/i.test(value)) return 'journey';
   if (/(booking|appointment|reminder|scheduling|session|mentoring)/i.test(value)) return 'bookings';
-  if (/(community|help|group|event|companion|follow|message|story|comment|mention|like|stamp|suggestion|dating)/i.test(value)) {
+  if (/(community|help|group|event|companion|follow|message|story|comment|mention|like|stamp|suggestion|dating|short)/i.test(value)) {
     return 'community';
   }
   if (/(business|moderation|verification|market|invitation|service|menu|accommodation|order|review|ads)/i.test(value)) {

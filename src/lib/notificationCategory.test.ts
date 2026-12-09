@@ -8,6 +8,7 @@ describe('notificationCategory', () => {
     expect(notificationCategory('post_like')).toBe('community');
     expect(notificationCategory('people_suggestion')).toBe('community');
     expect(notificationCategory('dating_solo_match')).toBe('community');
+    expect(notificationCategory('short_like')).toBe('community');
     expect(notificationCategory('business_invitation')).toBe('business');
     expect(notificationCategory('payment_card_approved')).toBe('other');
     expect(notificationCategory('')).toBe('other');
