@@ -15,12 +15,16 @@ describe('chat bubble focus layout vs reference', () => {
     expect(css).toMatch(/\.imsg-msg-focus__chrome \{[\s\S]*gap:\s*12px/);
     expect(css).toMatch(/\.imsg-line--focus \.imsg-reactions \{[\s\S]*display:\s*none/);
     expect(css).toMatch(/\.imsg-line--focus \.imsg-more \{[\s\S]*display:\s*none/);
-    expect(menu).toMatch(/FRAME_INSET\s*=\s*52/);
-    expect(menu).toMatch(/PILL_OVERSHOOT\s*=\s*36/);
+    expect(menu).toMatch(/FRAME_INSET\s*=\s*56/);
+    expect(menu).toMatch(/RIGHT_INSET\s*=\s*8/);
+    expect(menu).toMatch(/PILL_OVERSHOOT\s*=\s*54/);
     expect(menu).toMatch(/MENU_UNDERSHOOT\s*=\s*22/);
     expect(menu).toMatch(/CHROME_MIN_WIDTH\s*=\s*248/);
     expect(menu).toContain('menuWidth');
     expect(menu).toContain('flex-start');
+    /* Left-aligned column — pill may overshoot right, not centred. */
+    expect(menu).toMatch(/let chromeLeft\s*=\s*FRAME_INSET/);
+    expect(menu).toContain('RIGHT_INSET');
     expect(css).toMatch(
       /\.imsg-line--focus \.imsg-bubble\[data-tail='true'\]::after \{[\s\S]*border-radius:\s*60%\s*40%\s*55%\s*45%/,
     );

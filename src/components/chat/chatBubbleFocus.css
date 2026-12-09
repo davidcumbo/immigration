@@ -36,7 +36,7 @@
 
 .imsg-line--focus .imsg-bubble:not(.imsg-bubble--media) {
   position: relative;
-  max-width: min(100%, calc(100vw - 104px));
+  max-width: min(100%, calc(100vw - 112px));
   box-sizing: border-box;
   max-height: 148px;
   /* Visible so the side tail (::before/::after) is not clipped. */
@@ -62,48 +62,53 @@
 }
 
 .imsg-line--focus .imsg-bubble[data-tail='true']::before {
-  bottom: 0;
-  width: 12px;
-  height: 20px;
+  bottom: -1px;
+  width: 14px;
+  height: 22px;
 }
 
 .imsg-line--focus.imsg-line--in .imsg-bubble[data-tail='true']::before {
-  left: -8px;
+  left: -10px;
   background: var(--imsg-in, #262629);
-  border-bottom-right-radius: 12px 18px;
-  transform: skewX(-28deg);
+  border-bottom-right-radius: 14px 20px;
+  transform: skewX(-32deg);
   transform-origin: bottom right;
+  /* Slight lift so the curl silhouette reads on the dim. */
+  filter: brightness(1.18);
 }
 
 .imsg-line--focus.imsg-line--out .imsg-bubble[data-tail='true']::before {
-  right: -8px;
+  right: -10px;
   left: auto;
   background: var(--imsg-out, var(--color-accent, #1d9bf0));
-  border-bottom-left-radius: 12px 18px;
-  transform: skewX(28deg);
+  border-bottom-left-radius: 14px 20px;
+  transform: skewX(32deg);
   transform-origin: bottom left;
+  filter: brightness(1.06);
 }
 
 .imsg-line--focus .imsg-bubble[data-tail='true']::after {
-  bottom: 0;
-  width: 7px;
-  height: 11px;
-  border-radius: 60% 40% 55% 45%;
+  bottom: -1px;
+  width: 6px;
+  height: 12px;
+  border-radius: 70% 30% 60% 40%;
 }
 
 .imsg-line--focus.imsg-line--in .imsg-bubble[data-tail='true']::after {
-  left: -11px;
+  left: -13px;
   background: var(--imsg-in, #262629);
-  transform: rotate(-18deg);
+  transform: rotate(-22deg);
   transform-origin: bottom right;
+  filter: brightness(1.22);
 }
 
 .imsg-line--focus.imsg-line--out .imsg-bubble[data-tail='true']::after {
-  right: -11px;
+  right: -13px;
   left: auto;
   background: var(--imsg-out, var(--color-accent, #1d9bf0));
-  transform: rotate(18deg);
+  transform: rotate(22deg);
   transform-origin: bottom left;
+  filter: brightness(1.08);
 }
 
 .imsg-line--focus.imsg-line--in .imsg-bubble[data-tail='true']:not(.imsg-bubble--media) {

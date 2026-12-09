@@ -9,10 +9,12 @@ const REACT_BAR_H = 42;
 /* Even open air between pill ↔ bubble ↔ sheet (reference ~12–14px). */
 const PILL_TO_BUBBLE_GAP = 12;
 const BUBBLE_TO_MENU_GAP = 12;
-/** Safe margin from every frame edge — reference stack sits ~15% inset. */
-const FRAME_INSET = 52;
+/** Leading margin — reference stack sits ~15% from the left. */
+const FRAME_INSET = 56;
+/** Trailing margin for the wide pill — smaller so the pill can overshoot right. */
+const RIGHT_INSET = 8;
 /** Pill column wider than the bubble; menu sits under the bubble width. */
-const PILL_OVERSHOOT = 36;
+const PILL_OVERSHOOT = 54;
 /** Menu / bubble ≈ 0.93 on the reference stack. */
 const MENU_UNDERSHOOT = 22;
 const CHROME_MIN_WIDTH = 248;
@@ -86,8 +88,8 @@ export function ChatBubbleFocusMenu({
       const fr = frame.getBoundingClientRect();
       const br = bubble.getBoundingClientRect();
 
-      const maxWidth = Math.max(120, fr.width - FRAME_INSET * 2);
-      /* Pill column is the widest; menu is a hair under the bubble. */
+      /* Left-aligned stepped stack: pill may run farther right than the bubble. */
+      const maxWidth = Math.max(120, fr.width - FRAME_INSET - RIGHT_INSET);
       const chromeWidth = Math.min(
         Math.max(br.width + PILL_OVERSHOOT, CHROME_MIN_WIDTH),
         maxWidth,
@@ -96,12 +98,10 @@ export function ChatBubbleFocusMenu({
         Math.max(br.width - MENU_UNDERSHOOT, Math.min(br.width, CHROME_MIN_WIDTH - 24)),
         chromeWidth,
       );
-      /* Always centre in the frame — never hang on the bubble’s edge. */
-      let chromeLeft = (fr.width - chromeWidth) / 2;
-      chromeLeft = Math.max(
-        FRAME_INSET,
-        Math.min(chromeLeft, fr.width - chromeWidth - FRAME_INSET),
-      );
+      let chromeLeft = FRAME_INSET;
+      if (chromeLeft + chromeWidth > fr.width - RIGHT_INSET) {
+        chromeLeft = Math.max(0, fr.width - chromeWidth - RIGHT_INSET);
+      }
 
       /* Seat the bubble left-aligned under the pill (reference stepped stack). */
       const bubbleLeft = br.left - fr.left;
