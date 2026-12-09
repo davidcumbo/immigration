@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import { openSafeExternalUrl } from '../lib/openSafeExternalUrl';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
@@ -251,9 +251,39 @@ export function BottomNav({ onMenuClick }: { onMenuClick?: () => void }) {
   // feed stays clear. Route changes fold it too. Conversation chats hide this
   // component from App.tsx.
   const [expanded, setExpanded] = useState(false);
-  useEffect(() => {
+  // Shell wraps glass + open control; kept for focus blur so expand/collapse
+  // never scrolls the page to chase a focused node (owner, 2026-12-09).
+  const shellRef = useRef<HTMLDivElement>(null);
+  const navRef = useRef<HTMLElement>(null);
+  const openBtnRef = useRef<HTMLButtonElement>(null);
+
+  const blurFooterFocus = useCallback(() => {
+    const active = document.activeElement;
+    if (!(active instanceof HTMLElement)) return;
+    if (shellRef.current?.contains(active)) active.blur();
+  }, []);
+
+  const expandFooter = useCallback(() => {
+    // Blur before the open control becomes inert — hide with focus still on it
+    // makes mobile browsers scroll the document to a fallback target.
+    openBtnRef.current?.blur();
+    blurFooterFocus();
+    setExpanded(true);
+    requestAnimationFrame(() => {
+      navRef.current?.focus({ preventScroll: true });
+    });
+  }, [blurFooterFocus]);
+
+  const collapseFooter = useCallback(() => {
+    // Blur nav links before aria-hidden / clip — otherwise the browser scrolls
+    // the focused control back into view and the feed jumps to the top.
+    blurFooterFocus();
     setExpanded(false);
-  }, [location.pathname, location.search]);
+  }, [blurFooterFocus]);
+
+  useEffect(() => {
+    collapseFooter();
+  }, [location.pathname, location.search, collapseFooter]);
 
   // No unread badge is rendered in this bar (see navItems below), so BottomNav
   // deliberately holds no unread state or subscription. It used to open its own
@@ -268,7 +298,6 @@ export function BottomNav({ onMenuClick }: { onMenuClick?: () => void }) {
   // Pointer Events, e não touch: num portátil/tablet com ecrã tátil (Windows)
   // o toque É pointer — os touchevents ali são sintetizados por cima e podem
   // nunca chegar. O rato é ignorado de propósito: isto é um gesto digital.
-  const navRef = useRef<HTMLElement>(null);
   // Passou do limiar: a barra ganha a cor de destaque para dizer "larga agora
   // e a aba muda". Estado (e não só motion value) porque muda de classe.
   const [swipeArmed, setSwipeArmed] = useState(false);
@@ -290,33 +319,32 @@ export function BottomNav({ onMenuClick }: { onMenuClick?: () => void }) {
       const nav = navRef.current;
       return Boolean(nav && target && nav.contains(target as Node));
     };
-    const collapse = () => setExpanded(false);
     const onPointerDown = (event: PointerEvent) => {
       if (onNav(event.target)) return;
-      collapse();
+      collapseFooter();
     };
     const onTouchMove = (event: TouchEvent) => {
       if (onNav(event.target)) return;
-      collapse();
+      collapseFooter();
     };
     const onWheel = (event: WheelEvent) => {
       if (onNav(event.target)) return;
-      collapse();
+      collapseFooter();
     };
     const opts: AddEventListenerOptions = { passive: true, capture: true };
-    window.addEventListener('scroll', collapse, opts);
-    document.addEventListener('scroll', collapse, opts);
+    window.addEventListener('scroll', collapseFooter, opts);
+    document.addEventListener('scroll', collapseFooter, opts);
     window.addEventListener('wheel', onWheel, opts);
     window.addEventListener('touchmove', onTouchMove, opts);
     window.addEventListener('pointerdown', onPointerDown, opts);
     return () => {
-      window.removeEventListener('scroll', collapse, opts);
-      document.removeEventListener('scroll', collapse, opts);
+      window.removeEventListener('scroll', collapseFooter, opts);
+      document.removeEventListener('scroll', collapseFooter, opts);
       window.removeEventListener('wheel', onWheel, opts);
       window.removeEventListener('touchmove', onTouchMove, opts);
       window.removeEventListener('pointerdown', onPointerDown, opts);
     };
-  }, [expanded]);
+  }, [expanded, collapseFooter]);
 
   useEffect(() => {
     const el = navRef.current;
@@ -462,11 +490,11 @@ export function BottomNav({ onMenuClick }: { onMenuClick?: () => void }) {
   useEffect(() => {
     if (!expanded) return;
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setExpanded(false);
+      if (event.key === 'Escape') collapseFooter();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [expanded]);
+  }, [expanded, collapseFooter]);
 
   // One glass shell for both states (owner, 2026-12-09: o botão de encolhimento
   // e o rodapé devem ser o mesmo). Same h-11 / bottom-0 left-3; width morphs from
@@ -481,6 +509,7 @@ export function BottomNav({ onMenuClick }: { onMenuClick?: () => void }) {
   return (
     <div className="fixed bottom-[calc(1.25rem+env(safe-area-inset-bottom))] left-0 right-0 z-50 md:hidden pointer-events-none">
       <motion.div
+        ref={shellRef}
         className={cn(
           'pointer-events-auto absolute bottom-0 left-3 h-11 overflow-hidden rounded-full border',
           'ui-glass-float ui-glass-float--liquid',
@@ -493,6 +522,7 @@ export function BottomNav({ onMenuClick }: { onMenuClick?: () => void }) {
       >
         <motion.nav
           ref={navRef}
+          tabIndex={-1}
           onClickCapture={swallowClickAfterSwipe}
           onDragStart={(e) => e.preventDefault()}
           aria-label={t('footerNavClose')}
@@ -502,7 +532,8 @@ export function BottomNav({ onMenuClick }: { onMenuClick?: () => void }) {
           // horizontal. Sem isto o gesto lateral vira scroll da página e os
           // pointermove nunca chegam. A barra não rola na horizontal de qualquer
           // forma, por isso é seguro deixar sempre posto.
-          // Fixed expanded width so the shell clips the icons (does not reflow).
+          // Absolutely positioned at fixed expanded width so the shell clips icons
+          // without a 100vw child expanding document overflow (scroll jump).
           style={{
             x: dragX,
             touchAction: 'pan-y',
@@ -513,7 +544,7 @@ export function BottomNav({ onMenuClick }: { onMenuClick?: () => void }) {
             // Icons only — glass is on the shell so collapsed and expanded are one surface.
             // No full-screen backdrop: page scroll must reach the feed so the pill
             // can auto-collapse (owner, 2026-12-06).
-            'relative h-11 flex items-center justify-around px-3 select-none',
+            'absolute left-0 top-0 h-11 flex items-center justify-around px-3 select-none outline-none',
             !expanded && 'pointer-events-none',
           )}
         >
@@ -533,7 +564,7 @@ export function BottomNav({ onMenuClick }: { onMenuClick?: () => void }) {
                   key={item.label}
                   onPointerDown={item.onPointerDown}
                   onClick={() => {
-                    setExpanded(false);
+                    collapseFooter();
                     item.onClick?.();
                   }}
                   aria-label={item.label}
@@ -552,7 +583,7 @@ export function BottomNav({ onMenuClick }: { onMenuClick?: () => void }) {
                 aria-label={item.label}
                 aria-current={isActive ? 'page' : undefined}
                 tabIndex={expanded ? undefined : -1}
-                onClick={() => setExpanded(false)}
+                onClick={() => collapseFooter()}
                 className={cn(
                   // Touch target fills the 44px pill; glyph is 22px with a heavier stroke so
                   // the drawing reads more loaded than the old 18px outline.
@@ -575,19 +606,24 @@ export function BottomNav({ onMenuClick }: { onMenuClick?: () => void }) {
           })}
         </motion.nav>
 
-        {/* Same glass circle: open control is just the active icon, no second surface. */}
-        {!expanded && (
-          <button
-            type="button"
-            onClick={() => setExpanded(true)}
-            aria-label={t('footerNavOpen')}
-            aria-expanded={false}
-            title={t('footerNavOpen')}
-            className="absolute inset-0 grid h-11 w-11 place-items-center bg-transparent text-foreground"
-          >
-            <FabIcon size={22} strokeWidth={2.5} aria-hidden="true" className="fill-current" />
-          </button>
-        )}
+        {/* Same glass circle: open control stays mounted (hidden when expanded) so
+            focus is never destroyed mid-tap — that was scrolling the feed to top. */}
+        <button
+          ref={openBtnRef}
+          type="button"
+          onClick={expandFooter}
+          aria-label={t('footerNavOpen')}
+          aria-expanded={expanded}
+          aria-hidden={expanded}
+          title={t('footerNavOpen')}
+          tabIndex={expanded ? -1 : undefined}
+          className={cn(
+            'absolute inset-0 grid h-11 w-11 place-items-center bg-transparent text-foreground',
+            expanded && 'pointer-events-none opacity-0',
+          )}
+        >
+          <FabIcon size={22} strokeWidth={2.5} aria-hidden="true" className="fill-current" />
+        </button>
       </motion.div>
     </div>
   );

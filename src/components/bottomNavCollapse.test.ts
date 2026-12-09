@@ -26,7 +26,8 @@ describe('BottomNav collapsed FAB', () => {
     expect(nav).toContain("t('footerNavClose')");
     expect(nav).toContain('absolute bottom-0 left-3');
     expect(nav).toContain('absolute inset-0 grid h-11 w-11 place-items-center bg-transparent');
-    expect(nav).toContain('setExpanded(true)');
+    expect(nav).toContain('expandFooter');
+    expect(nav).toContain('collapseFooter');
     // One glass shell for collapsed + expanded — not a separate opaque control.
     expect(footer).toContain("'ui-glass-float ui-glass-float--liquid'");
     expect(footer).not.toMatch(/className=["'][^"']*ui-control/);
@@ -40,8 +41,20 @@ describe('BottomNav collapsed FAB', () => {
     expect(src).toContain('footerCollapsedWidth');
     expect(src).toContain('footerNavExpanded');
     expect(src).toContain("animate={{ width: expanded ? footerShellExpanded : footerCollapsedWidth }}");
-    // Pill stays mounted (not swapped away) so the shell can clip it.
-    expect(src).toMatch(/motion\.nav[\s\S]*!expanded && \(/);
+    // Pill stays mounted (absolute) so the shell can clip it.
+    expect(src).toContain('absolute left-0 top-0 h-11 flex items-center justify-around');
+  });
+
+  it('expand/collapse blur footer focus so the feed scroll position is left alone', () => {
+    const src = bottom();
+    const end = src.indexOf('/** One row of the desktop rail');
+    const footer = end === -1 ? src : src.slice(0, end);
+    expect(footer).toContain('blurFooterFocus');
+    expect(footer).toContain('focus({ preventScroll: true })');
+    expect(footer).toContain('openBtnRef.current?.blur()');
+    // Open control stays mounted (hidden when expanded) — unmounting mid-tap scrolled the feed.
+    expect(footer).toContain('expanded && \'pointer-events-none opacity-0\'');
+    expect(footer).not.toContain('window.scrollTo');
   });
 
   it('auto-collapses on page scroll without a full-screen backdrop that blocks it', () => {
