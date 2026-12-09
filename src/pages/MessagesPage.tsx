@@ -2000,7 +2000,7 @@ export function MessagesPage({
                   <div className="imsg-composerrow">
                     <label className="imsg-circle imsg-glass imsg-plus" aria-label={t('addPhoto') || 'Adicionar foto'}>
                       <input type="file" accept="image/*" className="hidden" onChange={handleImageUpload} disabled={uploadingImage} />
-                      {uploadingImage ? <Loader2 className="animate-spin" size={18} /> : <Plus size={22} strokeWidth={2} strokeWidth={2.4} />}
+                      {uploadingImage ? <Loader2 className="animate-spin" size={18} /> : <Plus size={22} strokeWidth={2.4} />}
                     </label>
                     <div className="imsg-field">
                       <textarea

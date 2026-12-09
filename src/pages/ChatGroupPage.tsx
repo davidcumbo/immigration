@@ -2931,14 +2931,14 @@ export function ChatGroupPage() {
                                 },
                               },
                             ];
-                            if (!msg.isMe && msg.user_id) {
+                            if (!msg.isMe && msg.senderId) {
                               focusActions.push({
                                 key: 'reply-private',
                                 label: t('replyPrivately') || 'Responder em privado',
                                 icon: <UserPlus size={22} strokeWidth={2} />,
                                 onClick: () => {
                                   setActiveMessageMenuId(null);
-                                  navigate(`/messages?user=${encodeURIComponent(msg.user_id)}`);
+                                  navigate(`/messages?user=${encodeURIComponent(msg.senderId)}`);
                                 },
                               });
                             }
