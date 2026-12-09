@@ -246,9 +246,9 @@ Verified via Upstash MCP (re-checked after account reconnect): PING, DBSIZE, `hi
 
 ### Still required before calling the system “fully live”
 
-1. Apply `20261209220000_feed_flush_display_counters.sql` (rehearse → apply) then set `FEED_COUNTER_FLUSH=on`.
+1. ~~Apply `20261209220000_feed_flush_display_counters.sql` then `FEED_COUNTER_FLUSH=on`.~~ **Done** (2026-12-09): function live, `service_role` only; wrangler var `on`.
 2. Optional: client render of `blend` on Home (payload already optional).
 3. Raise `FEED_FOLLOWING_LIST_PERCENT` only after Redis memory headroom.
-4. Deploy Worker from this tip after merge so cron/blend/story fan-out/classify batch are live.
+4. Deploy Worker from this tip after merge so cron/blend/story fan-out/classify/flush are live.
 
 Owner gates: R2 entitlement; Upstash memory plan for 5M.
