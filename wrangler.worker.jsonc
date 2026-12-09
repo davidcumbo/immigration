@@ -393,6 +393,8 @@
     "FEED_FYP_BUILDER": "on",
     // Counter flush to Postgres — keep off until 20261209220000 is applied.
     "FEED_COUNTER_FLUSH": "off",
+    // Level 3 Workers AI (glm) classify batch — pops himmi:v2:classify:pending (cron).
+    "FEED_CLASSIFY_BATCH": "on",
     // Unified blend payload on Home page-0 (worker/feed/assembleBlend.ts). On with Redis cohort.
     "FEED_REDIS_BLEND": "on",
     // Async social toggles via himmih-social-toggles (matches production). Needs

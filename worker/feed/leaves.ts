@@ -357,16 +357,24 @@ export async function hydratePosts(
       const card = withoutStaffFields(row);
       cards.set(card.id, card);
       writes.push(cacheSet(env, cacheKeys.feedPost(card.id), card, TTL.FEED_POST, 'feed_post'), coloPut(cacheKeys.feedPost(card.id), card, COLO_TTL_SECONDS));
-      // Seed Redis HASH for the next viewer (fail-open).
-      void import('../cache/redisStructures').then(({ setPostData }) => setPostData(env, card.id, {
-        author_id: card.author_id ?? undefined,
-        caption: typeof card.content === 'string' ? card.content.slice(0, 500) : undefined,
-        media_url: typeof card.image_url === 'string' ? card.image_url : undefined,
-        type: 'post',
-        likes_count: String(card.likes_count ?? 0),
-        comments_count: String(card.comments_count ?? 0),
-        created_at: card.created_at,
-      })).catch(() => undefined);
+      // Seed Redis HASH for the next viewer (fail-open). Level 3 enqueue when cheap classify is empty.
+      void import('../cache/redisStructures').then(async ({ setPostData }) => {
+        const caption = typeof card.content === 'string' ? card.content.slice(0, 500) : undefined;
+        await setPostData(env, card.id, {
+          author_id: card.author_id ?? undefined,
+          caption,
+          media_url: typeof card.image_url === 'string' ? card.image_url : undefined,
+          type: 'post',
+          likes_count: String(card.likes_count ?? 0),
+          comments_count: String(card.comments_count ?? 0),
+          created_at: card.created_at,
+        });
+        if (!caption) return;
+        const { classifyCheap } = await import('./classify3Levels');
+        if (!classifyCheap({ caption }).needsAi) return;
+        const { enqueueClassify } = await import('./classifyBatch');
+        await enqueueClassify(env, card.id);
+      }).catch(() => undefined);
     }
   }
   if (options?.deferWrites) void Promise.all(writes).catch(() => undefined);

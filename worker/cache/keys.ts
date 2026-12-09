@@ -276,6 +276,11 @@ export const cacheKeys = {
   counterDirty: (): string => key('counter', 'dirty'),
   /** Viewers who opened Home today — FYP cron fans suggested ids to this set. */
   feedActiveDay: (day: string): string => key('feed', 'active', day),
+  /**
+   * Posts waiting for Level 3 Workers AI classify (LIST of post uuids).
+   * Cheap Level 1–2 already ran empty; cron pops a batch, never per-request.
+   */
+  classifyPending: (): string => key('classify', 'pending'),
 
   /**
    * The realtime hub (worker/realtime/). `chatRoomPlan` is configuration, not cache: the shard

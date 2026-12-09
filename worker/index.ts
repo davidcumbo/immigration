@@ -8830,11 +8830,64 @@ const handlers = {
           (error) => console.error("Feed pools refresh failed:", (error as Error)?.message),
         ),
       );
-      // Redis FYP / counter-flush hooks (worker/feed/feedJobs.ts) — no-op while switches are off.
+      // Redis FYP / counter-flush / Level-3 classify hooks (worker/feed/feedJobs.ts).
+      // Service-role flush + glm prompt stay here so feedJobs is not a SERVICE_KEY_READER.
       ctx.waitUntil(
-        import("./feed/feedJobs").then(({ runFeedRedisJobs }) => runFeedRedisJobs(env)).then(
+        import("./feed/feedJobs").then(async ({ runFeedRedisJobs }) => {
+          const { FEED_FLUSH_RPC } = await import("./feed/flushCounters");
+          const applyFlushRows = env.SUPABASE_SERVICE_ROLE_KEY
+            ? async (rows: Array<{ kind: string; id: string; value: number }>) => {
+                const answer = await callServiceRoleRpc(FEED_FLUSH_RPC, { p_rows: rows }, env);
+                return answer.ok && typeof answer.data === "number" ? answer.data : 0;
+              }
+            : undefined;
+          const runClassifyPrompt =
+            env.CLOUDFLARE_ACCOUNT_ID && env.CLOUDFLARE_API_TOKEN
+              ? async (prompt: string): Promise<string | null> => {
+                  try {
+                    const useGateway = !!(env.AI_GATEWAY_ID && env.CF_AI_GATEWAY_TOKEN);
+                    const url = useGateway
+                      ? `https://gateway.ai.cloudflare.com/v1/${env.CLOUDFLARE_ACCOUNT_ID}/${env.AI_GATEWAY_ID}/compat/chat/completions`
+                      : `https://api.cloudflare.com/client/v4/accounts/${env.CLOUDFLARE_ACCOUNT_ID}/ai/v1/chat/completions`;
+                    const model = useGateway ? `workers-ai/${GLM_MODEL}` : GLM_MODEL;
+                    const response = await fetch(url, {
+                      method: "POST",
+                      headers: {
+                        Authorization: `Bearer ${env.CLOUDFLARE_API_TOKEN}`,
+                        "Content-Type": "application/json",
+                        ...(useGateway
+                          ? {
+                              "cf-aig-authorization": `Bearer ${env.CF_AI_GATEWAY_TOKEN}`,
+                              "cf-aig-collect-log-payload": "false",
+                              "cf-aig-skip-cache": "true",
+                            }
+                          : {}),
+                      },
+                      body: JSON.stringify({
+                        model,
+                        messages: [{ role: "user", content: prompt }],
+                        stream: false,
+                        temperature: 0,
+                        max_completion_tokens: 128,
+                        chat_template_kwargs: { enable_thinking: false },
+                      }),
+                      signal: AbortSignal.timeout(12_000),
+                    });
+                    if (!response.ok) return null;
+                    const body = (await response.json().catch(() => null)) as
+                      | { choices?: Array<{ message?: { content?: string } }> }
+                      | null;
+                    const text = body?.choices?.[0]?.message?.content;
+                    return typeof text === "string" && text.trim() ? text : null;
+                  } catch {
+                    return null;
+                  }
+                }
+              : undefined;
+          return runFeedRedisJobs(env, { applyFlushRows, runClassifyPrompt });
+        }).then(
           (outcome) => {
-            if (outcome.fyp !== "skipped" || outcome.flush !== "skipped") {
+            if (outcome.fyp !== "skipped" || outcome.flush !== "skipped" || outcome.classify !== "skipped") {
               console.log(JSON.stringify({ msg: "feed_redis_jobs", ...outcome }));
             }
           },

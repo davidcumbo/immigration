@@ -237,18 +237,18 @@ Client: `worker/cache/redis.ts` + `redisStructures.ts` (pipeline, fail-open). Sp
 | 2 Write / engage / flush | **Done** | Fan-out seeds `post:data`; story fan-out on `turismo_posts`; `engage.ts`; dirty SET + `feed_flush_display_counters` migration + cron (`FEED_COUNTER_FLUSH`, born off until migration applied) |
 | 3 Aggregator blend / seen / hydrate | **Done** | `assembleBlend.ts` + `FEED_REDIS_BLEND=on`; FYP merge; `markSeenWithCounts`; Redis `post:data` hydrate before Postgres |
 | 4 Cold start | **Done (libs)** | `coldStart.ts` + tests — onboarding UI / force-follow still product |
-| 5 Classify + FYP cron | **Done** | Level 1–2 libs + FYP scorer; Level 3 glm prompt; `FEED_FYP_BUILDER=on` samples `feed:active:{day}` + `trending:global` → `feed:fyp` |
+| 5 Classify + FYP cron | **Done** | Level 1–2 libs + FYP scorer; Level 3 glm **batch cron** (`FEED_CLASSIFY_BATCH=on`, `himmi:v2:classify:pending`); hydrate enqueues when cheap classify is empty; `FEED_FYP_BUILDER=on` samples `feed:active:{day}` + `trending:global` → `feed:fyp` |
 | 6 Stories / shorts / ads | **Partial** | Story fan-out + 24h TTL + ads list/frequency-cap in blend; Ads auction remains in Ads service |
 
 ### Live Redis e2e (2026-12-09, HIMMIH CACHE)
 
-Verified via Upstash MCP: following ZADD, fyp ZADD, story ZADD+EXPIRE, ads LPUSH, post:data HSET, counter INCRBY + dirty SADD, then DEL cleanup — all OK.
+Verified via Upstash MCP (re-checked after account reconnect): PING, DBSIZE, `himmi:v2:*` SCAN (live following lists + counters present). Earlier e2e: following ZADD, fyp ZADD, story ZADD+EXPIRE, ads LPUSH, post:data HSET, counter INCRBY + dirty SADD, then DEL cleanup — all OK.
 
 ### Still required before calling the system “fully live”
 
 1. Apply `20261209220000_feed_flush_display_counters.sql` (rehearse → apply) then set `FEED_COUNTER_FLUSH=on`.
 2. Optional: client render of `blend` on Home (payload already optional).
 3. Raise `FEED_FOLLOWING_LIST_PERCENT` only after Redis memory headroom.
-4. Deploy Worker from this tip after merge so cron/blend/story fan-out are live.
+4. Deploy Worker from this tip after merge so cron/blend/story fan-out/classify batch are live.
 
 Owner gates: R2 entitlement; Upstash memory plan for 5M.
