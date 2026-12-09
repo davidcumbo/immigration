@@ -2,12 +2,17 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.389** |
-| **Name** | **Story mirror: live wash matches editor** |
+| **Version** | **1.0.390** |
+| **Name** | **Story delete vanishes strip instantly** |
 | **Declared** | 2026-12-09
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.390 — Story delete vanishes strip instantly
+
+- Deleting a story cache-writes it out of `turismo-stories-strip` / ranking / active authors immediately
+- Session tombstone blocks late Home seeds from resurrecting it (same pattern as publishStoryStrip)
 
 ## 1.0.389 — Story mirror: live wash matches editor
 

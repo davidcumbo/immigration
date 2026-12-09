@@ -72,6 +72,13 @@ import { sensitiveQueryOptions } from '../lib/queryOptions';
 import { fetchStoryComments, type StoryCommentRow } from '../lib/storyCommentsClient';
 import { useSessionBlocks } from '../hooks/useSessionBlocks';
 import { lightboxStoriesAllowed, type StoryAllowance } from '../lib/storiesStrip';
+import { HOME_STRIP_LIMIT } from '../lib/homeStrips';
+import {
+  markStoryRemovedFromStrip,
+  removeStoryFromRanking,
+  removeStoryFromStrip,
+  type StoryRankingCache,
+} from '../lib/publishStoryStrip';
 import { freshAccessToken } from '../lib/freshAccessToken';
 import { storiesStartWithSound, usePlaybackMuted } from '../lib/playbackPrefs';
 import { mediaSrc } from '../lib/platform';
@@ -638,14 +645,43 @@ export function StoryLightbox({
 
   const deleteStory = async () => {
     if (!story) return;
+    const deletedId = story.id;
+    const authorId = story.user_id;
     setDeleting(true);
     try {
-      const { error } = await supabase.from('turismo_posts').delete().eq('id', story.id);
+      const { error } = await supabase.from('turismo_posts').delete().eq('id', deletedId);
       if (error) throw error;
-      queryClient.invalidateQueries({ queryKey: ['turismo-stories-strip'] });
-      queryClient.invalidateQueries({ queryKey: ['turismo-posts'] });
-      addToast(t('storyDeleted'), 'success');
+      // Cache-write first (same idea as publishStoryStrip): do not wait on invalidate /
+      // refetch — the strip is often aggregator-seeded with mayFetch:false.
+      markStoryRemovedFromStrip(deletedId);
+      queryClient.setQueryData(['turismo-stories-strip'], (held: LightboxStory[] | undefined) =>
+        removeStoryFromStrip(held, deletedId));
+      if (user?.id) {
+        const rankingKey = queryKeys.recommendations.surface(user.id, 'stories', HOME_STRIP_LIMIT);
+        queryClient.setQueryData(rankingKey, (held: StoryRankingCache | undefined) =>
+          removeStoryFromRanking(held, deletedId));
+        queryClient.setQueryData(
+          queryKeys.feed.activeStoryAuthors(user.id),
+          (held: { id: string; storyIds: string[] }[] | undefined) => {
+            if (!held) return held;
+            return held
+              .map((row) => (row.id !== authorId
+                ? row
+                : { ...row, storyIds: row.storyIds.filter((id) => id !== deletedId) }))
+              .filter((row) => row.storyIds.length > 0);
+          },
+        );
+      }
+      // Profile sequence thumbs (any limit the page may hold).
+      queryClient.setQueriesData(
+        { queryKey: queryKeys.profiles.stories(authorId) },
+        (held: { id: string }[] | undefined) =>
+          Array.isArray(held) ? held.filter((row) => row.id !== deletedId) : held,
+      );
+      // Close before toast so the ring/tray redraws without the deleted card in the same turn.
       onClose();
+      addToast(t('storyDeleted'), 'success');
+      void queryClient.invalidateQueries({ queryKey: ['turismo-posts'] });
     } catch (err) {
       console.error('Error deleting story:', err);
       addToast(t('toastErrDeleteStory'), 'error');

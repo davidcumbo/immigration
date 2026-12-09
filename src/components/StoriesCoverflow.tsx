@@ -17,6 +17,7 @@ import { QUERY_TIMING } from '../lib/queryPolicy';
 import { fetchRecommendations } from '../lib/recommendations/client';
 import { answerAskedAt, datedAnswer, fetchBlockedAmong, noteBlocked } from '../lib/recommendations/blocking';
 import { HOME_STRIP_LIMIT, LAST_CLEARANCE_MAX_AGE_MS, homeStripAuthorIds } from '../lib/homeStrips';
+import { isStoryRemovedFromStrip } from '../lib/publishStoryStrip';
 import { useKnownStoryBlocks } from '../hooks/useKnownStoryBlocks';
 import { storiesStripDraw, type StoryClearance } from '../lib/storiesStrip';
 import { useReadyGate } from '../hooks/useReadyGate';
@@ -146,8 +147,12 @@ export function StoriesCoverflow() {
   // Expired stories are dropped at render, not at fetch: this query is held across
   // visits AND the RPC behind it has no expiry predicate of its own (see
   // storyExpiry.ts), so both a held snapshot and a fresh response can contain
-  // stories that are past `expires_at`.
-  const expiredFiltered = useMemo(() => filterActiveStories(stories), [stories]);
+  // stories that are past `expires_at`. Session-deleted ids are dropped here too
+  // so a stale RPC / Home seed cannot revive a card the member just removed.
+  const expiredFiltered = useMemo(
+    () => filterActiveStories(stories).filter((row) => !isStoryRemovedFromStrip(row.id)),
+    [stories],
+  );
 
   // What the aggregator seeded of this viewer's — this order, and the block answer below — is kept
   // as long as the stories it covers (their gcTime), not the five minutes the strip's own answers
