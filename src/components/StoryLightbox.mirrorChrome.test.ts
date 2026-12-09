@@ -1,6 +1,6 @@
 /**
- * Story viewer: reflective wash fills the card edge to edge, but always under the
- * sharp media and chrome (avatar, name, captions, actions) — never painted over them.
+ * Story viewer: reflective wash fills the rounded card; header/captions sit over
+ * the wash; the reply/react row lives on the black stage below the card.
  */
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -12,23 +12,28 @@ const source = readFileSync(join(here, './StoryLightbox.tsx'), 'utf8');
 const wash = readFileSync(join(here, './media/ReflectiveMediaWash.tsx'), 'utf8');
 
 describe('StoryLightbox chrome over mirror', () => {
-  it('floats the action row over the wash instead of a black bar below the card', () => {
-    expect(source).toContain('Action row floats over the mirrored wash');
-    expect(source).toContain('pointer-events-none absolute inset-x-0 bottom-0 z-[46]');
+  it('keeps the reply/react row on the black stage below the rounded card', () => {
+    expect(source).toContain('data-testid="story-viewer-card"');
+    expect(source).toContain('data-testid="story-viewer-actions"');
+    expect(source).toContain('rounded-[1.75rem]');
+    expect(source).toContain('Action row on the black stage below the rounded card');
+    expect(source).not.toContain('Action row floats over the mirrored wash');
+    expect(source).not.toContain('pointer-events-none absolute inset-x-0 bottom-0 z-[46]');
     expect(source).not.toContain('The black bar below the card');
     expect(source).not.toContain('shrink-0 border-t border-black/90 bg-black/25 px-3 backdrop-blur-xl');
   });
 
-  it('keeps header, caption and comment peek above the floating action bar', () => {
-    expect(source).toContain('bottom-[4.75rem]');
+  it('keeps header and caption near the card floor (actions are outside)', () => {
+    expect(source).toContain('bottom-4 z-20');
     expect(source).toContain('from-black/55 via-transparent to-black/55');
+    expect(source).not.toContain('bottom-[4.75rem]');
   });
 
   it('pins the reflective wash under the sharp media and chrome', () => {
     expect(wash).toContain('absolute inset-0 z-0 isolate overflow-hidden');
     expect(wash).toContain('data-testid="reflective-media-wash-root"');
     expect(source).toContain('z-20 flex items-start justify-between');
-    expect(source).toContain('bottom-[4.75rem] z-20');
+    expect(source).toContain('bottom-4 z-20');
   });
 
   it('mirrors vertically into top/bottom leftover bands only (letterbox)', () => {

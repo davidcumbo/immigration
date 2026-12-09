@@ -278,16 +278,17 @@ function useAutoAdvanceProgress({
  * The platform's one story viewer: the Home stories, the feed's story cards, the stories page
  * (/turismo) and a story opened by id (StoryOpenHost: the publish tray's "Ver", a DM thumbnail).
  *
- * Full-screen below the desktop breakpoint — edge to edge, no rounded panel — because on a
- * phone the screen IS the frame. At/above it, a full-bleed
- * story stretched across an entire desktop browser window looked broken rather than
- * immersive, so there it stays what this viewer always was: a centred, phone-proportioned
- * card over a dimmed backdrop (see `useStoryBox`). The open/close animation is computed
- * from the tapped thumbnail's rect either way, rather than left to a layout animation (the
- * transform that scales/translates the target box onto the thumbnail is known on the very
- * first frame), because that thumbnail lives inside the coverflow's `preserve-3d` stage,
- * where a measured layout animation has a rotated, perspective-projected ancestor to
- * reason about and does not reliably land where it should.
+ * On a phone the viewer is a rounded card inset on a black stage (top clears the status
+ * bar, sides a few pixels, bottom leaves room for the reply/react row on the black outside
+ * the card — owner's delimitation reference, 2026-12-09). At/above the desktop breakpoint a
+ * full-bleed story stretched across an entire browser window looked broken rather than
+ * immersive, so there it stays a centred, phone-proportioned card over a dimmed backdrop
+ * (see `useStoryBox`). The open/close animation is computed from the tapped thumbnail's
+ * rect either way, rather than left to a layout animation (the transform that
+ * scales/translates the target box onto the thumbnail is known on the very first frame),
+ * because that thumbnail lives inside the coverflow's `preserve-3d` stage, where a measured
+ * layout animation has a rotated, perspective-projected ancestor to reason about and does
+ * not reliably land where it should.
  *
  * Paging is a vertical scroll-snap list. Every story
  * keeps its snap slot; only the active story and its neighbours mount content.
@@ -1284,22 +1285,27 @@ export function StoryLightbox({
               top: box.top,
               width: box.width,
               height: box.height,
-              // Clear the phone status bar; the mirrored wash fills the card below and
-              // every chrome layer (header, caption, actions) floats ON that wash.
-              //
-              // `max(..., 1.75rem)` because the inset cannot be trusted to be reported:
-              // installed on a phone with no notch, this app runs full-bleed under the
-              // status bar while `env(safe-area-inset-top)` still answers 0, which put the
-              // progress bar and avatar underneath the clock. The floor is what actually
-              // clears a status bar; a device that does report an inset (a notch, a
+              // Phone delimitation (2026-12-09): black stage around a rounded card. Top clears
+              // the status bar; sides leave a thin black edge; bottom holds the reply/react
+              // row OUTSIDE the card. `max(..., 1.75rem)` because the inset cannot be trusted
+              // to be reported: installed on a phone with no notch, this app runs full-bleed
+              // under the status bar while `env(safe-area-inset-top)` still answers 0, which
+              // put the progress bar and avatar underneath the clock. The floor is what
+              // actually clears a status bar; a device that does report an inset (a notch, a
               // dynamic island) is larger than the floor and wins.
               paddingTop: box.isDesktop ? undefined : 'max(env(safe-area-inset-top), 1.75rem)',
+              paddingLeft: box.isDesktop ? undefined : 4,
+              paddingRight: box.isDesktop ? undefined : 4,
+              paddingBottom: box.isDesktop ? undefined : 'env(safe-area-inset-bottom)',
             }}
             className="flex flex-col bg-black"
           >
-            {/* Full-height story card: reflective wash edge to edge; user row, captions and
-                the action bar sit over that wash — never on a black strip below it. */}
-            <div className="relative min-h-0 flex-1 overflow-hidden rounded-xl border border-black/90">
+            {/* Rounded story card: wash + header + media clip here. Reply/react sit on the
+                black stage below — not over the wash — so the card's bottom curve reads. */}
+            <div
+              data-testid="story-viewer-card"
+              className="relative min-h-0 flex-1 overflow-hidden rounded-[1.75rem] bg-black"
+            >
             {/* The paging surface keeps a slot for every story and mounts content only
                 near the active slide, on a scroll-snap list. The
                 browser does the actual scrolling/momentum/snapping, and onScroll below
@@ -1640,8 +1646,9 @@ export function StoryLightbox({
                       </div>
                     </div>
 
-                    {/* Caption and help CTA sit above the mirror, above the floating action bar. */}
-                    <div className="absolute inset-x-3 bottom-[4.75rem] z-20 flex flex-col gap-3 pb-[env(safe-area-inset-bottom)]">
+                    {/* Caption and help CTA above the mirror, near the card's bottom curve
+                        (the reply row lives outside the card on the black stage). */}
+                    <div className="absolute inset-x-3 bottom-4 z-20 flex flex-col gap-3">
                       {/* Not for a text or poll story: there `description`/the question IS the
                           story, already filling the panel above, and repeating it as a caption
                           would show it twice. */}
@@ -1709,13 +1716,13 @@ export function StoryLightbox({
                 has to stay in the same spot regardless of scroll position. Clicking one
                 scrolls the container (see `go`) rather than jumping straight to a
                 different activeId, so a click settles exactly like a real swipe would. */}
-            {/* The story's latest comment, over the wash above the action bar — tap
+            {/* The story's latest comment, over the wash near the card floor — tap
                 it for the full thread (the owner's reference, 2026-10-09). */}
             {!atEnd && !adSlide && lastComment && (
               <button
                 type="button"
                 onClick={() => setCommentsOpen(true)}
-                className="absolute bottom-[4.75rem] left-3 z-[45] mb-[env(safe-area-inset-bottom)] flex max-w-[78%] items-center gap-2 text-left"
+                className="absolute bottom-4 left-3 z-[45] flex max-w-[78%] items-center gap-2 text-left"
               >
                 <Avatar
                   src={lastComment.avatar_url}
@@ -1746,14 +1753,16 @@ export function StoryLightbox({
                 </button>
               </>
             )}
+            </div>
 
-            {/* Action row floats over the mirrored wash (once for the active story).
-                Fixed height so owner/visitor chrome never resizes the snap card. */}
+            {/* Action row on the black stage below the rounded card (once for the
+                active story). Fixed height so owner/visitor chrome never resizes
+                the snap card. */}
             <div
-              className="pointer-events-none absolute inset-x-0 bottom-0 z-[46] px-3"
-              style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}
+              data-testid="story-viewer-actions"
+              className="pointer-events-none relative z-[46] shrink-0 px-1 pt-2"
             >
-              <div className="pointer-events-auto flex h-16 items-center">
+              <div className="pointer-events-auto flex h-14 items-center">
               {atEnd ? (
                 // The end page's "share a story": here, where a story's comment field sits, and
                 // drawn like it (the owner, 2026-10-09). Both open the device's own picker.
@@ -1878,7 +1887,6 @@ export function StoryLightbox({
                 </div>
               )}
               </div>
-            </div>
             </div>
 
           {/* Owner-only: who viewed this story. Slides up over the photo
