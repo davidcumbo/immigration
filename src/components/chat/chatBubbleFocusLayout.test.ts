@@ -1,0 +1,28 @@
+import { describe, expect, it } from 'vitest';
+import { readSource } from '../../test/readSource';
+
+/**
+ * Owner goal: long-press focus chrome must match the reference stack —
+ * pill → air → bubble → air → wider frosted sheet.
+ */
+describe('chat bubble focus layout vs reference', () => {
+  const menu = readSource('src/components/chat/ChatBubbleFocusMenu.tsx');
+  const css = readSource('src/components/chat/chatBubbleFocus.css');
+
+  it('uses tight reference gaps and a chrome wider than the bubble', () => {
+    expect(menu).toMatch(/PILL_TO_BUBBLE_GAP\s*=\s*8/);
+    expect(menu).toMatch(/BUBBLE_TO_MENU_GAP\s*=\s*5/);
+    expect(menu).toMatch(/CHROME_OVERSHOOT\s*=\s*0/);
+    expect(menu).toContain('chromeWidth');
+    expect(menu).toContain('imsg-react-bar__more');
+  });
+
+  it('frosts the pill and sheet, matches radii, and keeps a single row separator', () => {
+    expect(css).toMatch(/\.imsg-react-bar,[\s\S]*\.imsg-msg-menu \{[\s\S]*backdrop-filter:\s*blur/);
+    expect(css).toMatch(/\.imsg-msg-menu \{[\s\S]*border-radius:\s*16px/);
+    expect(css).toMatch(/\.imsg-line--focus \.imsg-bubble:not\(\.imsg-bubble--media\) \{[\s\S]*border-radius:\s*16px/);
+    expect(css).toMatch(/\.imsg-msg-menu__row \{[\s\S]*border-bottom:\s*0/);
+    expect(css).toMatch(/\.imsg-msg-menu__row--sep \{[\s\S]*border-top:/);
+    expect(css).toMatch(/\.imsg-react-bar \{[\s\S]*border-radius:\s*999px/);
+  });
+});

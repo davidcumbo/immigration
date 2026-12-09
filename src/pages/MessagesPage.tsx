@@ -1855,7 +1855,7 @@ export function MessagesPage({
                                 focusActions.push({
                                   key: 'reply',
                                   label: t('replyTitle') || t('reply') || 'Responder',
-                                  icon: <Reply size={18} />,
+                                  icon: <Reply size={20} strokeWidth={1.75} />,
                                   onClick: () => {
                                     setReplyingTo(msg);
                                     setActiveMessageActionsId(null);
@@ -1867,7 +1867,7 @@ export function MessagesPage({
                                 label: t('save') || 'Guardar',
                                 icon: (
                                   <Bookmark
-                                    size={18}
+                                    size={20} strokeWidth={1.75}
                                     fill={savedMessageIds.has(msg.id) ? 'currentColor' : 'none'}
                                   />
                                 ),
@@ -1883,7 +1883,7 @@ export function MessagesPage({
                                 focusActions.push({
                                   key: 'forward',
                                   label: t('forwardMessage') || 'Encaminhar',
-                                  icon: <Forward size={18} />,
+                                  icon: <Forward size={20} strokeWidth={1.75} />,
                                   onClick: () => {
                                     const raw = (msg.message || '').trim();
                                     setForwardShare({
@@ -1898,7 +1898,7 @@ export function MessagesPage({
                                 focusActions.push({
                                   key: 'copy',
                                   label: t('copyText') || 'Copiar',
-                                  icon: <Copy size={18} />,
+                                  icon: <Copy size={20} strokeWidth={1.75} />,
                                   onClick: () => {
                                     void navigator.clipboard.writeText(msg.message || '');
                                     addToast(t('groupTextCopied') || 'Texto copiado.', 'info');
@@ -1906,6 +1906,13 @@ export function MessagesPage({
                                   },
                                 });
                               }
+                              focusActions.push({
+                                key: 'more',
+                                label: t('moreOptions') || 'Mais…',
+                                icon: <MoreHorizontal size={20} strokeWidth={1.75} />,
+                                sepBefore: true,
+                                onClick: () => setActiveMessageActionsId(null),
+                              });
                               const canReact = msg.type === 'direct' && !msg.pending && !msg.failed;
                               return (
                                 <ChatBubbleFocusMenu
@@ -1919,6 +1926,7 @@ export function MessagesPage({
                                     void handleDirectReaction(msg.id, emoji);
                                     setActiveMessageActionsId(null);
                                   } : undefined}
+                                  onMoreReactions={canReact ? () => setActiveMessageActionsId(null) : undefined}
                                   actions={focusActions}
                                 />
                               );
@@ -1992,7 +2000,7 @@ export function MessagesPage({
                   <div className="imsg-composerrow">
                     <label className="imsg-circle imsg-glass imsg-plus" aria-label={t('addPhoto') || 'Adicionar foto'}>
                       <input type="file" accept="image/*" className="hidden" onChange={handleImageUpload} disabled={uploadingImage} />
-                      {uploadingImage ? <Loader2 className="animate-spin" size={18} /> : <Plus size={22} strokeWidth={2.4} />}
+                      {uploadingImage ? <Loader2 className="animate-spin" size={18} /> : <Plus size={20} strokeWidth={1.75} strokeWidth={2.4} />}
                     </label>
                     <div className="imsg-field">
                       <textarea

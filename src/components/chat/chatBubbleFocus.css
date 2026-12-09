@@ -1,6 +1,7 @@
 /*
  * Shared focus chrome for chat bubbles (DM + group topic).
- * Reaction pill above the card, action list under it, dim blur behind.
+ * Reference stack: frosted reaction pill → in-place bubble → frosted action
+ * sheet a little wider than the bubble, with clear air between each card.
  * Long bodies clamp with ellipsis while options are open.
  */
 
@@ -14,6 +15,9 @@
   max-height: 148px;
   overflow: hidden;
   padding-bottom: 22px;
+  /* Match the action sheet’s corner language while focused. */
+  border-radius: 16px;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.26);
 }
 
 .imsg-line--focus .imsg-bubble:not(.imsg-bubble--media) .topic-message-text,
@@ -64,9 +68,9 @@
   position: absolute;
   inset: 0;
   /* Heavy frosted glass — matches the reference long-press focus. */
-  background: rgba(0, 0, 0, 0.42);
-  -webkit-backdrop-filter: blur(28px) saturate(1.35);
-  backdrop-filter: blur(28px) saturate(1.35);
+  background: rgba(0, 0, 0, 0.38);
+  -webkit-backdrop-filter: blur(32px) saturate(1.4);
+  backdrop-filter: blur(32px) saturate(1.4);
 }
 
 .imsg-msg-focus__chrome {
@@ -74,50 +78,57 @@
   z-index: 56;
   display: flex;
   flex-direction: column;
-  align-items: stretch;
+  align-items: flex-start;
+  gap: 0;
   pointer-events: auto;
+}
+
+.imsg-msg-focus__chrome[data-outgoing='true'] {
+  align-items: flex-end;
 }
 
 .imsg-msg-focus__slot {
   flex: none;
+  align-self: stretch;
   pointer-events: none;
+}
+
+/* Same glass on pill and sheet (reference vibrancy). */
+.imsg-react-bar,
+.imsg-msg-menu {
+  background: rgba(56, 56, 58, 0.55);
+  -webkit-backdrop-filter: blur(50px) saturate(2.1) brightness(1.08);
+  backdrop-filter: blur(50px) saturate(2.1) brightness(1.08);
+  border: 0;
+  color: var(--imsg-menu-fg, var(--imsg-fg, #fff));
+  box-shadow:
+    0 8px 28px rgba(0, 0, 0, 0.38),
+    inset 0 0.5px 0 rgba(255, 255, 255, 0.18);
 }
 
 .imsg-react-bar {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-start;
   gap: 0;
-  min-height: 48px;
-  padding: 5px 10px;
+  width: max-content;
+  max-width: 100%;
+  min-height: 44px;
+  padding: 4px 6px 4px 8px;
   border-radius: 999px;
-  /* Capsule sits a shade lighter than the bubble / menu card. */
-  background: color-mix(
-    in srgb,
-    var(--imsg-menu-surface, var(--imsg-field, #1c1c1e)) 78%,
-    #ffffff
-  );
-  border: 1px solid color-mix(
-    in srgb,
-    var(--imsg-menu-fg, var(--imsg-fg, #fff)) 14%,
-    transparent
-  );
-  box-shadow:
-    0 10px 32px rgba(0, 0, 0, 0.4),
-    inset 0 1px 0 rgba(255, 255, 255, 0.12);
 }
 
 .imsg-react-bar__btn {
-  flex: 1 1 0;
+  flex: none;
   display: grid;
   place-items: center;
-  min-width: 0;
+  width: 36px;
   height: 36px;
   padding: 0;
   border: 0;
   border-radius: 999px;
   background: transparent;
-  font-size: 22px;
+  font-size: 23px;
   line-height: 1;
   cursor: pointer;
   transition: transform 120ms ease, background-color 120ms ease;
@@ -125,70 +136,77 @@
 
 .imsg-react-bar__btn:active {
   transform: scale(1.18);
-  background: color-mix(
-    in srgb,
-    var(--imsg-menu-fg, var(--imsg-fg, #fff)) 10%,
-    transparent
-  );
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.imsg-react-bar__more {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  margin: 0 4px 0 2px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.12);
+  color: var(--imsg-menu-fg, var(--imsg-fg, #fff));
+  cursor: pointer;
+}
+
+.imsg-react-bar__more:active {
+  background: rgba(255, 255, 255, 0.2);
 }
 
 .imsg-msg-menu {
   display: flex;
   flex-direction: column;
+  align-self: stretch;
+  width: 100%;
   overflow: hidden;
-  border-radius: 14px;
-  /* Detached floating card under the bubble — not fused to it. */
+  /* Match focused bubble radius. */
+  border-radius: 16px;
   margin-top: 0;
-  background: color-mix(
-    in srgb,
-    var(--imsg-menu-surface, var(--imsg-field, #1c1c1e)) 94%,
-    #ffffff
-  );
-  border: 1px solid color-mix(
-    in srgb,
-    var(--imsg-menu-fg, var(--imsg-fg, #fff)) 10%,
-    transparent
-  );
-  box-shadow: 0 14px 40px rgba(0, 0, 0, 0.45);
-  color: var(--imsg-menu-fg, var(--imsg-fg, #fff));
 }
 
 .imsg-msg-menu__row {
   display: flex;
   align-items: center;
-  gap: 14px;
+  gap: 12px;
   width: 100%;
-  min-height: 52px;
-  padding: 0 18px;
+  min-height: 38px;
+  padding: 0 14px;
   border: 0;
-  border-bottom: 1px solid color-mix(
-    in srgb,
-    var(--imsg-menu-fg, var(--imsg-fg, #fff)) 10%,
-    transparent
-  );
+  /* Reference: no hairline between ordinary rows. */
+  border-bottom: 0;
   background: transparent;
   color: inherit;
-  font-size: calc(17px * var(--a11y-text, 1));
+  font-size: calc(16.5px * var(--a11y-text, 1));
   font-weight: 400;
+  letter-spacing: -0.01em;
   text-align: left;
   cursor: pointer;
 }
 
-.imsg-msg-menu__row:last-child {
-  border-bottom: 0;
+.imsg-msg-menu__row:active {
+  background: rgba(255, 255, 255, 0.06);
 }
 
 .imsg-msg-menu__row svg {
   flex: none;
-  width: 22px;
-  height: 22px;
+  width: 20px;
+  height: 20px;
+  stroke-width: 1.75;
   opacity: 0.95;
+}
+
+/* Single separator before the final group (Mais… / trailing block). */
+.imsg-msg-menu__row--sep {
+  border-top: 0.5px solid rgba(255, 255, 255, 0.08);
 }
 
 .imsg-msg-menu__row--danger {
   color: var(--color-error, #ff5a5f);
-  /* Keep Eliminar in the main list; a hairline still separates it when it is last. */
-  border-top: 0;
 }
 
 .imsg-msg-menu__row--danger svg {
