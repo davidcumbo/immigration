@@ -4659,6 +4659,8 @@ const fon: Record<string, string> = {
   "tpCreate": "Bló wǔɖɔ́",
   "tpCreateWithAi": "Dó IA",
   "tpCreateWithAiHint": "Panfilo.ai ná bló profil professionel towe kpo we kpo: é nɔ zán nù e ɖò compte towe mɛ é, ɖɔ xó e ma ɖò a é bo xlɛ nù e jɛ ɖěɖěe é ɖò nukɔn nú é ná bló.",
+  "tpCreateCvForJob": "Dó CV nú azɔ̌ ée",
+  "tpCreateCvForJobHint": "Panfilo.ai nɔ́ kplá azɔ̌ ée sín nǔ e jló é kpo profile towe kpo bɔ é nɔ́ kanbyɔ́ we dó nǔ e ma ɖò a é kɛɖɛ.",
   "tpCreatePrefillNote": "We start it kpó the details already jí tòwé HIMMIH TRIP wǔɖɔ́. Everything is optional kpó à can ɖóɖó it.",
   "tpPrefilledNotice": "We filled mɛ̀ some details sín tòwé HIMMIH TRIP wǔɖɔ́. Check them before à apply.",
   "tpDismiss": "É nyɔ́",

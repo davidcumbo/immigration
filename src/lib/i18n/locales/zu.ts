@@ -4659,6 +4659,8 @@ const zu: Record<string, string> = {
   "tpCreate": "Dala iphrofayela",
   "tpCreateWithAi": "Dala nge-AI",
   "tpCreateWithAiHint": "I-Panfilo.ai igcwalisa Iphrofayela Yakho Yobungcweti nawe: isebenzisa imininingwane ye-akhawunti yakho, ibuza okusalile futhi ikubonise ushintsho ngalunye ngaphambi kokulondoloza.",
+  "tpCreateCvForJob": "Dala i-CV yalo msebenzi",
+  "tpCreateCvForJobHint": "I-Panfilo.ai ihlanganisa izidingo zalo msebenzi nephrofayela yakho bese ikubuza kuphela okusalile.",
   "tpCreatePrefillNote": "Siqala ngezimininingwane esivele ikumephu yakho ye-HIMMIH TRIP. Konke ukuzikhethela futhi ungakushintsha.",
   "tpPrefilledNotice": "Sigcwalise eminye imininingwane kusuka kuphrofayela yakho HIMMIH TRIP. Wahlole ngaphambi kokufaka isicelo.",
   "tpDismiss": "KULUNGILE",

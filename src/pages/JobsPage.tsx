@@ -19,6 +19,7 @@ import { organizationPath } from '../lib/organizationPage';
 import { buildJobPosting } from '../lib/jobPostingSchema';
 import { useJsonLd } from '../lib/useJsonLd';
 import { siteUrl } from '../lib/platform';
+import { panfiloStartState, talentCvForJobPanfiloMessage } from '../lib/panfiloLaunch';
 
 /**
  * immitrip.com/jobs — HIMMIH Talent, the internal jobs board that replaces the legacy one.
@@ -342,6 +343,27 @@ function SaveJobButton({ jobId }: { jobId: string }) {
 
 const CvPreviewDialog = lazy(() => import('../components/talentProfile/CvPreviewDialog'));
 
+/** Opens Panfilo.ai already asking for a CV tailored to this HIMMIH Talent job. */
+function CreateCvForJobButton({ job, className }: { job: PublicJob; className?: string }) {
+  const { t, language } = useLanguage();
+  const navigate = useNavigate();
+  return (
+    <button
+      type="button"
+      className={className ?? 'inline-flex items-center justify-center gap-2 rounded-full bg-accent px-5 py-3 font-black text-black hover:bg-accent-hover'}
+      onClick={() => navigate('/my-journey', {
+        state: panfiloStartState(talentCvForJobPanfiloMessage({
+          jobId: job.id,
+          jobTitle: job.title,
+          language,
+        })),
+      })}
+    >
+      <Sparkles size={16} aria-hidden="true" />{t('tpCreateCvForJob')}
+    </button>
+  );
+}
+
 /**
  * Applying needs the member's Professional Profile: the organization receives a copy of it as it
  * is at that moment (talent_apply takes the snapshot in the database). A PDF CV stays optional.
@@ -399,9 +421,10 @@ function ApplyForm({ job, onApplied }: { job: PublicJob; onApplied(): void }) {
         <IdCard size={26} className="text-accent" aria-hidden="true" />
         <h2 id="talent-apply-title" className="fs-17 font-bold">{t('tpApplyNeedsProfileTitle')}</h2>
         <p className="text-sm text-muted-foreground">{t('tpApplyNeedsProfileDesc')}</p>
-        <Link to="/jobs/profile" state={{ returnJob: job.id }}
-          className="inline-flex items-center gap-2 rounded-full bg-accent px-5 py-3 font-black text-black hover:bg-accent-hover">
-          <Sparkles size={16} aria-hidden="true" />{t('tpCreate')}
+        <p className="text-sm text-muted-foreground">{t('tpCreateCvForJobHint')}</p>
+        <CreateCvForJobButton job={job} />
+        <Link to="/jobs/profile" state={{ returnJob: job.id }} className="text-sm font-bold text-accent hover:underline">
+          {t('tpCreate')}
         </Link>
       </section>
     );
@@ -425,6 +448,10 @@ function ApplyForm({ job, onApplied }: { job: PublicJob; onApplied(): void }) {
           <Link to="/jobs/profile" state={{ returnJob: job.id }} className="inline-flex items-center gap-1.5 text-accent hover:underline">
             <Pencil size={15} aria-hidden="true" />{t('tpEditProfile')}
           </Link>
+          <CreateCvForJobButton
+            job={job}
+            className="inline-flex items-center gap-1.5 text-accent hover:underline"
+          />
         </div>
       </div>
       <label className="flex flex-col gap-1.5 text-sm font-semibold">
@@ -513,11 +540,15 @@ function JobDetail({ id }: { id: string }) {
               className="rounded-full bg-accent px-5 py-3 font-bold text-black hover:bg-accent-hover">{t('talentSignInToApply')}</Link>
           </section>
         ) : applied || justApplied ? (
-          <section className="ui-card ui-card--padded flex flex-wrap items-center justify-between gap-3" role="status">
-            <p className="text-sm font-semibold">
-              {justApplied ? t('talentApplied') : `${t('talentAlreadyApplied')} · ${t(`talentStage${applied!.stage}`)}`}
-            </p>
-            <Link to="/jobs/applications" className="ui-pill">{t('talentMyApplications')}</Link>
+          <section className="ui-card ui-card--padded flex flex-col gap-3" role="status">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <p className="text-sm font-semibold">
+                {justApplied ? t('talentApplied') : `${t('talentAlreadyApplied')} · ${t(`talentStage${applied!.stage}`)}`}
+              </p>
+              <Link to="/jobs/applications" className="ui-pill">{t('talentMyApplications')}</Link>
+            </div>
+            <p className="text-sm text-muted-foreground">{t('tpCreateCvForJobHint')}</p>
+            <CreateCvForJobButton job={job} />
           </section>
         ) : (
           <ApplyForm job={job} onApplied={() => { setJustApplied(true); void load(); }} />

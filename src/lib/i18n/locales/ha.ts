@@ -4659,6 +4659,8 @@ const ha: Record<string, string> = {
   "tpCreate": "Ƙirƙiri bayanin martaba",
   "tpCreateWithAi": "Ƙirƙira da IA",
   "tpCreateWithAiHint": "Panfilo.ai yana cika Bayanin Aikin ka tare da kai: yana amfani da bayanan asusun ka, yana tambayar abin da ya rage kuma yana nuna kowane canji kafin ajiyawa.",
+  "tpCreateCvForJob": "Ƙirƙiri CV ga wannan aiki",
+  "tpCreateCvForJobHint": "Panfilo.ai yana haɗa buƙatun wannan aiki da bayanan ka kuma yana tambayar ka kawai abin da ya rage.",
   "tpCreatePrefillNote": "Mun fara shi tare da cikakkun bayanai riga akan bayanin martaba na HIMMIH TRIP. Komai na zaɓi ne kuma zaka iya canza shi.",
   "tpPrefilledNotice": "Mun cika wasu cikakkun bayanai daga bayanin martaba na HIMMIH TRIP. Duba su kafin ku nema.",
   "tpDismiss": "To",

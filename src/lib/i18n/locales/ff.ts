@@ -4659,6 +4659,8 @@ const ff: Record<string, string> = {
   "tpCreate": "Sos heftinirde",
   "tpCreateWithAi": "Sos e IA",
   "tpCreateWithAiHint": "Panfilo.ai ina heɓtina Profil Golle maa e maa: ina huutoroo keɓe konte maa, ina naamna ko ŋakkii e ina hollita kala mbayliigu hade nde moofta.",
+  "tpCreateCvForJob": "Sos CV ngam golle ɗee",
+  "tpCreateCvForJobHint": "Panfilo.ai ina naatnude caɗeele golle ɗee e profil maa, naamnaa maa tan ko heddii.",
   "tpCreatePrefillNote": "We start it e the details already e maa HIMMIH TRIP heftinirde. Everything is optional e aan can waylu it.",
   "tpPrefilledNotice": "We filled nder some details iwde maa HIMMIH TRIP heftinirde. Check them before aan apply.",
   "tpDismiss": "TO",

@@ -4659,6 +4659,8 @@ const ar: Record<string, string> = {
   "tpCreate": "الخلاصة",
   "tpCreateWithAi": "إنشاء بالذكاء الاصطناعي",
   "tpCreateWithAiHint": "يملأ Panfilo.ai ملفك المهني معك: يستخدم بيانات حسابك، ويسأل عما ينقص، ويعرض كل تغيير قبل الحفظ.",
+  "tpCreateCvForJob": "إنشاء سيرة لهذه الوظيفة",
+  "tpCreateCvForJobHint": "يربط Panfilo.ai متطلبات هذه الوظيفة بملفك ويسألك فقط عما ينقص.",
   "tpCreatePrefillNote": "سنبدأ بالتفاصيل على ملفك الشخصي كل شيء اختياري ويمكنك تغييره",
   "tpPrefilledNotice": "لقد ملأنا بعض التفاصيل من ملفك الشخصي تحقق منهم قبل أن تتقدم",
   "tpDismiss": "حسناً",

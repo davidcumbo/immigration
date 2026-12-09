@@ -4667,6 +4667,8 @@ const sw: Record<string, string> = {
   "tpCreate": "Unda wasifu",
   "tpCreateWithAi": "Unda kwa IA",
   "tpCreateWithAiHint": "Panfilo.ai anajaza Wasifu wako wa Kitaaluma pamoja nawe: anatumia taarifa za akaunti yako, anauliza kilichokosekana na kukuonyesha kila badiliko kabla ya kuhifadhi.",
+  "tpCreateCvForJob": "Unda CV kwa kazi hii",
+  "tpCreateCvForJobHint": "Panfilo.ai hulinganisha mahitaji ya kazi hii na wasifu wako na kukuuliza tu kile kinachokosekana.",
   "tpCreatePrefillNote": "Tunauanzisha kwa maelezo yaliyo tayari kwenye wasifu wako wa HIMMIH TRIP. Kila kitu si lazima na unaweza kukibadilisha.",
   "tpPrefilledNotice": "Tumejaza baadhi ya maelezo kutoka kwenye wasifu wako wa HIMMIH TRIP. Yaangalie kabla ya kuomba.",
   "tpDismiss": "Sawa",

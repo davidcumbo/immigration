@@ -2,12 +2,18 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.392** |
-| **Name** | **Panfilo Criar com IA for Professional Profile** |
+| **Version** | **1.0.393** |
+| **Name** | **Panfilo CV tailored to a job vacancy** |
 | **Declared** | 2026-12-09
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.393 — Panfilo CV tailored to a job vacancy
+
+- Job detail "Criar CV para esta vaga" opens Panfilo.ai naming that HIMMIH Talent job
+- New tool get_open_job loads requirements; Panfilo crosses them with the member’s profile and asks only what is still missing (panel@18)
+- Keeps 1.0.392: CV from /jobs/profile or from chat via get_talent_profile / save_talent_profile
 
 ## 1.0.392 — Panfilo Criar com IA for Professional Profile
 

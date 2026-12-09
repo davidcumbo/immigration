@@ -7,6 +7,7 @@ import {
   readPanfiloOpen,
   readPanfiloStart,
   talentCvPanfiloMessage,
+  talentCvForJobPanfiloMessage,
 } from './panfiloLaunch';
 import { readSource } from '../test/readSource';
 
@@ -79,6 +80,37 @@ describe('Perfil Profissional "Criar com IA" opens Panfilo.ai already asking for
     expect(readSource('src/pages/TalentProfilePage.tsx')).toContain('panfiloStartState(');
     expect(readSource('src/pages/TalentProfilePage.tsx')).toContain("navigate('/my-journey'");
     expect(readSource('src/pages/TalentProfilePage.tsx')).toContain('tpCreateWithAi');
+  });
+});
+
+describe('Job detail "Criar CV para esta vaga" opens Panfilo.ai already naming that job', () => {
+  const jobId = '22222222-2222-4222-8222-222222222222';
+
+  it('names the vacancy and path in every reader language', () => {
+    expect(talentCvForJobPanfiloMessage({ jobId, jobTitle: 'Enfermeira', language: 'pt' }))
+      .toContain('Enfermeira');
+    expect(talentCvForJobPanfiloMessage({ jobId, jobTitle: 'Enfermeira', language: 'pt' }))
+      .toContain(`/jobs/${jobId}`);
+    expect(talentCvForJobPanfiloMessage({ jobId, jobTitle: 'Nurse', language: 'en' }))
+      .toMatch(/Nurse/);
+    expect(talentCvForJobPanfiloMessage({ jobId, jobTitle: 'Nurse', language: 'en' }))
+      .toMatch(/Cross the job/i);
+    expect(talentCvForJobPanfiloMessage({ jobId, jobTitle: 'Infirmière', language: 'fr' }))
+      .toContain(`/jobs/${jobId}`);
+    expect(talentCvForJobPanfiloMessage({ jobId, jobTitle: 'X', language: 'umb' }))
+      .toContain(`/jobs/${jobId}`);
+  });
+
+  it('falls back to the generic CV intent when the job id is not a UUID', () => {
+    expect(talentCvForJobPanfiloMessage({ jobId: 'not-a-job', jobTitle: 'X', language: 'pt' }))
+      .toBe(talentCvPanfiloMessage('pt'));
+  });
+
+  it('is handed to the Painel de Viagem from the job detail page', () => {
+    expect(readSource('src/pages/JobsPage.tsx')).toContain('talentCvForJobPanfiloMessage(');
+    expect(readSource('src/pages/JobsPage.tsx')).toContain('panfiloStartState(');
+    expect(readSource('src/pages/JobsPage.tsx')).toContain("navigate('/my-journey'");
+    expect(readSource('src/pages/JobsPage.tsx')).toContain('tpCreateCvForJob');
   });
 });
 

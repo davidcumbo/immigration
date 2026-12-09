@@ -4659,6 +4659,8 @@ const zgh: Record<string, string> = {
   "tpCreate": "ⵙⵏⴼⵍ ⵜⴰⵙⵏⵉⵡⵉⵜ",
   "tpCreateWithAi": "ⵙⵏⴼⵍ ⵙ IA",
   "tpCreateWithAiHint": "Panfilo.ai ⵉⵙⵙⵓⵙⵓ ⵜⴰⵙⵏⵉⵡⵉⵜ ⵏ ⵜⵡⵓⵔⵉ ⵏⵏⴽ: ⵉⵙⵙⵎⵔⴰⵙ ⵉⵏⵖⵎⵉⵙⵏ ⵏ ⵓⵎⵉⴹⴰⵏ ⵏⵏⴽ, ⵉⵙⵇⵙⴰ ⴰⵢⵏⵏⴰ ⵉⵅⵚⵚⴰ ⴷ ⵉⵙⵎⴰⵍ ⴽⵓ ⴰⴱⴷⴷⵍ ⴷⴰⵜ ⵓⵙⴽⵍⵙ.",
+  "tpCreateCvForJob": "ⵙⴽⴻⵔ CV ⵉ ⵜⵡⵓⵔⵉ ⴰⴷ",
+  "tpCreateCvForJobHint": "Panfilo.ai ⵉⵙⵙⵍⴽⴰⵎ ⵉⵙⵓⵔⴰⴼ ⵏ ⵜⵡⵓⵔⵉ ⴰⴷ ⴷ ⵓⵙⵎⵉⵍ ⵏⵏⴽ ⵉⵙⵇⵙⴰ ⴽⴰ ⴰⵢⵏⵏⴰ ⵉⵅⵚⵚⴰ.",
   "tpCreatePrefillNote": "ⵏⵣⵣⵣⴰⵔ ⵙ ⵉⵏⵖⵎⵉⵙⵏ ⵍⵍⵉ ⵢⵍⵍⴰⵏ ⴷⵉⵖ ⵓⴳⴳⴰⴳ ⵏⵏⴽ HIMMIH TRIP. ⴽⵓⵍⵍⵓ ⵜⵜⵓⵙⵜⴰⵢⵏ ⴷ ⵜⵣⵎⵔⵜ ⴰⴷ ⵜ ⵜⴱⴷⴷⵓⵍⵜ.",
   "tpPrefilledNotice": "ⵏⴰⵔⴰ ⴽⵔⴰ ⵏ ⵉⵏⵖⵎⵉⵙⵏ ⵙⴳ ⵓⵙⴰⵜⵉ ⵏⵏⴽ HIMMIH TRIP. ⵙⵙⴽⵏ ⵜⵏⵜ ⴷⴰⵜ ⵏ ⵓⵙⵎⵓⵜⵜⴳ.",
   "tpDismiss": "ⵉⵀ",

@@ -4659,6 +4659,8 @@ const ibinda: Record<string, string> = {
   "tpCreate": "Sala profili",
   "tpCreateWithAi": "Soneka na IA",
   "tpCreateWithAiHint": "Panfilo.ai ke soneka Nkubikilu ya kisalu na ngeye: ke sadila mambu ya ngeye, ke yuvula yina ke konda mpi ke monisa mabongunu yonso na ntwala ya kubomba.",
+  "tpCreateCvForJob": "Lunda CV mu nkubikilu yayi",
+  "tpCreateCvForJobHint": "Panfilo.ai kakanga zinsalu za nkubikilu yayi ti profil yaku mpi kuvuvudi kaka ina kayi.",
   "tpCreatePrefillNote": "Começamos ti os dados que já estão na ya yandi profili HIMMIH TRIP. Tudo é ve ya mfunu mpe pode sobisa o que quiser.",
   "tpPrefilledNotice": "Preenchemos alguns dados a partir ya ya yandi profili HIMMIH TRIP. Confirme-os antes ya se candidatar.",
   "tpDismiss": "OK",

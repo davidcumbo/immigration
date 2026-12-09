@@ -4659,6 +4659,8 @@ const ln: Record<string, string> = {
   "tpCreate": "Sálisa profili",
   "tpCreateWithAi": "Sálisa na IA",
   "tpCreateWithAiHint": "Panfilo.ai azali kosálisa profili ya mosala na yo: azali kosalela makambo ya compte na yo, kotuna oyo ezali te mpe kolakisa bobongoli nyonso liboso ya kobomba.",
+  "tpCreateCvForJob": "Sala CV pona mosala oyo",
+  "tpCreateCvForJobHint": "Panfilo.ai akokanisa biloko oyo mosala oyo elingi na profil na yo mpe abotuni yo kaka oyo ekokaki te.",
   "tpCreatePrefillNote": "We start it na the details already na ya yo HIMMIH TRIP profili. Everything is optional mpe yo can bobola it.",
   "tpPrefilledNotice": "We filled na some details útá ya yo HIMMIH TRIP profili. Check them before yo apply.",
   "tpDismiss": "OK",

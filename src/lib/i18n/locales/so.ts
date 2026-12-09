@@ -4659,6 +4659,8 @@ const so: Record<string, string> = {
   "tpCreate": "Abuur profile",
   "tpCreateWithAi": "Ku abuur IA",
   "tpCreateWithAiHint": "Panfilo.ai wuxuu buuxinayaa Profile-kaaga Xirfadeed adiga: wuxuu isticmaalaa xogta akoonkaaga, wuxuu weydiiyaa waxa maqan oo wuxuu ku tusiyaa isbeddel kasta ka hor kaydinta.",
+  "tpCreateCvForJob": "Samee CV shaqadan",
+  "tpCreateCvForJobHint": "Panfilo.ai wuxuu isbarbardhigayaa shuruudaha shaqadan iyo profile-kaaga oo wuxuu ku weydiinayaa waxa kaliya ee ka maqan.",
   "tpCreatePrefillNote": "Waxaan ku bilaabeynaa faahfaahinta horeyba kuugu jirtay profile HIMMIH TRIP. Wax walba waa ikhtiyaari waadna bedeli kartaa.",
   "tpPrefilledNotice": "Waxaan ka buuxinay faahfaahinta qaar ka mid ah profile kaaga HIMMIH TRIP Hubi ka hor intaadan dalban.",
   "tpDismiss": "حسناً",

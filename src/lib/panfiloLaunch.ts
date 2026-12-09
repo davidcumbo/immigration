@@ -79,3 +79,36 @@ export function talentCvPanfiloMessage(language: string | null | undefined): str
   const base = deliveryLanguage(language);
   return (TALENT_CV_INTENT[base] ?? TALENT_CV_INTENT.pt).slice(0, PANFILO_START_MAX_LENGTH);
 }
+
+/**
+ * First words from a job detail "Criar CV para esta vaga": open Panfilo.ai already
+ * naming that HIMMIH Talent job (title + path) so it can load requirements and tailor the CV.
+ */
+const TALENT_CV_FOR_JOB: Readonly<Record<string, (title: string, path: string) => string>> = {
+  pt: (title, path) =>
+    `Preciso que me crie um CV agora para a vaga «${title}» (${path}). Cruza os requisitos da vaga com o meu perfil na plataforma e pergunta-me só o que ainda precisares.`,
+  en: (title, path) =>
+    `I need you to create a CV for me now for the job “${title}” (${path}). Cross the job’s requirements with my profile on the platform and ask me only what you still need.`,
+  es: (title, path) =>
+    `Necesito que me crees un CV ahora para la vacante «${title}» (${path}). Cruza los requisitos del puesto con mi perfil en la plataforma y pregúntame solo lo que aún necesites.`,
+  fr: (title, path) =>
+    `J'ai besoin que tu me crées un CV maintenant pour le poste « ${title} » (${path}). Croise les exigences du poste avec mon profil sur la plateforme et ne me demande que ce qu'il te manque encore.`,
+  sw: (title, path) =>
+    `Nahitaji uninunie CV sasa kwa nafasi «${title}» (${path}). Linganisha mahitaji ya kazi na wasifu wangu kwenye jukwaa na uniulize tu kile unachohitaji bado.`,
+};
+
+const JOB_ID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export function talentCvForJobPanfiloMessage(options: {
+  jobId: string;
+  jobTitle: string;
+  language: string | null | undefined;
+}): string {
+  const id = options.jobId.trim().toLowerCase();
+  if (!JOB_ID_RE.test(id)) return talentCvPanfiloMessage(options.language);
+  const title = options.jobTitle.trim().slice(0, 120) || '…';
+  const path = `/jobs/${id}`;
+  const base = deliveryLanguage(options.language);
+  const build = TALENT_CV_FOR_JOB[base] ?? TALENT_CV_FOR_JOB.pt;
+  return build(title, path).slice(0, PANFILO_START_MAX_LENGTH);
+}

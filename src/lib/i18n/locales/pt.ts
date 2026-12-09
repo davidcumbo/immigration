@@ -4677,6 +4677,8 @@ const pt: Record<string, string> = {
   "tpCreate": "Criar perfil",
   "tpCreateWithAi": "Criar com IA",
   "tpCreateWithAiHint": "O Panfilo.ai preenche o Perfil Profissional consigo: usa os dados da sua conta, pergunta o que falta e mostra-lhe cada alteração antes de guardar.",
+  "tpCreateCvForJob": "Criar CV para esta vaga",
+  "tpCreateCvForJobHint": "O Panfilo.ai cruza os requisitos desta vaga com o seu perfil e pergunta-lhe só o que falta.",
   "tpCreatePrefillNote": "Começamos com os dados que já estão no seu perfil HIMMIH TRIP. Tudo é opcional e pode alterar o que quiser.",
   "tpPrefilledNotice": "Preenchemos alguns dados a partir do seu perfil HIMMIH TRIP. Confirme-os antes de se candidatar.",
   "tpDismiss": "OK",

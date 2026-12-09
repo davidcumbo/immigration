@@ -42,9 +42,48 @@ function harness(rpcs: Record<string, RpcResult> = {}) {
 describe('talent profile tools', () => {
   it('are on the Social Panfilo catalog and writes need confirmation', () => {
     const names = TALENT_PROFILE_TOOLS.map((t) => t.name);
-    expect(names).toEqual(['get_talent_profile', 'save_talent_profile']);
+    expect(names).toEqual(['get_talent_profile', 'get_open_job', 'save_talent_profile']);
     expect(names.every((name) => TOOL_DEFINITIONS.some((t) => t.name === name))).toBe(true);
     expect(TALENT_PROFILE_TOOLS.filter((t) => t.kind === 'write').every((t) => t.consequential)).toBe(true);
+  });
+
+  it('loads one open job so a CV can be tailored to that vacancy', async () => {
+    const jobId = '22222222-2222-4222-8222-222222222222';
+    const { deps, calls } = harness({
+      talent_get_public_job: ok({
+        id: jobId,
+        title: 'Enfermeira',
+        employment_type: 'FULL_TIME',
+        workplace: 'ONSITE',
+        country_code: 'PT',
+        city: 'Lisboa',
+        description: 'Cuidados gerais.',
+        skills: ['triagem', 'urgência'],
+        required_languages: [{ language: 'pt', level: 'C1' }],
+        min_experience_years: 2,
+        organization: { name: 'Clínica Norte', verified: true },
+      }),
+    });
+    const outcome = await runTool({ name: 'get_open_job', args: { job_id: jobId } }, deps);
+    expect(outcome).toMatchObject({ status: 'ok', name: 'get_open_job' });
+    if (outcome.status !== 'ok') throw new Error('expected ok');
+    expect(calls).toEqual([{ fn: 'talent_get_public_job', args: { p_job_id: jobId } }]);
+    const forModel = TOOL_DEFINITIONS.find((t) => t.name === 'get_open_job')!.forModel!(outcome.result) as Record<string, unknown>;
+    expect(forModel).toMatchObject({
+      exists: true,
+      id: jobId,
+      title: 'Enfermeira',
+      city: 'Lisboa',
+      link: `/jobs/${jobId}`,
+    });
+    expect(forModel.skills).toEqual(['triagem', 'urgência']);
+  });
+
+  it('refuses a malformed job id before calling the database', async () => {
+    const { deps, calls } = harness();
+    const outcome = await runTool({ name: 'get_open_job', args: { job_id: 'nope' } }, deps);
+    expect(outcome.status).toBe('refused');
+    expect(calls).toEqual([]);
   });
 
   it('reads the member\'s own profile and strips contacts for the model', async () => {

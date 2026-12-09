@@ -449,10 +449,58 @@ function sectionsForWire(sections: Partial<Record<ListSection, unknown[]>>): Par
   return out;
 }
 
+const JOB_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const JOB_DESCRIPTION_MAX = 2500;
+
+function openJobForModel(row: Record<string, unknown> | null): Record<string, unknown> {
+  if (!row) return { exists: false };
+  const organization = asObject(row.organization);
+  const languages = asList(row.required_languages).map((entry) => {
+    const lang = asObject(entry);
+    if (!lang) return null;
+    return {
+      language: clip(lang.language, 60),
+      level: clip(lang.level, 40),
+    };
+  }).filter(Boolean);
+  const skills = asList(row.skills)
+    .map((entry) => (typeof entry === "string" ? entry.trim().slice(0, 80) : null))
+    .filter((entry): entry is string => Boolean(entry))
+    .slice(0, 40);
+  const originCountries = asList(row.origin_country_codes)
+    .map((entry) => (typeof entry === "string" ? entry.trim().toUpperCase().slice(0, 2) : null))
+    .filter((entry): entry is string => Boolean(entry) && entry.length === 2)
+    .slice(0, 30);
+  return {
+    exists: true,
+    id: typeof row.id === "string" ? row.id : null,
+    title: clip(row.title, 160),
+    employment_type: clip(row.employment_type, 40),
+    workplace: clip(row.workplace, 40),
+    country_code: clip(row.country_code, 2),
+    city: clip(row.city, 120),
+    visa_sponsorship: row.visa_sponsorship === true,
+    relocation_support: row.relocation_support === true,
+    accepts_foreign_candidates: row.accepts_foreign_candidates === true ? true : row.accepts_foreign_candidates === false ? false : null,
+    origin_country_codes: originCountries,
+    min_experience_years: typeof row.min_experience_years === "number" ? row.min_experience_years : null,
+    min_education: clip(row.min_education, 80),
+    required_languages: languages,
+    skills,
+    description: clip(row.description, JOB_DESCRIPTION_MAX),
+    organization: organization ? {
+      name: clip(organization.name, 120),
+      verified: organization.verified === true,
+    } : null,
+    link: typeof row.id === "string" ? `/jobs/${row.id}` : null,
+    note: "Cross these requirements with get_talent_profile and get_user_profile. Ask the member only for specifics still missing, then propose save_talent_profile tailored to this job.",
+  };
+}
+
 export const TALENT_PROFILE_TOOLS = Object.freeze([
   {
     name: "get_talent_profile",
-    description: "The member's HIMMIH Talent Professional Profile (structured CV): headline, summary, experience, education, skills, languages, mobility, style. Call this from the chat whenever they ask to create or improve a CV — they do not need to open /jobs/profile first. Contacts are omitted — the member types those. If none exists, exists=false; then prefill from get_user_profile and ask only what is still missing (and optionally which job they are applying to via search_jobs).",
+    description: "The member's HIMMIH Talent Professional Profile (structured CV): headline, summary, experience, education, skills, languages, mobility, style. Call this from the chat whenever they ask to create or improve a CV — they do not need to open /jobs/profile first. Contacts are omitted — the member types those. If none exists, exists=false; then prefill from get_user_profile and ask only what is still missing. When they name a job (/jobs/…), load it with get_open_job first.",
     input: { type: "object", properties: {} },
     kind: "read",
     consequential: false,
@@ -467,8 +515,42 @@ export const TALENT_PROFILE_TOOLS = Object.freeze([
     },
   },
   {
+    name: "get_open_job",
+    description: "One open HIMMIH Talent job by id (title, description, skills, languages, experience, education, visa/relocation). Use when the member asks for a CV tailored to a specific vacancy (/jobs/… or an id from search_jobs). Then cross with get_talent_profile / get_user_profile and ask only what is still missing before save_talent_profile.",
+    input: {
+      type: "object",
+      properties: {
+        job_id: { type: "string", minLength: 36, maxLength: 36, description: "UUID of the job." },
+      },
+      required: ["job_id"],
+    },
+    kind: "read",
+    consequential: false,
+    feature: "job_matching",
+    forModel(result) {
+      const row = asObject(result);
+      if (!row || row.exists === false) return { exists: false };
+      return openJobForModel(row);
+    },
+    async run(args, deps) {
+      const jobId = typeof args.job_id === "string" ? args.job_id.trim().toLowerCase() : "";
+      if (!JOB_ID.test(jobId)) {
+        throw new ToolError("invalid", say(deps.language, "Identificador de vaga inválido.", "Invalid job id."));
+      }
+      const result = await deps.rpc("talent_get_public_job", { p_job_id: jobId });
+      if (!result.ok) {
+        throw new ToolError("unavailable", say(deps.language, "A vaga não está disponível de momento.", "The job is not available right now."));
+      }
+      const row = asObject(result.data);
+      if (!row || typeof row.id !== "string") {
+        throw new ToolError("not_found", say(deps.language, "Vaga não encontrada ou já fechada.", "Job not found or already closed."));
+      }
+      return row;
+    },
+  },
+  {
     name: "save_talent_profile",
-    description: "Creates or updates the member's Professional Profile from this chat (same structured CV as the /jobs/profile editor). Works without visiting that page. Needs confirmation — the card shows a table of every change. Pass profile header fields and/or sections (experiences, education, certificates, skills, languages, characteristics, interests). Do not invent phone, email, address or references. After they confirm, optionally link /jobs/profile to view or print. Ask which job they are applying for when it helps tailor the headline/summary.",
+    description: "Creates or updates the member's Professional Profile from this chat (same structured CV as the /jobs/profile editor). Works without visiting that page. Needs confirmation — the card shows a table of every change. Pass profile header fields and/or sections (experiences, education, certificates, skills, languages, characteristics, interests). Do not invent phone, email, address or references. After they confirm, optionally link /jobs/profile to view or print. When adapting to a job, call get_open_job first and tailor headline/summary/skills to that vacancy; ask the member for specifics still missing.",
     input: {
       type: "object",
       properties: {

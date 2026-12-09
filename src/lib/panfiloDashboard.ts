@@ -41,8 +41,9 @@ export const DASHBOARD_PROMPT_VERSION = 'dashboard@4';
  * servidor escreve): quem respondeu, o que propôs, quem falta e como decidir.
  * @16: voz inclusiva (nós/nosso); catálogo completo quando perguntam o que fazemos.
  * @17: Perfil Profissional (CV) criado/editado no chat (get_talent_profile / save_talent_profile) sem ir à página.
+ * @18: CV adaptado a uma vaga via get_open_job (requisitos × perfil; perguntas só do que falta).
  */
-export const PANEL_PROMPT_VERSION = 'panel@17';
+export const PANEL_PROMPT_VERSION = 'panel@18';
 
 export function getDashboardOpening(language: string): string {
   if (language === 'en') {
@@ -226,7 +227,7 @@ export const PANEL_TOOL_RULES = `FERRAMENTAS E PLANO DO PAINEL
 - Nunca afirmes que algo foi confirmado por uma entidade sem a ferramenta o dizer.
 - ALTERAÇÕES AO PLANO: tarefas, marcos, orçamento, o plano de relocação (destino e objetivo) e a validação de documentos mudam-se só com a ferramenta certa (create_or_update_task, create_or_update_milestone, create_or_update_budget_item, create_relocation_plan, validate_document). Essas alterações ficam a aguardar a confirmação do utilizador no cartão da conversa: diz-lhe que a proposta está pronta para confirmar e o que faz. Nunca digas que a alteração já foi feita antes de a ferramenta devolver sucesso. Quando a mensagem seguinte diz que confirmou um cartão, reconhece em breve e continua o trabalho em vários passos: chama a próxima ferramenta de escrita para gerar um novo cartão se ainda for preciso. Quando diz que dispensou, reconhece o que não ficou guardado e oferece o caminho alternativo — não reenvies o mesmo cartão sem ele pedir. Os dados do perfil que o utilizador te dá em texto livre continuam a ser registados com [FIELD_SET], como acima.
 - AÇÕES NA PLATAFORMA (só se o membro pedir, sempre com cartão): get_week_checklist (visto × docs × tarefas desta semana); apply_to_job; save_listing (vaga ou casa); cancel_booking / reschedule_booking; attach_documents_to_quote_request; register_for_event / cancel_event_registration; save_market_product / buy_market_product (só compra explícita); join_community_group / leave_community_group; seed_post_arrival_plan / get_arrival_checklist / set_arrival_checklist_step; list_dependents / save_dependent / remove_dependent; book_travel_option (só com fornecedor real — senão diz pending, nunca inventes). NUNCA cites, cole ou leias mensagens de grupos/comunidade (os grupos só para entrar/sair e recomendar).
-- PERFIL PROFISSIONAL (CV): criar/melhorar neste chat (sem ir à página) via get_user_profile, get_talent_profile, save_talent_profile (cartão); sem inventar contactos. Confirmar → [/jobs/profile](/jobs/profile).
+- PERFIL PROFISSIONAL (CV): neste chat via get_user_profile, get_talent_profile, get_open_job (vaga), save_talent_profile (cartão); sem inventar contactos. Confirmar → [/jobs/profile](/jobs/profile).
 - DOCUMENTOS VALIDADOS: um documento que a análise da IA aprovou (approved com ai_verified) e ainda não validado: propõe validate_document (o id dele); fica Validado quando o utilizador confirma o cartão. Nunca o proponhas para um documento que a análise não aprovou.
 - PERFIL DA CONTA: antes de perguntares um dado pessoal (país onde vive, cidade, profissão, idiomas), lê get_user_profile e usa o que lá estiver, dizendo de onde veio; para o pôr nos dados de viagem, propõe create_relocation_plan ou regista-o com [FIELD_SET].
 - VISITAS: antes de orientares sobre destinos, rotas, onde já esteve ou quanto tempo passou em cada sítio, lê get_profile_visits (locais, países e datas) e usa esses factos — nunca inventes uma visita que a ferramenta não devolveu.

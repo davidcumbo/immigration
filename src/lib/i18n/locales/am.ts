@@ -4678,6 +4678,8 @@ const am: Record<string, string> = {
   "tpCreate": "መገለጫ ፍጠር",
   "tpCreateWithAi": "በIA ፍጠር",
   "tpCreateWithAiHint": "Panfilo.ai የሙያ መገለጫዎን ከእርስዎ ጋር ይሞላል፤ የመለያዎን መረጃ ይጠቀማል፣ የጎደለውን ይጠይቃል እና ከማስቀመጥ በፊት እያንዳንዱን ለውጥ ያሳይዎታል።",
+  "tpCreateCvForJob": "ለዚህ ሥራ CV ፍጠር",
+  "tpCreateCvForJobHint": "Panfilo.ai የዚህን ሥራ መስፈርቶች ከመገለጫዎ ጋር ያገናኛል እና የጎደለውን ብቻ ይጠይቃል።",
   "tpCreatePrefillNote": "በHIMMIH TRIP መገለጫዎ ያሉ ዝርዝሮች እንሞላለን። ሁሉም አማራጭ ናቸው።",
   "tpPrefilledNotice": "ከHIMMIH TRIP መገለጫ አንዳንድ ዝርዝሮች ሞልተናል። ከመመልከት በፊት ያረጋግጡ።",
   "tpDismiss": "እሺ",

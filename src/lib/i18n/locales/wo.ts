@@ -4659,6 +4659,8 @@ const wo: Record<string, string> = {
   "tpCreate": "Sos profil",
   "tpCreateWithAi": "Sos ak IA",
   "tpCreateWithAiHint": "Panfilo.ai dina feesal sa profil profesionel ak yaw: dafay jëfandikoo say xibaar, laaj li des te won la bépp soppi balaa ajiye.",
+  "tpCreateCvForJob": "Sos CV ci liggéey bii",
+  "tpCreateCvForJobHint": "Panfilo.ai dafay laaj liggéey bii ak sa profil te laaj la rekk li des.",
   "tpCreatePrefillNote": "We start it ak the details already ci sa HIMMIH TRIP profil. Everything is optional ak yaw can soppi it.",
   "tpPrefilledNotice": "We filled ci some details ci sa HIMMIH TRIP profil. Check them before yaw apply.",
   "tpDismiss": "Baax na",

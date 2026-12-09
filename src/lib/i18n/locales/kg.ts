@@ -4659,6 +4659,8 @@ const kg: Record<string, string> = {
   "tpCreate": "Sala profili",
   "tpCreateWithAi": "Sála na IA",
   "tpCreateWithAiHint": "Panfilo.ai ke sála profili ya kisalu na nge: ke sadila mambu ya compte, ke yuvula yina ke konda pe ke monisa mabongunu yonso na ntwala ya kubomba.",
+  "tpCreateCvForJob": "Sala CV ya kisalu yai",
+  "tpCreateCvForJobHint": "Panfilo.ai ke kutana bisalu ya kisalu yai ti profil yaku mpi ke kutula nge kaka ina kayi.",
   "tpCreatePrefillNote": "We start it na the details already na ya nge HIMMIH TRIP profili. Everything is ve mfunu na nge can sobisa it.",
   "tpPrefilledNotice": "We filled na some details ya ya nge HIMMIH TRIP profili. Check them before nge apply.",
   "tpDismiss": "Mbote",

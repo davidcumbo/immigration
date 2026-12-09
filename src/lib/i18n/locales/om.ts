@@ -4659,6 +4659,8 @@ const om: Record<string, string> = {
   "tpCreate": "Uumi profile",
   "tpCreateWithAi": "IA waliin uumi",
   "tpCreateWithAiHint": "Panfilo.ai Profile Hojii kee siin waliin guuta: odeeffannoo herrega kee fayyadama, kan dhabame gaafata, jijjiirama hundaa osoo hin kuufatin duratti si agarsiisa.",
+  "tpCreateCvForJob": "CV hojii kanaaf uume",
+  "tpCreateCvForJobHint": "Panfilo.ai barbaachisummaa hojii kanaa fi profile kee walitti fidaa, wanta hafus qofa si gaafata.",
   "tpCreatePrefillNote": "We start it waliin the details already irratti kee HIMMIH TRIP profile. Everything is optional fi ati can jijjiiri it.",
   "tpPrefilledNotice": "We filled keessa some details irraa kee HIMMIH TRIP profile. Check them before ati apply.",
   "tpDismiss": "Tole",

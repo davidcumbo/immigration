@@ -4659,6 +4659,8 @@ const umb: Record<string, string> = {
   "tpCreate": "Kupanga ocikalelo",
   "tpCreateWithAi": "Tuma la IA",
   "tpCreateWithAiHint": "Panfilo.ai oku panga ocikalelo cokuvela layove: oku longisa ovina vyoye, oku pula oco ka caipo no ku monisa ovisokiya viosi vali okusoleka.",
+  "tpCreateCvForJob": "Tunga CV keteko kali",
+  "tpCreateCvForJobHint": "Panfilo.ai okulinga ovisokiya vi keteko kali la perfil yove, okupulila kokuove kũhã oco ka ciwa.",
   "tpCreatePrefillNote": "Ete okufetika it la the ovina cilo ko yove HIMMIH TRIP ocikalelo. Vina viosi ci ka ci sungulu la ove nda kusongolola it.",
   "tpPrefilledNotice": "Ete filled pokati vimoxi ovina ku yove HIMMIH TRIP ocikalelo. Okutala them kotetekelo ove okulinga.",
   "tpDismiss": "Ciwa",
