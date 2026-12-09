@@ -1,9 +1,9 @@
-import { useState } from 'react';
+import { useMemo, useState, type FormEvent } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { FileText, Pencil } from 'lucide-react';
 import { useBusiness, useRpc } from '../BusinessContext';
 import { rpc } from '../api';
-import { Avatar, Card, EmptyState, ErrorNote, PageHeader, Spinner, Tabs } from '../ui';
+import { Avatar, Card, Dialog, DialogCancelButton, DialogPrimaryButton, EmptyState, ErrorNote, Field, Notice, PageHeader, Spinner, Tabs } from '../ui';
 import { countryName, formatDate } from '../format';
 import { useBusinessT } from '../i18n';
 import { ALL_STAGES, type ApplicationRow, type JobStatus, type Stage, type TalentJob } from './types';
@@ -12,6 +12,74 @@ import { PromoteWithAds } from './PromoteWithAds';
 import { PlanGate, usePlanGate } from '../plans/PlanGate';
 
 const NEXT_STATUS: Record<JobStatus, JobStatus[]> = { DRAFT: ['OPEN', 'CLOSED'], OPEN: ['PAUSED', 'CLOSED'], PAUSED: ['OPEN', 'CLOSED'], CLOSED: [] };
+
+function plusDaysIsoDate(days: number): string {
+  const d = new Date();
+  d.setUTCDate(d.getUTCDate() + days);
+  return d.toISOString().slice(0, 10);
+}
+
+/** CLOSED → OPEN with an optional new closes_at (required path when the previous date expired). */
+function ReopenJobDialog({
+  open, job, onClose, onDone,
+}: {
+  open: boolean;
+  job: TalentJob;
+  onClose(): void;
+  onDone(): void;
+}) {
+  const { organization } = useBusiness();
+  const { t } = useBusinessT();
+  const expired = Boolean(job.closes_at && new Date(job.closes_at).getTime() <= Date.now());
+  const suggested = useMemo(() => plusDaysIsoDate(30), []);
+  const [closesAt, setClosesAt] = useState(() => (expired ? suggested : (job.closes_at ? job.closes_at.slice(0, 10) : '')));
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    setBusy(true);
+    setError(null);
+    try {
+      await rpc('business_talent_reopen_job', {
+        p_org_id: organization!.id,
+        p_job_id: job.id,
+        p_closes_at: closesAt ? new Date(`${closesAt}T23:59:59`).toISOString() : null,
+      });
+      onDone();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : t('error.generic'));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Dialog open={open} title={t('talent.reopenJobTitle')} onClose={onClose}
+      footer={<>
+        <DialogCancelButton onClick={onClose} label={t('common.cancel')} />
+        <DialogPrimaryButton
+          type="submit"
+          form="biz-reopen-job"
+          label={busy ? t('common.saving') : t('talent.reopenJobConfirm')}
+          disabled={busy}
+          busy={busy}
+          icon="check"
+        />
+      </>}>
+      <form id="biz-reopen-job" onSubmit={submit} className="flex flex-col gap-4">
+        <p className="text-sm text-biz-text-2">{t('talent.reopenJobDesc')}</p>
+        {expired && <Notice tone="info">{t('talent.reopenJobExpiredHint')}</Notice>}
+        <Field label={t('talent.field.closesAt')} htmlFor="reopen-closes" hint={t('talent.field.closesAtHint')}>
+          <input id="reopen-closes" className="biz-input" type="date" value={closesAt}
+            min={plusDaysIsoDate(0)} max={plusDaysIsoDate(366)}
+            onChange={(e) => setClosesAt(e.target.value)} />
+        </Field>
+        <ErrorNote message={error} />
+      </form>
+    </Dialog>
+  );
+}
 
 export function JobPipeline() {
   const { id } = useParams();
@@ -23,6 +91,7 @@ export function JobPipeline() {
   const [stage, setStage] = useState<Stage | 'ALL'>('ALL');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [reopening, setReopening] = useState(false);
   const manage = can('talent.manage');
   // Publishing or reopening needs a plan once plans are on; pausing and closing never do.
   const planStops = usePlanGate('jobs');
@@ -58,7 +127,14 @@ export function JobPipeline() {
         actions={manage && (
           <>
             {job.data.status === 'OPEN' && <PromoteWithAds jobId={job.data.id} />}
-            {job.data.status !== 'CLOSED' && <Link to={`/jobs/${job.data.id}/edit`} className="biz-btn"><Pencil className="h-4 w-4" aria-hidden="true" />{t('talent.edit')}</Link>}
+            <Link to={`/jobs/${job.data.id}/edit`} className="biz-btn"><Pencil className="h-4 w-4" aria-hidden="true" />{t('talent.edit')}</Link>
+            {job.data.status === 'CLOSED' && (
+              <button type="button" className="biz-btn-primary" disabled={busy || planStops !== null}
+                data-testid="business-talent-reopen"
+                onClick={() => setReopening(true)}>
+                {t('talent.reopenJob')}
+              </button>
+            )}
             {NEXT_STATUS[job.data.status].map((next) => (
               <button key={next} type="button" className={next === 'OPEN' ? 'biz-btn-primary' : 'biz-btn'} disabled={busy || (next === 'OPEN' && planStops !== null)}
                 onClick={() => { if (next !== 'CLOSED' || window.confirm(t('talent.closeConfirm'))) void setStatus(next); }}>
@@ -67,8 +143,16 @@ export function JobPipeline() {
             ))}
           </>
         )} />
-      {manage && job.data.status !== 'OPEN' && job.data.status !== 'CLOSED' && <PlanGate feature="jobs" />}
+      {manage && job.data.status !== 'OPEN' && <PlanGate feature="jobs" />}
       <ErrorNote message={error} />
+      {manage && job.data.status === 'CLOSED' && (
+        <ReopenJobDialog
+          open={reopening}
+          job={job.data}
+          onClose={() => setReopening(false)}
+          onDone={() => { setReopening(false); job.reload(); applications.reload(); }}
+        />
+      )}
       <Card flush>
         <div className="px-4 pt-3">
           <Tabs<Stage | 'ALL'> label={t('talent.pipeline')} value={stage} onChange={setStage}
