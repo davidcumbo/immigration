@@ -4,7 +4,7 @@ import { __browserNotifTest, clearNotificationPreferencesCache } from './browser
 
 const NOTE = 'cccccccc-0000-4000-8000-00000000000c';
 
-function stubNotification(spy: ReturnType<typeof vi.fn>) {
+function stubNotification(spy: { (...args: unknown[]): unknown }) {
   vi.stubGlobal('Notification', class {
     static permission = 'granted';
     constructor(...args: unknown[]) { spy(...args); }
