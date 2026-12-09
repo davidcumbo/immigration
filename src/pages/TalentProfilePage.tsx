@@ -12,7 +12,7 @@ import { PageHeader } from '../components/ui/PageHeader';
 import { UiEmptyState, UiSegmented } from '../components/ui/Surface';
 import { Switch } from '../components/ui/Switch';
 import { JobCardSkeleton } from '../components/ui/Skeleton';
-import { TalentTabs } from '../components/talentProfile/TalentTabs';
+import { TalentSavedHeaderButton, TalentTabs } from '../components/talentProfile/TalentTabs';
 import { useCvLabels } from '../components/talentProfile/useCvLabels';
 import {
   JOURNEY_PREFILL_COLUMNS, prefilledParts, prefillFromSocial, SOCIAL_PREFILL_COLUMNS,
@@ -144,7 +144,7 @@ export function TalentProfilePage() {
     setState({ status: 'empty' });
   }
 
-  const header = <PageHeader title={t('tpTitle')} backTo="/jobs" />;
+  const header = <PageHeader title={t('tpTitle')} backTo="/jobs" right={<TalentSavedHeaderButton />} />;
 
   if (state.status === 'loading') {
     return <div className="ui-shell ui-shell--wide">{header}<TalentTabs signedIn /><JobCardSkeleton /></div>;
