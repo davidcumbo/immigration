@@ -142,7 +142,7 @@ describe('the panel chat: the member watches the answer being written', () => {
     expect(deps.streamRound).toHaveBeenCalledTimes(1);
     expect(roundPrompts).toHaveLength(0);
     expect(finalPrompts).toHaveLength(0);
-    expect(turn.usage.settle).toHaveBeenCalledWith(expect.objectContaining({ inputTokens: 9000, outputTokens: 21, promptVersion: 'panel@22' }));
+    expect(turn.usage.settle).toHaveBeenCalledWith(expect.objectContaining({ inputTokens: 9000, outputTokens: 21, promptVersion: 'panel@23' }));
     expect((await stored()).at(-1)).toMatchObject({ role: 'assistant', content: 'Tens 3 tarefas em aberto.' });
   });
 
@@ -292,7 +292,7 @@ describe('the panel chat: tools', () => {
     expect(deps.callModelWithTools).not.toHaveBeenCalled();
     // Money: reserved for every possible round, settled from the answer's usage plus the round's.
     expect(turn.usage.begin).toHaveBeenCalledWith(expect.objectContaining({ feature: 'glm_chat', modelId: GLM, maxOutputTokens: 3 * 4096 + (MAX_TOOL_ROUNDS - 2) * 1024 }));
-    expect(turn.usage.settle).toHaveBeenCalledWith(expect.objectContaining({ inputTokens: 8200 + 8000, outputTokens: 12 + 30, promptVersion: 'panel@22' }));
+    expect(turn.usage.settle).toHaveBeenCalledWith(expect.objectContaining({ inputTokens: 8200 + 8000, outputTokens: 12 + 30, promptVersion: 'panel@23' }));
   });
 
   it('turns a write into a proposal the browser receives before the answer — nothing is written by the model', async () => {

@@ -18,6 +18,8 @@ def test_system_prompt_separates_business_from_trip() -> None:
     assert "Ana" in trip
     assert "get_talent_profile" in trip
     assert "Professional Profile" in trip
+    assert "silently" in trip
+    assert "never tell them you are loading" in trip
     assert "HIMMIH Business" in biz
     assert "offer letters" in biz
     assert "Kubiiko" in biz
