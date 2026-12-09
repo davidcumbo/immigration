@@ -11,4 +11,9 @@ describe('PostPage maps audio_url for voice posts', () => {
     expect(page).toContain('audio_url: data.audio_url');
     expect(page).toContain('<PostCard post={post}');
   });
+
+  it('passes audio_listens_count into the PostCard post shape', () => {
+    const page = readSource('src/pages/PostPage.tsx');
+    expect(page).toContain('audioListens: data.audio_listens_count || 0');
+  });
 });

@@ -3474,6 +3474,8 @@ const ibinda: Record<string, string> = {
   "catAppliances": "🍳 Eletrodomésticos & Cozinha",
   "catBabies": "🍼 Bebés & Crianças",
   "catAudio": "🎤 Áudio",
+  "audioListenedOne": "{count} listened to this audio",
+  "audioListenedMany": "{count} listened to this audio",
   "catHomeGarden": "🏠 Casa, Jardim & Decoração",
   "catHealth": "🏥 Saúya & Suplementos",
   "catPets": "🐱 Animais ya Estimação",

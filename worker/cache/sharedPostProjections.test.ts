@@ -32,6 +32,7 @@ describe('the shared projections, as the newest migration defines them', () => {
     expect(list?.[1].split(',').map((column) => column.trim())).toEqual([
       'id', 'author_id', 'business_id', 'title', 'content', 'image_url', 'background_id', 'youtube_url', 'audio_url',
       'text_align', 'vertical_align', 'is_turismo', 'status', 'likes_count', 'comments_count', 'reposts_count',
+      'audio_listens_count',
       'created_at', 'referenced_article_id', 'hashtags', 'route_phrase', 'route_origin_country_id',
       'route_destination_country_id',
     ]);

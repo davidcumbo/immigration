@@ -3488,6 +3488,8 @@ const en: Record<string, string> = {
   "catAppliances": "🍳 Appliances & Kitchen",
   "catBabies": "🍼 Babies & Children",
   "catAudio": "🎤 Audio",
+  "audioListenedOne": "{count} listened to this audio",
+  "audioListenedMany": "{count} listened to this audio",
   "catHomeGarden": "🏠 Home, Garden & Décor",
   "catHealth": "🏥 Health & Supplements",
   "catPets": "🐱 Pets",

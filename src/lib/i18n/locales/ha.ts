@@ -3474,6 +3474,8 @@ const ha: Record<string, string> = {
   "catAppliances": "🍳 Kayan Aiki & Kitchen",
   "catBabies": "🍼 Jarirai & Yara",
   "catAudio": "🎤 Sauti",
+  "audioListenedOne": "{count} listened to this audio",
+  "audioListenedMany": "{count} listened to this audio",
   "catHomeGarden": "🏠 Gida, Lambu & Ado",
   "catHealth": "🏥 Lafiya & Kari",
   "catPets": "🐱 Dabbobi",

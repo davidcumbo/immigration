@@ -3474,6 +3474,8 @@ const ar: Record<string, string> = {
   "catAppliances": "🍳 الأجهزة والمطبخ",
   "catBabies": "🍼 الرضع والأطفال",
   "catAudio": "🎤 الصوت",
+  "audioListenedOne": "{count} listened to this audio",
+  "audioListenedMany": "{count} listened to this audio",
   "catHomeGarden": "🏠 المنزل والحديقة والديكور",
   "catHealth": "🏥 الصحة والمكملات الغذائية",
   "catPets": "🐱 الحيوانات الأليفة",

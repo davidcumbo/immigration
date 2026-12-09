@@ -3474,6 +3474,8 @@ const ff: Record<string, string> = {
   "catAppliances": "🍳 Électroménager et cuisine",
   "catBabies": "🍼 Bébés et enfants",
   "catAudio": "🎤 Sagale",
+  "audioListenedOne": "{count} listened to this audio",
+  "audioListenedMany": "{count} listened to this audio",
   "catHomeGarden": "🏠 Galle, Garden & Décor",
   "catHealth": "🏥 Santé et compléments",
   "catPets": "🐱 Animaux de compagnie",

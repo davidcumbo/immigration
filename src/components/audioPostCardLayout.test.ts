@@ -47,10 +47,21 @@ describe('audio post card layout', () => {
     expect(PLAYER_CSS).toContain('vnp-wave-bounce');
   });
 
-  it('tints come from the slide palette via the post id', () => {
-    expect(TINT).toContain('SLIDE_THEMES');
+  it('tints come from a 50+ colour audio palette via the post id', () => {
+    expect(TINT).toContain('AUDIO_POST_BACKGROUNDS');
     expect(TINT).toContain('getSlidePalette');
     expect(TINT).toContain('export function audioPostTint');
+    expect(TINT).not.toContain('SLIDE_THEMES');
+  });
+
+
+  it('shows unique listen count under the card player', () => {
+    expect(CARD).toContain('audioListens');
+    expect(CARD).toContain("t('audioListenedOne')");
+    expect(CARD).toContain("t('audioListenedMany')");
+    expect(CARD).toContain("'{count}'");
+    expect(CARD).toContain('onListenCount');
+    expect(PLAYER).toContain('reportAudioListen');
   });
 });
 

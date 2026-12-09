@@ -71,6 +71,8 @@ export interface PostProps {
   youtube_url?: string;
   /** Voice note under /media/audios/… — same caps as group chat. */
   audio_url?: string | null;
+  /** Unique listeners who started playback (voice posts). */
+  audioListens?: number;
   /** Cover text placement. DB default is 'center'/'center' for every post. */
   text_align?: TextAlign;
   vertical_align?: VerticalAlign;
@@ -166,6 +168,7 @@ const PostCardImpl: React.FC<{
   // Local so a comment delete (see onCommentCountChange below) can move it the
   // instant it happens, instead of waiting for the post row to be refetched.
   const [commentsCount, setCommentsCount] = useState(post.comments || 0);
+  const [audioListens, setAudioListens] = useState(post.audioListens || 0);
   const [isSaved, setIsSaved] = useState(post.isSaved ?? false);
   const [sharesCount, setSharesCount] = useState(post.shares || 0);
   const [savesCount, setSavesCount] = useState(post.saves || 0);
@@ -974,10 +977,18 @@ const PostCardImpl: React.FC<{
               src={post.audio_url}
               variant="card"
               tint={audioPostTint(post.id)}
+              postId={post.id}
+              onListenCount={(listens) => setAudioListens(listens)}
               aria-label={t('catAudio') || 'Áudio'}
             />
+            <p className="px-[14px] pb-2 pt-1.5 fs-12 font-normal tabular-nums text-muted-foreground">
+              {(audioListens === 1 ? t('audioListenedOne') : t('audioListenedMany')).replace(
+                '{count}',
+                formatCount(audioListens, language),
+              )}
+            </p>
             {post.content ? (
-              <div className="ui-row-desc px-[14px] pb-3 pt-2 text-sm whitespace-pre-wrap break-words">
+              <div className="ui-row-desc px-[14px] pb-3 pt-1 text-sm whitespace-pre-wrap break-words">
                 {post.content.replace(/<[^>]*>/g, '')}
               </div>
             ) : null}
