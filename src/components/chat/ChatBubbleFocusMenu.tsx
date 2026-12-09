@@ -7,8 +7,9 @@ import './chatBubbleFocus.css';
 /* Reference stack: pill (widest) → air → bubble → air → menu (slightly narrower). */
 const REACT_BAR_H = 42;
 /* Even open air between pill ↔ bubble ↔ sheet (reference ~12–14px). */
-const PILL_TO_BUBBLE_GAP = 12;
-const BUBBLE_TO_MENU_GAP = 12;
+/* Even open air between pill ↔ bubble ↔ sheet (never tuck under the bubble). */
+const PILL_TO_BUBBLE_GAP = 14;
+const BUBBLE_TO_MENU_GAP = 14;
 /** Leading margin — reference stack sits ~15% from the left. */
 const FRAME_INSET = 59;
 /** Trailing margin for the wide pill — smaller so the pill can overshoot right. */
