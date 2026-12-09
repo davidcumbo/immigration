@@ -12,6 +12,11 @@
   /* Shift with the centred focus chrome so the bubble never sits under a clip. */
   transform: translateX(var(--imsg-focus-dx, 0px));
   will-change: transform;
+  /*
+   * Pass hits through to the dim: the elevated bubble must not drag the
+   * messages list or open links while the options stack is up.
+   */
+  pointer-events: none;
 }
 
 /* Story caption + reaction chips sit outside the bubble and would glue the
@@ -177,9 +182,10 @@
 }
 
 /*
- * While focus chrome is open, unlock horizontal clip on the chat shell so a
- * shifted bubble / frosted pill can never be cut by overflow-x: clip. Vertical
- * scroll stays; sideways pan stays locked via touch-action / overscroll.
+ * While focus chrome is open: keep horizontal room for the Messages curl /
+ * shifted bubble, and freeze the chat list (no scroll, no pan). JS also
+ * acquires the platform scroll lock and pins scrollTop — CSS alone cannot
+ * lock Y without turning overflow-x:visible into auto (and clipping the tail).
  */
 .imsg-chat[data-imsg-focus='true'],
 .imsg[data-imsg-focus='true'],
@@ -187,6 +193,8 @@
 .imsg[data-imsg-focus='true'] .imsg-messages,
 .imsg[data-imsg-focus='true'] .topic-messages {
   overflow-x: visible;
+  overscroll-behavior: none;
+  touch-action: none;
 }
 
 .imsg-msg-focus__slot {

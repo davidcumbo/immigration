@@ -52,6 +52,14 @@ describe('chat bubble focus layout vs reference', () => {
     expect(menu).toContain('imsg-react-bar__more');
     expect(css).toMatch(/\.imsg-line--focus \{[\s\S]*translateX\(var\(--imsg-focus-dx/);
     expect(css).toMatch(/\[data-imsg-focus='true'\][\s\S]*overflow-x:\s*visible/);
+    /* Options open → no background scroll / pan / bubble hits. */
+    expect(menu).toContain("acquireScrollLock('ChatBubbleFocusMenu')");
+    expect(menu).toMatch(/addEventListener\('wheel',\s*blockFrameScroll/);
+    expect(menu).toMatch(/addEventListener\('touchmove',\s*blockFrameScroll/);
+    expect(menu).toMatch(/\.imsg-messages,\s*\.topic-messages/);
+    expect(css).toMatch(/\.imsg-line--focus \{[\s\S]*pointer-events:\s*none/);
+    expect(css).toMatch(/\[data-imsg-focus='true'\][\s\S]*touch-action:\s*none/);
+    expect(css).toMatch(/\[data-imsg-focus='true'\][\s\S]*overscroll-behavior:\s*none/);
   });
 
   it('paints pill and sheet with the solid theme accent, keeps the tail, and one separator', () => {
