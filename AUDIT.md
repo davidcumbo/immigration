@@ -232,14 +232,23 @@ Client: `worker/cache/redis.ts` + `redisStructures.ts` (pipeline, fail-open). Sp
 
 | Phase | Status | Notes |
 | --- | --- | --- |
-| 0 Audit | **Done** | This file + live Upstash PING/ZADD/HSET |
-| 1 Redis schema | **Done** | `keys.ts` + `redisStructures.ts` (home/fyp/story/shorts/ads/post:data/seen counts/interests/trending) |
-| 2 Write / engage / flush | **Done (libs)** | Fan-out seeds `post:data`; `engage.ts` Redis-first; `flushCounters.ts` planner |
-| 3 Aggregator blend / seen / hydrate | **Partial** | `blending.ts`, `seenFilter.ts`, `parallelRedisFeed.ts`; Home merge now includes FYP + `markSeenWithCounts` |
-| 4 Cold start | **Done (libs)** | `coldStart.ts` + tests |
-| 5 Classify + FYP cron | **Done (libs)** | `classify3Levels.ts`, `keywords.ts`, `fypCron.ts` (glm Level 3; no llama switch) |
-| 6 Stories / shorts / ads | **Partial** | Story fan-out + ads list/cap helpers; cleanupStories; full Ads auction still in Ads service |
+| 0 Audit | **Done** | This file + live Upstash PING/ZADD/HSET + full key pipeline e2e |
+| 1 Redis schema | **Done** | `keys.ts` + `redisStructures.ts` (home/fyp/story/shorts/ads/post:data/seen counts/interests/trending/dirty) |
+| 2 Write / engage / flush | **Done** | Fan-out seeds `post:data`; story fan-out on `turismo_posts`; `engage.ts`; dirty SET + `feed_flush_display_counters` migration + cron (`FEED_COUNTER_FLUSH`, born off until migration applied) |
+| 3 Aggregator blend / seen / hydrate | **Done** | `assembleBlend.ts` + `FEED_REDIS_BLEND=on`; FYP merge; `markSeenWithCounts`; Redis `post:data` hydrate before Postgres |
+| 4 Cold start | **Done (libs)** | `coldStart.ts` + tests — onboarding UI / force-follow still product |
+| 5 Classify + FYP cron | **Partial** | Level 1–2 libs + FYP scorer; Level 3 glm prompt; `FEED_FYP_BUILDER` still noop until active-viewer segments feed it |
+| 6 Stories / shorts / ads | **Partial** | Story fan-out + 24h TTL + ads list/frequency-cap in blend; Ads auction remains in Ads service |
 
-Unit tests green for new modules + existing fan-out/aggregator suites.
+### Live Redis e2e (2026-12-09, HIMMIH CACHE)
 
-Owner gates before raising Redis percent or memory spend: confirm R2 entitlement and Upstash memory plan for 5M.
+Verified via Upstash MCP: following ZADD, fyp ZADD, story ZADD+EXPIRE, ads LPUSH, post:data HSET, counter INCRBY + dirty SADD, then DEL cleanup — all OK.
+
+### Still required before calling the system “fully live”
+
+1. Apply `20261209220000_feed_flush_display_counters.sql` (rehearse → apply) then set `FEED_COUNTER_FLUSH=on`.
+2. Wire FYP builder to real active-viewer segments (not empty noop).
+3. Optional: client render of `blend` on Home (payload already optional).
+4. Raise `FEED_FOLLOWING_LIST_PERCENT` only after Redis memory headroom.
+
+Owner gates: R2 entitlement; Upstash memory plan for 5M.

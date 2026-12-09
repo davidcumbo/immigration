@@ -48,6 +48,8 @@ import { cacheKeys } from '../cache/keys';
 import { coloGet, coloPut } from './edgeCache';
 import { loadPlaybackFacts, type PlaybackFact } from '../cache/playback';
 import { followingList, fypList, markSeenWithCounts, parseFeedMember, seenAmong } from '../cache/redisStructures';
+import { assembleBlendedFeed } from './assembleBlend';
+import type { BlendItem } from './blending';
 import { inRollout, parseRolloutPercent } from '../platform/rollout';
 import { callUserRpc } from '../supabaseRpc';
 import { mintPlaybackToken, SHORTS_HARD_LIMITS } from '../shorts';
@@ -96,6 +98,11 @@ export type AggregatorEnv = LeavesEnv & {
   FEED_FOLLOWING_LIST?: string;
   /** 0–100 share while FEED_FOLLOWING_LIST is "on" (default 100). Typo → 0. */
   FEED_FOLLOWING_LIST_PERCENT?: string;
+  /**
+   * When "on", page-0 builds the unified `blend` plan from Redis inboxes (story/fyp/shorts/ads).
+   * Born off — turn on after following-list soak; fail-open when Redis is slow.
+   */
+  FEED_REDIS_BLEND?: string;
 };
 
 /**
@@ -137,6 +144,11 @@ export interface HomePagePayload {
   reasons: Record<string, string>;
   personalized: boolean;
   generatedAt: string;
+  /**
+   * Optional unified blend plan (story tray + home/fyp/short/ad slots). Clients that ignore
+   * it keep using page.posts / stories / shorts; newer clients can render `blend` directly.
+   */
+  blend?: BlendItem[];
 }
 
 export interface AssembleInput {
@@ -787,6 +799,19 @@ export async function assembleHomePage(input: AssembleInput): Promise<HomePagePa
   let continuingArchive = false;
   if (!session) {
     const pool = await withPostsNewerThan(env, token, postPool);
+    // Cold start: empty Redis home+fyp → seed FYP from ranked pool head (fail-open).
+    if (withRedis && following.length === 0 && fypPostIds.length === 0 && pool.length > 0) {
+      const { seedColdStart } = await import('./coldStart');
+      const seedIds = pool.slice(0, 20).map((post) => post.id);
+      void seedColdStart(env, {
+        viewerId: userId,
+        interests: Object.keys(vector.topic ?? {}),
+        trendingPostIds: seedIds.slice(0, 10),
+        interestPostIds: seedIds.slice(0, 10),
+        topCreatorPostIds: seedIds.slice(10, 20),
+      }).catch(() => 0);
+      fypPostIds.push(...seedIds.slice(0, 10));
+    }
     const inboxIds = Array.from(new Set([...following, ...fypPostIds]));
     const extra = await followingCandidates(env, token, pool, inboxIds);
     // Rank/seen only the recent+viral cut (HOME_SESSION_MAX_IDS), not the full 20k shared pool —
@@ -863,6 +888,24 @@ export async function assembleHomePage(input: AssembleInput): Promise<HomePagePa
     if (input.waitUntil) input.waitUntil(remember); else void remember;
   }
 
+  // Unified blend plan (page-0 + Redis + FEED_REDIS_BLEND): inboxes → seen → ads cap → pattern.
+  let blend: BlendItem[] | undefined;
+  const blendOn = (env.FEED_REDIS_BLEND ?? 'off').trim().toLowerCase() === 'on';
+  if (blendOn && withRedis && !decoded && !continuingArchive) {
+    const day = new Date(nowMs).toISOString().slice(0, 10);
+    const blended = await withRedisBudget(
+      assembleBlendedFeed({
+        env,
+        viewerId: userId,
+        rankedHomeIds: pageIds,
+        day,
+        pageSize: HOME_PAGE_SIZE,
+      }),
+      null,
+    );
+    if (blended && blended.items.length > 0) blend = blended.items;
+  }
+
   const pageShared = continuingArchive ? EMPTY_PAGE : shared;
   const pageStories = continuingArchive ? [] : stories;
   const pageShorts = continuingArchive ? [] : shorts;
@@ -884,6 +927,7 @@ export async function assembleHomePage(input: AssembleInput): Promise<HomePagePa
       stamped: overlay.stamped, reposted: overlay.reposted, saved: overlay.saved, blocked: overlay.blocked,
       order: posts.map((card) => card.id), story_order: pageStories.map((story) => story.id),
     },
+    ...(blend ? { blend } : {}),
     stories: pageStories,
     shorts: { rows: pageShorts, tokens: continuingArchive ? {} : tokens, ttl: SHORTS_HARD_LIMITS.PLAYBACK_TOKEN_TTL },
     reasons: Object.fromEntries(posts.map((card) => [card.id, session!.reasons[card.id] ?? 'recent'])),

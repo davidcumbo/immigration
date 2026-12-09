@@ -21,6 +21,13 @@ vi.mock('../cache/redisStructures', () => ({
     const m = /^(post|short):([0-9a-f-]{36})$/i.exec(member);
     return m ? { kind: m[1] as 'post' | 'short', id: m[2] } : null;
   },
+  getPostDataMany: async () => new Map(),
+  setPostData: async () => false,
+}));
+vi.mock('./assembleBlend', () => ({
+  assembleBlendedFeed: async () => ({
+    items: [], homeIds: [], fypIds: [], storyIds: [], shortIds: [], adIds: [],
+  }),
 }));
 
 /**

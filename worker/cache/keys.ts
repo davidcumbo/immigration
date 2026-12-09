@@ -272,6 +272,8 @@ export const cacheKeys = {
   postLikes: (postId: string): string => key('counter', 'post_likes', postId),
   postViews: (postId: string): string => key('counter', 'post_views', postId),
   postComments: (postId: string): string => key('counter', 'post_comments', postId),
+  /** Dirty counter keys waiting for the flush cron (SET of full counter key strings). */
+  counterDirty: (): string => key('counter', 'dirty'),
 
   /**
    * The realtime hub (worker/realtime/). `chatRoomPlan` is configuration, not cache: the shard

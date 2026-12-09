@@ -64,6 +64,7 @@ export const structureKeys = {
   postLikes: cacheKeys.postLikes,
   postViews: cacheKeys.postViews,
   postComments: cacheKeys.postComments,
+  counterDirty: cacheKeys.counterDirty,
 } as const;
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -171,14 +172,31 @@ export async function seenAmong(env: RedisEnv, viewerId: string, ids: readonly s
  */
 export async function bumpCounter(env: RedisEnv, kind: string, id: string, delta: number, ttlSeconds = 24 * 3600): Promise<number | null> {
   if (!/^[a-z_]{1,32}$/.test(kind) || !isUuid(id) || !Number.isInteger(delta)) return null;
+  const counterKey = structureKeys.counter(kind, id);
   const result = await redisCall(env, async (redis) => {
     const pipeline = redis.pipeline();
-    pipeline.incrby(structureKeys.counter(kind, id), delta);
-    pipeline.expire(structureKeys.counter(kind, id), ttlSeconds, 'NX');
+    pipeline.incrby(counterKey, delta);
+    pipeline.expire(counterKey, ttlSeconds, 'NX');
+    // Track for flush cron — SET of full counter keys (not PII).
+    pipeline.sadd(structureKeys.counterDirty(), counterKey);
+    pipeline.expire(structureKeys.counterDirty(), 7 * 24 * 3600, 'NX');
     const [value] = (await pipeline.exec()) as [number, unknown];
     return value;
   });
   return result.ok ? (result.value as number) : null;
+}
+
+/** Pop up to `limit` dirty counter keys for flush (SPOP). Empty when Redis off. */
+export async function takeDirtyCounterKeys(env: RedisEnv, limit = 100): Promise<string[]> {
+  const n = Math.max(1, Math.min(500, Math.trunc(limit)));
+  const result = await redisCall(env, async (redis) => {
+    // SPOP with count — Upstash supports it.
+    const popped = await redis.spop<string[]>(structureKeys.counterDirty(), n);
+    return Array.isArray(popped) ? popped : popped ? [String(popped)] : [];
+  });
+  return result.ok && Array.isArray(result.value)
+    ? result.value.filter((k): k is string => typeof k === 'string')
+    : [];
 }
 
 async function zaddCapped(

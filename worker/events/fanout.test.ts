@@ -14,9 +14,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 type EdgeAnswer = Parameters<typeof noteEdgeAnswer>[1];
 
 const fanOutToFollowing = vi.fn(async (_env: unknown, followers: readonly string[]) => followers.length);
+const pushStory = vi.fn(async (_env: unknown, followers: readonly string[]) => followers.length);
 const setPostData = vi.fn(async () => true);
 vi.mock('../cache/redisStructures', () => ({
   fanOutToFollowing: (...args: any[]) => fanOutToFollowing(...(args as [unknown, readonly string[]])),
+  pushStory: (...args: any[]) => pushStory(...(args as [unknown, readonly string[]])),
   setPostData: (...args: any[]) => setPostData(...(args as [unknown, string, Record<string, string>])),
 }));
 
@@ -122,6 +124,8 @@ const logged = () => log.mock.calls.map((call) => JSON.parse(String(call[0])) as
 
 beforeEach(() => {
   fanOutToFollowing.mockClear();
+  pushStory.mockClear();
+  setPostData.mockClear();
   resetEdgeTransportForTests();
   edgeDbCall.mockReset();
   // A PostgREST-path test that reaches the edge is a bug in the chooser, and must fail loudly.
@@ -131,6 +135,15 @@ beforeEach(() => {
 afterEach(() => vi.restoreAllMocks());
 
 describe('fanOutPublishedPost over PostgREST', () => {
+  it('fans a story into followers’ story trays (24h), not the home ZSET', async () => {
+    const { fetchMock } = fakePostgrest({ user: 12 });
+    const result = await fanOutPublishedPost(ENV, event({ kind: 'feed.story_published' }), fetchMock);
+    expect(result).toEqual({ status: 'done', followers: 12, lists: 12 });
+    expect(pushStory).toHaveBeenCalled();
+    expect(fanOutToFollowing).not.toHaveBeenCalled();
+    expect(setPostData).toHaveBeenCalledWith(ENV, POST, expect.objectContaining({ type: 'story' }));
+  });
+
   it('writes the post into every follower’s list: one bounded exact count per source, then keyset pages of 1 000', async () => {
     const { requests, fetchMock, calls } = fakePostgrest({ business: 1_500, user: 10 });
     const result = await fanOutPublishedPost(ENV, event({ business_id: BUSINESS }), fetchMock);

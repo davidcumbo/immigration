@@ -76,8 +76,10 @@ export interface DbEvent {
 
 export interface FeedEventV1 {
   v: 1;
-  kind: 'feed.post_published';
+  /** Post → following ZSET; story → stories tray ZSET (24h TTL). */
+  kind: 'feed.post_published' | 'feed.story_published';
   id: string;
+  /** Post id or story (turismo_posts) id. */
   post_id: string;
   author_id: string | null;
   business_id: string | null;
@@ -188,7 +190,8 @@ export function isFeedEventV1(body: unknown): body is FeedEventV1 {
   if (!body || typeof body !== 'object') return false;
   const m = body as Record<string, unknown>;
   const uuidOrNull = (value: unknown) => value === null || (typeof value === 'string' && UUID_RE.test(value));
-  return m.v === 1 && m.kind === 'feed.post_published'
+  return m.v === 1
+    && (m.kind === 'feed.post_published' || m.kind === 'feed.story_published')
     && typeof m.id === 'string' && UUID_RE.test(m.id)
     && typeof m.post_id === 'string' && UUID_RE.test(m.post_id)
     && typeof m.published_at === 'string' && m.published_at.length <= 40
@@ -238,10 +241,10 @@ export async function applyDbEvent(env: DbEventsEnv, event: DbEvent, deps: { now
   const scheduled = await scheduleFeedPoolRefresh(env, pool);
 
   let queued = false;
-  if (event.table === 'posts' && becameVisible(event) && env.FEED_QUEUE) {
+  if (becameVisible(event) && env.FEED_QUEUE && (event.table === 'posts' || event.table === 'turismo_posts')) {
     const message: FeedEventV1 = {
       v: 1,
-      kind: 'feed.post_published',
+      kind: event.table === 'turismo_posts' ? 'feed.story_published' : 'feed.post_published',
       id: deps.newId(),
       post_id: event.id,
       author_id: event.author_id,
@@ -252,7 +255,7 @@ export async function applyDbEvent(env: DbEventsEnv, event: DbEvent, deps: { now
       await env.FEED_QUEUE.send(message, { contentType: 'json' });
       queued = true;
     } catch (error) {
-      // The pool already carries the post; only the followers' instant lists miss it.
+      // The pool already carries the row; only the followers' instant lists miss it.
       console.error(JSON.stringify({ msg: 'feed_event_enqueue_failed', reason: (error as Error)?.name ?? 'unknown' }));
     }
   }

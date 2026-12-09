@@ -1,13 +1,14 @@
 /**
  * Flush Redis display counters into Postgres in bulk — never on every like/view.
  *
- * The Worker cron (or a dedicated job) reads pending counter keys and UPSERTs via an RPC.
- * This module is the pure planning + Redis read side; the RPC call stays in the job runner
- * so tests do not need PostgREST.
+ * Dirty keys are collected by bumpCounter (SET counter:dirty). The cron pops a batch,
+ * reads values, calls feed_flush_display_counters, and leaves Redis values in place
+ * (display cache) while Postgres catches up via GREATEST.
  */
 
 import { cacheKeys } from '../cache/keys';
 import { redisCall, type RedisEnv } from '../cache/redis';
+import { takeDirtyCounterKeys } from '../cache/redisStructures';
 
 export type CounterFlushRow = {
   kind: 'post_likes' | 'post_views' | 'post_comments';
@@ -20,7 +21,6 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 
 /** Parse a namespaced counter key (`himmi:v2:counter:{kind}:{uuid}`) into kind + id. */
 export function parseCounterKey(key: string): Omit<CounterFlushRow, 'value'> | null {
-  // himmi:v2:counter:{kind}:{uuid}
   const m = /^himmi:v\d+:counter:(post_likes|post_views|post_comments):([0-9a-f-]{36})$/i.exec(key);
   if (!m) return null;
   return { kind: m[1] as CounterFlushRow['kind'], id: m[2] };
@@ -54,3 +54,26 @@ export async function readCountersForFlush(
 
 /** How many Redis INCRs before a flush should be preferred (soft target). */
 export const FLUSH_EVERY_INCRS = 100;
+
+export const FEED_FLUSH_RPC = 'feed_flush_display_counters';
+
+export type FlushCountersDeps = {
+  /** PostgREST/service call: returns how many rows the RPC applied. */
+  applyRows: (rows: CounterFlushRow[]) => Promise<number>;
+  limit?: number;
+};
+
+/**
+ * Pop dirty keys → read values → apply via RPC. Returns counts for logs.
+ */
+export async function flushDirtyCounters(
+  env: RedisEnv,
+  deps: FlushCountersDeps,
+): Promise<{ dirty: number; applied: number; rows: number }> {
+  const keys = await takeDirtyCounterKeys(env, deps.limit ?? FLUSH_EVERY_INCRS);
+  const parsed = keys.map(parseCounterKey).filter((row): row is Omit<CounterFlushRow, 'value'> => Boolean(row));
+  const rows = await readCountersForFlush(env, parsed);
+  if (rows.length === 0) return { dirty: keys.length, applied: 0, rows: 0 };
+  const applied = await deps.applyRows(rows);
+  return { dirty: keys.length, applied, rows: rows.length };
+}

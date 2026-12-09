@@ -217,13 +217,14 @@ describe('handleDbEvent', () => {
     expect(queue.send).toHaveBeenCalledTimes(1);
   });
 
-  it('a story: refreshes the stories pool only — no card, no fan-out', async () => {
+  it('a story: refreshes the stories pool, no card invalidate, queues story fan-out', async () => {
     const { env, kv, refresher, queue } = makeEnv();
     const response = await handleDbEvent(await signedRequest({ table: 'turismo_posts', op: 'INSERT', record: { id: uuid(7), user_id: AUTHOR, status: 'ready' }, old_record: null }), env, deps);
-    expect(await response.json()).toMatchObject({ queued: false, invalidated: [], refresh: { pool: 'stories', status: 'scheduled' } });
+    expect(await response.json()).toMatchObject({ queued: true, invalidated: [], refresh: { pool: 'stories', status: 'scheduled' } });
     expect(kv.delete).not.toHaveBeenCalled();
     expect(refresher.calls).toEqual(['stories']);
-    expect(queue.send).not.toHaveBeenCalled();
+    expect(queue.send).toHaveBeenCalledTimes(1);
+    expect(queue.send.mock.calls[0][0]).toMatchObject({ kind: 'feed.story_published', post_id: uuid(7) });
   });
 
   it('degrades: no refresher binding → "unavailable"; a failing queue → queued:false; still 200', async () => {

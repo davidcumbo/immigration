@@ -391,6 +391,8 @@
     // dirty-viewer / dirty-counter queues are populated; safe no-op when "on" without work.
     "FEED_FYP_BUILDER": "off",
     "FEED_COUNTER_FLUSH": "off",
+    // Unified blend payload on Home page-0 (worker/feed/assembleBlend.ts). On with Redis cohort.
+    "FEED_REDIS_BLEND": "on",
     // Async social toggles via himmih-social-toggles (matches production). Needs
     // migration 20261110050000_social_toggle_pipeline + SUPABASE_SERVICE_ROLE_KEY.
     "SOCIAL_TOGGLE_PIPELINE": "on",

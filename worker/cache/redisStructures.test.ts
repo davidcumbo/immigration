@@ -113,6 +113,18 @@ const commands = {
   smembers(key: string) {
     return Array.from(sets.get(key) ?? []);
   },
+  spop(key: string, count?: number) {
+    const set = sets.get(key);
+    if (!set || set.size === 0) return count && count > 1 ? [] : null;
+    const n = Math.max(1, count ?? 1);
+    const out: string[] = [];
+    for (const member of [...set]) {
+      if (out.length >= n) break;
+      set.delete(member);
+      out.push(member);
+    }
+    return count && count > 1 ? out : out[0] ?? null;
+  },
 };
 
 vi.mock('@upstash/redis/cloudflare', () => ({
@@ -126,6 +138,7 @@ vi.mock('@upstash/redis/cloudflare', () => ({
     smismember = (...args: any[]) => run('smismember', args);
     incrby = (...args: any[]) => run('incrby', args);
     get = (...args: any[]) => run('get', args);
+    spop = (...args: any[]) => run('spop', args);
     lpush = (...args: any[]) => run('lpush', args);
     ltrim = (...args: any[]) => run('ltrim', args);
     lrange = (...args: any[]) => run('lrange', args);
@@ -159,8 +172,8 @@ import {
   adsList, bumpAdImpression, bumpCounter, fanOutToFollowing, feedMember, followingList, fypList,
   getPostData, getPostDataMany, homeList, markSeen, markSeenWithCounts, parseFeedMember, pushAds,
   pushFyp, pushShort, pushStory, removeFromFollowing, seenAmong, seenCount, setPostData,
-  setTrendingScore, setUserInterests, shortsList, storyList, structureKeys, trendingList,
-  userInterests,
+  setTrendingScore, setUserInterests, shortsList, storyList, structureKeys, takeDirtyCounterKeys,
+  trendingList, userInterests,
 } from './redisStructures';
 import { resetCircuitBreaker, resetRedisClient } from './redis';
 
@@ -270,6 +283,7 @@ describe('display counters', () => {
     expect(await bumpCounter(ENV, 'post_likes', uuid(5), 2)).toBe(3);
     expect(await bumpCounter(ENV, 'post_likes', uuid(5), -1)).toBe(2);
     expect(ttls.get(structureKeys.counter('post_likes', uuid(5)))).toBe(24 * 3600);
+    expect(sets.get(structureKeys.counterDirty())?.has(structureKeys.counter('post_likes', uuid(5)))).toBe(true);
   });
 
   it('answers null when Redis is off, for a bad kind, a bad id or a fractional delta', async () => {
@@ -277,6 +291,17 @@ describe('display counters', () => {
     expect(await bumpCounter(ENV, 'Post Likes', uuid(5), 1)).toBeNull();
     expect(await bumpCounter(ENV, 'post_likes', 'five', 1)).toBeNull();
     expect(await bumpCounter(ENV, 'post_likes', uuid(5), 1.5)).toBeNull();
+  });
+
+  it('pops dirty counter keys for the flush cron', async () => {
+    await bumpCounter(ENV, 'post_likes', uuid(5), 1);
+    await bumpCounter(ENV, 'post_comments', uuid(6), 2);
+    const keys = await takeDirtyCounterKeys(ENV, 10);
+    expect(keys.sort()).toEqual([
+      structureKeys.counter('post_comments', uuid(6)),
+      structureKeys.counter('post_likes', uuid(5)),
+    ].sort());
+    expect(await takeDirtyCounterKeys(ENV, 10)).toEqual([]);
   });
 });
 
