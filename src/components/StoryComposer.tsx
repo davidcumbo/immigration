@@ -184,6 +184,9 @@ export function StoryComposer({ open, onClose, onPosted, onError, initialFile }:
     | { status: 'ready'; prepared: PreparedStoryVideo }
     | null
   >(null);
+  /** Poster URL for ReflectiveMediaWash under video (same system as the viewer). */
+  const [videoWashUrl, setVideoWashUrl] = useState<string | null>(null);
+  const videoWashObjectUrl = useRef<string | null>(null);
   const [prepNote, setPrepNote] = useState<string | null>(null);
   const prepRun = useRef<PrepRun | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -221,6 +224,36 @@ export function StoryComposer({ open, onClose, onPosted, onError, initialFile }:
     if (objectUrl.current) {
       URL.revokeObjectURL(objectUrl.current);
       objectUrl.current = null;
+    }
+  };
+  const releaseVideoWashUrl = () => {
+    if (videoWashObjectUrl.current) {
+      URL.revokeObjectURL(videoWashObjectUrl.current);
+      videoWashObjectUrl.current = null;
+    }
+    setVideoWashUrl(null);
+  };
+  const adoptVideoWashBlob = (blob: Blob) => {
+    if (videoWashObjectUrl.current) URL.revokeObjectURL(videoWashObjectUrl.current);
+    videoWashObjectUrl.current = URL.createObjectURL(blob);
+    setVideoWashUrl(videoWashObjectUrl.current);
+  };
+  const captureVideoWashFrame = () => {
+    if (videoWashObjectUrl.current) return;
+    const video = videoRef.current;
+    if (!video || video.videoWidth <= 0 || video.videoHeight <= 0) return;
+    const canvas = document.createElement('canvas');
+    canvas.width = video.videoWidth;
+    canvas.height = video.videoHeight;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    try {
+      ctx.drawImage(video, 0, 0);
+      canvas.toBlob((blob) => {
+        if (blob && !videoWashObjectUrl.current) adoptVideoWashBlob(blob);
+      }, 'image/jpeg', 0.72);
+    } catch {
+      // Cross-origin or empty frame — wash waits for the prepared poster.
     }
   };
   const releaseSequenceUrls = () => {
@@ -278,6 +311,7 @@ export function StoryComposer({ open, onClose, onPosted, onError, initialFile }:
       // A newer pick, a closed composer, or the background publisher owns it now.
       if (prepRun.current !== run) return;
       setPrep({ status: 'ready', prepared });
+      adoptVideoWashBlob(prepared.poster);
       const mb = (bytes: number) => (bytes / 1024 / 1024).toFixed(bytes < 10 * 1024 * 1024 ? 1 : 0);
       setPrepNote(
         prepared.outputBytes < prepared.sourceBytes * 0.9
@@ -311,6 +345,7 @@ export function StoryComposer({ open, onClose, onPosted, onError, initialFile }:
   const reset = () => {
     releaseObjectUrl();
     releaseSequenceUrls();
+    releaseVideoWashUrl();
     setMode('start');
     setFile(null);
     setMediaUrl(null);
@@ -360,6 +395,7 @@ export function StoryComposer({ open, onClose, onPosted, onError, initialFile }:
     }
     releaseObjectUrl();
     releaseSequenceUrls();
+    releaseVideoWashUrl();
     setSequence([]);
     setSequenceIndex(0);
     objectUrl.current = URL.createObjectURL(picked);
@@ -804,20 +840,10 @@ export function StoryComposer({ open, onClose, onPosted, onError, initialFile }:
       );
     }
     if (mode === 'video' && mediaUrl) {
-      // `contain` + no upscale past natural size; leftover bands reflect the clip.
+      // Same ReflectiveMediaWash as photo editor + story viewer (poster frame as source).
       return (
         <>
-          <video
-            src={mediaSrc(mediaUrl)}
-            aria-hidden="true"
-            muted
-            playsInline
-            loop
-            autoPlay
-            preload="metadata"
-            className="story-ed-fill story-ed-fill--reflect-wash"
-          />
-          <div className="story-ed-reflect-frost" aria-hidden="true" />
+          <ReflectiveMediaWash src={videoWashUrl} />
           <video
             ref={videoRef}
             src={mediaSrc(mediaUrl)}
@@ -827,6 +853,7 @@ export function StoryComposer({ open, onClose, onPosted, onError, initialFile }:
             muted
             playsInline
             preload="auto"
+            onLoadedData={captureVideoWashFrame}
           />
         </>
       );

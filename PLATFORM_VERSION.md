@@ -2,12 +2,18 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.383** |
-| **Name** | **Story people suggestion: one card** |
+| **Version** | **1.0.384** |
+| **Name** | **Story editor+viewer share one mirror** |
 | **Declared** | 2026-12-09
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.384 — Story editor+viewer share one mirror
+
+- Editor, viewer and publish export use one reflective-mirror system (`ReflectiveMediaWash` / `paintStoryReflectiveWash`)
+- Letterbox = vertical edge mirrors; pillarbox = frosted cover; editor video drops the legacy CSS wash
+- Viewer chrome scrims are top/bottom only so they do not darken the shared wash
 
 ## 1.0.383 — Story people suggestion: one card
 

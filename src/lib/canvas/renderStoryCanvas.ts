@@ -13,6 +13,7 @@
  * which stays the permanent compatibility layer for gradient-only text stories.
  */
 import { resolveCanvasUrl } from './catalog';
+import { paintStoryReflectiveWash } from '../../components/media/storyReflectiveMirror';
 import { paintStoryGradient, type StoryBackground } from '../storyBackgrounds';
 import { paintStoryTextOverlays, type StoryTextOverlay } from '../storyOverlay';
 import type { CanvasBackground } from './types';
@@ -60,8 +61,8 @@ export function drawContain(
 }
 
 /**
- * Author photo into the story card: frosted reflection fills leftover bands, then the
- * sharp photo is contain-fitted without upscaling (same look as the live editor/viewer).
+ * Author photo into the story card: same reflective-mirror system as the live editor and
+ * viewer (`ReflectiveMediaWash` / `paintStoryReflectiveWash`), then sharp contain.
  */
 export function drawReflectiveContain(
   context: CanvasRenderingContext2D,
@@ -69,12 +70,7 @@ export function drawReflectiveContain(
   width: number,
   height: number,
 ) {
-  context.save();
-  context.filter = 'blur(48px) brightness(0.72) saturate(1.5)';
-  drawCover(context, img, width, height);
-  context.restore();
-  context.fillStyle = 'rgba(0, 0, 0, 0.3)';
-  context.fillRect(0, 0, width, height);
+  paintStoryReflectiveWash(context, img, width, height);
   drawContain(context, img, width, height);
 }
 
