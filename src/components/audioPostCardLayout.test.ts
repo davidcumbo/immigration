@@ -16,7 +16,8 @@ describe('audio post card layout', () => {
     expect(CARD).toContain('const isAudioPost = Boolean(post.audio_url) && !videoId');
     expect(CARD).toContain('!isAudioPost && \'aspect-[4/5]\'');
     expect(CARD).toContain('variant="card"');
-    expect(CARD).toContain('tint={audioPostTint(post.id)}');
+    expect(CARD).toContain('tint={audioFaceTint ?? undefined}');
+    expect(CARD).toContain('audioFaceTint = isAudioPost ? audioPostTint(post.id)');
     expect(CARD).not.toMatch(/post\.audio_url[\s\S]{0,200}min-h-\[120px\]/);
   });
 
