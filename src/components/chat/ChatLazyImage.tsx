@@ -55,12 +55,15 @@ export function ChatLazyImage({
   }
 
   if (requested && ready) {
+    // Always keep `imsg-lazy-media__full` (width-first Safari-safe sizing); callers may
+    // only add extras (e.g. max-h-80). Replacing the class used to drop height:auto.
+    const revealedClass = ['imsg-lazy-media__full', maxHeightClass].filter(Boolean).join(' ');
     return (
       <div className={className ? `imsg-lazy-media__full-wrap ${className}` : 'imsg-lazy-media__full-wrap'}>
         <img
           src={mediaSrc(src)}
           alt={t('mediaAlt') || t('sentAlt') || 'Image'}
-          className={maxHeightClass || 'imsg-lazy-media__full'}
+          className={revealedClass}
           onPointerDown={(event) => event.stopPropagation()}
           onClick={(event) => {
             event.stopPropagation();

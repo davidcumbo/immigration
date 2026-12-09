@@ -2,8 +2,8 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.407** |
-| **Name** | **Panfilo CV: no profile-loading narration** |
+| **Version** | **1.0.408** |
+| **Name** | **Safari media residual: sharp pixels + tool sizing** |
 | **Declared** | 2026-12-09
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 

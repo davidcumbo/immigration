@@ -194,12 +194,17 @@ describe('the product list\'s pictures', () => {
   it('fill their square edge to edge (owner, 2026-10-29): no grey bars beside the photo', () => {
     const css = readSource('src/components/market/market.css');
     expect(css).not.toContain('.market-cell-media > img { object-fit: contain; }');
-    expect(css).toMatch(/\.market-cell-media > img,\n\.market-hero > img \{[^}]*object-fit: cover;/);
+    expect(css).toMatch(/\.market-cell-media > img \{[^}]*object-fit: cover;/);
   });
   it('the product page shows the photo whole, in its own shape (owner, 2026-10-29)', () => {
     const css = readSource('src/components/market/market.css');
-    const hero = css.slice(css.indexOf('.market-hero > img {\n  position: static;'));
-    expect(hero).toMatch(/^\.market-hero > img \{[^}]*height: auto;[^}]*object-fit: contain;/);
+    const heroStart = css.indexOf('.market-hero > img {');
+    expect(heroStart).toBeGreaterThan(-1);
+    const hero = css.slice(heroStart, css.indexOf('}', heroStart) + 1);
+    expect(hero).toMatch(/height:\s*auto/);
+    expect(hero).toMatch(/object-fit:\s*contain/);
+    expect(hero).not.toMatch(/min-height:/);
+    expect(css).toMatch(/\.market-hero \{[^}]*min-height:\s*200px;/s);
     expect(css).not.toMatch(/\.market-hero \{[^}]*aspect-ratio: 1;/);
   });
 });

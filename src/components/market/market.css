@@ -178,8 +178,7 @@ body .market-cell-media {
   background: var(--color-surface-2);
   cursor: pointer;
 }
-.market-cell-media > img,
-.market-hero > img {
+.market-cell-media > img {
   position: absolute;
   inset: 0;
   width: 100%;
@@ -343,14 +342,16 @@ body .market-cell--tile .market-cell-body { align-items: center; gap: 4px; paddi
 .market-hero {
   position: relative;
   overflow: hidden;
+  min-height: 200px;
   background: var(--color-surface-2);
 }
 .market-hero > img {
+  /* Width-first only — never min-height on the <img> (Safari stretches replaced
+     media when min-height fights height:auto + width:100%). */
   position: static;
   display: block;
   width: 100%;
   height: auto;
-  min-height: 200px;
   max-height: 75vh;
   object-fit: contain;
   transition: none;

@@ -273,7 +273,11 @@
 .imsg-bubble--failed { box-shadow: 0 0 0 1.5px var(--imsg-danger); }
 .imsg-bubble a, .imsg-bubble .imsg-link { color: var(--imsg-link); text-decoration: underline; text-decoration-thickness: 1px; }
 .imsg-bubble--out a, .imsg-bubble--out .imsg-link { color: var(--imsg-out-fg); }
-.imsg-bubble img { display: block; max-width: 100%; max-height: 320px; border-radius: 18px; object-fit: cover; }
+/* Non–ChatLazyImage imgs only. Revealed lazy media uses `.imsg-lazy-media__full`
+   (width-first contain) — do not force cover/height via this legacy rule. */
+.imsg-bubble img:not(.imsg-lazy-media__full):not(.imsg-lazy-media__lqip):not(.imsg-lazy-media__prefetch) {
+  display: block; max-width: 100%; max-height: 320px; border-radius: 18px; object-fit: cover;
+}
 .imsg-bubble p { margin: 0; white-space: pre-wrap; }
 
 /* The tail: only on the LAST bubble of a run, as Messages draws it — a curl at the bottom

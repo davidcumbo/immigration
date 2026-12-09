@@ -68,7 +68,9 @@ export function ShortMediaReflect({
         <video
           ref={videoRef}
           src={safe}
-          className={cn(sharpClassName, 'relative z-[1]')}
+          // z only — twMerge of `relative` would drop `absolute` from shortFitMediaClass
+          // (same Safari poster/composer bug ShortPlayer already locked).
+          className={cn(sharpClassName, 'z-[1]')}
           {...videoProps}
         />
       </>
@@ -84,7 +86,7 @@ export function ShortMediaReflect({
         aria-hidden="true"
         decoding="async"
         draggable={false}
-        className={cn(sharpClassName, 'relative z-[1]')}
+        className={cn(sharpClassName, 'z-[1]')}
       />
     </>
   );

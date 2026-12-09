@@ -30,15 +30,20 @@ describe('story reflective mirror — one shared system', () => {
     expect(video).toContain('<ReflectiveMediaWash src={posterUrl} />');
   });
 
-  it('story sharp media uses inset object-contain (Safari-safe; no max-h% + translate)', () => {
+  it('story sharp media uses pixel StorySharp* (Safari cube breaks inset object-contain)', () => {
     const lightbox = read('components/StoryLightbox.tsx');
     const video = read('components/StoryVideo.tsx');
     const editor = read('components/story/storyEditor.css');
-    expect(lightbox).toContain('absolute inset-0 z-[1] h-full w-full object-contain');
-    expect(video).toContain('absolute inset-0 z-[1] h-full w-full object-contain');
+    expect(lightbox).toContain('<StorySharpImage');
+    expect(video).toContain('<StorySharpImage');
+    expect(video).toContain('<StorySharpVideo');
+    const insetContain = ['absolute inset-0 z-[1] ', 'h-full w-full object-contain'].join('');
+    expect(lightbox).not.toContain(insetContain);
+    expect(video).not.toContain(insetContain);
     expect(lightbox).not.toContain('max-h-full max-w-full -translate-x-1/2 -translate-y-1/2 object-contain');
     expect(video).not.toContain('max-h-full max-w-full -translate-x-1/2 -translate-y-1/2 object-contain');
-    expect(editor).toMatch(/\.story-ed-fill--photo\s*\{[^}]*object-fit:\s*contain/s);
+    // Editor CSS fallback: margin-auto contain (no translate centering).
+    expect(editor).toMatch(/\.story-ed-fill--photo\s*\{[^}]*margin:\s*auto/s);
     expect(editor).not.toMatch(/\.story-ed-fill--photo\s*\{[^}]*translate\(-50%,\s*-50%\)/s);
   });
 

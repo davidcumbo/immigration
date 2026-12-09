@@ -4,6 +4,7 @@ import { CTA_LABELS } from './format';
 import { useAdsT } from './i18n';
 import { shortFitMediaClass, shortFitMode } from '../lib/shortsConfig';
 import { ReflectiveMediaWash } from '../components/media/ReflectiveMediaWash';
+import { StorySharpImage } from '../components/media/StorySharpMedia';
 import { creativeStillUrl, VideoBadge, type PreviewCreative } from './ui';
 
 /** Every placement a creative can be previewed on, in the Manager's order. */
@@ -147,9 +148,8 @@ function StoriesPreview({ image, video, advertiser, headline, body, cta, host, s
     <div className="relative aspect-[9/16] w-full max-w-[220px] overflow-hidden rounded-[18px] bg-black">
       {image && (
         <>
-          <img src={image} alt="" aria-hidden="true" className="pointer-events-none absolute inset-0 h-full w-full scale-[1.35] object-cover blur-2xl brightness-[0.72] saturate-150" loading="lazy" decoding="async" />
-          <div className="pointer-events-none absolute inset-0 bg-black/30" aria-hidden="true" />
-          <img src={image} alt="" className="absolute inset-0 z-[1] h-full w-full object-contain" loading="lazy" decoding="async" />
+          <ReflectiveMediaWash src={image} />
+          <StorySharpImage src={image} alt="" />
         </>
       )}
       {/* The same black scrim the app's story viewer lays over every story, for legible text. */}

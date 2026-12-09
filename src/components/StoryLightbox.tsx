@@ -15,6 +15,7 @@ import { StoryVideo } from './StoryVideo';
 import { StoryText } from './StoryText';
 import { StoryPoll } from './StoryPoll';
 import { ReflectiveMediaWash } from './media/ReflectiveMediaWash';
+import { StorySharpImage } from './media/StorySharpMedia';
 import { useLanguage } from '../lib/LanguageContext';
 import { useAuth } from '../lib/AuthContext';
 import { useToast } from '../lib/ToastContext';
@@ -81,7 +82,6 @@ import {
 } from '../lib/publishStoryStrip';
 import { freshAccessToken } from '../lib/freshAccessToken';
 import { storiesStartWithSound, usePlaybackMuted } from '../lib/playbackPrefs';
-import { mediaSrc } from '../lib/platform';
 import { blogMentionsFromPlainText } from '../lib/blogMentions';
 import { RichTextBody } from './RichTextBody';
 
@@ -1582,14 +1582,11 @@ export function StoryLightbox({
                     ) : (
                       <>
                         <ReflectiveMediaWash src={s.media_url} />
-                        {/* inset + object-contain: Safari mishandles absolute + max-h% +
-                            translate centering (landscape photos squash into a thin strip). */}
-                        <img
-                          src={mediaSrc(s.media_url)}
-                          decoding="async"
+                        {/* Pixel box from containedMediaLayout — Safari still collapses
+                            inset-0 + object-contain inside the story cube transform. */}
+                        <StorySharpImage
+                          src={s.media_url}
                           alt={s.description || t('storyAlt')}
-                          referrerPolicy="no-referrer"
-                          className="absolute inset-0 z-[1] h-full w-full object-contain"
                         />
                       </>
                     )}

@@ -215,7 +215,7 @@ function HimmihAdDetail({ unit, preview }: { unit: AdUnit; preview: boolean }) {
               alt={unit.headline}
               width={unit.image.width ?? undefined}
               height={unit.image.height ?? undefined}
-              className="max-h-[70vh] w-full object-contain"
+              className="h-auto max-h-[70vh] w-full object-contain"
               decoding="async"
               draggable={false}
             />

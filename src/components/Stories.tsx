@@ -14,6 +14,7 @@ import { uploadToR2 } from '../lib/storage';
 import { useImageCropper } from './useImageCropper';
 import { getAdsFromCache, saveAdsToCache } from '../lib/adsCache';
 import { mediaSrc } from '../lib/platform';
+import { StorySharpImage, StorySharpVideo } from './media/StorySharpMedia';
 import { dataSaverOn } from '../lib/dataUsage';
 import { storiesStartWithSound, usePlaybackMuted } from '../lib/playbackPrefs';
 import { requestCurrentPosition } from '../lib/permissionAsk';
@@ -455,24 +456,21 @@ export function Stories({ isFullPage = false, isAdmin = false }: { isFullPage?: 
               >
                 {sortedPublicity.map((item, idx) => (
                   <div key={item.id} className="h-full w-full snap-start relative bg-black">
-                    {/* Media — inset + object-contain (same Safari-safe story viewer pattern). */}
+                    {/* Media — pixel contain (Safari collapses inset object-contain in story frames). */}
                     <div className="absolute inset-0">
                       {item.type === 'video' ? (
-                        <video
-                          src={mediaSrc(item.mediaUrl)}
-                          className="absolute inset-0 z-[1] h-full w-full object-contain"
-                          autoPlay={selectedPublicity.id === item.id && !dataSaverOn()}
-                          loop
-                          muted={isMuted}
-                          playsInline
+                        <StorySharpVideo
+                          src={item.mediaUrl}
+                          alt=""
+                          videoProps={{
+                            autoPlay: selectedPublicity.id === item.id && !dataSaverOn(),
+                            loop: true,
+                            muted: isMuted,
+                            playsInline: true,
+                          }}
                         />
                       ) : (
-                        <img
-                          src={mediaSrc(item.mediaUrl)}
-                          alt=""
-                          className="absolute inset-0 z-[1] h-full w-full object-contain"
-                          referrerPolicy="no-referrer"
-                        />
+                        <StorySharpImage src={item.mediaUrl} alt="" />
                       )}
                     </div>
 
