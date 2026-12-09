@@ -958,7 +958,7 @@ export function Feed() {
 
         {/* Right Column: News, Jobs, Accommodations, Blog Articles & Specialists.
             The negative margin lifts it over the full-bleed stories gallery above. It is
-            exactly the gallery's own height (StoriesStripFrame: sm:h-[196px], and this column
+            exactly the gallery's own height (StoriesStripFrame: sm:h-[172px], and this column
             only renders at lg), which lands
             the first card at the wrapper's own py-4 — so `top-4` below matches its resting
             position and the column does not jump when it starts sticking. Keep the three in

@@ -21,8 +21,9 @@
   --cf-w: 80px;
   --cf-h: 80px;
   --cf-r: 50%;
-  --cf-label-gap: 6px;
-  --cf-label-h: 16px;
+  /* Tight under the disc so the tile still fits the original 140 / 172 band. */
+  --cf-label-gap: 4px;
+  --cf-label-h: 14px;
   /* Live-story ring on the coverflow tiles (index.css `.avatar-story-ring` defaults). */
   --story-ring-width: 2.5px;
   --story-ring-gap: 2px;
@@ -53,7 +54,7 @@
   :is(#root, body) .cf {
     --cf-w: 112px;
     --cf-h: 112px;
-    --cf-label-h: 18px;
+    --cf-label-h: 16px;
   }
 }
 :is(#root, body) .cf:focus-visible { outline: none; }
