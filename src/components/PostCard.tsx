@@ -965,8 +965,8 @@ const PostCardImpl: React.FC<{
             ))}
           </PostCarousel>
         ) : post.audio_url ? (
-          /* Full-bleed player: height = controls, outer silhouette = card radius
-             (ui-card already clips). No inset pill inside a tall 4:5 face. */
+          /* Full-bleed custom player: flush to card edges (no native inset pill);
+             coloured play / scrub / mute. ui-card clips to --ui-radius. */
           <div className="bg-surface-2">
             <VoiceNotePlayer
               src={post.audio_url}

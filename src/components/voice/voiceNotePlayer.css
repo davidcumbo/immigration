@@ -1,0 +1,135 @@
+/*
+ * Feed voice-post player — flush to feed-post-face edges; the card's overflow +
+ * --ui-radius clips the silhouette. Coloured controls (brand tokens only).
+ */
+.voice-note-player--card {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 48px;
+  margin: 0;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 0;
+  background: var(--color-surface-2, #161618);
+  box-sizing: border-box;
+}
+
+.voice-note-player--card .vnp-play {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border: 0;
+  border-radius: 999px;
+  /* Accent fill + black glyph — platform rule for words/icons on #1d9bf0. */
+  color: #000000;
+  background: var(--color-accent, #1d9bf0);
+  transition: background-color 150ms ease;
+}
+.voice-note-player--card .vnp-play:hover {
+  background: var(--color-accent-hover, #1a8cd8);
+}
+.voice-note-player--card .vnp-play:focus-visible {
+  outline: 2px solid var(--color-accent, #1d9bf0);
+  outline-offset: 2px;
+}
+
+.voice-note-player--card .vnp-time {
+  flex: none;
+  min-width: 2.25rem;
+  font-size: calc(var(--type-meta-size, 12) * 1px * var(--a11y-text, 1));
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  line-height: 1;
+}
+.voice-note-player--card .vnp-time--now {
+  color: var(--color-foreground, #ffffff);
+}
+.voice-note-player--card .vnp-time--left {
+  color: var(--color-muted-foreground, #818384);
+}
+
+.voice-note-player--card .vnp-scrub {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+}
+.voice-note-player--card .vnp-scrub input[type='range'] {
+  width: 100%;
+  height: 18px;
+  margin: 0;
+  padding: 0;
+  appearance: none;
+  background: transparent;
+  cursor: pointer;
+}
+.voice-note-player--card .vnp-scrub input[type='range']:disabled {
+  cursor: default;
+  opacity: 0.55;
+}
+.voice-note-player--card .vnp-scrub input[type='range']::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 999px;
+  background: linear-gradient(
+    to right,
+    var(--color-accent, #1d9bf0) 0 var(--vnp-progress, 0%),
+    color-mix(in srgb, var(--color-foreground, #fff) 22%, transparent) var(--vnp-progress, 0%) 100%
+  );
+}
+.voice-note-player--card .vnp-scrub input[type='range']::-moz-range-track {
+  height: 4px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--color-foreground, #fff) 22%, transparent);
+}
+.voice-note-player--card .vnp-scrub input[type='range']::-moz-range-progress {
+  height: 4px;
+  border-radius: 999px;
+  background: var(--color-accent, #1d9bf0);
+}
+.voice-note-player--card .vnp-scrub input[type='range']::-webkit-slider-thumb {
+  appearance: none;
+  width: 14px;
+  height: 14px;
+  margin-top: -5px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--color-foreground, #ffffff);
+  box-shadow: 0 0 0 2px var(--color-accent, #1d9bf0);
+}
+.voice-note-player--card .vnp-scrub input[type='range']::-moz-range-thumb {
+  width: 14px;
+  height: 14px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--color-foreground, #ffffff);
+  box-shadow: 0 0 0 2px var(--color-accent, #1d9bf0);
+}
+
+/* Mute: validated green when sound is on; quiet grey when muted. */
+.voice-note-player--card .vnp-mute {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border: 0;
+  border-radius: 999px;
+  color: var(--color-validated, #00ba7c);
+  background: var(--color-validated-soft, rgba(0, 186, 124, 0.12));
+  transition: color 150ms ease, background-color 150ms ease;
+}
+.voice-note-player--card .vnp-mute:hover {
+  background: color-mix(in srgb, var(--color-validated, #00ba7c) 22%, transparent);
+}
+.voice-note-player--card .vnp-mute--off {
+  color: var(--color-muted-foreground, #818384);
+  background: color-mix(in srgb, var(--color-foreground, #fff) 8%, transparent);
+}
+.voice-note-player--card .vnp-mute:focus-visible {
+  outline: 2px solid var(--color-validated, #00ba7c);
+  outline-offset: 2px;
+}

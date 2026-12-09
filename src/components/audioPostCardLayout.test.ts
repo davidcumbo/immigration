@@ -3,11 +3,11 @@ import { readSource } from '../test/readSource';
 
 /**
  * Voice posts must not use the tall 4:5 photo face — height hugs the player,
- * and the player fills the card so `--ui-radius` clips the controls.
+ * and the custom card player fills the face so `--ui-radius` clips the controls.
  */
 const CARD = readSource('src/components/PostCard.tsx');
 const PLAYER = readSource('src/components/voice/VoiceNotePlayer.tsx');
-const SURFACE = readSource('src/components/ui/surface.css');
+const PLAYER_CSS = readSource('src/components/voice/voiceNotePlayer.css');
 
 describe('audio post card layout', () => {
   it('drops aspect-[4/5] for voice posts and uses a card player variant', () => {
@@ -17,15 +17,24 @@ describe('audio post card layout', () => {
     expect(CARD).not.toMatch(/post\.audio_url[\s\S]{0,200}min-h-\[120px\]/);
   });
 
-  it('VoiceNotePlayer card variant is full-bleed', () => {
+  it('VoiceNotePlayer card variant is a flush custom control strip', () => {
     expect(PLAYER).toContain("variant?: 'inline' | 'card'");
+    expect(PLAYER).toContain('CardVoiceNotePlayer');
     expect(PLAYER).toContain('voice-note-player--card');
-    expect(PLAYER).toContain('h-12 w-full max-w-none');
+    expect(PLAYER).toContain('vnp-play');
+    expect(PLAYER).toContain('vnp-mute');
+    // Card face hides the element and drives custom controls (no native chrome).
+    expect(PLAYER).toContain('preload="metadata" className="sr-only"');
+    expect(PLAYER).toMatch(/return \(\s*<audio[\s\S]*?\bcontrols\b/);
   });
 
-  it('surface.css lets the feed card radius clip the player', () => {
-    expect(SURFACE).toContain('audio.voice-note-player--card');
-    expect(SURFACE).toContain('border-radius: 0');
-    expect(SURFACE).toContain('height: 48px');
+  it('card player CSS is edge-flush with distinct coloured controls', () => {
+    expect(PLAYER_CSS).toContain('.voice-note-player--card');
+    expect(PLAYER_CSS).toContain('border-radius: 0');
+    expect(PLAYER_CSS).toContain('min-height: 48px');
+    expect(PLAYER_CSS).toContain('var(--color-accent');
+    expect(PLAYER_CSS).toContain('var(--color-validated');
+    expect(PLAYER_CSS).toContain('.vnp-play');
+    expect(PLAYER_CSS).toContain('.vnp-mute');
   });
 });
