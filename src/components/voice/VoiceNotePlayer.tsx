@@ -35,7 +35,7 @@ export function VoiceNotePlayer({
 
 /**
  * Card face player: flush to the `feed-post-face` edges (no native inset pill),
- * coloured controls so play / scrub / mute read as distinct actions.
+ * coloured controls so play / scrub / mute read as distinct, eye-catching actions.
  */
 function CardVoiceNotePlayer({
   src,
@@ -106,7 +106,7 @@ function CardVoiceNotePlayer({
 
   return (
     <div
-      className={cn('voice-note-player--card', className)}
+      className={cn('voice-note-player--card', playing && 'voice-note-player--card-playing', className)}
       role="group"
       aria-label={ariaLabel}
     >
@@ -117,9 +117,12 @@ function CardVoiceNotePlayer({
         onClick={togglePlay}
         aria-label={playing ? 'Pause' : 'Play'}
       >
-        {playing ? <Pause size={16} fill="currentColor" /> : <Play size={16} fill="currentColor" className="ml-0.5" />}
+        {playing ? <Pause size={18} fill="currentColor" /> : <Play size={18} fill="currentColor" className="ml-0.5" />}
       </button>
-      <span className="vnp-time vnp-time--now" aria-hidden="true">
+      <div className="vnp-wave" aria-hidden="true">
+        <span /><span /><span /><span /><span /><span /><span />
+      </div>
+      <span className="vnp-time vnp-time--now">
         {formatVoiceNoteTime(Math.floor(current))}
       </span>
       <label className="vnp-scrub">
@@ -135,7 +138,7 @@ function CardVoiceNotePlayer({
           style={{ '--vnp-progress': `${progress}%` } as React.CSSProperties}
         />
       </label>
-      <span className="vnp-time vnp-time--left" aria-hidden="true">
+      <span className="vnp-time vnp-time--left">
         -{formatVoiceNoteTime(Math.floor(remaining))}
       </span>
       <button

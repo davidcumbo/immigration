@@ -1,55 +1,125 @@
 /*
  * Feed voice-post player — flush to feed-post-face edges; the card's overflow +
- * --ui-radius clips the silhouette. Coloured controls (brand tokens only).
+ * --ui-radius clips the silhouette. Eye-catching coloured controls (brand tokens).
  */
 .voice-note-player--card {
   display: flex;
   align-items: center;
   gap: 8px;
   width: 100%;
-  min-height: 48px;
+  min-height: 56px;
   margin: 0;
-  padding: 8px 10px;
+  padding: 10px 12px;
   border: 0;
   border-radius: 0;
-  background: var(--color-surface-2, #161618);
   box-sizing: border-box;
+  /* Soft accent wash so the strip reads as audio, not a blank grey bar. */
+  background:
+    radial-gradient(
+      120% 140% at 0% 50%,
+      color-mix(in srgb, var(--color-accent, #1d9bf0) 22%, transparent) 0%,
+      transparent 55%
+    ),
+    linear-gradient(
+      90deg,
+      color-mix(in srgb, var(--color-accent, #1d9bf0) 10%, var(--color-surface-2, #161618)) 0%,
+      var(--color-surface-2, #161618) 42%,
+      color-mix(in srgb, var(--color-validated, #00ba7c) 8%, var(--color-surface-2, #161618)) 100%
+    );
 }
 
 .voice-note-player--card .vnp-play {
   flex: none;
   display: grid;
   place-items: center;
-  width: 32px;
-  height: 32px;
+  width: 40px;
+  height: 40px;
   border: 0;
   border-radius: 999px;
-  /* Accent fill + black glyph — platform rule for words/icons on #1d9bf0. */
+  /* Accent fill + black glyph — platform rule for icons on the accent. */
   color: #000000;
   background: var(--color-accent, #1d9bf0);
-  transition: background-color 150ms ease;
+  box-shadow:
+    0 0 0 3px color-mix(in srgb, var(--color-accent, #1d9bf0) 28%, transparent),
+    0 6px 16px color-mix(in srgb, var(--color-accent, #1d9bf0) 45%, transparent);
+  transition: background-color 150ms ease, transform 150ms ease, box-shadow 150ms ease;
 }
 .voice-note-player--card .vnp-play:hover {
   background: var(--color-accent-hover, #1a8cd8);
+  transform: scale(1.04);
+}
+.voice-note-player--card .vnp-play:active {
+  transform: scale(0.97);
 }
 .voice-note-player--card .vnp-play:focus-visible {
   outline: 2px solid var(--color-accent, #1d9bf0);
-  outline-offset: 2px;
+  outline-offset: 3px;
+}
+.voice-note-player--card-playing .vnp-play {
+  box-shadow:
+    0 0 0 4px color-mix(in srgb, var(--color-accent, #1d9bf0) 35%, transparent),
+    0 8px 20px color-mix(in srgb, var(--color-accent, #1d9bf0) 55%, transparent);
+}
+
+/* Decorative equalizer — animates while playing. */
+.voice-note-player--card .vnp-wave {
+  flex: none;
+  display: flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 18px;
+  padding-bottom: 1px;
+}
+.voice-note-player--card .vnp-wave span {
+  display: block;
+  width: 3px;
+  border-radius: 999px;
+  background: var(--color-accent, #1d9bf0);
+  opacity: 0.85;
+  height: 40%;
+  transform-origin: bottom center;
+}
+.voice-note-player--card .vnp-wave span:nth-child(1) { height: 35%; }
+.voice-note-player--card .vnp-wave span:nth-child(2) { height: 70%; background: color-mix(in srgb, var(--color-accent, #1d9bf0) 70%, var(--color-validated, #00ba7c)); }
+.voice-note-player--card .vnp-wave span:nth-child(3) { height: 100%; }
+.voice-note-player--card .vnp-wave span:nth-child(4) { height: 55%; background: var(--color-validated, #00ba7c); }
+.voice-note-player--card .vnp-wave span:nth-child(5) { height: 85%; }
+.voice-note-player--card .vnp-wave span:nth-child(6) { height: 45%; background: color-mix(in srgb, var(--color-accent, #1d9bf0) 55%, var(--color-validated, #00ba7c)); }
+.voice-note-player--card .vnp-wave span:nth-child(7) { height: 65%; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .voice-note-player--card-playing .vnp-wave span {
+    animation: vnp-wave-bounce 0.9s ease-in-out infinite;
+  }
+  .voice-note-player--card-playing .vnp-wave span:nth-child(1) { animation-delay: 0s; }
+  .voice-note-player--card-playing .vnp-wave span:nth-child(2) { animation-delay: 0.08s; }
+  .voice-note-player--card-playing .vnp-wave span:nth-child(3) { animation-delay: 0.16s; }
+  .voice-note-player--card-playing .vnp-wave span:nth-child(4) { animation-delay: 0.24s; }
+  .voice-note-player--card-playing .vnp-wave span:nth-child(5) { animation-delay: 0.1s; }
+  .voice-note-player--card-playing .vnp-wave span:nth-child(6) { animation-delay: 0.2s; }
+  .voice-note-player--card-playing .vnp-wave span:nth-child(7) { animation-delay: 0.04s; }
+}
+
+@keyframes vnp-wave-bounce {
+  0%, 100% { transform: scaleY(0.45); opacity: 0.7; }
+  50% { transform: scaleY(1); opacity: 1; }
 }
 
 .voice-note-player--card .vnp-time {
   flex: none;
-  min-width: 2.25rem;
+  min-width: 2.35rem;
   font-size: calc(var(--type-meta-size, 12) * 1px * var(--a11y-text, 1));
   font-variant-numeric: tabular-nums;
-  font-weight: 600;
+  font-weight: 700;
   line-height: 1;
+  letter-spacing: 0.02em;
 }
 .voice-note-player--card .vnp-time--now {
-  color: var(--color-foreground, #ffffff);
+  color: var(--color-accent-text, var(--color-accent, #1d9bf0));
 }
 .voice-note-player--card .vnp-time--left {
-  color: var(--color-muted-foreground, #818384);
+  color: var(--color-validated, #00ba7c);
+  opacity: 0.9;
 }
 
 .voice-note-player--card .vnp-scrub {
@@ -60,7 +130,7 @@
 }
 .voice-note-player--card .vnp-scrub input[type='range'] {
   width: 100%;
-  height: 18px;
+  height: 22px;
   margin: 0;
   padding: 0;
   appearance: none;
@@ -72,64 +142,72 @@
   opacity: 0.55;
 }
 .voice-note-player--card .vnp-scrub input[type='range']::-webkit-slider-runnable-track {
-  height: 4px;
+  height: 6px;
   border-radius: 999px;
   background: linear-gradient(
     to right,
     var(--color-accent, #1d9bf0) 0 var(--vnp-progress, 0%),
-    color-mix(in srgb, var(--color-foreground, #fff) 22%, transparent) var(--vnp-progress, 0%) 100%
+    color-mix(in srgb, var(--color-foreground, #fff) 16%, transparent) var(--vnp-progress, 0%) 100%
   );
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-accent, #1d9bf0) 18%, transparent);
 }
 .voice-note-player--card .vnp-scrub input[type='range']::-moz-range-track {
-  height: 4px;
+  height: 6px;
   border-radius: 999px;
-  background: color-mix(in srgb, var(--color-foreground, #fff) 22%, transparent);
+  background: color-mix(in srgb, var(--color-foreground, #fff) 16%, transparent);
 }
 .voice-note-player--card .vnp-scrub input[type='range']::-moz-range-progress {
-  height: 4px;
+  height: 6px;
   border-radius: 999px;
   background: var(--color-accent, #1d9bf0);
 }
 .voice-note-player--card .vnp-scrub input[type='range']::-webkit-slider-thumb {
   appearance: none;
-  width: 14px;
-  height: 14px;
+  width: 16px;
+  height: 16px;
   margin-top: -5px;
   border: 0;
   border-radius: 999px;
-  background: var(--color-foreground, #ffffff);
-  box-shadow: 0 0 0 2px var(--color-accent, #1d9bf0);
+  background: #ffffff;
+  box-shadow:
+    0 0 0 3px var(--color-accent, #1d9bf0),
+    0 2px 8px color-mix(in srgb, var(--color-accent, #1d9bf0) 55%, transparent);
 }
 .voice-note-player--card .vnp-scrub input[type='range']::-moz-range-thumb {
-  width: 14px;
-  height: 14px;
+  width: 16px;
+  height: 16px;
   border: 0;
   border-radius: 999px;
-  background: var(--color-foreground, #ffffff);
-  box-shadow: 0 0 0 2px var(--color-accent, #1d9bf0);
+  background: #ffffff;
+  box-shadow:
+    0 0 0 3px var(--color-accent, #1d9bf0),
+    0 2px 8px color-mix(in srgb, var(--color-accent, #1d9bf0) 55%, transparent);
 }
 
-/* Mute: validated green when sound is on; quiet grey when muted. */
+/* Mute: solid validated green when sound is on; quiet grey when muted. */
 .voice-note-player--card .vnp-mute {
   flex: none;
   display: grid;
   place-items: center;
-  width: 32px;
-  height: 32px;
+  width: 36px;
+  height: 36px;
   border: 0;
   border-radius: 999px;
-  color: var(--color-validated, #00ba7c);
-  background: var(--color-validated-soft, rgba(0, 186, 124, 0.12));
-  transition: color 150ms ease, background-color 150ms ease;
+  color: #000000;
+  background: var(--color-validated, #00ba7c);
+  box-shadow: 0 4px 12px color-mix(in srgb, var(--color-validated, #00ba7c) 40%, transparent);
+  transition: color 150ms ease, background-color 150ms ease, transform 150ms ease, box-shadow 150ms ease;
 }
 .voice-note-player--card .vnp-mute:hover {
-  background: color-mix(in srgb, var(--color-validated, #00ba7c) 22%, transparent);
+  transform: scale(1.04);
+  background: color-mix(in srgb, var(--color-validated, #00ba7c) 88%, #000);
 }
 .voice-note-player--card .vnp-mute--off {
   color: var(--color-muted-foreground, #818384);
-  background: color-mix(in srgb, var(--color-foreground, #fff) 8%, transparent);
+  background: color-mix(in srgb, var(--color-foreground, #fff) 10%, transparent);
+  box-shadow: none;
 }
 .voice-note-player--card .vnp-mute:focus-visible {
   outline: 2px solid var(--color-validated, #00ba7c);
-  outline-offset: 2px;
+  outline-offset: 3px;
 }
