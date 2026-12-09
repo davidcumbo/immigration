@@ -147,9 +147,13 @@ describe('one Home shape before and after the data', () => {
     expect(SHELL).not.toMatch(/page: '[^']*\bpt-3\b/);
   });
 
-  it('paints the stories carousel band black behind the sheet', () => {
-    expect(SHELL).toMatch(/home-stories-band[^"]*bg-black/);
+  it('paints a mode-adaptive stories band that stays distinct from the feed bar', () => {
+    expect(SHELL).toMatch(/home-stories-band absolute/);
+    expect(SHELL).not.toMatch(/home-stories-band[^"]*bg-black/);
     expect(SHELL).not.toMatch(/home-stories-band[^"]*bg-white/);
+    const INDEX = readSource('src/index.css');
+    expect(INDEX).toMatch(/\.home-stories-band\s*\{[\s\S]*?var\(--color-surface-2\)/);
+    expect(INDEX).toMatch(/\.home-stories-band\s*\{[\s\S]*?inset 0 -1px 0/);
   });
 
   it('the stories gallery draws inside the shared frame, with the shared skeleton cards', () => {
