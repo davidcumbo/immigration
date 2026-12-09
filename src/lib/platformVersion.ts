@@ -21,10 +21,10 @@ export type PlatformLocale = 'en' | 'pt' | 'fr' | 'es';
 export function platformVersionCopy(lang: PlatformLocale, productLine?: string) {
   const year = new Date().getFullYear();
   const release =
-    lang === 'pt' ? 'Open-stable lists — Profile, Messages, Notifications, Comments, Org'
-      : lang === 'fr' ? 'Open-stable lists — Profile, Messages, Notifications, Comments, Org'
-        : lang === 'es' ? 'Open-stable lists — Profile, Messages, Notifications, Comments, Org'
-          : 'Open-stable lists — Profile, Messages, Notifications, Comments, Org';
+    lang === 'pt' ? 'Panfilo — vacancy UUID off the CV-for-job bubble'
+      : lang === 'fr' ? 'Panfilo — vacancy UUID off the CV-for-job bubble'
+        : lang === 'es' ? 'Panfilo — vacancy UUID off the CV-for-job bubble'
+          : 'Panfilo — vacancy UUID off the CV-for-job bubble';
   const version =
     lang === 'pt' ? `Versão ${PLATFORM_VERSION}`
       : lang === 'fr' ? `Version ${PLATFORM_VERSION}`
