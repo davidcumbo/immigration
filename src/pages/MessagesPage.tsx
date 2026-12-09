@@ -350,6 +350,8 @@ export function MessagesPage({
   const [messageCursor, setMessageCursor] = useState<MessageCursor | null>(() => initialThread?.cursor || null);
   const [hasMoreMessages, setHasMoreMessages] = useState(() => initialThread?.hasMore || false);
   const [loadingOlderMessages, setLoadingOlderMessages] = useState(false);
+  const loadingOlderMessagesRef = useRef(false);
+  const olderMessagesLoaderRef = useRef<HTMLDivElement | null>(null);
   const skipThreadCacheWriteRef = useRef(false);
 
   // Whether this conversation's table can store a reply. Derived from the
@@ -1225,13 +1227,12 @@ export function MessagesPage({
   /**
    * Loads the next older page and prepends it.
    *
-   * The guard on `loadingOlderMessages` is what stops the "load older" control
-   * from firing a second request while the first is still in flight — the
-   * duplicate-page bug that repeated clicks or a scroll observer would
-   * otherwise cause.
+   * The guard on `loadingOlderMessagesRef` stops a second request while the
+   * first is in flight — the duplicate-page bug that a scroll observer would
+   * otherwise cause as the top sentinel stays in view during the prepend.
    */
   const loadOlderMessages = async () => {
-    if (!messageCursor || loadingOlderMessages || !hasMoreMessages) return;
+    if (!messageCursor || loadingOlderMessagesRef.current || !hasMoreMessages) return;
 
     const container = messagesContainerRef.current;
     // Anchor on distance from the BOTTOM: prepending changes scrollHeight, so
@@ -1240,6 +1241,7 @@ export function MessagesPage({
     const distanceFromBottom = container ? container.scrollHeight - container.scrollTop : 0;
 
     try {
+      loadingOlderMessagesRef.current = true;
       setLoadingOlderMessages(true);
       const page = await fetchMessagePage(messageCursor);
       if (!page) return;
@@ -1257,9 +1259,25 @@ export function MessagesPage({
     } catch (err) {
       console.error('Error loading older messages:', err);
     } finally {
+      loadingOlderMessagesRef.current = false;
       setLoadingOlderMessages(false);
     }
   };
+  const loadOlderMessagesRef = useRef(loadOlderMessages);
+  loadOlderMessagesRef.current = loadOlderMessages;
+
+  // Older DM pages hydrate as the reader scrolls toward the top of the thread.
+  useEffect(() => {
+    const node = olderMessagesLoaderRef.current;
+    const root = messagesContainerRef.current;
+    if (!node || !root || loadingMessages || !hasMoreMessages || typeof IntersectionObserver === 'undefined') return;
+    const observer = new IntersectionObserver(
+      (entries) => { if (entries[0]?.isIntersecting) void loadOlderMessagesRef.current(); },
+      { root, rootMargin: '160px 0px 0px 0px' },
+    );
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [hasMoreMessages, loadingMessages, messages.length, selectedConv?.id]);
 
   const deleteConversation = async (convId: string) => {
     if (!user) return;
@@ -1805,17 +1823,16 @@ export function MessagesPage({
                   ) : (
                     <>
                       {hasMoreMessages && (
-                        <div className="flex justify-center pb-4">
-                          <button
-                            type="button"
-                            onClick={loadOlderMessages}
-                            disabled={loadingOlderMessages}
-                            className="rounded-full bg-surface-2 px-4 py-1.5 text-xs font-semibold text-muted-foreground ring-1 ring-border transition-opacity hover:opacity-80 disabled:opacity-50"
-                          >
-                            {loadingOlderMessages
-                              ? (t('loading') || 'A carregar...')
-                              : (t('loadOlderMessages') || 'Carregar mensagens anteriores')}
-                          </button>
+                        <div
+                          ref={olderMessagesLoaderRef}
+                          className="flex justify-center pb-4 pt-1"
+                          aria-hidden={!loadingOlderMessages}
+                        >
+                          {loadingOlderMessages ? (
+                            <Loader2 className="animate-spin text-muted-foreground" size={18} />
+                          ) : (
+                            <span className="h-4 w-4" />
+                          )}
                         </div>
                       )}
                       {messages.map((msg, idx) => {
