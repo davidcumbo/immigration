@@ -46,29 +46,63 @@ export function PanfiloJourneyKeepAlive() {
     },
   });
 
+  // Depend on the stable callbacks / view fields — never the whole `discoveryTurn`
+  // object. `useAssistantTurn` returns a fresh object every render; listing it here
+  // re-ran load() + tore down the facade on every setView → Maximum update depth →
+  // root ErrorBoundary ("Algo correu mal.") the moment the chat opened.
+  const {
+    sending,
+    awaitingFirstToken,
+    loadFailed,
+    pending,
+    failure,
+    limitError,
+    engineRef,
+    send,
+    retry,
+    resetConversation,
+    keepPending,
+    load,
+    dismissLimit,
+  } = discoveryTurn;
+
   useEffect(() => {
     setJourneyPanfiloTurnFacade({
-      sending: discoveryTurn.sending,
-      awaitingFirstToken: discoveryTurn.awaitingFirstToken,
-      loadFailed: discoveryTurn.loadFailed,
-      pending: discoveryTurn.pending,
-      failure: discoveryTurn.failure,
-      limitError: discoveryTurn.limitError,
-      engineRef: discoveryTurn.engineRef,
-      send: discoveryTurn.send,
-      retry: discoveryTurn.retry,
-      resetConversation: discoveryTurn.resetConversation,
-      keepPending: discoveryTurn.keepPending,
-      load: discoveryTurn.load,
-      dismissLimit: discoveryTurn.dismissLimit,
+      sending,
+      awaitingFirstToken,
+      loadFailed,
+      pending,
+      failure,
+      limitError,
+      engineRef,
+      send,
+      retry,
+      resetConversation,
+      keepPending,
+      load,
+      dismissLimit,
     });
     return () => setJourneyPanfiloTurnFacade(null);
-  }, [discoveryTurn]);
+  }, [
+    sending,
+    awaitingFirstToken,
+    loadFailed,
+    pending,
+    failure,
+    limitError,
+    engineRef,
+    send,
+    retry,
+    resetConversation,
+    keepPending,
+    load,
+    dismissLimit,
+  ]);
 
   useEffect(() => {
     if (!userId) return;
-    void discoveryTurn.load();
-  }, [userId, discoveryTurn]);
+    void load();
+  }, [userId, load]);
 
   return null;
 }

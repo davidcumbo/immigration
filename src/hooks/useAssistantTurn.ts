@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useSyncExternalStore, type Dispatch, type RefObject, type SetStateAction } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useSyncExternalStore, type Dispatch, type RefObject, type SetStateAction } from 'react';
 import type { AiLimitError } from '../lib/aiClient';
 import type { AiUsageStatus } from '../lib/aiUsageClient';
 import {
@@ -122,7 +122,16 @@ function sessionFor(key: string): TurnSession {
 }
 
 function setView(session: TurnSession, patch: Partial<TurnView>): void {
-  session.view = { ...session.view, ...patch };
+  const previous = session.view;
+  let changed = false;
+  for (const key of Object.keys(patch) as Array<keyof TurnView>) {
+    if (previous[key] !== patch[key]) {
+      changed = true;
+      break;
+    }
+  }
+  if (!changed) return;
+  session.view = { ...previous, ...patch };
   session.listeners.forEach((listener) => listener());
 }
 
@@ -446,5 +455,10 @@ export function useAssistantTurn(config: AssistantTurnConfig) {
 
   const dismissLimit = useCallback(() => setView(session, { limitError: null }), [session]);
 
-  return { ...view, engineRef: session.engine, send, retry, resetConversation, keepPending, load, dismissLimit };
+  // Stable identity across renders that only re-read the same view snapshot — callers
+  // (PanfiloJourneyKeepAlive) must not put a fresh object into effect deps every time.
+  return useMemo(
+    () => ({ ...view, engineRef: session.engine, send, retry, resetConversation, keepPending, load, dismissLimit }),
+    [view, session.engine, send, retry, resetConversation, keepPending, load, dismissLimit],
+  );
 }

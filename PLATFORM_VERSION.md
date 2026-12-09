@@ -2,12 +2,18 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.396** |
-| **Name** | **Panfilo knows international CV models (Europass, US, JP, …)** |
+| **Version** | **1.0.397** |
+| **Name** | **Panfilo chat opens without ErrorBoundary loop** |
 | **Declared** | 2026-12-09
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.397 — Panfilo chat opens without ErrorBoundary loop
+
+- `PanfiloJourneyKeepAlive` no longer puts the whole `discoveryTurn` object in effect deps (that re-fired `load()` / tore down the facade on every `setView` → Maximum update depth → «Algo correu mal.»)
+- `setView` skips notify when patched fields are unchanged; `useAssistantTurn` memoizes its return
+- Regression: `panfiloKeepAliveLoop.test.ts`
 
 ## 1.0.396 — Panfilo knows international CV models (Europass, US, JP, …)
 
