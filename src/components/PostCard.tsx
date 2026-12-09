@@ -184,6 +184,7 @@ const PostCardImpl: React.FC<{
   const videoId = externalVideoIdOf(videoUrl);
   /** Voice post: hug the player height — never the tall 4:5 photo face. */
   const isAudioPost = Boolean(post.audio_url) && !videoId;
+  const audioFaceTint = isAudioPost ? audioPostTint(post.id) : null;
   const [showVideoModal, setShowVideoModal] = useState(false);
   const watch = variant === 'watch' && Boolean(videoId);
 
@@ -969,20 +970,32 @@ const PostCardImpl: React.FC<{
             ))}
           </PostCarousel>
         ) : post.audio_url ? (
-          /* Full-bleed custom player: listen count sits ON the player so the face
-             stays short and ui-card can round the player's bottom corners again. */
+          /* Full-bleed audio face: controls + centred listen line fill the card;
+             ui-card overflow clips the bottom contour (no empty corner gaps). */
           <div>
-            <div className="feed-audio-face relative">
+            <div
+              className={cn('feed-audio-face', audioFaceTint && 'feed-audio-face--tinted')}
+              style={
+                audioFaceTint
+                  ? ({
+                      ['--vnp-tint-bg' as string]: audioFaceTint.background,
+                      ['--vnp-tint-ink' as string]: audioFaceTint.text,
+                      ['--vnp-tint-muted' as string]: audioFaceTint.muted,
+                      ['--vnp-tint-fill' as string]: audioFaceTint.fill,
+                    } as React.CSSProperties)
+                  : undefined
+              }
+            >
               <VoiceNotePlayer
                 src={post.audio_url}
                 variant="card"
-                tint={audioPostTint(post.id)}
+                tint={audioFaceTint ?? undefined}
                 postId={post.id}
                 onListenCount={(listens) => setAudioListens(listens)}
                 aria-label={t('catAudio') || 'Áudio'}
                 className="feed-audio-face__player"
               />
-              <p className="feed-audio-face__listens pointer-events-none absolute inset-x-0 bottom-0 z-[1] px-3 pb-2 pt-6 fs-12 font-normal tabular-nums">
+              <p className="feed-audio-face__listens fs-12 font-normal tabular-nums">
                 {(audioListens === 1 ? t('audioListenedOne') : t('audioListenedMany')).replace(
                   '{count}',
                   formatCount(audioListens, language),

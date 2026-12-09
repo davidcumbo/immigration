@@ -16,7 +16,8 @@ describe('audio post card layout', () => {
     expect(CARD).toContain('const isAudioPost = Boolean(post.audio_url) && !videoId');
     expect(CARD).toContain('!isAudioPost && \'aspect-[4/5]\'');
     expect(CARD).toContain('variant="card"');
-    expect(CARD).toContain('tint={audioPostTint(post.id)}');
+    expect(CARD).toContain('tint={audioFaceTint ?? undefined}');
+    expect(CARD).toContain('audioFaceTint = isAudioPost ? audioPostTint(post.id)');
     expect(CARD).not.toMatch(/post\.audio_url[\s\S]{0,200}min-h-\[120px\]/);
   });
 
@@ -59,15 +60,24 @@ describe('audio post card layout', () => {
     expect(TINT).not.toContain('SLIDE_THEMES');
   });
 
-  it('overlays the listen count on the player (short face, rounded bottom)', () => {
+  it('centres the listen count under the controls on a curved audio face', () => {
     expect(CARD).toContain('feed-audio-face');
+    expect(CARD).toContain('feed-audio-face--tinted');
     expect(CARD).toContain('feed-audio-face__listens');
+    expect(CARD).toContain('audioFaceTint');
     expect(CARD).toContain('audioListens');
     expect(CARD).toContain("t('audioListenedOne')");
     expect(CARD).toContain("t('audioListenedMany')");
     expect(CARD).toContain("'{count}'");
     expect(CARD).toContain('onListenCount');
+    expect(CARD).not.toMatch(/feed-audio-face__listens[^>]*(absolute|inset-x-0)/);
     expect(CARD).not.toMatch(/VoiceNotePlayer[\s\S]{0,400}<p className="px-\[14px\] pb-2 pt-1\.5/);
+    expect(PLAYER_CSS).toContain('text-align: center');
+    expect(PLAYER_CSS).toContain('calc(4px + var(--ui-radius');
+    expect(PLAYER_CSS).toContain('.feed-audio-face .voice-note-player--card');
+    expect(PLAYER_CSS).toContain('background: transparent');
+    // Face fills the card flush — radius lives on ui-card, not on the face itself.
+    expect(PLAYER_CSS).not.toMatch(/\.feed-audio-face\s*\{[^}]*border-radius:/);
     expect(PLAYER).toContain('reportAudioListen');
   });
 });
