@@ -40,11 +40,16 @@ describe('the tone', () => {
     const connect = vi.fn();
     const osc = { type: '', frequency: { setValueAtTime: vi.fn() }, connect, start, stop };
     const gain = { gain: { setValueAtTime: vi.fn(), exponentialRampToValueAtTime: vi.fn() }, connect };
-    const ctx = {
-      state: 'running', currentTime: 1, resume: vi.fn(), destination: {},
-      createOscillator: () => osc, createGain: () => gain,
-    };
-    vi.stubGlobal('AudioContext', vi.fn(() => ctx));
+    // Vitest 4: `new AudioContext()` needs a real constructable (vi.fn(() => ctx) is not).
+    class FakeAudioContext {
+      state = 'running';
+      currentTime = 1;
+      resume = vi.fn();
+      destination = {};
+      createOscillator = () => osc;
+      createGain = () => gain;
+    }
+    vi.stubGlobal('AudioContext', FakeAudioContext);
     playAppAlert();
     expect(start).toHaveBeenCalledWith(1);
     expect(stop).toHaveBeenCalledWith(1.18);

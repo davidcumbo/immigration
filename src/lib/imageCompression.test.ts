@@ -4,7 +4,7 @@
  * (The actual pixel work needs a real canvas and is verified in a real browser; jsdom has
  * none, which is exactly what the "falls back" cases below rely on.)
  */
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   IMAGE_UPLOAD_TARGETS,
   compressImage,
@@ -13,6 +13,28 @@ import {
   prepareImageForUpload,
   renameForType,
 } from './imageCompression';
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
+
+/** Vitest 4 / modern jsdom: createImageBitmap may hang on garbage bytes — force the fail path. */
+function stubBrokenDecode() {
+  vi.stubGlobal('createImageBitmap', vi.fn(async () => {
+    throw new Error('decode failed');
+  }));
+  class BadImage {
+    onload: (() => void) | null = null;
+    onerror: ((err?: unknown) => void) | null = null;
+    decoding = '';
+    naturalWidth = 0;
+    naturalHeight = 0;
+    set src(_value: string) {
+      queueMicrotask(() => this.onerror?.(new Error('decode failed')));
+    }
+  }
+  vi.stubGlobal('Image', BadImage);
+}
 
 describe('planImageSize', () => {
   it('shrinks a camera photo to the target, keeping its shape', () => {
@@ -72,6 +94,7 @@ describe('targets stay under the server ceilings', () => {
 
 describe('never makes an upload worse', () => {
   it('returns the original when it cannot decode the image', async () => {
+    stubBrokenDecode();
     const broken = new Blob([new Uint8Array([1, 2, 3])], { type: 'image/jpeg' });
     await expect(compressImage(broken, IMAGE_UPLOAD_TARGETS.standard)).resolves.toBe(broken);
   });
@@ -84,6 +107,7 @@ describe('never makes an upload worse', () => {
   });
 
   it('keeps the original name when it kept the original file', async () => {
+    stubBrokenDecode();
     const broken = new Blob([new Uint8Array([1, 2, 3])], { type: 'image/png' });
     await expect(prepareImageForUpload(broken, 'x.png', 'standard')).resolves.toEqual({ file: broken, name: 'x.png' });
   });
