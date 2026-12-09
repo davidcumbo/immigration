@@ -11,9 +11,9 @@ const PILL_TO_BUBBLE_GAP = 14;
 const BUBBLE_TO_MENU_GAP = 14;
 /** Safe margin from every frame edge — never flush, never clipped. */
 const FRAME_INSET = 36;
-/* Sheet can be a little wider than a short bubble; pill stays content-sized. */
-const MENU_OVERSHOOT = 32;
-const CHROME_MIN_WIDTH = 272;
+/* Sheet only a little wider than the bubble; pill stays content-sized. */
+const MENU_OVERSHOOT = 18;
+const CHROME_MIN_WIDTH = 248;
 
 export type ChatBubbleFocusAction = {
   key: string;

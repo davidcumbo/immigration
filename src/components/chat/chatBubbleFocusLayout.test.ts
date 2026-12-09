@@ -16,7 +16,8 @@ describe('chat bubble focus layout vs reference', () => {
     expect(css).toMatch(/\.imsg-line--focus \.imsg-reactions \{[\s\S]*display:\s*none/);
     expect(css).toMatch(/\.imsg-line--focus \.imsg-more \{[\s\S]*display:\s*none/);
     expect(menu).toMatch(/FRAME_INSET\s*=\s*36/);
-    expect(menu).toMatch(/MENU_OVERSHOOT\s*=\s*32/);
+    expect(menu).toMatch(/MENU_OVERSHOOT\s*=\s*18/);
+    expect(menu).toMatch(/CHROME_MIN_WIDTH\s*=\s*248/);
     expect(menu).toContain('chromeWidth');
     expect(menu).toContain('--imsg-focus-dx');
     expect(menu).toContain("data-imsg-focus");
@@ -28,7 +29,7 @@ describe('chat bubble focus layout vs reference', () => {
   it('paints pill and sheet with the chat bubble colour, keeps the tail, and one separator', () => {
     expect(css).toMatch(/\.imsg-react-bar,[\s\S]*\.imsg-msg-menu \{[\s\S]*background:\s*var\(--imsg-in/);
     expect(css).toMatch(/\[data-outgoing='true'\][\s\S]*\.imsg-react-bar[\s\S]*background:\s*var\(--imsg-out/);
-    expect(css).toMatch(/\.imsg-msg-menu \{[\s\S]*border-radius:\s*22px/);
+    expect(css).toMatch(/\.imsg-msg-menu \{[\s\S]*border-radius:\s*20px/);
     expect(css).toMatch(/\.imsg-msg-menu \{[\s\S]*margin-top:\s*0/);
     expect(css).toMatch(/\.imsg-line--focus \.imsg-bubble:not\(\.imsg-bubble--media\) \{[\s\S]*overflow:\s*visible/);
     expect(css).not.toMatch(/\.imsg-line--focus \.imsg-bubble\[data-tail='true'\]::before[\s\S]*display:\s*none/);
