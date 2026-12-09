@@ -8,6 +8,9 @@
 .imsg-line--focus {
   position: relative;
   z-index: 55;
+  /* Shift with the centred focus chrome so the bubble never sits under a clip. */
+  transform: translateX(var(--imsg-focus-dx, 0px));
+  will-change: transform;
 }
 
 .imsg-line--focus .imsg-bubble:not(.imsg-bubble--media) {
@@ -107,10 +110,13 @@
 .imsg-react-bar {
   display: flex;
   align-items: center;
-  justify-content: flex-start;
+  justify-content: center;
   gap: 0;
-  width: max-content;
+  /* Stay inside the centred chrome — never spill past the screen edge. */
+  align-self: center;
+  width: 100%;
   max-width: 100%;
+  box-sizing: border-box;
   min-height: 44px;
   padding: 4px 6px 4px 8px;
   border-radius: 999px;

@@ -4,14 +4,14 @@ import { motion } from 'motion/react';
 import { Plus } from 'lucide-react';
 import './chatBubbleFocus.css';
 
-/* Reference stack: compact pill, bubble, then a sheet sharing the bubble’s edge. */
+/* Reference stack: compact pill, bubble, then a sheet — always fully on-screen. */
 const REACT_BAR_H = 44; /* matches .imsg-react-bar min-height */
 const PILL_TO_BUBBLE_GAP = 8;
 const BUBBLE_TO_MENU_GAP = 5;
-/* Sheet may be a little wider than the bubble; extra grows away from the curl. */
-/* Sheet width tracks the bubble — reference keeps the same leading edge and width. */
-const CHROME_OVERSHOOT = 0;
-const CHROME_MIN_WIDTH = 0;
+/* Keep the floating stack clear of the screen edges (never clipped). */
+const FRAME_INSET = 28;
+/* Wide enough for six emoji + trailing “+” without hugging the margin. */
+const CHROME_MIN_WIDTH = 268;
 
 export type ChatBubbleFocusAction = {
   key: string;
@@ -25,8 +25,9 @@ export type ChatBubbleFocusAction = {
 
 /**
  * Focus chrome shared by group topic chat and DMs: dim blur, reaction pill
- * above the bubble, action sheet under it. Pill is content-sized; sheet shares
- * the bubble’s leading edge and may be slightly wider.
+ * above the bubble, action sheet under it. The whole stack is centred in the
+ * chat frame with a safe inset so nothing clips the screen edge; the real
+ * bubble shifts with `--imsg-focus-dx` to stay under the sheet.
  */
 export function ChatBubbleFocusMenu({
   messageId,
@@ -60,38 +61,75 @@ export function ChatBubbleFocusMenu({
   const topOffset = showReactions ? REACT_BAR_H + PILL_TO_BUBBLE_GAP : 0;
 
   useLayoutEffect(() => {
+    const line = frame.querySelector(
+      `[data-message-id="${messageId}"]`,
+    ) as HTMLElement | null;
+
+    const clearShift = () => {
+      if (line) line.style.removeProperty('--imsg-focus-dx');
+    };
+
     const measure = () => {
-      const bubble = frame.querySelector(`[data-message-id="${messageId}"] .imsg-bubble`) as HTMLElement | null;
-      if (!bubble) return;
+      const bubble = frame.querySelector(
+        `[data-message-id="${messageId}"] .imsg-bubble`,
+      ) as HTMLElement | null;
+      if (!bubble || !line) return;
+
+      /* Measure the unshifted bubble so we can compute a fresh centre each time. */
+      line.style.setProperty('--imsg-focus-dx', '0px');
       const fr = frame.getBoundingClientRect();
       const br = bubble.getBoundingClientRect();
-      const bubbleWidth = Math.min(Math.max(br.width, 120), fr.width - 16);
+
+      const maxWidth = Math.max(120, fr.width - FRAME_INSET * 2);
       const chromeWidth = Math.min(
-        Math.max(bubbleWidth + CHROME_OVERSHOOT, CHROME_MIN_WIDTH, bubbleWidth),
-        fr.width - 16,
+        Math.max(br.width, CHROME_MIN_WIDTH),
+        maxWidth,
       );
-      /* Hang the sheet from the bubble’s leading edge (curl side stays flush). */
-      let chromeLeft = isOutgoing
-        ? br.right - fr.left - chromeWidth
-        : br.left - fr.left;
-      chromeLeft = Math.max(8, Math.min(chromeLeft, fr.width - chromeWidth - 8));
+      /* Always seat the stack in the horizontal centre of the frame. */
+      let chromeLeft = (fr.width - chromeWidth) / 2;
+      chromeLeft = Math.max(
+        FRAME_INSET,
+        Math.min(chromeLeft, fr.width - chromeWidth - FRAME_INSET),
+      );
+
+      const bubbleLeft = br.left - fr.left;
+      const dx = chromeLeft - bubbleLeft;
+      line.style.setProperty('--imsg-focus-dx', `${dx}px`);
+
+      /* Keep the stack vertically inside the frame too. */
+      const stackH =
+        (showReactions ? REACT_BAR_H + PILL_TO_BUBBLE_GAP : 0) +
+        br.height +
+        BUBBLE_TO_MENU_GAP +
+        220; /* menu estimate */
+      let top = br.top - fr.top;
+      const chromeTop = top - (showReactions ? REACT_BAR_H + PILL_TO_BUBBLE_GAP : 0);
+      if (chromeTop < FRAME_INSET) {
+        top = FRAME_INSET + (showReactions ? REACT_BAR_H + PILL_TO_BUBBLE_GAP : 0);
+      } else if (chromeTop + stackH > fr.height - FRAME_INSET) {
+        top = Math.max(
+          FRAME_INSET + (showReactions ? REACT_BAR_H + PILL_TO_BUBBLE_GAP : 0),
+          fr.height - FRAME_INSET - stackH + (showReactions ? REACT_BAR_H + PILL_TO_BUBBLE_GAP : 0),
+        );
+      }
+
       setBox({
-        top: br.top - fr.top,
+        top,
         height: br.height,
         chromeLeft,
         chromeWidth,
       });
     };
-    // Clamp CSS applies with --focus; measure again after paint so the slot
-    // uses the ellipsis height, not the full long message.
+
     measure();
     const raf = window.requestAnimationFrame(() => measure());
     window.addEventListener('resize', measure);
     return () => {
       window.cancelAnimationFrame(raf);
       window.removeEventListener('resize', measure);
+      clearShift();
     };
-  }, [frame, messageId, isOutgoing]);
+  }, [frame, messageId, isOutgoing, showReactions]);
 
   if (!box) return null;
 
@@ -109,7 +147,7 @@ export function ChatBubbleFocusMenu({
         aria-modal="true"
         aria-label={optionsLabel}
         style={{
-          top: Math.max(8, box.top - topOffset),
+          top: Math.max(FRAME_INSET, box.top - topOffset),
           left: box.chromeLeft,
           width: box.chromeWidth,
         }}

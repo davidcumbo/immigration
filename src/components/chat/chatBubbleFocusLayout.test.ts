@@ -9,12 +9,14 @@ describe('chat bubble focus layout vs reference', () => {
   const menu = readSource('src/components/chat/ChatBubbleFocusMenu.tsx');
   const css = readSource('src/components/chat/chatBubbleFocus.css');
 
-  it('uses tight reference gaps and a chrome wider than the bubble', () => {
+  it('uses tight gaps and centres the stack with a safe screen inset', () => {
     expect(menu).toMatch(/PILL_TO_BUBBLE_GAP\s*=\s*8/);
     expect(menu).toMatch(/BUBBLE_TO_MENU_GAP\s*=\s*5/);
-    expect(menu).toMatch(/CHROME_OVERSHOOT\s*=\s*0/);
+    expect(menu).toMatch(/FRAME_INSET\s*=\s*28/);
     expect(menu).toContain('chromeWidth');
+    expect(menu).toContain('--imsg-focus-dx');
     expect(menu).toContain('imsg-react-bar__more');
+    expect(css).toMatch(/\.imsg-line--focus \{[\s\S]*translateX\(var\(--imsg-focus-dx/);
   });
 
   it('frosts the pill and sheet, matches radii, and keeps a single row separator', () => {
