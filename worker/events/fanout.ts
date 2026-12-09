@@ -29,7 +29,7 @@
  * cannot make Redis appear). Postgres unavailable: retried with the consumer's backoff.
  */
 
-import { fanOutToFollowing } from '../cache/redisStructures';
+import { fanOutToFollowing, pushStory, setPostData } from '../cache/redisStructures';
 import { redisCacheIsEnabled } from '../cache/redis';
 import { edgeDbCall } from '../db/hyperdrive';
 import { edgeTransportFor, noteEdgeAnswer, type EdgeTransportEnv, type Transport } from '../db/transport';
@@ -157,6 +157,13 @@ export async function fanOutPublishedPost(env: FanoutEnv, event: FeedEventV1, do
   if (total > FANOUT_MAX_FOLLOWERS) return { status: 'skipped', reason: 'celebrity' };
 
   const publishedAtMs = Date.parse(event.published_at) || Date.now();
+  const isStory = event.kind === 'feed.story_published';
+  // Hydration seed — ids and timestamps only; full caption/media filled on first hydrate miss.
+  await setPostData(env, event.post_id, {
+    author_id: event.author_id ?? event.business_id ?? undefined,
+    type: isStory ? 'story' : 'post',
+    created_at: event.published_at,
+  }).catch(() => false);
   let lists = 0;
   for (const { source, count } of counted) {
     let after: string | null = null;
@@ -169,7 +176,9 @@ export async function fanOutPublishedPost(env: FanoutEnv, event: FeedEventV1, do
       const page = await followerPage(rpc, source, after, expected);
       if (page === null) return { status: 'failed', reason: 'followers_unavailable' };
       if (page.length === 0) break;
-      lists += await fanOutToFollowing(env, page, event.post_id, publishedAtMs);
+      lists += isStory
+        ? await pushStory(env, page, event.post_id, publishedAtMs)
+        : await fanOutToFollowing(env, page, event.post_id, publishedAtMs);
       paged += page.length;
       if (page.length < FANOUT_PAGE_SIZE) break;
       after = page[page.length - 1];

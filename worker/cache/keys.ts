@@ -235,9 +235,52 @@ export const cacheKeys = {
    * shown to the viewer, and display counters by entity. The per-viewer keys carry the verified
    * account id only (rule 2); `kind` is a compile-time constant the caller checks.
    */
+  /**
+   * Home / following inbox (fan-out on write). Product brief name `feed:home:{user}`;
+   * the live key segment stays `following` so existing lists are not orphaned.
+   */
   feedFollowing: (viewerId: string): string => key('feed', 'following', viewerId),
+  /** Alias of `feedFollowing` — same bytes, brief-facing name. */
+  feedHome: (viewerId: string): string => key('feed', 'following', viewerId),
+  /** Suggested / FYP inbox — score = relevance 0..1 (cron-built), member = `post:{uuid}` or `short:{uuid}`. */
+  feedFyp: (viewerId: string): string => key('feed', 'fyp', viewerId),
+  /** Stories tray for the viewer — TTL 24h on the key. */
+  feedStory: (viewerId: string): string => key('feed', 'story', viewerId),
+  /** Shorts inbox for the viewer. */
+  feedShorts: (viewerId: string): string => key('feed', 'shorts', viewerId),
+  /** Ads candidate list (LPUSH) — blending injects; not part of the following ZSET. */
+  feedAds: (viewerId: string): string => key('feed', 'ads', viewerId),
   feedSeen: (viewerId: string): string => key('feed', 'seen', viewerId),
+  /** Alias of `feedSeen` — brief-facing `user:seen`. */
+  userSeen: (viewerId: string): string => key('feed', 'seen', viewerId),
+  /** How many times this viewer was delivered one id (fatigue). */
+  userSeenCount: (viewerId: string, entityId: string): string => key('feed', 'seen', 'count', viewerId, entityId),
+  /** Topics the viewer cares about (SADD). */
+  userInterests: (viewerId: string): string => key('user', 'interests', viewerId),
+  /**
+   * Hydration HASH for one entity — IDs and display fields only, never media bytes.
+   * TTL ~2h; miss falls back to Postgres hydrate RPCs.
+   */
+  postData: (postId: string): string => key('post', 'data', postId),
+  /** Trending ZSET for a place — country and optional city codes (opaque / short codes only). */
+  trendingGlobal: (country: string, city?: string): string =>
+    city && city.length > 0 ? key('trending', 'global', country, city) : key('trending', 'global', country),
+  /** Per-ad daily impression counter for frequency caps. */
+  adsSeenDay: (viewerId: string, adId: string, day: string): string => key('ads', 'seen', viewerId, adId, day),
   counter: (kind: string, id: string): string => key('counter', kind, id),
+  /** Brief-facing counter aliases — same `counter` namespace, fixed kinds. */
+  postLikes: (postId: string): string => key('counter', 'post_likes', postId),
+  postViews: (postId: string): string => key('counter', 'post_views', postId),
+  postComments: (postId: string): string => key('counter', 'post_comments', postId),
+  /** Dirty counter keys waiting for the flush cron (SET of full counter key strings). */
+  counterDirty: (): string => key('counter', 'dirty'),
+  /** Viewers who opened Home today — FYP cron fans suggested ids to this set. */
+  feedActiveDay: (day: string): string => key('feed', 'active', day),
+  /**
+   * Posts waiting for Level 3 Workers AI classify (LIST of post uuids).
+   * Cheap Level 1–2 already ran empty; cron pops a batch, never per-request.
+   */
+  classifyPending: (): string => key('classify', 'pending'),
 
   /**
    * The realtime hub (worker/realtime/). `chatRoomPlan` is configuration, not cache: the shard

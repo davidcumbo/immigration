@@ -3,15 +3,32 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 /** The viewer's Redis structures, controllable per test; off (never called) unless FEED_FOLLOWING_LIST is "on". */
 const redis = {
   following: [] as string[],
+  fyp: [] as string[],
   seen: new Set<string>(),
   followingList: vi.fn(async () => redis.following),
+  fypList: vi.fn(async () => redis.fyp),
   seenAmong: vi.fn(async (_env: unknown, _viewer: string, ids: readonly string[]) => new Set(ids.filter((id) => redis.seen.has(id)))),
   markSeen: vi.fn(async () => true),
+  markSeenWithCounts: vi.fn(async () => true),
 };
 vi.mock('../cache/redisStructures', () => ({
   followingList: (...args: unknown[]) => redis.followingList(...(args as [])),
+  fypList: (...args: unknown[]) => redis.fypList(...(args as [])),
   seenAmong: (...args: [unknown, string, readonly string[]]) => redis.seenAmong(...args),
   markSeen: (...args: unknown[]) => redis.markSeen(...(args as [])),
+  markSeenWithCounts: (...args: unknown[]) => redis.markSeenWithCounts(...(args as [])),
+  parseFeedMember: (member: string) => {
+    const m = /^(post|short):([0-9a-f-]{36})$/i.exec(member);
+    return m ? { kind: m[1] as 'post' | 'short', id: m[2] } : null;
+  },
+  getPostDataMany: async () => new Map(),
+  setPostData: async () => false,
+  markFeedActive: async () => true,
+}));
+vi.mock('./assembleBlend', () => ({
+  assembleBlendedFeed: async () => ({
+    items: [], homeIds: [], fypIds: [], storyIds: [], shortIds: [], adIds: [],
+  }),
 }));
 
 /**
@@ -134,8 +151,9 @@ function makeEnv(kv = fakeKv()) {
 
 beforeEach(() => {
   vi.spyOn(console, 'log').mockImplementation(() => {});
-  redis.following = []; redis.seen = new Set();
-  redis.followingList.mockClear(); redis.seenAmong.mockClear(); redis.markSeen.mockClear();
+  redis.following = []; redis.fyp = []; redis.seen = new Set();
+  redis.followingList.mockClear(); redis.fypList.mockClear();
+  redis.seenAmong.mockClear(); redis.markSeen.mockClear(); redis.markSeenWithCounts.mockClear();
   clearIsolateSharedLeavesForTests();
   clearHomeLiteShellForTests();
   resetHomeAssembleInFlightForTests();
@@ -194,9 +212,9 @@ describe('the viewer’s own structures (FEED_FOLLOWING_LIST)', () => {
     // Demoted: later on the first page, or off it altogether.
     const position = second.page.posts.map((c) => c.id).indexOf(top);
     expect(position === -1 || position > 0).toBe(true);
-    expect(after).toHaveLength(1);
+    expect(after.length).toBeGreaterThanOrEqual(1); // remember (+ optional shorts inbox seed)
     await Promise.all(after);
-    expect(redis.markSeen).toHaveBeenCalledWith(expect.anything(), USER, second.page.posts.map((c) => c.id));
+    expect(redis.markSeenWithCounts).toHaveBeenCalledWith(expect.anything(), USER, second.page.posts.map((c) => c.id));
   });
 
   it('on, but Redis empty or down: the page is exactly the page without it', async () => {

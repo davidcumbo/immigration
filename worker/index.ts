@@ -275,7 +275,7 @@ import {
 } from './events/groupChat';
 import { withRequestMetrics, type ApiMetricsEnv } from './platform/metrics';
 import { HOME_PAGE_ROUTE, handleHomePage, type HomeApiEnv } from './feed/api';
-import { bumpCounter } from './cache/redisStructures';
+import { bumpCounter, markSeenWithCounts } from './cache/redisStructures';
 import { invalidateViewerVector, refreshFeedPools } from './feed/leaves';
 import { runDatabaseJobs } from './jobs/dbJobs';
 import { runSuggestionNotify } from './jobs/suggestionNotify';
@@ -1880,17 +1880,31 @@ async function handleSocialToggle(request: Request, env: Env, kind: SocialToggle
     return json({ error: COMPLIANCE_LOCK_MESSAGE, code: "FORBIDDEN" }, 423);
   }
 
-  // Display counters first (fail-open) so the optimistic UI stays ahead of Postgres.
-  const counterKind =
-    kind === "stamp" ? "post_likes"
-    : kind === "repost" ? "post_reposts"
-    : kind === "shortLike" ? "short_likes"
-    : kind === "shortRepost" ? "short_reposts"
-    : kind === "commentLike" ? "comment_likes"
-    : kind === "commentDislike" ? "comment_dislikes"
-    : null;
-  if (counterKind) {
-    await bumpCounter(env, counterKind, entityId, desiredState ? 1 : -1).catch(() => null);
+  // Display counters + seen/fatigue first (fail-open) so the optimistic UI stays ahead of Postgres.
+  // Stamps go through engageRedis (likes counter + seen + low-dwell kill from home inbox).
+  if (kind === "stamp") {
+    await import("./feed/engage").then(({ engageRedis }) =>
+      engageRedis(env, {
+        viewerId: userId,
+        postId: entityId,
+        action: desiredState ? "like" : "unlike",
+      }),
+    ).catch(() => null);
+  } else {
+    const counterKind =
+      kind === "repost" ? "post_reposts"
+      : kind === "shortLike" ? "short_likes"
+      : kind === "shortRepost" ? "short_reposts"
+      : kind === "commentLike" ? "comment_likes"
+      : kind === "commentDislike" ? "comment_dislikes"
+      : null;
+    if (counterKind) {
+      await bumpCounter(env, counterKind, entityId, desiredState ? 1 : -1).catch(() => null);
+    }
+    // Fatigue / seen counts for feed entities (fail-open) — Redis only; Postgres stays on the toggle path.
+    if (kind === "repost" || kind === "shortLike" || kind === "shortRepost") {
+      await markSeenWithCounts(env, userId, [entityId]).catch(() => null);
+    }
   }
 
   // Capacity-100k: enqueue via himmih-social-toggles (same pipeline as production).
@@ -8824,6 +8838,70 @@ const handlers = {
         refreshFeedPools(env).then(
           (outcome) => console.log(JSON.stringify({ msg: "feed_pools_refresh", ...outcome })),
           (error) => console.error("Feed pools refresh failed:", (error as Error)?.message),
+        ),
+      );
+      // Redis FYP / counter-flush / Level-3 classify hooks (worker/feed/feedJobs.ts).
+      // Service-role flush + glm prompt stay here so feedJobs is not a SERVICE_KEY_READER.
+      ctx.waitUntil(
+        import("./feed/feedJobs").then(async ({ runFeedRedisJobs }) => {
+          const { FEED_FLUSH_RPC } = await import("./feed/flushCounters");
+          const applyFlushRows = env.SUPABASE_SERVICE_ROLE_KEY
+            ? async (rows: Array<{ kind: string; id: string; value: number }>) => {
+                const answer = await callServiceRoleRpc(FEED_FLUSH_RPC, { p_rows: rows }, env);
+                return answer.ok && typeof answer.data === "number" ? answer.data : 0;
+              }
+            : undefined;
+          const runClassifyPrompt =
+            env.CLOUDFLARE_ACCOUNT_ID && env.CLOUDFLARE_API_TOKEN
+              ? async (prompt: string): Promise<string | null> => {
+                  try {
+                    const useGateway = !!(env.AI_GATEWAY_ID && env.CF_AI_GATEWAY_TOKEN);
+                    const url = useGateway
+                      ? `https://gateway.ai.cloudflare.com/v1/${env.CLOUDFLARE_ACCOUNT_ID}/${env.AI_GATEWAY_ID}/compat/chat/completions`
+                      : `https://api.cloudflare.com/client/v4/accounts/${env.CLOUDFLARE_ACCOUNT_ID}/ai/v1/chat/completions`;
+                    const model = useGateway ? `workers-ai/${GLM_MODEL}` : GLM_MODEL;
+                    const response = await fetch(url, {
+                      method: "POST",
+                      headers: {
+                        Authorization: `Bearer ${env.CLOUDFLARE_API_TOKEN}`,
+                        "Content-Type": "application/json",
+                        ...(useGateway
+                          ? {
+                              "cf-aig-authorization": `Bearer ${env.CF_AI_GATEWAY_TOKEN}`,
+                              "cf-aig-collect-log-payload": "false",
+                              "cf-aig-skip-cache": "true",
+                            }
+                          : {}),
+                      },
+                      body: JSON.stringify({
+                        model,
+                        messages: [{ role: "user", content: prompt }],
+                        stream: false,
+                        temperature: 0,
+                        max_completion_tokens: 128,
+                        chat_template_kwargs: { enable_thinking: false },
+                      }),
+                      signal: AbortSignal.timeout(12_000),
+                    });
+                    if (!response.ok) return null;
+                    const body = (await response.json().catch(() => null)) as
+                      | { choices?: Array<{ message?: { content?: string } }> }
+                      | null;
+                    const text = body?.choices?.[0]?.message?.content;
+                    return typeof text === "string" && text.trim() ? text : null;
+                  } catch {
+                    return null;
+                  }
+                }
+              : undefined;
+          return runFeedRedisJobs(env, { applyFlushRows, runClassifyPrompt });
+        }).then(
+          (outcome) => {
+            if (outcome.fyp !== "skipped" || outcome.flush !== "skipped" || outcome.classify !== "skipped") {
+              console.log(JSON.stringify({ msg: "feed_redis_jobs", ...outcome }));
+            }
+          },
+          (error) => console.error("Feed Redis jobs failed:", (error as Error)?.message),
         ),
       );
     }

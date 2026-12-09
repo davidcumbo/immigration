@@ -47,7 +47,9 @@ import { loadFeedPage, type FeedPagePayload } from '../cache/feed';
 import { cacheKeys } from '../cache/keys';
 import { coloGet, coloPut } from './edgeCache';
 import { loadPlaybackFacts, type PlaybackFact } from '../cache/playback';
-import { followingList, markSeen, seenAmong } from '../cache/redisStructures';
+import { followingList, fypList, markFeedActive, markSeenWithCounts, parseFeedMember, seenAmong } from '../cache/redisStructures';
+import { assembleBlendedFeed } from './assembleBlend';
+import type { BlendItem } from './blending';
 import { inRollout, parseRolloutPercent } from '../platform/rollout';
 import { callUserRpc } from '../supabaseRpc';
 import { mintPlaybackToken, SHORTS_HARD_LIMITS } from '../shorts';
@@ -96,6 +98,11 @@ export type AggregatorEnv = LeavesEnv & {
   FEED_FOLLOWING_LIST?: string;
   /** 0–100 share while FEED_FOLLOWING_LIST is "on" (default 100). Typo → 0. */
   FEED_FOLLOWING_LIST_PERCENT?: string;
+  /**
+   * When "on", page-0 builds the unified `blend` plan from Redis inboxes (story/fyp/shorts/ads).
+   * Born off — turn on after following-list soak; fail-open when Redis is slow.
+   */
+  FEED_REDIS_BLEND?: string;
 };
 
 /**
@@ -137,6 +144,11 @@ export interface HomePagePayload {
   reasons: Record<string, string>;
   personalized: boolean;
   generatedAt: string;
+  /**
+   * Optional unified blend plan (story tray + home/fyp/short/ad slots). Clients that ignore
+   * it keep using page.posts / stories / shorts; newer clients can render `blend` directly.
+   */
+  blend?: BlendItem[];
 }
 
 export interface AssembleInput {
@@ -759,18 +771,25 @@ export async function assembleHomePage(input: AssembleInput): Promise<HomePagePa
       new Promise<T>((resolve) => setTimeout(() => resolve(fallback), REDIS_BUDGET_MS)),
     ]);
 
-  const [settings, vector, postPool, storyPool, shortPool, shared, following] = await Promise.all([
+  const [settings, vector, postPool, storyPool, shortPool, shared, following, fypMembers] = await Promise.all([
     loadRankerSettings(env, token),
     loadViewerVector(env, token, userId),
     loadPostPool(env, token),
     loadStoryPool(env, token),
     loadShortPool(env, token),
     loadFeedPage(env, token, sharedPage, turismoCursor).catch(() => EMPTY_PAGE),
-    // Only a new session ranks, so only page 0 reads the viewer's following list.
+    // Only a new session ranks, so only page 0 reads the viewer's following + FYP lists.
     withRedis && !decoded
       ? withRedisBudget(followingList(env, userId, FOLLOWING_MERGE_MAX), [])
       : Promise.resolve<string[]>([]),
+    withRedis && !decoded
+      ? withRedisBudget(fypList(env, userId, FOLLOWING_MERGE_MAX), [])
+      : Promise.resolve<string[]>([]),
   ]);
+  const fypPostIds = fypMembers
+    .map((member) => parseFeedMember(member))
+    .filter((row): row is { kind: 'post' | 'short'; id: string } => Boolean(row) && row!.kind === 'post')
+    .map((row) => row.id);
 
   // The session: page 0 (or an unknown/expired cursor) ranks and freezes; later pages read.
   let session: FeedSession | null = decoded ? await loadSession(env, userId, decoded.s) : null;
@@ -780,7 +799,21 @@ export async function assembleHomePage(input: AssembleInput): Promise<HomePagePa
   let continuingArchive = false;
   if (!session) {
     const pool = await withPostsNewerThan(env, token, postPool);
-    const extra = await followingCandidates(env, token, pool, following);
+    // Cold start: empty Redis home+fyp → seed FYP from ranked pool head (fail-open).
+    if (withRedis && following.length === 0 && fypPostIds.length === 0 && pool.length > 0) {
+      const { seedColdStart } = await import('./coldStart');
+      const seedIds = pool.slice(0, 20).map((post) => post.id);
+      void seedColdStart(env, {
+        viewerId: userId,
+        interests: Object.keys(vector.topic ?? {}),
+        trendingPostIds: seedIds.slice(0, 10),
+        interestPostIds: seedIds.slice(0, 10),
+        topCreatorPostIds: seedIds.slice(10, 20),
+      }).catch(() => 0);
+      fypPostIds.push(...seedIds.slice(0, 10));
+    }
+    const inboxIds = Array.from(new Set([...following, ...fypPostIds]));
+    const extra = await followingCandidates(env, token, pool, inboxIds);
     // Rank/seen only the recent+viral cut (HOME_SESSION_MAX_IDS), not the full 20k shared pool —
     // mapping 20k ids + Redis SISMEMBER + dual sorts was the isolate OOM path under soak.
     const cut = selectPostCandidates(pool, HOME_SESSION_MAX_IDS);
@@ -849,15 +882,46 @@ export async function assembleHomePage(input: AssembleInput): Promise<HomePagePa
   const shorts = rankedShorts.filter((short) => !short.author_user_id || !blocked.has(short.author_user_id));
   const tokens = await shortTokens(env, token, shorts);
 
-  // Remember what was shown — after the response, fail-open, Redis only.
+  // Remember what was shown — after the response, fail-open, Redis only (seen set + per-id counts).
   if (withRedis && pageIds.length > 0) {
-    const remember = markSeen(env, userId, pageIds).then(() => undefined, () => undefined);
+    const day = new Date(nowMs).toISOString().slice(0, 10);
+    const remember = Promise.all([
+      markSeenWithCounts(env, userId, pageIds),
+      markFeedActive(env, userId, day),
+    ]).then(() => undefined, () => undefined);
     if (input.waitUntil) input.waitUntil(remember); else void remember;
+  }
+
+  // Unified blend plan (page-0 + Redis + FEED_REDIS_BLEND): inboxes → seen → ads cap → pattern.
+  let blend: BlendItem[] | undefined;
+  const blendOn = (env.FEED_REDIS_BLEND ?? 'off').trim().toLowerCase() === 'on';
+  if (blendOn && withRedis && !decoded && !continuingArchive) {
+    const day = new Date(nowMs).toISOString().slice(0, 10);
+    const blended = await withRedisBudget(
+      assembleBlendedFeed({
+        env,
+        viewerId: userId,
+        rankedHomeIds: pageIds,
+        day,
+        pageSize: HOME_PAGE_SIZE,
+      }),
+      null,
+    );
+    if (blended && blended.items.length > 0) blend = blended.items;
   }
 
   const pageShared = continuingArchive ? EMPTY_PAGE : shared;
   const pageStories = continuingArchive ? [] : stories;
   const pageShorts = continuingArchive ? [] : shorts;
+  // Seed Redis shorts inbox from this page's viral leaf (fail-open) so blend can merge them next time.
+  if (withRedis && pageShorts.length > 0) {
+    const seedShorts = import('../cache/redisStructures').then(({ pushShort }) =>
+      Promise.all(pageShorts.slice(0, 20).map((short, index) =>
+        pushShort(env, userId, short.id, Math.max(0.05, 1 - index / 20)),
+      )),
+    ).then(() => undefined, () => undefined);
+    if (input.waitUntil) input.waitUntil(seedShorts); else void seedShorts;
+  }
   const nextOffset = offset + HOME_PAGE_SIZE;
   const nextTurismoCursor = pageShared.turismo.length > 0
     ? String((pageShared.turismo[pageShared.turismo.length - 1] as { created_at?: unknown }).created_at ?? turismoCursor ?? '') || null
@@ -876,6 +940,7 @@ export async function assembleHomePage(input: AssembleInput): Promise<HomePagePa
       stamped: overlay.stamped, reposted: overlay.reposted, saved: overlay.saved, blocked: overlay.blocked,
       order: posts.map((card) => card.id), story_order: pageStories.map((story) => story.id),
     },
+    ...(blend ? { blend } : {}),
     stories: pageStories,
     shorts: { rows: pageShorts, tokens: continuingArchive ? {} : tokens, ttl: SHORTS_HARD_LIMITS.PLAYBACK_TOKEN_TTL },
     reasons: Object.fromEntries(posts.map((card) => [card.id, session!.reasons[card.id] ?? 'recent'])),

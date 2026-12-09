@@ -309,7 +309,7 @@ export async function hydratePosts(
 
   const warm = afterColo.length === 0 ? []
     : await Promise.all(afterColo.map((id) => cacheGet(env, cacheKeys.feedPost(id), isFeedCard, 'feed_post')));
-  const missing = afterColo.filter((id, index) => {
+  let missing = afterColo.filter((id, index) => {
     const hit = warm[index];
     if (hit) {
       const card = keep(id, hit, (clean) => cacheSet(env, cacheKeys.feedPost(id), clean, TTL.FEED_POST, 'feed_post'));
@@ -318,12 +318,63 @@ export async function hydratePosts(
     return !hit;
   });
 
+  // Redis post:data HASH — slim hydrate before Postgres (IDs + display fields only).
+  if (missing.length > 0) {
+    try {
+      const { getPostDataMany, setPostData } = await import('../cache/redisStructures');
+      const redisHits = await getPostDataMany(env, missing);
+      const still: string[] = [];
+      for (const id of missing) {
+        const data = redisHits.get(id);
+        if (data?.created_at && data.author_id !== undefined) {
+          const card = withoutStaffFields({
+            id,
+            created_at: data.created_at,
+            author_id: data.author_id || null,
+            content: data.caption ?? null,
+            image_url: data.media_url ?? null,
+            likes_count: data.likes_count ? Number(data.likes_count) : 0,
+            comments_count: data.comments_count ? Number(data.comments_count) : 0,
+            topics: data.topics ?? null,
+          } as FeedCard);
+          cards.set(id, card);
+          writes.push(cacheSet(env, cacheKeys.feedPost(id), card, TTL.FEED_POST, 'feed_post'), coloPut(cacheKeys.feedPost(id), card, COLO_TTL_SECONDS));
+        } else {
+          still.push(id);
+        }
+      }
+      missing = still;
+      // Touch setPostData import so tree-shaking keeps the binding used after RPC fills.
+      void setPostData;
+    } catch {
+      // Redis miss/outage → Postgres below.
+    }
+  }
+
   if (missing.length > 0) {
     const rows = await rpc(env, token, 'feed_hydrate_posts', { p_ids: missing }, (value): value is FeedCard[] => Array.isArray(value) && value.every(isFeedCard), 'feed_hydrate_posts');
     for (const row of rows) {
       const card = withoutStaffFields(row);
       cards.set(card.id, card);
       writes.push(cacheSet(env, cacheKeys.feedPost(card.id), card, TTL.FEED_POST, 'feed_post'), coloPut(cacheKeys.feedPost(card.id), card, COLO_TTL_SECONDS));
+      // Seed Redis HASH for the next viewer (fail-open). Level 3 enqueue when cheap classify is empty.
+      void import('../cache/redisStructures').then(async ({ setPostData }) => {
+        const caption = typeof card.content === 'string' ? card.content.slice(0, 500) : undefined;
+        await setPostData(env, card.id, {
+          author_id: card.author_id ?? undefined,
+          caption,
+          media_url: typeof card.image_url === 'string' ? card.image_url : undefined,
+          type: 'post',
+          likes_count: String(card.likes_count ?? 0),
+          comments_count: String(card.comments_count ?? 0),
+          created_at: card.created_at,
+        });
+        if (!caption) return;
+        const { classifyCheap } = await import('./classify3Levels');
+        if (!classifyCheap({ caption }).needsAi) return;
+        const { enqueueClassify } = await import('./classifyBatch');
+        await enqueueClassify(env, card.id);
+      }).catch(() => undefined);
     }
   }
   if (options?.deferWrites) void Promise.all(writes).catch(() => undefined);
