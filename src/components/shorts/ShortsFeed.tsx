@@ -15,7 +15,6 @@ import { ShortAdSlide } from '../ads/ShortAdSlide';
 import { ShortPeopleSuggestions, ShortCommunitySuggestions } from './ShortSuggestions';
 import { useCommunitySuggestionFrequency } from '../../hooks/useCommunitySuggestionFrequency';
 import { useCommunitySuggestions } from '../../hooks/useCommunitySuggestions';
-import { prefersReducedMotion as platformPrefersReducedMotion } from '../../lib/reduceMotion';
 import { shortsAutoAdvance, shortsStartWithSound, subscribePlayback, usePlaybackMuted } from '../../lib/playbackPrefs';
 
 interface ShortsFeedProps {
@@ -680,37 +679,52 @@ function ShortsFeedStream({ surface, loadPage, emptyMessage, initialShort, initi
   }, [activeShortIndex, items.length, loadMore]);
 
   // --- Which card is active ------------------------------------------------------------
+  // One observer for the stream lifetime — tearing it down on every timeline append
+  // re-armed activeIndex mid-swipe (open/scroll thrash). New cards are observed as they appear.
+  const timelineRef = useRef(timeline);
+  timelineRef.current = timeline;
+  const activeCardObserverRef = useRef<IntersectionObserver | null>(null);
   useEffect(() => {
     const root = containerRef.current;
-    if (!root) return;
-    const observer = new IntersectionObserver(
-      (entries) => {
-        for (const entry of entries) {
-          if (!entry.isIntersecting || entry.intersectionRatio < 0.6) continue;
-          const index = Number((entry.target as HTMLElement).dataset.index);
-          if (Number.isInteger(index) && timeline[index]) {
-            activeKeyRef.current = timeline[index].key;
-            furthestShortRef.current = Math.max(furthestShortRef.current, timeline[index].shortIndex);
-            setActiveIndex(index);
+    if (!root || typeof IntersectionObserver === 'undefined') return;
+    let observer = activeCardObserverRef.current;
+    if (!observer) {
+      observer = new IntersectionObserver(
+        (entries) => {
+          const list = timelineRef.current;
+          for (const entry of entries) {
+            if (!entry.isIntersecting || entry.intersectionRatio < 0.6) continue;
+            const index = Number((entry.target as HTMLElement).dataset.index);
+            if (Number.isInteger(index) && list[index]) {
+              activeKeyRef.current = list[index].key;
+              furthestShortRef.current = Math.max(furthestShortRef.current, list[index].shortIndex);
+              setActiveIndex(index);
+            }
           }
-        }
-      },
-      // 0.6 keeps exactly one card "active" through a snap: two cards can never both be
-      // more than 60% visible at the same time.
-      { root, threshold: [0.6] }
-    );
+        },
+        // 0.6 keeps exactly one card "active" through a snap: two cards can never both be
+        // more than 60% visible at the same time.
+        { root, threshold: [0.6] },
+      );
+      activeCardObserverRef.current = observer;
+    }
     for (const node of cardRefs.current) if (node) observer.observe(node);
-    return () => observer.disconnect();
   }, [timeline]);
+  useEffect(() => () => {
+    activeCardObserverRef.current?.disconnect();
+    activeCardObserverRef.current = null;
+  }, []);
 
   // --- Desktop keyboard navigation -----------------------------------------------------
+  // One scroll authority with the layout effect above: write scrollTop (instant).
+  // Never smooth — that fought the layout restore and jumped mid-gesture.
   const scrollToIndex = useCallback((index: number) => {
     const node = cardRefs.current[index];
-    if (!node) return;
-    const prefersReducedMotion =
-      typeof window !== 'undefined' &&
-      platformPrefersReducedMotion();
-    node.scrollIntoView({ behavior: prefersReducedMotion ? 'auto' : 'smooth', block: 'start' });
+    const root = containerRef.current;
+    const first = cardRefs.current[0];
+    if (!node || !root || !first) return;
+    root.scrollTop = node.offsetTop - first.offsetTop;
+    node.scrollIntoView({ behavior: 'auto', block: 'start' });
   }, []);
 
   useEffect(() => {

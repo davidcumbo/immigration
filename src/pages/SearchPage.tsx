@@ -259,7 +259,14 @@ export function SearchPage() {
     const controller = new AbortController();
     abortRef.current = controller;
 
-    if (cursor) setLoadingMore(true); else setLoading(true);
+    if (cursor) setLoadingMore(true);
+    else {
+      setLoading(true);
+      // Clear before the new answer arrives — keeping the previous hits flashed
+      // the last query's cards under a new search (open-thrash class).
+      setResults([]);
+      setGroups([]);
+    }
     setError(null);
 
     try {
