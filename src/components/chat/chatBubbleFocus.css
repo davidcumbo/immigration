@@ -47,7 +47,7 @@
   display: none;
 }
 
-/* Never clip the real Messages curl (messagesIos.css ::before/::after). */
+/* Never clip the focus curl tip. */
 .imsg-line--focus,
 .imsg-line--focus .imsg-stack,
 .imsg-line--focus .imsg-bubble:not(.imsg-bubble--media) {
@@ -55,12 +55,44 @@
 }
 
 /*
- * Page-bite under the dim: idle --imsg-bg is white in Claro / light looks, so the
- * curl's ::after reads as a detached white shard on the dark frosted canvas.
- * Only the bite colour follows the dim — the wedge and card stay the real idle card.
+ * Idle Messages curl = coloured wedge (::before) + page-coloured bite (::after).
+ * Over the frosted dim the bite cannot match the canvas — it paints a solid
+ * black (or white) rectangle beside the tip. Hide the bite and carve the curl
+ * into the wedge itself with a radial mask (same geometry, no page colour).
  */
 .imsg-line--focus .imsg-bubble[data-tail='true']::after {
-  background: #000000;
+  display: none !important;
+  content: none !important;
+}
+
+.imsg-line--focus .imsg-bubble[data-tail='true']::before {
+  display: block !important;
+  content: '';
+  position: absolute;
+  bottom: 0;
+  width: 20px;
+  height: 20px;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.imsg-line--focus.imsg-line--out .imsg-bubble[data-tail='true']::before {
+  right: -7px;
+  left: auto;
+  background: var(--imsg-out, var(--color-accent, #1d9bf0));
+  border-bottom-left-radius: 16px 14px;
+  /* Carve the curl from the wedge — no page-bite overlay. */
+  -webkit-mask-image: radial-gradient(circle 10px at 0 0, transparent 9.5px, #000 10px);
+  mask-image: radial-gradient(circle 10px at 0 0, transparent 9.5px, #000 10px);
+}
+
+.imsg-line--focus.imsg-line--in .imsg-bubble[data-tail='true']::before {
+  left: -7px;
+  right: auto;
+  background: var(--imsg-in, #262629);
+  border-bottom-right-radius: 16px 14px;
+  -webkit-mask-image: radial-gradient(circle 10px at 100% 0, transparent 9.5px, #000 10px);
+  mask-image: radial-gradient(circle 10px at 100% 0, transparent 9.5px, #000 10px);
 }
 
 /*

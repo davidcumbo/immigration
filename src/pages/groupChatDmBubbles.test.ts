@@ -48,15 +48,19 @@ describe('group chat DM bubbles', () => {
     expect(FOCUS).toContain('.imsg-msg-menu__row--danger');
     expect(FOCUS).toContain('.imsg-msg-menu__row--sep');
     expect(FOCUS).toMatch(/backdrop-filter:\s*blur/);
-    /* Focus keeps the real idle card — no clamp/redraw of the bubble face. */
+    /* Focus keeps the real idle card — no clamp; curl uses a masked wedge (no page-bite). */
     expect(FOCUS).not.toContain('-webkit-line-clamp: 5');
-    expect(FOCUS).not.toContain("[data-tail='true']::before");
+    expect(FOCUS).toMatch(/\[data-tail='true'\]::after \{\s*\n\s*display:\s*none\s*!important/);
+    expect(FOCUS).toMatch(/mask-image:\s*radial-gradient/);
     expect(FOCUS).toContain('text-overflow: ellipsis');
   });
 
   it('topic skin wires curl bite, face, coloured header; reply/time live in shared focus CSS', () => {
     expect(SKIN).toContain('.topic-skin.imsg');
     expect(SKIN).toContain('--imsg-bg: var(--topic-bg)');
+    /* Beat :root[data-theme='light'] .imsg so the curl bite is never white on a topic. */
+    expect(SKIN).toContain(":root[data-theme='light'] .topic-skin.imsg");
+    expect(SKIN).toContain(":root[data-mode='pink'] .topic-skin.imsg");
     /* Inbound cards follow the topic room — not account light/dark white. */
     expect(SKIN).toMatch(/--imsg-in:\s*color-mix\(in srgb,\s*var\(--topic-text\)/);
     expect(SKIN).toContain('--imsg-in-fg: var(--topic-text)');
