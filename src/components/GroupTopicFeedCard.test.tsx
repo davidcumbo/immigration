@@ -42,6 +42,7 @@ const topic = {
   created_at: new Date().toISOString(),
   is_member: true,
   message_count: 2,
+  recent_message_count: 1,
   viral: true,
   participant_avatars: ['/a1.webp', '/a2.webp'],
   participant_count: 2,

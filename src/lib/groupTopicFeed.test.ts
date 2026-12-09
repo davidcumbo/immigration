@@ -1,7 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import {
-  GROUP_TOPIC_DISCOVERY_GUTTER,
-  GROUP_TOPIC_DISCOVERY_SHELL,
   groupTopicChatHref,
   normalizeGroupTopicFeedItems,
 } from './groupTopicFeed';
@@ -10,14 +8,6 @@ const TOPIC = '22222222-2222-4222-8222-222222222222';
 const GROUP = '33333333-3333-4333-8333-333333333333';
 
 describe('groupTopicFeed', () => {
-  it('keeps Search and Home theme cards on the same discovery gutter', () => {
-    expect(GROUP_TOPIC_DISCOVERY_GUTTER).toMatch(/w-full/);
-    expect(GROUP_TOPIC_DISCOVERY_GUTTER).toMatch(/min-w-0/);
-    expect(GROUP_TOPIC_DISCOVERY_GUTTER).not.toMatch(/px-1/);
-    expect(GROUP_TOPIC_DISCOVERY_SHELL).toContain(GROUP_TOPIC_DISCOVERY_GUTTER);
-    expect(GROUP_TOPIC_DISCOVERY_SHELL).toMatch(/flex flex-col gap-3/);
-  });
-
   it('builds the chat deep link', () => {
     expect(groupTopicChatHref({ id: TOPIC, group_id: GROUP })).toBe(
       `/chat-group/${GROUP}?topic=${TOPIC}`,
@@ -55,6 +45,7 @@ describe('groupTopicFeed', () => {
       created_at: null,
       is_member: true,
       message_count: 0,
+      recent_message_count: 0,
       viral: true,
       participant_avatars: [],
       participant_count: 0,

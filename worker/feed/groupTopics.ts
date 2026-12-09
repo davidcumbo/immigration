@@ -45,6 +45,7 @@ export type GroupTopicFeedItem = {
   created_at: string | null;
   is_member: boolean;
   message_count: number;
+  recent_message_count: number;
   viral: boolean;
   participant_avatars: string[];
   participant_count: number;
@@ -95,6 +96,10 @@ export function normalizeGroupTopicRows(data: unknown, now = Date.now()): GroupT
     const messageCount = typeof r.message_count === 'number' && Number.isFinite(r.message_count)
       ? Math.max(0, Math.floor(r.message_count))
       : 0;
+    const recentRaw = Number(r.recent_message_count ?? r.recentMessageCount);
+    const recentMessageCount = Number.isFinite(recentRaw)
+      ? Math.max(0, Math.floor(recentRaw))
+      : 0;
     const participantAvatars = normalizeParticipantAvatars(
       r.participant_avatars ?? r.participantAvatars,
     );
@@ -131,7 +136,9 @@ export function normalizeGroupTopicRows(data: unknown, now = Date.now()): GroupT
       created_at: typeof r.created_at === 'string' ? r.created_at : null,
       is_member: r.is_member === true,
       message_count: messageCount,
-      viral: r.viral === true || (r.viral !== false && messageCount < 30),
+      recent_message_count: recentMessageCount,
+      viral: r.viral === true
+        || (r.viral !== false && (messageCount < 30 || recentMessageCount > 0)),
       participant_avatars: participantAvatars,
       participant_count: Math.max(participantCount, participantAvatars.length),
     });

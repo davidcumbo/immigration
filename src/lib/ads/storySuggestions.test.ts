@@ -81,6 +81,7 @@ describe('interleaveStorySuggestionSlides', () => {
       created_at: new Date().toISOString(),
       is_member: false,
       message_count: 1,
+      recent_message_count: 1,
       viral: true,
       participant_avatars: [],
       participant_count: 0,

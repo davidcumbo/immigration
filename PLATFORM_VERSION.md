@@ -2,12 +2,17 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.390** |
-| **Name** | **Story delete vanishes strip instantly** |
+| **Version** | **1.0.391** |
+| **Name** | **Topic conversation heat** |
 | **Declared** | 2026-12-09
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.391 — Topic conversation heat
+
+- Active group topics stay viral via recent-message heat (24h) on tip `feed_group_topics` (keeps event-chat exclusions)
+- Client/Worker normalize `recent_message_count`; constants in `groupTopicViral.ts`
 
 ## 1.0.390 — Story delete vanishes strip instantly
 
