@@ -7,12 +7,11 @@
  * "an avatar is square" a single fact instead of a number retyped at each of the four
  * call sites that upload one.
  *
- * `aspectRatio: 'original'` is for surfaces that render an image at its natural shape —
- * chat attachments, scanned documents. Those still open the cropper (the user can
- * reframe, zoom and trim) but nothing is forced away, and the pixels are preserved up
- * to `maxDimension` rather than resampled into a fixed box. Cropping a passport scan
- * to 16:9 would destroy the document; cropping a screenshot would cut off the part
- * being asked about.
+ * Owner (2026-12-09): the "Organizar & Cortar Imagem" modal opens ONLY for the
+ * member's profile avatar and profile cover (cartaz / poster). Every other upload
+ * — chat, stories, documents, news covers, accommodations — goes straight to
+ * compress + store. Presets below still describe display geometry for callers that
+ * used to crop; `useImageCropper` ignores any name outside `PROFILE_CROP_PRESETS`.
  */
 export type CropAspect = number | 'original';
 
@@ -58,6 +57,18 @@ export const IMAGE_CROP_PRESETS = {
 } satisfies Record<string, ImageCropPreset>;
 
 export type ImageCropPresetName = keyof typeof IMAGE_CROP_PRESETS;
+
+/**
+ * Only these named presets may open the organise/crop modal. Profile avatar (circle)
+ * and profile cover / cartaz (poster). A custom preset object never opens it.
+ */
+export const PROFILE_CROP_PRESETS = ['avatar', 'poster'] as const satisfies readonly ImageCropPresetName[];
+
+export function isProfileCropPreset(
+  preset: ImageCropPresetName | ImageCropPreset,
+): preset is (typeof PROFILE_CROP_PRESETS)[number] {
+  return typeof preset === 'string' && (PROFILE_CROP_PRESETS as readonly string[]).includes(preset);
+}
 
 /**
  * "16:9", "1:1", "9:16" — derived from the output box so the badge in the cropper can
