@@ -25,7 +25,7 @@ vi.mock('../hooks/useCommunitySuggestions', () => ({
   useCommunitySuggestions: () => ({ communities: [{ id: 'c1', title: 'Congolais aux USA', avatarUrl: null, memberCount: 0, slug: 'c1' }], join: vi.fn(), dismiss: vi.fn(), busy: false, dismissingId: null, joiningId: null }),
 }));
 vi.mock('../hooks/useGroupTopicFeed', () => ({
-  useGroupTopicFeed: () => ({ topics: [{ id: 't1', name: 'Primeiro emprego', color: '#1d9bf0', group_id: 'g1', group_name: 'Lisboa', group_banner_url: null, group_flag: '', expires_at: '2099-01-01T00:00:00Z', created_at: null, is_member: false, message_count: 0, viral: false, participant_avatars: [], participant_count: 0 }] }),
+  useGroupTopicFeed: () => ({ topics: [{ id: 't1', name: 'Primeiro emprego', color: '#1d9bf0', group_id: 'g1', group_name: 'Lisboa', group_banner_url: null, group_flag: '', expires_at: '2099-01-01T00:00:00Z', created_at: null, is_member: false, message_count: 0, recent_message_count: 0, viral: false, participant_avatars: [], participant_count: 0 }] }),
 }));
 vi.mock('./PeopleSuggestions', () => ({ PeopleSuggestions: ({ people }: any) => <div data-rail="people">{people[0].name}</div> }));
 vi.mock('./CommunitySuggestions', () => ({ CommunitySuggestions: ({ communities }: any) => <div data-rail="communities">{communities[0].title}</div> }));
