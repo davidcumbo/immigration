@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { readSource } from '../test/readSource';
 
 /**
- * Topic chat open must feel WhatsApp-class: one newest window, one pin to the
- * bottom, no cascading prepend thrash (owner, 2026-12-09 — cards trembling).
+ * Topic chat open must stay steady: one newest window, one pin to the bottom,
+ * no cascading prepend thrash (owner, 2026-12-09 — cards trembling).
  */
 describe('topic chat opens stably', () => {
   const page = readSource('src/pages/ChatGroupPage.tsx');

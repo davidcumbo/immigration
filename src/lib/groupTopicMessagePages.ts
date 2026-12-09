@@ -1,8 +1,8 @@
 /**
  * How a group topic chat opens and pages its history.
  *
- * WhatsApp-class open: one bounded newest window, one React paint, pin once to
- * the bottom. Cascading auto-prepends on open (3 then 2+2+2+2) made the bubble
+ * Steady open: one bounded newest window, one React paint, pin once to the
+ * bottom. Cascading auto-prepends on open (3 then 2+2+2+2) made the bubble
  * column thrash — cards jumping while scrollTop was restored after each prepend.
  * Older history waits for the reader to scroll up.
  */
