@@ -12,13 +12,19 @@ const source = readFileSync(join(here, './StoryLightbox.tsx'), 'utf8');
 const wash = readFileSync(join(here, './media/ReflectiveMediaWash.tsx'), 'utf8');
 
 describe('StoryLightbox chrome over mirror', () => {
-  it('keeps the reply/react row on the black stage below the rounded card', () => {
+  it('keeps the reply/react row on the black stage below the full-bleed rounded card', () => {
     expect(source).toContain('data-testid="story-viewer-card"');
     expect(source).toContain('data-testid="story-viewer-actions"');
-    expect(source).toContain('rounded-[1.75rem]');
+    expect(source).toContain('rounded-[6px]');
+    expect(source).toContain('paddingLeft: 0');
+    expect(source).toContain('paddingRight: 0');
+    expect(source).toContain('pt-[17px]');
+    expect(source).toContain('h-11');
+    expect(source).toContain("max(2.6875rem, env(safe-area-inset-bottom))");
     expect(source).toContain('Action row on the black stage below the rounded card');
     expect(source).not.toContain('Action row floats over the mirrored wash');
     expect(source).not.toContain('pointer-events-none absolute inset-x-0 bottom-0 z-[46]');
+    expect(source).not.toContain('rounded-[1.75rem]');
     expect(source).not.toContain('The black bar below the card');
     expect(source).not.toContain('shrink-0 border-t border-black/90 bg-black/25 px-3 backdrop-blur-xl');
   });

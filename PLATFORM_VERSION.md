@@ -2,12 +2,17 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.381** |
-| **Name** | **Story viewer rounded card frame** |
+| **Version** | **1.0.382** |
+| **Name** | **Story viewer frame matches reference** |
 | **Declared** | 2026-12-09
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.382 — Story viewer frame matches reference
+
+- Phone story card is full-bleed (side inset 0) with 6px radius; top = safe-area; bottom stage ~101px holds reply/react outside the card
+- Measured against the owner’s reference (375×812 @3×): card top/sides/radius/actions within ~2px
 
 ## 1.0.381 — Story viewer rounded card frame
 
