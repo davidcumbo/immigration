@@ -15,6 +15,7 @@ vi.mock('../cache/redisStructures', () => ({
   storyList: async () => lists.story,
   shortsList: async () => lists.shorts,
   adsList: async () => lists.ads,
+  getPostData: async () => null,
   seenAmong: async (_e: unknown, _v: string, ids: readonly string[]) => new Set(ids.filter((id) => lists.seen.has(id))),
   parseFeedMember: (member: string) => {
     const m = /^(post|short):([0-9a-f-]{36})$/i.exec(member);

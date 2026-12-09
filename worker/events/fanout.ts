@@ -37,11 +37,29 @@ import { recordDbCall, type DbOutcome } from '../platform/dbMetrics';
 import type { FeedEventV1 } from './dbEvents';
 
 export const FANOUT_PAGE_SIZE = 1_000;
-/** Above this many followers an account is a "celebrity": no fan-out, served on read. */
-export const FANOUT_MAX_FOLLOWERS = 10_000;
+/**
+ * Above this many followers an account is a "celebrity": no fan-out write, served on read.
+ * Raised to 25k so creators up to that size still get batched ZADDs (1k/page + inter-page delay)
+ * instead of one giant loop that times out the queue consumer.
+ */
+export const FANOUT_MAX_FOLLOWERS = 25_000;
+/** Pause between follower pages so a 20k fan-out cannot monopolise the consumer. */
+export const FANOUT_PAGE_DELAY_MS = 25;
 export const FOLLOWER_COUNT_RPC = 'feed_follower_count';
 export const FOLLOWER_PAGE_RPC = 'feed_follower_page';
 const FOLLOWERS_TIMEOUT_MS = 10_000;
+
+function pageDelayMs(env: FanoutEnv): number {
+  const raw = (env as { FEED_FANOUT_PAGE_DELAY_MS?: string }).FEED_FANOUT_PAGE_DELAY_MS;
+  if (raw === undefined || raw === '') return FANOUT_PAGE_DELAY_MS;
+  const n = Number(raw);
+  return Number.isFinite(n) && n >= 0 ? n : FANOUT_PAGE_DELAY_MS;
+}
+
+function sleep(ms: number): Promise<void> {
+  if (ms <= 0) return Promise.resolve();
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
 
 export interface FanoutEnv extends EdgeTransportEnv {
   SUPABASE_URL: string;
@@ -158,6 +176,8 @@ export async function fanOutPublishedPost(env: FanoutEnv, event: FeedEventV1, do
 
   const publishedAtMs = Date.parse(event.published_at) || Date.now();
   const isStory = event.kind === 'feed.story_published';
+  const delayMs = pageDelayMs(env);
+  const startedAt = Date.now();
   // Hydration seed — ids and timestamps only; full caption/media filled on first hydrate miss.
   await setPostData(env, event.post_id, {
     author_id: event.author_id ?? event.business_id ?? undefined,
@@ -165,6 +185,7 @@ export async function fanOutPublishedPost(env: FanoutEnv, event: FeedEventV1, do
     created_at: event.published_at,
   }).catch(() => false);
   let lists = 0;
+  let batchIndex = 0;
   for (const { source, count } of counted) {
     let after: string | null = null;
     let paged = 0;
@@ -176,13 +197,34 @@ export async function fanOutPublishedPost(env: FanoutEnv, event: FeedEventV1, do
       const page = await followerPage(rpc, source, after, expected);
       if (page === null) return { status: 'failed', reason: 'followers_unavailable' };
       if (page.length === 0) break;
+      const batchStarted = Date.now();
       lists += isStory
         ? await pushStory(env, page, event.post_id, publishedAtMs)
         : await fanOutToFollowing(env, page, event.post_id, publishedAtMs);
+      batchIndex += 1;
+      console.log(JSON.stringify({
+        msg: 'fanout_batch',
+        post_id: event.post_id,
+        source: source.source,
+        batch: batchIndex,
+        size: page.length,
+        delay_ms: delayMs,
+        batch_ms: Date.now() - batchStarted,
+        elapsed_ms: Date.now() - startedAt,
+      }));
       paged += page.length;
       if (page.length < FANOUT_PAGE_SIZE) break;
       after = page[page.length - 1];
+      await sleep(delayMs);
     }
   }
+  console.log(JSON.stringify({
+    msg: 'fanout_done',
+    post_id: event.post_id,
+    followers: total,
+    lists,
+    batches: batchIndex,
+    elapsed_ms: Date.now() - startedAt,
+  }));
   return { status: 'done', followers: total, lists };
 }

@@ -14,9 +14,12 @@ export type BlendItem =
   | { kind: 'story_tray'; storyIds: string[] }
   | { kind: 'home' | 'fyp' | 'short' | 'ad'; id: string };
 
-/** Default 10-item page pattern (after the optional story tray). */
+/**
+ * Default 10-item page pattern (after the optional story tray).
+ * Ratios: 1 FYP after every 4 home; 1 ad every ~5 content slots; 1 short every ~6.
+ */
 export const BLEND_PATTERN: ReadonlyArray<Exclude<BlendKind, 'story_tray'>> = [
-  'home', 'home', 'fyp', 'home', 'ad', 'short', 'home', 'fyp', 'home', 'short',
+  'home', 'home', 'home', 'home', 'fyp', 'ad', 'home', 'home', 'home', 'short',
 ];
 
 export type BlendInput = {
