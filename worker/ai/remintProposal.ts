@@ -36,9 +36,13 @@ export function asksForConfirmationCard(message: string): boolean {
 
 /**
  * True when this turn must still produce a confirmation card (force tool call / card_missing sorry).
- * Write-ish wording alone is not enough: without a recoverable prior write, a fake `[tool → …]`
- * claim, or an explicit card/save remint, the model may correctly answer in prose (e.g. ask the
- * next CV field). Forcing a write then wiping the answer with card_missing is the bug we closed.
+ *
+ * Panfilo stays self-sufficient on every real write (tarefa, campanha, reserva, candidatura, …):
+ * if the member asked for a change, we force the write tool and surface card_missing when minting
+ * still fails. The only carve-out is bare CV / Professional Profile asks — those live in
+ * `asksForConfirmationCard` (reads + gap questions first; cards via save_talent_profile later).
+ *
+ * `history` / `toollessProse` / notes stay available for remint hints; they do not gate capability.
  */
 export function expectsMintedConfirmationCard(input: {
   message: string;
@@ -46,14 +50,10 @@ export function expectsMintedConfirmationCard(input: {
   earlierToolNotes?: readonly string[];
   toollessProse?: string | null;
 }): boolean {
-  if (!asksForConfirmationCard(input.message)) return false;
-  if (latestFakeToolClaimFromText(input.toollessProse)) return true;
-  if (input.history && latestFakeToolClaimFromHistory(input.history)) return true;
-  if (input.history && latestProposalFromHistory(input.history)) return true;
-  if (latestProposalFromNotes(input.earlierToolNotes ?? [])) return true;
-  // Member named the card / remint explicitly — even with nothing recoverable, keep force+sorry.
-  if (/\b(cart[aã]o|card|reenviar|reenvia)\b/i.test(input.message)) return true;
-  return false;
+  void input.history;
+  void input.earlierToolNotes;
+  void input.toollessProse;
+  return asksForConfirmationCard(input.message);
 }
 
 export type RecoveredWrite = { tool: string; args: Record<string, unknown>; summary: string };
