@@ -1,10 +1,10 @@
 /**
- * Stable colour face for an audio feed post.
+ * Stable colour face + mute control for an audio feed post.
  *
- * The card player chrome (play / wave / mute) stays on brand tokens; the strip
- * behind it takes a background from a large dedicated palette (50+), hashed from
- * the post id, so stacked voice posts rarely repeat a colour. No yellow/gold and
- * no bright decorative red (platform brand rules); muted editorial hues only.
+ * The strip behind the player takes a background from a large dedicated palette
+ * (50+), hashed from the post id. The speaker/mute button takes a second hashed
+ * fill so neighbouring voice posts differ on both the face and the speaker.
+ * Play stays on the brand accent. No yellow/gold and no bright decorative red.
  */
 import { getSlidePalette, type SlidePalette } from './slideThemes';
 
@@ -36,6 +36,20 @@ export const AUDIO_POST_BACKGROUNDS: readonly string[] = [
   '#F5EFE1', '#E9DEC9', '#EFE6D6', '#E4E8ED', '#D9E0E8', '#E8E2D8',
 ] as const;
 
+/**
+ * Solid mute-button fills — mid-saturation so the speaker reads as a control,
+ * hashed separately from the face so the two colours diverge on each post.
+ */
+export const AUDIO_MUTE_FILLS: readonly string[] = [
+  '#1d9bf0', '#1a8cd8', '#2A9D8F', '#00ba7c', '#3D8B6E', '#5B8DEF',
+  '#6C63FF', '#5E4B8B', '#7A6BB5', '#8E6B9E', '#A05A8C', '#C45B8A',
+  '#B85C7A', '#9B6B5A', '#8A5340', '#6B8E6B', '#4A7C6F', '#3A6B7C',
+  '#2F5D7A', '#456B8C', '#5A7A9A', '#6A8A7A', '#7A9B6A', '#5C8A5C',
+  '#4A7A8A', '#3F6A8A', '#5865A8', '#6B5B95', '#7D6A8A', '#8A6B7A',
+  '#2E8B7A', '#1F7A6A', '#3A8A9A', '#4A9AAA', '#5A6A9A', '#6A7AAA',
+  '#7A5A8A', '#8A6A9A', '#4A8A6A', '#5A9A7A', '#3A7A9A', '#2A6A8A',
+] as const;
+
 function hashId(id: string): number {
   let h = 0;
   for (let i = 0; i < id.length; i += 1) {
@@ -47,5 +61,11 @@ function hashId(id: string): number {
 /** Palette for this post's audio face — hashed across {@link AUDIO_POST_BACKGROUNDS}. */
 export function audioPostTint(postId: string): SlidePalette {
   const hex = AUDIO_POST_BACKGROUNDS[hashId(postId) % AUDIO_POST_BACKGROUNDS.length]!;
+  return getSlidePalette(hex);
+}
+
+/** Mute/speaker fill for this post — hashed across {@link AUDIO_MUTE_FILLS}. */
+export function audioMuteTint(postId: string): SlidePalette {
+  const hex = AUDIO_MUTE_FILLS[(hashId(postId) ^ 0x9e3779b9) % AUDIO_MUTE_FILLS.length]!;
   return getSlidePalette(hex);
 }
