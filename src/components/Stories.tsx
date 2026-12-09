@@ -14,6 +14,7 @@ import { uploadToR2 } from '../lib/storage';
 import { useImageCropper } from './useImageCropper';
 import { getAdsFromCache, saveAdsToCache } from '../lib/adsCache';
 import { mediaSrc } from '../lib/platform';
+import { ReflectiveMediaWash } from './media/ReflectiveMediaWash';
 import { StorySharpImage, StorySharpVideo } from './media/StorySharpMedia';
 import { dataSaverOn } from '../lib/dataUsage';
 import { storiesStartWithSound, usePlaybackMuted } from '../lib/playbackPrefs';
@@ -604,15 +605,22 @@ export function Stories({ isFullPage = false, isAdmin = false }: { isFullPage?: 
               <div className="p-8 flex flex-col items-center gap-6 max-h-[60vh] overflow-y-auto custom-scrollbar">
                 {newPublicityMedia ? (
                   <div className="w-full space-y-6">
-                    <div className="w-full aspect-[9/16] rounded-sm overflow-hidden border border-border relative">
+                    <div className="relative w-full aspect-[9/16] overflow-hidden rounded-sm border border-border bg-black">
+                      {/* Same pixel contain + wash as the live viewer (not object-cover crop). */}
+                      <ReflectiveMediaWash src={newPublicityMedia} />
                       {newPublicityFile?.type.startsWith('video') ? (
-                        <video src={mediaSrc(newPublicityMedia)} className="w-full h-full object-cover" autoPlay muted loop playsInline />
+                        <StorySharpVideo
+                          src={newPublicityMedia}
+                          alt={t('previewAlt')}
+                          videoProps={{ autoPlay: true, muted: true, loop: true, playsInline: true }}
+                        />
                       ) : (
-                        <img src={mediaSrc(newPublicityMedia)} alt={t('previewAlt')} className="w-full h-full object-cover" />
+                        <StorySharpImage src={newPublicityMedia} alt={t('previewAlt')} />
                       )}
                       <button
+                        type="button"
                         onClick={() => setNewPublicityMedia(null)}
-                        className="absolute top-2 right-2 p-1 bg-black/50 rounded-sm text-white hover:bg-black/70 transition-colors"
+                        className="absolute top-2 right-2 z-10 p-1 bg-black/50 rounded-sm text-white hover:bg-black/70 transition-colors"
                       >
                         <X size={16} />
                       </button>
