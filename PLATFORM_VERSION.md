@@ -9,6 +9,12 @@
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
 
+## 1.0.408 — Safari media residual: sharp pixels + tool sizing
+
+- Story sharp layers use `StorySharpMedia` pixel boxes (iOS Safari still collapses inset object-contain in the story cube)
+- `ShortMediaReflect` `cn(…, z-[1])` only; chat revealed width-first contain; market hero min-height on frame
+- Landing cinema `object-fit:cover`; transfer lightbox + dashboard `dc-preview` video contain; event QR `h-auto`
+
 ## 1.0.407 — Panfilo CV: no profile-loading narration
 
 - CV protocol forbids inventing «Carregando…» / talent-user profile status panels; tools stay silent; answer goes straight to the next useful step (discovery@20 / panel@23 + trip agent)
