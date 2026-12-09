@@ -84,6 +84,9 @@ export function PostPage() {
           image: data.image_url,
           backgroundId: data.background_id,
           youtube_url: data.youtube_url,
+          // Voice note — without this, PostCard falls through to an empty 4:5 face
+          // on /post/:id (profile grid and every other permalink).
+          audio_url: data.audio_url,
           // PostCard opens on the slide this reader last saw in the feed —
           // the position is remembered per post for the life of the tab.
           slides: mapSlideRows(data.slides),
