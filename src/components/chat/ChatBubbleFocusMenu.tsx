@@ -6,9 +6,9 @@ import './chatBubbleFocus.css';
 
 /* Reference stack: compact pill, bubble, then a slightly wider sheet — always on-screen. */
 const REACT_BAR_H = 42;
-/* Clear air between pill ↔ bubble ↔ sheet (reference ~10–14px — open, never flush). */
-const PILL_TO_BUBBLE_GAP = 12;
-const BUBBLE_TO_MENU_GAP = 12;
+/* Clear air between pill ↔ bubble ↔ sheet (reference ~8–12px — open, never flush). */
+const PILL_TO_BUBBLE_GAP = 10;
+const BUBBLE_TO_MENU_GAP = 10;
 /** Safe margin from every frame edge — never flush, never clipped. */
 const FRAME_INSET = 36;
 /* Sheet only a hair wider than the bubble; pill spans the same column. */

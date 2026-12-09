@@ -120,7 +120,7 @@
   /* Centred stack: sheet and pill span the chrome width. */
   align-items: stretch;
   /* Pill ↔ bubble slot ↔ menu — same clear air as the JS gap constants. */
-  gap: 12px;
+  gap: 10px;
   pointer-events: auto;
 }
 
@@ -235,8 +235,8 @@
   align-self: stretch;
   width: 100%;
   overflow: hidden;
-  border-radius: 18px;
-  /* Vertical air comes from .imsg-msg-focus__chrome gap (12px). */
+  border-radius: 22px;
+  /* Vertical air comes from .imsg-msg-focus__chrome gap (10px). */
   margin-top: 0;
 }
 
