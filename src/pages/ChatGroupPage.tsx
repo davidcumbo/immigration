@@ -49,7 +49,7 @@ import {
   Send,
   Trash2,
   Reply,
-  Forward,
+  CircleEllipsis,
   UserRound,
   Copy,
   X,
@@ -2924,7 +2924,7 @@ export function ChatGroupPage() {
                               {
                                 key: 'reply',
                                 label: t('reply'),
-                                icon: <Reply size={22} strokeWidth={2} />,
+                                icon: <Reply size={20} strokeWidth={1.75} />,
                                 onClick: () => {
                                   setReplyingTo(msg);
                                   setActiveMessageMenuId(null);
@@ -2935,7 +2935,7 @@ export function ChatGroupPage() {
                               focusActions.push({
                                 key: 'reply-private',
                                 label: t('replyPrivately') || 'Responder em privado',
-                                icon: <UserRound size={22} strokeWidth={2} />,
+                                icon: <UserRound size={20} strokeWidth={1.75} />,
                                 onClick: () => {
                                   setActiveMessageMenuId(null);
                                   navigate(`/messages?user=${encodeURIComponent(msg.senderId)}`);
@@ -2946,7 +2946,7 @@ export function ChatGroupPage() {
                               focusActions.push({
                                 key: 'forward',
                                 label: t('forwardMessage') || 'Reencaminhar',
-                                icon: <Forward size={22} strokeWidth={2} />,
+                                icon: <Reply size={20} strokeWidth={1.75} className="-scale-x-100" />,
                                 onClick: () => {
                                   const raw = msg.text.trim();
                                   setShareTarget({
@@ -2963,8 +2963,8 @@ export function ChatGroupPage() {
                             if (msg.text) {
                               focusActions.push({
                                 key: 'copy',
-                                label: t('copyText') || 'Copiar texto',
-                                icon: <Copy size={22} strokeWidth={2} />,
+                                label: t('copy') || t('copyText') || 'Copiar',
+                                icon: <Copy size={20} strokeWidth={1.75} />,
                                 onClick: () => {
                                   void navigator.clipboard.writeText(msg.text);
                                   addToast(t('groupTextCopied') || 'Texto copiado.', 'info');
@@ -2976,7 +2976,7 @@ export function ChatGroupPage() {
                               focusActions.push({
                                 key: 'report',
                                 label: t('report'),
-                                icon: <AlertTriangle size={22} strokeWidth={2} />,
+                                icon: <AlertTriangle size={20} strokeWidth={1.75} />,
                                 onClick: () => {
                                   setActiveMessageMenuId(null);
                                   setPendingConfirm({ kind: 'reportMessage', message: msg });
@@ -2987,7 +2987,7 @@ export function ChatGroupPage() {
                               focusActions.push({
                                 key: 'delete',
                                 label: t('deleteMessage'),
-                                icon: <Trash2 size={22} strokeWidth={2} />,
+                                icon: <Trash2 size={20} strokeWidth={1.75} />,
                                 onClick: () => {
                                   setActiveMessageMenuId(null);
                                   setPendingConfirm({ kind: 'deleteMessage', message: msg });
@@ -2998,7 +2998,7 @@ export function ChatGroupPage() {
                             focusActions.push({
                               key: 'more',
                               label: t('moreOptions') || 'Mais…',
-                              icon: <MoreHorizontal size={22} strokeWidth={2} />,
+                              icon: <CircleEllipsis size={20} strokeWidth={1.75} />,
                               sepBefore: true,
                               onClick: () => setActiveMessageMenuId(null),
                             });

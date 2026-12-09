@@ -151,14 +151,14 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 0;
+  gap: 2px;
   /* Content-sized capsule, centred over the sheet — never edge-clipped. */
   align-self: center;
   width: max-content;
   max-width: 100%;
   box-sizing: border-box;
-  min-height: 44px;
-  padding: 4px 6px 4px 8px;
+  min-height: 42px;
+  padding: 3px 6px 3px 8px;
   border-radius: 999px;
 }
 
@@ -166,13 +166,13 @@
   flex: none;
   display: grid;
   place-items: center;
-  width: 36px;
-  height: 36px;
+  width: 34px;
+  height: 34px;
   padding: 0;
   border: 0;
   border-radius: 999px;
   background: transparent;
-  font-size: 23px;
+  font-size: 22px;
   line-height: 1;
   cursor: pointer;
   transition: transform 120ms ease, background-color 120ms ease;
@@ -218,14 +218,14 @@
   align-items: center;
   gap: 12px;
   width: 100%;
-  min-height: 44px;
-  padding: 4px 14px;
+  min-height: 40px;
+  padding: 2px 14px;
   border: 0;
   /* Reference: no hairline between ordinary rows. */
   border-bottom: 0;
   background: transparent;
   color: inherit;
-  font-size: calc(16.5px * var(--a11y-text, 1));
+  font-size: calc(16px * var(--a11y-text, 1));
   font-weight: 400;
   letter-spacing: -0.01em;
   text-align: left;
@@ -238,9 +238,9 @@
 
 .imsg-msg-menu__row svg {
   flex: none;
-  width: 22px;
-  height: 22px;
-  stroke-width: 2;
+  width: 20px;
+  height: 20px;
+  stroke-width: 1.75;
   opacity: 0.95;
 }
 

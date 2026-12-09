@@ -5,7 +5,7 @@ import { Plus } from 'lucide-react';
 import './chatBubbleFocus.css';
 
 /* Reference stack: compact pill, bubble, then a slightly wider sheet — always on-screen. */
-const REACT_BAR_H = 44;
+const REACT_BAR_H = 42;
 /* Clear air between pill ↔ bubble ↔ sheet (reference ~14px — never flush). */
 const PILL_TO_BUBBLE_GAP = 14;
 const BUBBLE_TO_MENU_GAP = 14;

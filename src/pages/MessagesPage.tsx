@@ -10,7 +10,7 @@ import {
   MoreHorizontal,
   Ban,
   Bookmark,
-  Forward,
+  CircleEllipsis,
   Reply,
   Copy,
   X,
@@ -1855,7 +1855,7 @@ export function MessagesPage({
                                 focusActions.push({
                                   key: 'reply',
                                   label: t('replyTitle') || t('reply') || 'Responder',
-                                  icon: <Reply size={22} strokeWidth={2} />,
+                                  icon: <Reply size={20} strokeWidth={1.75} />,
                                   onClick: () => {
                                     setReplyingTo(msg);
                                     setActiveMessageActionsId(null);
@@ -1867,7 +1867,7 @@ export function MessagesPage({
                                 label: t('save') || 'Guardar',
                                 icon: (
                                   <Bookmark
-                                    size={22} strokeWidth={2}
+                                    size={20} strokeWidth={1.75}
                                     fill={savedMessageIds.has(msg.id) ? 'currentColor' : 'none'}
                                   />
                                 ),
@@ -1883,7 +1883,7 @@ export function MessagesPage({
                                 focusActions.push({
                                   key: 'forward',
                                   label: t('forwardMessage') || 'Encaminhar',
-                                  icon: <Forward size={22} strokeWidth={2} />,
+                                  icon: <Reply size={20} strokeWidth={1.75} className="-scale-x-100" />,
                                   onClick: () => {
                                     const raw = (msg.message || '').trim();
                                     setForwardShare({
@@ -1897,8 +1897,8 @@ export function MessagesPage({
                                 });
                                 focusActions.push({
                                   key: 'copy',
-                                  label: t('copyText') || 'Copiar texto',
-                                  icon: <Copy size={22} strokeWidth={2} />,
+                                  label: t('copy') || t('copyText') || 'Copiar',
+                                  icon: <Copy size={20} strokeWidth={1.75} />,
                                   onClick: () => {
                                     void navigator.clipboard.writeText(msg.message || '');
                                     addToast(t('groupTextCopied') || 'Texto copiado.', 'info');
@@ -1909,7 +1909,7 @@ export function MessagesPage({
                               focusActions.push({
                                 key: 'more',
                                 label: t('moreOptions') || 'Mais…',
-                                icon: <MoreHorizontal size={22} strokeWidth={2} />,
+                                icon: <CircleEllipsis size={20} strokeWidth={1.75} />,
                                 sepBefore: true,
                                 onClick: () => setActiveMessageActionsId(null),
                               });
