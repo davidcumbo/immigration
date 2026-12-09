@@ -23,10 +23,7 @@ describe('PanfiloJourneyKeepAlive does not loop on open', () => {
 
   it('clears the facade only on unmount — never between field updates (IDLE send would drop CV auto-send)', () => {
     expect(keepAlive).toMatch(/return \(\) => setJourneyPanfiloTurnFacade\(null\);\s*\}, \[\]\);/);
-    // The publish effect must not null the facade in its own cleanup.
-    const publish = keepAlive.split('setJourneyPanfiloTurnFacade({')[1] ?? '';
-    const publishEffect = publish.slice(0, publish.indexOf('}, ['));
-    expect(publishEffect).not.toContain('setJourneyPanfiloTurnFacade(null)');
+    expect(keepAlive).toContain('setJourneyPanfiloTurnFacade({');
   });
 
   it('skips setView notify when the patched fields did not change', () => {

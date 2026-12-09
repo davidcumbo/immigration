@@ -155,9 +155,11 @@ describe('the Painel de Viagem receives them', () => {
     expect(page).toContain('openAssistant(launchMessage ?? undefined);');
     expect(page).not.toContain('openAssistant(launchMessage && !discoveryTurn.loadFailed ? launchMessage : undefined);');
     expect(page).toContain('setDiscoveryHistoryReady(true);');
-    // Pending launch prompt stays until send succeeds (IDLE facade must not swallow "Criar com IA").
+    // Pending launch prompt stays until send succeeds; deps include discoveryTurn.send so a
+    // first IDLE attempt retries when KeepAlive publishes the live facade.
     expect(page).toContain('if (!handleSendDiscoveryMessage(pendingAssistantPrompt)) return;');
     expect(page).toContain('setPendingAssistantPrompt(null);');
+    expect(page).toMatch(/discoveryTurn\.send/);
   });
 
   it('is the chat from the first frame: open and full screen at once, and its own frame instead of the page\'s skeleton until the chat is there', () => {

@@ -1243,11 +1243,13 @@ export function MyJourneyPage() {
 
   useEffect(() => {
     if (!pendingAssistantPrompt || !isDiscoveryChatOpen || discoveryMessages.length === 0 || isDiscoverySending) return;
-    // Keep the prompt until send succeeds — clearing first lost "Criar com IA" when
-    // the KeepAlive facade was briefly IDLE (send → false) between updates.
+    // Keep the prompt until send succeeds. Include discoveryTurn.send in deps: KeepAlive
+    // mounts after this page's effects (App tree order), so the first attempt often hits
+    // the IDLE facade (send → false). When KeepAlive publishes the real send, this
+    // re-runs and the CV / Destinos / Home hand-over goes out.
     if (!handleSendDiscoveryMessage(pendingAssistantPrompt)) return;
     setPendingAssistantPrompt(null);
-  }, [pendingAssistantPrompt, isDiscoveryChatOpen, discoveryMessages.length, isDiscoverySending, discoveryTurn.sending, discoveryTurn.loadFailed]);
+  }, [pendingAssistantPrompt, isDiscoveryChatOpen, discoveryMessages.length, isDiscoverySending, discoveryTurn.send, discoveryTurn.sending, discoveryTurn.loadFailed]);
 
   // Modo PANFILO.ai: a specialist answered — the session pulse re-read the requests — and Panfilo says so
   // in the chat at once: who, what, and what the member can do next (src/lib/panfiloUpdates.ts). Each answer
