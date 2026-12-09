@@ -14,6 +14,7 @@ Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the qu
 - Story sharp layers use `StorySharpMedia` pixel boxes (iOS Safari still collapses inset object-contain in the story cube)
 - `ShortMediaReflect` `cn(…, z-[1])` only; chat revealed width-first contain; market hero min-height on frame
 - Landing cinema `object-fit:cover`; transfer lightbox + dashboard `dc-preview` video contain; event QR `h-auto`
+- Mentoring screen-share (`TrackVideo`) width-first contain (not inset fill + object-contain)
 
 ## 1.0.407 — Panfilo CV: no profile-loading narration
 
