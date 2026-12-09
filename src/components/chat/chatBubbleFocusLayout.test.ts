@@ -33,18 +33,24 @@ describe('chat bubble focus layout vs reference', () => {
     expect(css).toMatch(/\[data-imsg-focus='true'\][\s\S]*overflow-x:\s*visible/);
   });
 
-  it('paints pill and sheet with the theme accent, keeps the tail, and one separator', () => {
-    expect(css).toMatch(
-      /\.imsg-react-bar,[\s\S]*\.imsg-msg-menu \{[\s\S]*background:\s*color-mix\([\s\S]*--imsg-out[\s\S]*--color-accent/,
+  it('paints pill and sheet with the solid theme accent, keeps the tail, and one separator', () => {
+    const chromeFill = css.match(
+      /\.imsg-react-bar,\s*\n\.imsg-msg-menu \{([^}]+)\}/,
+    )?.[1];
+    expect(chromeFill).toBeTruthy();
+    expect(chromeFill).toMatch(
+      /background:\s*var\(--imsg-out,\s*var\(--color-accent/,
     );
-    expect(css).toMatch(
-      /\.imsg-react-bar,[\s\S]*\.imsg-msg-menu \{[\s\S]*color:\s*var\(--imsg-out-fg,\s*var\(--color-accent-foreground/,
+    expect(chromeFill).toMatch(
+      /color:\s*var\(--imsg-out-fg,\s*var\(--color-accent-foreground/,
     );
-    expect(css).toMatch(/\.imsg-react-bar,[\s\S]*\.imsg-msg-menu \{[\s\S]*backdrop-filter:\s*blur\(36px\)/);
-    expect(css).not.toMatch(/\.imsg-react-bar,[\s\S]*\.imsg-msg-menu \{[\s\S]*--imsg-focus-fill/);
+    // Solid theme fill — no translucent mix / backdrop that darkens the card.
+    expect(chromeFill).not.toMatch(/background:\s*color-mix/);
+    expect(chromeFill).not.toMatch(/backdrop-filter:/);
+    expect(chromeFill).not.toMatch(/--imsg-focus-fill/);
     expect(css).toMatch(/\.imsg-msg-menu \{[\s\S]*border-radius:\s*24px/);
     expect(css).toMatch(/\.imsg-msg-menu \{[\s\S]*margin-top:\s*0/);
-    expect(css).toMatch(/\.imsg-msg-menu__row \{[\s\S]*min-height:\s*42px/);
+    expect(css).toMatch(/\.imsg-msg-menu__row \{[\s\S]*min-height:\s*44px/);
     expect(css).toMatch(/\.imsg-line--focus \.imsg-bubble:not\(\.imsg-bubble--media\) \{[\s\S]*overflow:\s*visible/);
     expect(css).toMatch(/\.imsg-line--focus \.imsg-stack \{[\s\S]*overflow:\s*visible/);
     expect(css).toMatch(
