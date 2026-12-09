@@ -28,9 +28,15 @@ describe('chat bubble focus layout vs reference', () => {
     /* Left-aligned column — pill may overshoot right, not centred. */
     expect(menu).toMatch(/let chromeLeft\s*=\s*FRAME_INSET/);
     expect(menu).toContain('RIGHT_INSET');
-    /* No detached focus tip — hide idle ::before/::after while focus is open. */
+    /* Classic Messages curl restored (wedge + page bite). */
     expect(css).toMatch(
-      /\.imsg-line--focus \.imsg-bubble\[data-tail='true'\]::before,[\s\S]*\.imsg-line--focus \.imsg-bubble\[data-tail='true'\]::after \{[\s\S]*display:\s*none/,
+      /\.imsg-line--focus\.imsg-line--out \.imsg-bubble\[data-tail='true'\]::before \{[\s\S]*border-bottom-left-radius:\s*16px\s*14px/,
+    );
+    expect(css).toMatch(
+      /\.imsg-line--focus\.imsg-line--out \.imsg-bubble\[data-tail='true'\]::after \{[\s\S]*--imsg-bg/,
+    );
+    expect(css).toMatch(
+      /\.imsg-line--focus \.imsg-bubble\[data-tail='true'\]::before,[\s\S]*display:\s*block/,
     );
     /* Chrome stacks above the bubble so options are never covered. */
     expect(css).toMatch(/\.imsg-msg-focus__chrome \{[\s\S]*z-index:\s*60/);
@@ -71,10 +77,10 @@ describe('chat bubble focus layout vs reference', () => {
     expect(css).toMatch(/\.imsg-line--focus \.imsg-bubble:not\(\.imsg-bubble--media\) \{[\s\S]*overflow:\s*visible/);
     expect(css).toMatch(/\.imsg-line--focus \.imsg-stack \{[\s\S]*overflow:\s*visible/);
     expect(css).toMatch(
-      /\.imsg-line--focus\.imsg-line--in \.imsg-bubble\[data-tail='true']:not\(\.imsg-bubble--media\) \{[\s\S]*border-bottom-left-radius:\s*6px/,
+      /\.imsg-line--focus\.imsg-line--in \.imsg-bubble\[data-tail='true']:not\(\.imsg-bubble--media\) \{[\s\S]*border-bottom-left-radius:\s*4px/,
     );
     expect(css).toMatch(
-      /\.imsg-line--focus\.imsg-line--out \.imsg-bubble\[data-tail='true']:not\(\.imsg-bubble--media\) \{[\s\S]*border-bottom-right-radius:\s*6px/,
+      /\.imsg-line--focus\.imsg-line--out \.imsg-bubble\[data-tail='true']:not\(\.imsg-bubble--media\) \{[\s\S]*border-bottom-right-radius:\s*4px/,
     );
     expect(css).toMatch(/\.imsg-msg-menu__row \{[\s\S]*border-bottom:\s*0/);
     expect(css).toMatch(/\.imsg-msg-menu__row--sep \{[\s\S]*border-top:/);

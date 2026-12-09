@@ -49,22 +49,59 @@
 }
 
 /*
- * Focus curl: hide BOTH idle pseudos. The page-bite reads as a black shard
- * on the dim, and a lone ::before tip floated off the corner. A tight near-
- * edge radius keeps a Messages-like seat without a detached stub.
+ * Focus curl = idle Messages curl (coloured wedge + page bite). Chrome now
+ * stacks above the bubble (z-index 60), so the bite no longer paints over the
+ * options sheet. Keep the same geometry as messagesIos.css.
  */
 .imsg-line--focus .imsg-bubble[data-tail='true']::before,
 .imsg-line--focus .imsg-bubble[data-tail='true']::after {
-  display: none !important;
-  content: none !important;
+  display: block !important;
+  content: '';
+  position: absolute;
+  bottom: 0;
+  height: 20px;
+  pointer-events: none;
+  z-index: 0;
+  filter: none;
+  transform: none;
+}
+
+.imsg-line--focus.imsg-line--in .imsg-bubble[data-tail='true']::before {
+  left: -7px;
+  width: 20px;
+  background: var(--imsg-in, #262629);
+  border-bottom-right-radius: 16px 14px;
+}
+
+.imsg-line--focus.imsg-line--out .imsg-bubble[data-tail='true']::before {
+  right: -7px;
+  left: auto;
+  width: 20px;
+  background: var(--imsg-out, var(--color-accent, #1d9bf0));
+  border-bottom-left-radius: 16px 14px;
+}
+
+.imsg-line--focus.imsg-line--in .imsg-bubble[data-tail='true']::after {
+  left: -26px;
+  width: 26px;
+  background: var(--imsg-bg, #000000);
+  border-bottom-right-radius: 10px;
+}
+
+.imsg-line--focus.imsg-line--out .imsg-bubble[data-tail='true']::after {
+  right: -26px;
+  left: auto;
+  width: 26px;
+  background: var(--imsg-bg, #000000);
+  border-bottom-left-radius: 10px;
 }
 
 .imsg-line--focus.imsg-line--in .imsg-bubble[data-tail='true']:not(.imsg-bubble--media) {
-  border-bottom-left-radius: 6px;
+  border-bottom-left-radius: 4px;
 }
 
 .imsg-line--focus.imsg-line--out .imsg-bubble[data-tail='true']:not(.imsg-bubble--media) {
-  border-bottom-right-radius: 6px;
+  border-bottom-right-radius: 4px;
 }
 
 .imsg-line--focus .imsg-bubble:not(.imsg-bubble--media) .topic-message-text,
