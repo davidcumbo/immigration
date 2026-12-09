@@ -82,7 +82,11 @@
 /* ── One client: the drawer ───────────────────────────────────────────────────────────────── */
 .hubd-drawer { display: flex; flex-direction: column; overflow: hidden; }
 .hubd-drawer .dash-dialog-head { flex: none; }
-.hubd-drawer-body { display: flex; flex: 1 1 auto; flex-direction: column; gap: 22px; min-height: 0; padding: 18px 22px 28px; overflow-y: auto; overscroll-behavior: contain; }
+.hubd-drawer-body {
+  display: flex; flex: 1 1 auto; flex-direction: column; gap: 22px; min-height: 0;
+  padding: 18px 22px 28px; overflow-y: auto; overflow-x: clip;
+  overscroll-behavior: contain; overscroll-behavior-x: none; touch-action: pan-y;
+}
 .hubd-wide { width: 100%; }
 .dash-row.hubd-note { align-items: flex-start; }
 .hubd-note-text { margin: 0; font-size: calc(var(--type-meta-size, 12) * 1px * var(--a11y-text, 1)); line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere; }

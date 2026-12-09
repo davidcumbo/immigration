@@ -3,6 +3,9 @@
 .topic-skin {
   background: var(--topic-bg);
   color: var(--topic-text);
+  overflow-x: clip;
+  overscroll-behavior-x: none;
+  touch-action: pan-y;
   /* A phone leaves a strip under the visual viewport. It shows the page
      canvas, white in the light theme. This shadow is the topic colour, so
      that strip is the room. */

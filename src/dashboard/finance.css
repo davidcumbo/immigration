@@ -90,7 +90,8 @@
 /* ── The user picker (assign a financial role) ───────────────────────────────────────────────── */
 .fin-picker { position: relative; flex: 1 1 240px; min-width: 0; }
 .fin-picker-menu {
-  position: absolute; top: calc(100% + 6px); right: 0; left: 0; z-index: 10; max-height: 224px; overflow-y: auto;
+  position: absolute; top: calc(100% + 6px); right: 0; left: 0; z-index: 10; max-height: 224px;
+  overflow-y: auto; overflow-x: clip; overscroll-behavior-x: none; touch-action: pan-y;
   border: 1px solid var(--dash-border); border-radius: var(--dash-radius-sm); background: var(--dash-card);
 }
 .fin-picker-item {

@@ -1175,6 +1175,37 @@ body {
   touch-action: pan-y;
   -webkit-overflow-scrolling: touch;
 }
+/*
+ * Platform horizontal pan lock (Business never loads social surface.css fully
+ * for every surface). Vertical Tailwind scrollports clip X; rails opt back in.
+ */
+:is(#root, body) :where(
+  [class*="overflow-y-auto"],
+  [class*="overflow-y-scroll"],
+  [class~="overflow-auto"]
+):not(
+  [class*="overflow-x-auto"],
+  [class*="overflow-x-scroll"],
+  [class*="snap-x"]
+) {
+  overflow-x: clip;
+  overscroll-behavior-x: none;
+  touch-action: pan-y;
+}
+:is(#root, body) :where(
+  [class*="overflow-x-auto"],
+  [class*="overflow-x-scroll"],
+  [class*="snap-x"]
+) {
+  touch-action: pan-x pan-y;
+  overscroll-behavior-x: contain;
+}
+.biz-card,
+.biz-panel,
+.biz-popover {
+  overscroll-behavior-x: none;
+  touch-action: pan-y;
+}
 .biz-modal-body :where(img, video, canvas, iframe, table, pre) {
   max-width: 100%;
 }

@@ -252,7 +252,8 @@ a.dash-tile:active { transform: scale(0.97); }
 /* ── A dashboard app's frame (the staff console) ──────────────────────────────────────────── */
 .dash-sidebar {
   position: sticky; top: 0; flex-direction: column; gap: 18px; width: 264px; flex: none; height: 100dvh;
-  padding: 18px 12px; overflow-y: auto; border-right: 1px solid var(--dash-border); background: var(--dash-card);
+  padding: 18px 12px; overflow-y: auto; overflow-x: clip; overscroll-behavior-x: none; touch-action: pan-y;
+  border-right: 1px solid var(--dash-border); background: var(--dash-card);
   scrollbar-width: thin;
 }
 .dash-sidebar-title { margin: 0; padding: 0 12px; font-size: calc(var(--type-body-secondary-size, 14) * 1px * var(--a11y-text, 1)); font-weight: 700; color: var(--dash-text); }
@@ -356,14 +357,20 @@ a.dash-btn { text-decoration: none; }
 .dash-chat, .dash-inbox { gap: 0; height: min(72vh, 680px); padding: 0; overflow: hidden; }
 .dash-chat--dialog { height: min(80vh, 720px); border: 0; border-radius: 0; background: transparent; }
 .dash-chat-head { display: flex; flex: none; align-items: center; gap: 12px; padding: 14px 18px; border-bottom: 1px solid var(--dash-border); }
-.dash-chat-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 16px 18px; }
+.dash-chat-body {
+  flex: 1 1 auto; min-height: 0; overflow-y: auto; overflow-x: clip;
+  overscroll-behavior-x: none; touch-action: pan-y; padding: 16px 18px;
+}
 .dash-chat-foot { display: flex; flex: none; flex-direction: column; gap: 10px; padding: 12px 14px; border-top: 1px solid var(--dash-border); }
 .dash-chat-composer { display: flex; align-items: flex-end; gap: 8px; }
 .dash-chat-composer .dash-textarea { flex: 1 1 auto; min-height: 40px; max-height: 140px; resize: none; }
 .dash-chat-reply { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 12px; border-radius: 12px; background: var(--dash-tile); }
 .dash-chat-empty { display: flex; flex: 1; align-items: center; justify-content: center; padding: 24px; text-align: center; }
 .dash-inbox .dash-card-head { padding: 14px 18px; border-bottom: 1px solid var(--dash-border); }
-.dash-inbox .dash-rows { flex: 1 1 auto; min-height: 0; margin: 0; overflow-y: auto; }
+.dash-inbox .dash-rows {
+  flex: 1 1 auto; min-height: 0; margin: 0; overflow-y: auto; overflow-x: clip;
+  overscroll-behavior-x: none; touch-action: pan-y;
+}
 .dash-inbox .dash-row { width: 100%; padding: 12px 18px; border-radius: 0; text-align: left; }
 .dash-inbox .dash-rows > * + *::before { left: 18px; right: 18px; }
 .dash-row[aria-current="true"] { background: var(--dash-tile); }

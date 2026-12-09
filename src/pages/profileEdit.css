@@ -57,6 +57,9 @@
   align-items: center;
   gap: 18px;
   overflow-y: auto;
+  overflow-x: clip;
+  overscroll-behavior-x: none;
+  touch-action: pan-y;
   padding: max(14px, env(safe-area-inset-top)) 16px calc(28px + env(safe-area-inset-bottom));
   background: var(--color-background);
 }

@@ -73,7 +73,19 @@
 .content-error { margin: 0 4px; color: var(--color-error); font-size: calc(var(--type-meta-size, 12) * 1px * var(--a11y-text, 1)); font-weight: 600; line-height: 1.4; }
 
 /* The support chat as a screen: the log scrolls inside its card (never the page), the composer under it. */
-.content-chat-log { display: flex; flex-direction: column; gap: 10px; min-height: 260px; max-height: min(60vh, 520px); padding: 14px; overflow-y: auto; overscroll-behavior: contain; }
+.content-chat-log {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-height: 260px;
+  max-height: min(60vh, 520px);
+  padding: 14px;
+  overflow-y: auto;
+  overflow-x: clip;
+  overscroll-behavior: contain;
+  overscroll-behavior-x: none;
+  touch-action: pan-y;
+}
 .content-chat-empty { margin: auto; color: var(--color-muted-foreground); font-size: calc(var(--type-body-secondary-size, 14) * 1px * var(--a11y-text, 1)); font-weight: 500; text-align: center; }
 .content-chat-bubble { display: flex; flex-direction: column; gap: 4px; min-width: 0; max-width: 80%; padding: 10px 14px; border-radius: 14px; }
 /* Black, bold letters on the blue (AGENTS.md). */

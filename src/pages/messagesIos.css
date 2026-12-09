@@ -117,7 +117,16 @@
 
 /* ── Inbox ───────────────────────────────────────────────────────────────────────────── */
 .imsg-inbox { position: relative; display: flex; flex-direction: column; min-height: 0; background: var(--imsg-bg); }
-.imsg-scroll { flex: 1; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
+.imsg-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: clip;
+  overscroll-behavior-x: none;
+  touch-action: pan-y;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+}
 .imsg-scroll::-webkit-scrollbar { display: none; }
 
 .imsg-row {
@@ -221,7 +230,8 @@
  * thread sideways — bubbles clipped, “…” floating in the middle.
  */
 .imsg-messages {
-  flex: 1; min-height: 0;
+  flex: 1;
+  min-height: 0;
   overflow-x: hidden;
   overflow-x: clip;
   overflow-y: auto;
@@ -230,7 +240,8 @@
   touch-action: pan-y;
   padding: calc(env(safe-area-inset-top) + 118px) 16px 16px;
   scrollbar-width: none;
-  user-select: none; -webkit-user-select: none;
+  user-select: none;
+  -webkit-user-select: none;
 }
 /* A session's chat carries its clock under the name (SessionChatStrip: 8px + 28px). */
 .imsg-chat[data-session='true'] .imsg-messages { padding-top: calc(env(safe-area-inset-top) + 154px); }
