@@ -8,7 +8,8 @@ const read = (rel: string) => readFileSync(path.join(root, rel), 'utf8');
 /**
  * Phone footer: collapsed circular FAB bottom-left on every page, expands to the
  * glass pill; page scroll folds it alone; conversation chats leave it off
- * (owner, 2026-12-06).
+ * (owner, 2026-12-06). Collapse morphs width right→left into the FAB at the
+ * same h-11 / bottom-0 level (owner, 2026-12-09).
  */
 describe('BottomNav collapsed FAB', () => {
   const nav = read('src/components/Navigation.tsx');
@@ -16,13 +17,25 @@ describe('BottomNav collapsed FAB', () => {
   const bottom = () => nav.slice(nav.indexOf('export function BottomNav'));
 
   it('starts collapsed with a bottom-left open control and expands the pill', () => {
+    const src = bottom();
     expect(nav).toContain('const [expanded, setExpanded] = useState(false);');
     expect(nav).toContain("t('footerNavOpen')");
     expect(nav).toContain("t('footerNavClose')");
     expect(nav).toContain('absolute bottom-0 left-3');
-    expect(nav).toContain('ui-control h-11 w-11');
+    expect(nav).toContain('ui-control absolute inset-0 h-11 w-11');
     expect(nav).toContain('setExpanded(true)');
-    expect(nav).toContain('ui-glass-float ui-glass-float--liquid h-[44px]');
+    expect(src).toContain('ui-glass-float ui-glass-float--liquid h-11');
+  });
+
+  it('morphs width from the left so collapse clips right→left into the FAB', () => {
+    const src = bottom();
+    expect(src).toContain('overflow-hidden rounded-full');
+    expect(src).toContain("transformOrigin: 'left center'");
+    expect(src).toContain('footerCollapsedWidth');
+    expect(src).toContain('footerNavExpanded');
+    expect(src).toContain("animate={{ width: expanded ? footerShellExpanded : footerCollapsedWidth }}");
+    // Pill stays mounted (not swapped away) so the shell can clip it.
+    expect(src).toMatch(/motion\.nav[\s\S]*!expanded && \(/);
   });
 
   it('auto-collapses on page scroll without a full-screen backdrop that blocks it', () => {
@@ -50,4 +63,3 @@ describe('BottomNav collapsed FAB', () => {
     expect(src).toContain('footerNavOpen');
   });
 });
-
