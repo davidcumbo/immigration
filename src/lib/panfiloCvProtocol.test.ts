@@ -1,25 +1,41 @@
 import { describe, expect, it } from 'vitest';
-import { PANFILO_CV_PROTOCOL, PANFILO_CV_PROTOCOL_TRIP_AGENT, stripCvLoadingNarration } from './panfiloCvProtocol';
+import {
+  PANFILO_CV_PROTOCOL,
+  PANFILO_CV_PROTOCOL_TRIP_AGENT,
+  isPanfiloCvAsk,
+  stripCvLoadingNarration,
+} from './panfiloCvProtocol';
 import { buildDiscoveryFastSystemPrompt } from './panfiloDiscovery';
 import { PANEL_TOOL_RULES, buildPanelSystemPrompt } from './panfiloDashboard';
 import { readSource } from '../test/readSource';
 import { talentCvForJobPanfiloMessage, talentCvPanfiloMessage } from './panfiloLaunch';
 
 describe('Panfilo CV protocol lives on the server, not in the chat hand-over', () => {
-  it('keeps tool names and Europass rules in the system protocol', () => {
+  it('keeps tool names and form-fill rules in the system protocol', () => {
     expect(PANFILO_CV_PROTOCOL).toContain('get_talent_profile');
+    expect(PANFILO_CV_PROTOCOL).toContain('save_talent_profile');
     expect(PANFILO_CV_PROTOCOL).toContain('get_open_job');
-    expect(PANFILO_CV_PROTOCOL).toContain('Europass');
+    expect(PANFILO_CV_PROTOCOL).toMatch(/formulário|save_talent_profile/);
     expect(PANFILO_CV_PROTOCOL).toMatch(/substitui|new_cv/);
-    expect(PANFILO_CV_PROTOCOL_TRIP_AGENT).toContain('get_talent_profile');
+    expect(PANFILO_CV_PROTOCOL_TRIP_AGENT).toContain('save_talent_profile');
   });
 
-  it('forbids narrating profile loads or inventing a Carregando status panel', () => {
+  it('forbids blank templates and loading narration; fills the real form instead', () => {
     expect(PANFILO_CV_PROTOCOL).toMatch(/em silêncio|NUNCA digas.*carregar/i);
     expect(PANFILO_CV_PROTOCOL).toMatch(/Carregando/);
-    expect(PANFILO_CV_PROTOCOL).toMatch(/direto à resolução|próximo passo/);
-    expect(PANFILO_CV_PROTOCOL_TRIP_AGENT).toMatch(/silently|never tell them you are loading/i);
-    expect(PANFILO_CV_PROTOCOL_TRIP_AGENT).toMatch(/go straight/i);
+    expect(PANFILO_CV_PROTOCOL).toMatch(/modelo em branco|nunca cole/i);
+    expect(PANFILO_CV_PROTOCOL).toMatch(/save_talent_profile/);
+    expect(PANFILO_CV_PROTOCOL).toMatch(/pergunta/i);
+    expect(PANFILO_CV_PROTOCOL_TRIP_AGENT).toMatch(/never paste a blank|save_talent_profile/i);
+    expect(PANFILO_CV_PROTOCOL_TRIP_AGENT).toMatch(/ask one concrete/i);
+  });
+
+  it('detects CV creation asks so the Worker tool path is used', () => {
+    expect(isPanfiloCvAsk('Quero criar o meu CV')).toBe(true);
+    expect(isPanfiloCvAsk('I want to create my CV')).toBe(true);
+    expect(isPanfiloCvAsk('Quero um CV para a vaga «Enfermeira» (/jobs/22222222-2222-4222-8222-222222222222)')).toBe(true);
+    expect(isPanfiloCvAsk('Quero viajar para Portugal')).toBe(false);
+    expect(isPanfiloCvAsk('Como peço o visto?')).toBe(false);
   });
 
   it('is embedded in discovery (and thus the panel) system prompts', () => {
@@ -31,8 +47,8 @@ describe('Panfilo CV protocol lives on the server, not in the chat hand-over', (
       brain: [],
     });
     expect(discovery).toContain('PEDIDO DE CV');
-    expect(discovery).toContain('get_talent_profile');
-    expect(PANEL_TOOL_RULES).toContain('get_talent_profile');
+    expect(discovery).toContain('save_talent_profile');
+    expect(PANEL_TOOL_RULES).toContain('save_talent_profile');
     const panel = buildPanelSystemPrompt({
       language: 'pt',
       conversation: [{ role: 'user', content: 'Quero criar o meu CV' }],
@@ -43,7 +59,7 @@ describe('Panfilo CV protocol lives on the server, not in the chat hand-over', (
       hasPlan: true,
     });
     expect(panel).toContain('PEDIDO DE CV');
-    expect(panel).toContain('get_talent_profile');
+    expect(panel).toContain('save_talent_profile');
   });
 
   it('keeps the member-facing hand-over short — no tool names or Europass lists', () => {
@@ -57,11 +73,12 @@ describe('Panfilo CV protocol lives on the server, not in the chat hand-over', (
   });
 
   it('trip agent system prompt carries the CV protocol', () => {
-    expect(readSource('apps/ai/app/core/assistant_model.py')).toContain('get_talent_profile');
+    expect(readSource('apps/ai/app/core/assistant_model.py')).toContain('save_talent_profile');
     expect(readSource('apps/ai/app/core/assistant_model.py')).toContain('Professional Profile');
+    expect(readSource('apps/ai/app/core/assistant_model.py')).toMatch(/never paste a blank/i);
   });
 
-  it('strips invented Carregando / talent-user status panels from the answer', () => {
+  it('strips invented Carregando panels and blank CV skeletons from the answer', () => {
     const raw = [
       'Vou carregar o seu perfil para criar o currículo profissional ideal para a sua viagem e emigração.',
       '',
@@ -72,12 +89,19 @@ describe('Panfilo CV protocol lives on the server, not in the chat hand-over', (
       '',
       'Iniciando geração do modelo de currículo...',
       '',
-      'Aqui está o modelo de Currículo Internacional recomendado (formato Europass).',
+      'Aqui está o modelo de Currículo Internacional recomendado para a sua viagem (formato Europass):',
+      '',
+      '**[MODELLO DI CURRICULUM]**',
+      '- **Nome Completo**',
+      '- **Contato:** [Email] | [Telefone] | [LinkedIn] | [Localização]',
+      '- **Experiência Profissional:** Cargo | Empresa | [Data Início] – [Data Fim]',
+      '',
+      'Qual é o teu objetivo profissional e o país de destino?',
     ].join('\n');
     const cleaned = stripCvLoadingNarration(raw);
-    expect(cleaned).toContain('Europass');
+    expect(cleaned).toContain('objetivo profissional');
     expect(cleaned).not.toMatch(/Carregando/i);
-    expect(cleaned).not.toMatch(/Perfil de Talento|Perfil de Usuário|Painel de Criação|Fase Atual|Iniciando gera/i);
-    expect(cleaned).not.toMatch(/Vou carregar o seu perfil/i);
+    expect(cleaned).not.toMatch(/Perfil de Talento|Painel de Criação|MODELLO|\[Email\]|\[Telefone\]|Data Início/i);
+    expect(cleaned).not.toMatch(/Vou carregar o seu perfil|Aqui está o modelo/i);
   });
 });

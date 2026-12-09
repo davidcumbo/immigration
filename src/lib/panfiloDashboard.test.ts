@@ -129,7 +129,7 @@ describe('the panel prompt: the discovery assistant with the plan\'s tools', () 
   });
 
   it('is versioned apart from the discovery prompt, and keeps the tool rules small enough to carry on every turn', () => {
-    expect(PANEL_PROMPT_VERSION).toBe('panel@24');
+    expect(PANEL_PROMPT_VERSION).toBe('panel@25');
     expect(PANEL_PROMPT_VERSION).not.toBe(DISCOVERY_PROMPT_VERSION);
     // Raised from 4,500 with the Modo PANFILO.ai block (2026-10-30, at most 1,400 characters over the 4,495 the
     // rules already measured): six tools, three cases, the comparison and the card rules. Raised again to 6,300

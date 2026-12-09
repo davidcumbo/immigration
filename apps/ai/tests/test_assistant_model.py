@@ -16,15 +16,14 @@ def test_system_prompt_separates_business_from_trip() -> None:
     assert "HIMMIH TRIP" in trip
     assert "Do not open with a refusal" in trip
     assert "Ana" in trip
-    assert "get_talent_profile" in trip
+    assert "save_talent_profile" in trip
     assert "Professional Profile" in trip
-    assert "silently" in trip
-    assert "never tell them you are loading" in trip
+    assert "never paste a blank" in trip
     assert "HIMMIH Business" in biz
     assert "offer letters" in biz
     assert "Kubiiko" in biz
     assert "Travel Dashboard" not in biz
-    assert "get_talent_profile" not in biz
+    assert "save_talent_profile" not in biz
 
 
 def test_delta_text_reads_sse_pieces() -> None:
