@@ -166,7 +166,7 @@ function profilePageRow(row: Record<string, any>): Record<string, any> {
  */
 const PROFILE_POST_SELECT = `
   *,
-  author:profiles(name:full_name, avatar:avatar_url, role),
+  author:profiles!posts_author_id_fkey(name:full_name, avatar:avatar_url, role),
   ${POST_MODERATION_SELECT}, ${POST_SLIDES_SELECT}, ${POLL_SELECT}, ${POST_REFERENCE_SELECT}
 `;
 
