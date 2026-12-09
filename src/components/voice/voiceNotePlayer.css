@@ -231,73 +231,22 @@
   outline-offset: 3px;
 }
 
-/*
- * Manual download gate — same capacity idea as chat photos. Placeholder only;
- * VoiceNotePlayer mounts (and fetches) after THIS viewer taps.
- */
-.voice-note-lazy {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin: 0;
-  border: 0;
-  cursor: pointer;
-  color: inherit;
-  font: inherit;
-  -webkit-tap-highlight-color: transparent;
-  text-align: left;
-}
-
-.voice-note-lazy--inline {
-  width: 100%;
-  max-width: 260px;
-  min-height: 40px;
+/* Compact strip for comments / chat — same controls, smaller footprint. */
+.voice-note-player--card-compact,
+.voice-note-player--inline {
+  max-width: 280px;
+  min-height: 44px;
   padding: 6px 10px;
   border-radius: 12px;
-  background: color-mix(in srgb, currentColor 10%, transparent);
+  gap: 6px;
 }
-
-.voice-note-lazy--card {
-  width: 100%;
-  min-height: 56px;
-  padding: 10px 12px;
-  border-radius: 0;
-  background:
-    radial-gradient(
-      120% 140% at 0% 50%,
-      color-mix(in srgb, var(--color-accent, #1d9bf0) 18%, transparent) 0%,
-      transparent 55%
-    ),
-    var(--vnp-tint-bg, var(--color-surface-2, #161618));
-  color: var(--vnp-tint-ink, var(--color-foreground));
+.voice-note-player--card-compact .vnp-play,
+.voice-note-player--inline .vnp-play {
+  width: 34px;
+  height: 34px;
 }
-
-.voice-note-lazy__dl {
-  flex: none;
-  display: grid;
-  place-items: center;
-  width: 40px;
-  height: 40px;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.88);
-  color: #1c1c1e;
-  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.28);
-}
-
-.voice-note-lazy__dl svg {
-  width: 20px;
-  height: 20px;
-  stroke-width: 2.25;
-}
-
-.voice-note-lazy__label {
-  flex: 1;
-  min-width: 0;
-  font-size: calc(13px * var(--a11y-text, 1));
-  font-weight: 600;
-  opacity: 0.92;
-}
-
-.voice-note-lazy:active .voice-note-lazy__dl {
-  transform: scale(0.94);
+.voice-note-player--card-compact .vnp-mute,
+.voice-note-player--inline .vnp-mute {
+  width: 30px;
+  height: 30px;
 }

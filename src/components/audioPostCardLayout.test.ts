@@ -28,10 +28,12 @@ describe('audio post card layout', () => {
     expect(PLAYER).toContain('vnp-play');
     expect(PLAYER).toContain('vnp-mute');
     expect(PLAYER).toContain('vnp-wave');
-    // Card face hides the element and drives custom controls (no native chrome).
-    expect(PLAYER).toContain('preload="metadata" className="sr-only"');
-    expect(PLAYER).toMatch(/return \(\s*<audio[\s\S]*?\bcontrols\b/);
+    // Hidden element + custom controls; src only after play (or already on device).
+    expect(PLAYER).toContain("preload={armed ? 'metadata' : 'none'}");
+    expect(PLAYER).toContain('className="sr-only"');
+    expect(PLAYER).not.toMatch(/<\s*audio[\s\S]{0,80}\bcontrols\b/);
   });
+
 
   it('card player CSS is edge-flush with distinct coloured controls + per-post tint', () => {
     expect(PLAYER_CSS).toContain('.voice-note-player--card');

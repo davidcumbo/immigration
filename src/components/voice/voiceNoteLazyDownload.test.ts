@@ -3,23 +3,27 @@ import { readSource } from '../../test/readSource';
 
 /**
  * Owner lock: voice posts / audio comments / chat voice notes never auto-fetch.
- * Full bytes load only after THIS viewer taps (local to the device). Playback
- * internals stay in VoiceNotePlayer — we only gate when it mounts.
+ * The UI always looks like the normal player; full bytes load only when THIS
+ * viewer presses play (remembered per device). No separate download surface.
  */
-describe('VoiceNotePlayer — manual audio download', () => {
+describe('VoiceNotePlayer — load on play', () => {
   const player = readSource('src/components/voice/VoiceNotePlayer.tsx');
   const css = readSource('src/components/voice/voiceNotePlayer.css');
   const chat = readSource('src/pages/ChatGroupPage.tsx');
   const card = readSource('src/components/PostCard.tsx');
   const comments = readSource('src/components/CommentSection.tsx');
 
-  it('gates mounting behind per-device download memory', () => {
+  it('keeps the normal play UI and defers mediaSrc until armed', () => {
     expect(player).toContain('hasAudioMediaDownloaded');
     expect(player).toContain('markAudioMediaDownloaded');
     expect(player).toContain('isLocalAudioSrc');
-    expect(player).toContain('voice-note-lazy');
     expect(player).toContain('CardVoiceNotePlayer');
-    expect(css).toContain('.voice-note-lazy__dl');
+    expect(player).toContain("preload={armed ? 'metadata' : 'none'}");
+    expect(player).toContain('src={armed ? mediaSrc(src) : undefined}');
+    expect(player).toContain('vnp-play');
+    expect(player).not.toContain('ArrowDownToLine');
+    expect(player).not.toContain('voice-note-lazy');
+    expect(css).not.toContain('.voice-note-lazy__dl');
   });
 
   it('keeps posts, comments and chat on VoiceNotePlayer (one gate)', () => {
