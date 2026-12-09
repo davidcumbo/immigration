@@ -25,11 +25,13 @@ describe('chat bubble focus layout vs reference', () => {
     expect(css).toMatch(/\[data-imsg-focus='true'\][\s\S]*overflow-x:\s*visible/);
   });
 
-  it('frosts the pill and sheet, matches radii, and keeps a single row separator', () => {
-    expect(css).toMatch(/\.imsg-react-bar,[\s\S]*\.imsg-msg-menu \{[\s\S]*backdrop-filter:\s*blur/);
+  it('paints pill and sheet with the chat bubble colour, keeps the tail, and one separator', () => {
+    expect(css).toMatch(/\.imsg-react-bar,[\s\S]*\.imsg-msg-menu \{[\s\S]*background:\s*var\(--imsg-in/);
+    expect(css).toMatch(/\[data-outgoing='true'\][\s\S]*\.imsg-react-bar[\s\S]*background:\s*var\(--imsg-out/);
     expect(css).toMatch(/\.imsg-msg-menu \{[\s\S]*border-radius:\s*22px/);
     expect(css).toMatch(/\.imsg-msg-menu \{[\s\S]*margin-top:\s*0/);
-    expect(css).toMatch(/\.imsg-line--focus \.imsg-bubble:not\(\.imsg-bubble--media\) \{[\s\S]*border-radius:\s*18px/);
+    expect(css).toMatch(/\.imsg-line--focus \.imsg-bubble:not\(\.imsg-bubble--media\) \{[\s\S]*overflow:\s*visible/);
+    expect(css).not.toMatch(/\.imsg-line--focus \.imsg-bubble\[data-tail='true'\]::before[\s\S]*display:\s*none/);
     expect(css).toMatch(/\.imsg-msg-menu__row \{[\s\S]*border-bottom:\s*0/);
     expect(css).toMatch(/\.imsg-msg-menu__row--sep \{[\s\S]*border-top:/);
     expect(css).toMatch(/\.imsg-react-bar \{[\s\S]*width:\s*max-content/);

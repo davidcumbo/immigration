@@ -23,9 +23,7 @@
   display: none;
 }
 
-/* Tail curl and the “…” control belong to the idle bubble — drop them in focus. */
-.imsg-line--focus .imsg-bubble[data-tail='true']::before,
-.imsg-line--focus .imsg-bubble[data-tail='true']::after,
+/* Idle “…” only — the real bubble keeps its tail curl in focus. */
 .imsg-line--focus .imsg-more {
   display: none;
 }
@@ -35,7 +33,8 @@
   max-width: min(100%, calc(100vw - 72px));
   box-sizing: border-box;
   max-height: 148px;
-  overflow: hidden;
+  /* Visible so the side tail (::before/::after) is not clipped. */
+  overflow: visible;
   padding-bottom: 22px;
   border-radius: 18px;
   box-shadow: 0 4px 16px rgba(0, 0, 0, 0.26);
@@ -125,15 +124,26 @@
   pointer-events: none;
 }
 
-/* Same glass on pill and sheet (reference vibrancy). */
+/*
+ * Pill + action sheet always take the focused bubble’s chat colour
+ * (outgoing accent / incoming grey) — never a neutral grey glass.
+ */
 .imsg-react-bar,
 .imsg-msg-menu {
-  background: rgba(55, 55, 57, 0.68);
-  -webkit-backdrop-filter: blur(36px) saturate(1.5) brightness(0.88);
-  backdrop-filter: blur(36px) saturate(1.5) brightness(0.88);
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  color: var(--imsg-menu-fg, var(--imsg-fg, #fff));
+  background: var(--imsg-in, #262629);
+  color: var(--imsg-in-fg, #fff);
+  border: 1px solid color-mix(in srgb, var(--imsg-in-fg, #fff) 12%, transparent);
   box-shadow: 0 10px 28px rgba(0, 0, 0, 0.36);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+.imsg-msg-focus__chrome[data-outgoing='true'] .imsg-react-bar,
+.imsg-msg-focus__chrome[data-outgoing='true'] .imsg-msg-menu {
+  background: var(--imsg-out, var(--color-accent, #1d9bf0));
+  /* Words/icons on the accent read with the bubble’s own fg (black on blue). */
+  color: var(--imsg-out-fg, var(--color-accent-foreground, #000));
+  border-color: color-mix(in srgb, var(--imsg-out-fg, #000) 14%, transparent);
 }
 
 .imsg-react-bar {
@@ -169,7 +179,7 @@
 
 .imsg-react-bar__btn:active {
   transform: scale(1.18);
-  background: rgba(255, 255, 255, 0.1);
+  background: color-mix(in srgb, currentColor 12%, transparent);
 }
 
 .imsg-react-bar__more {
@@ -182,13 +192,13 @@
   padding: 0;
   border: 0;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.12);
-  color: var(--imsg-menu-fg, var(--imsg-fg, #fff));
+  background: color-mix(in srgb, currentColor 14%, transparent);
+  color: inherit;
   cursor: pointer;
 }
 
 .imsg-react-bar__more:active {
-  background: rgba(255, 255, 255, 0.2);
+  background: color-mix(in srgb, currentColor 22%, transparent);
 }
 
 .imsg-msg-menu {
@@ -222,7 +232,7 @@
 }
 
 .imsg-msg-menu__row:active {
-  background: rgba(255, 255, 255, 0.06);
+  background: color-mix(in srgb, currentColor 10%, transparent);
 }
 
 .imsg-msg-menu__row svg {
@@ -237,7 +247,7 @@
 .imsg-msg-menu__row--sep {
   margin-top: 4px;
   padding-top: 8px;
-  border-top: 0.5px solid rgba(255, 255, 255, 0.12);
+  border-top: 0.5px solid color-mix(in srgb, currentColor 18%, transparent);
   box-shadow: inset 14px 0 0 0 transparent, inset -14px 0 0 0 transparent;
 }
 
