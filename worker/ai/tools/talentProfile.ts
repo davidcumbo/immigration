@@ -486,7 +486,7 @@ function openJobForModel(row: Record<string, unknown> | null): Record<string, un
     .slice(0, 40);
   const originCountries = asList(row.origin_country_codes)
     .map((entry) => (typeof entry === "string" ? entry.trim().toUpperCase().slice(0, 2) : null))
-    .filter((entry): entry is string => Boolean(entry) && entry.length === 2)
+    .filter((entry): entry is string => typeof entry === "string" && entry.length === 2)
     .slice(0, 30);
   return {
     exists: true,

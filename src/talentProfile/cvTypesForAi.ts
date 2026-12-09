@@ -847,10 +847,10 @@ export function suggestCvTypeForJob(job: JobHint | null) {
       for_students_pt: international.model.for_students_pt,
     },
     approach: {
+      ...approachMeta,
       id: approachId,
       reason_en: approachFromJob.id === approachId ? approachFromJob.reason_en : `Default for ${international.model.name_en}.`,
       reason_pt: approachFromJob.id === approachId ? approachFromJob.reason_pt : `Predefinição para ${international.model.name_pt}.`,
-      ...approachMeta,
     },
     recommended: {
       template_id: primary.template_id,
