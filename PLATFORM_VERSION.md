@@ -2,12 +2,17 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.401** |
-| **Name** | **Panfilo launch message never dropped** |
+| **Version** | **1.0.402** |
+| **Name** | **Panfilo CV ask short — protocol on server** |
 | **Declared** | 2026-12-09
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.402 — Panfilo CV ask short — protocol on server
+
+- «Criar com IA» / «Criar CV para esta vaga» only send a short human ask in the chat
+- Tool names, Europass, replace-vs-accumulate live in `panfiloCvProtocol` (discovery@19 / panel@22 + trip agent system prompt)
 
 ## 1.0.401 — Panfilo launch message never dropped
 
