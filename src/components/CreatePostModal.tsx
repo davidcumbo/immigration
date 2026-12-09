@@ -911,7 +911,7 @@ export function CreatePostModal({ session, avatarUrl: _avatarUrl, onClose, editP
 
             <div className="notes-compose-cover-actions">
               <p className="notes-compose-cover-hint">
-                {t('composeCanvaCover') || 'Capa Canva'} — {t('optional') || 'opcional'}
+                {t('composeCanvaCover') || 'Capa Canva'} — {t('optionalLabel') || 'opcional'}
               </p>
               <button
                 type="button"
