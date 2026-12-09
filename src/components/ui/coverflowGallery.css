@@ -249,8 +249,8 @@
 }
 /*
  * Sticky black bar — same radius on every corner (top + bottom contours).
- * Hides mid-scroll via `.home-feed-sheet-top--away`. Mode-bar stays transparent
- * (no surface plate); sheet fundo keeps its own top curve.
+ * Slides away while scrolling (`.home-feed-sheet-top--away`); returns smoothly
+ * when idle. Mode-bar stays transparent; sheet fundo keeps its own top curve.
  */
 :is(#root, body) .home-feed-sheet-top {
   position: sticky;
@@ -264,7 +264,8 @@
   background: var(--color-background, #000);
   border-radius: var(--home-sheet-radius);
   overflow: visible;
-  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+  /* Reappear: soft ease-out. Hide uses the faster curve on --away. */
+  transition: transform 0.38s cubic-bezier(0.22, 1, 0.36, 1);
   will-change: transform;
 }
 @media (width >= 48rem) {
@@ -273,8 +274,11 @@
   }
 }
 :is(#root, body) .home-feed-sheet-top.home-feed-sheet-top--away {
-  transform: translateY(-100%);
+  /* Clear the sticky edge completely so it never looks glued mid-scroll. */
+  transform: translateY(calc(-100% - 12px));
   pointer-events: none;
+  transition-duration: 0.22s;
+  transition-timing-function: cubic-bezier(0.4, 0, 1, 1);
 }
 @media (prefers-reduced-motion: reduce) {
   :is(#root, body) .home-feed-sheet-top {
