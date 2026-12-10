@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
   PANFILO_SPECIALISTS,
+  SPECIALIST_LABEL,
+  SPECIALIST_PROMPT_PACK,
+  filterToolsForSpecialist,
   parseSpecialistFlags,
   resolvePanfiloSpecialist,
   specialistToolFocus,
@@ -71,16 +74,26 @@ describe('withSpecialistFocusPrompt — identity when no specialist', () => {
     expect(withSpecialistFocusPrompt(base, r)).toBe(base);
   });
 
-  it('appends a focus line only when a specialist is active', () => {
-    const r = resolvePanfiloSpecialist({
-      message: 'Preciso do meu CV',
-      enabled: parseSpecialistFlags('job'),
-    });
-    const next = withSpecialistFocusPrompt(base, r);
-    expect(next.startsWith(base)).toBe(true);
-    expect(next).toContain('SPECIALIST_FOCUS (job)');
-    expect(next).toContain('get_talent_profile');
-    expect(specialistToolFocus('job')).toContain('save_talent_profile');
+  it('appends every specialist pack when that pack is forced on', () => {
+    for (const id of PANFILO_SPECIALISTS) {
+      const r = resolvePanfiloSpecialist({
+        message: 'olá',
+        enabled: parseSpecialistFlags(id),
+        forced: id,
+      });
+      const next = withSpecialistFocusPrompt(base, r);
+      expect(next.startsWith(base)).toBe(true);
+      expect(next).toContain(SPECIALIST_LABEL[id]);
+      expect(next).toContain(SPECIALIST_PROMPT_PACK[id].slice(0, 40));
+      expect(specialistToolFocus(id)?.length).toBeGreaterThan(0);
+    }
+  });
+
+  it('filterToolsForSpecialist is identity when specialist is null', () => {
+    const tools = [{ name: 'search_jobs' }, { name: 'get_user_profile' }, { name: 'book_service' }];
+    expect(filterToolsForSpecialist(tools, null)).toEqual(tools);
+    const jobOnly = filterToolsForSpecialist(tools, 'job');
+    expect(jobOnly.map((t) => t.name)).toEqual(['search_jobs']);
   });
 });
 
@@ -94,5 +107,17 @@ describe('R0 wiring stays additive', () => {
     expect(readSource('wrangler.worker.jsonc')).toContain('"PANFILO_SPECIALISTS": "off"');
     // Product agents remain the only case-runtime names.
     expect(readSource('worker/panfilo/types.ts')).toContain('"trip_agent" | "business_agent"');
+  });
+
+  it('apps/ai assistant_model wires specialist focus without replacing façades', () => {
+    const model = readSource('apps/ai/app/core/assistant_model.py');
+    expect(model).toContain('with_specialist_focus_prompt');
+    expect(model).toContain('trip_agent');
+    expect(model).toContain('business_agent');
+    const py = readSource('apps/ai/app/core/specialists.py');
+    for (const id of PANFILO_SPECIALISTS) {
+      expect(py).toContain(`"${id}"`);
+      expect(py).toContain(SPECIALIST_LABEL[id]);
+    }
   });
 });

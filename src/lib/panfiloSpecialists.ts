@@ -30,6 +30,50 @@ export type SpecialistResolution = {
   reason: 'disabled' | 'default' | 'keyword' | 'forced';
 };
 
+/** Human labels for docs / telemetry — not product agent names. */
+export const SPECIALIST_LABEL: Readonly<Record<PanfiloSpecialistId, string>> = {
+  migration: 'MigrationAgent',
+  travel: 'TravelAgent',
+  solo_traveler: 'SoloTravelerAgent',
+  group_travel: 'GroupTravelAgent',
+  safety: 'SafetyAgent',
+  document: 'DocumentAgent',
+  job: 'JobAgent',
+  integration: 'IntegrationAgent',
+};
+
+/**
+ * Additive prompt packs. Appended only when the pack is enabled + selected.
+ * Never replace Trip/Business system prompts — only specialize focus.
+ */
+export const SPECIALIST_PROMPT_PACK: Readonly<Record<PanfiloSpecialistId, string>> = {
+  migration:
+    'MigrationAgent focus: help with legal pathways, visas, origin/destination, checklists and deadlines. '
+    + 'Cite official sources only (search_regulations / search_immigration_sources). Never claim a visa will be approved.',
+  travel:
+    'TravelAgent focus: logistics — flights, lodging, routes and Destinos. Use search_travel_options / search_flights / '
+    + 'search_hotels when available. If adapters are pending, say so and point to official/provider pages — never invent prices or seats.',
+  solo_traveler:
+    'SoloTravelerAgent focus: one traveller. Prefer a lean plan (profile, solo housing/groups, travel options). '
+    + 'Do not assume family dependents unless the member says so.',
+  group_travel:
+    'GroupTravelAgent focus: family or group travel. Account for companions/dependents, shared housing and group tasks. '
+    + 'Ask who travels when unclear; use dependent/group tools when available.',
+  safety:
+    'SafetyAgent focus: risk, fraud, legality and member safety. Prefer escalate_to_human and official advisories. '
+    + 'Refuse definitive legal outcomes; never invent government fees or guarantees.',
+  document:
+    'DocumentAgent focus: checklists, extract/validate, document review. Prefer extract_document / validate_document / '
+    + 'get_document_checklist. Outbound document requests stay HITL. Never invent OCR fields.',
+  job:
+    'JobAgent focus: HIMMIH Talent jobs and Professional Profile / CV. Prefer search_jobs, get_open_job, talent profile tools. '
+    + 'Never paste blank Europass templates; never invent contacts; confirmation cards for profile saves. '
+    + 'Vacancy UUID stays server-side — do not show raw /jobs/{uuid} to the member.',
+  integration:
+    'IntegrationAgent focus: external adapters (booking, messaging, payments) only when configured. '
+    + 'If an adapter is unavailable, say so and escalate — never invent APIs, invoices or WhatsApp sends.',
+};
+
 /** Tool names each specialist may prefer (subset of existing Worker / runtime tools). */
 export const SPECIALIST_TOOL_FOCUS: Readonly<Record<PanfiloSpecialistId, readonly string[]>> = {
   migration: [
@@ -151,17 +195,37 @@ export function specialistToolFocus(specialist: PanfiloSpecialistId | null): rea
 }
 
 /**
- * Append a short focus hint for the model. Identity function when no specialist is active
- * (R0 default) so prompts stay byte-identical to the pre-specialist tip.
+ * Prefer specialist tools when active; otherwise return the catalogue unchanged (identity).
+ * Never drops tools when specialist is null — full existing set stays available.
+ */
+export function filterToolsForSpecialist<T extends { name: string }>(
+  tools: readonly T[],
+  specialist: PanfiloSpecialistId | null,
+): readonly T[] {
+  const focus = specialistToolFocus(specialist);
+  if (!focus || focus.length === 0) return tools;
+  const prefer = new Set(focus);
+  const focused = tools.filter((tool) => prefer.has(tool.name));
+  // If the catalogue does not contain those tools yet, keep the full list (fail open).
+  return focused.length > 0 ? focused : tools;
+}
+
+/**
+ * Append specialist pack + tool focus. Identity when no specialist is active
+ * so prompts stay byte-identical to the pre-specialist tip (default off).
  */
 export function withSpecialistFocusPrompt(
   system: string,
   resolution: SpecialistResolution,
 ): string {
   if (!resolution.specialist) return system;
-  const tools = SPECIALIST_TOOL_FOCUS[resolution.specialist].join(', ');
+  const id = resolution.specialist;
+  const tools = SPECIALIST_TOOL_FOCUS[id].join(', ');
+  const pack = SPECIALIST_PROMPT_PACK[id];
+  const label = SPECIALIST_LABEL[id];
   return (
-    `${system}\n\nSPECIALIST_FOCUS (${resolution.specialist}): prefer these existing tools when relevant: ${tools}. `
+    `${system}\n\nSPECIALIST_FOCUS (${label} / ${id}): ${pack} `
+    + `Prefer these existing tools when relevant: ${tools}. `
     + `Never invent APIs, prices or legal outcomes. Product agent remains ${resolution.productAgent}.`
   );
 }

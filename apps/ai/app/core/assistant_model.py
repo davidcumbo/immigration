@@ -11,6 +11,7 @@ from typing import Any
 
 from app.core.config import get_settings
 from app.core.http_client import http_session
+from app.core.specialists import with_specialist_focus_prompt
 from app.schemas.agent import AgentName
 
 _MAX_CHARS = 8_000
@@ -49,7 +50,11 @@ def _agent_key(agent: AgentName | str) -> str:
     return agent.value if isinstance(agent, AgentName) else str(agent or "")
 
 
-def system_prompt(agent: AgentName | str, context: dict[str, Any] | None) -> str:
+def system_prompt(
+    agent: AgentName | str,
+    context: dict[str, Any] | None,
+    message: str | None = None,
+) -> str:
     is_business = _agent_key(agent) in {AgentName.BUSINESS.value, "business", "business_agent"}
     bits: list[str] = []
     if context:
@@ -64,7 +69,7 @@ def system_prompt(agent: AgentName | str, context: dict[str, Any] | None) -> str
             bits.append("Travel Dashboard plan is already on this case — continue from it.")
     context_line = (" " + " ".join(bits)) if bits else ""
     if is_business:
-        return (
+        base = (
             "You are Panfilo.ai for HIMMIH Business (business.immitrip.com). "
             "Answer in the member's language and do the work they asked: emigration and visa cases, "
             "offer letters, contracts, hiring, shop, Talent, Ads, relocation, reports and the organization. "
@@ -72,20 +77,27 @@ def system_prompt(agent: AgentName | str, context: dict[str, Any] | None) -> str
             "Data changes need a confirmation card."
             + context_line
         )
-    return (
-        "You are Panfilo.ai on HIMMIH TRIP (immitrip.com). Answer in the member's language and do "
-        "the travel and emigration work they asked: motivation, origin, destination, visa path, "
-        "documents, checklist, tasks, logistics, community, jobs, housing, specialists, shop and bookings. "
-        "Write the draft or the steps. Do not open with a refusal or a disclaimer. "
-        "When creating or changing a process or task, say the confirmation card in the chat must be confirmed. "
-        "When the member asks (even briefly) to create or complete a CV / Professional Profile: "
-        "never paste a blank Europass/markdown CV with [Email]/[Phone]/placeholder fields. "
-        "Silently use get_talent_profile and get_user_profile; ask one concrete missing question at a "
-        "time; fill the real Professional Profile form with save_talent_profile (confirmation cards) "
-        "until done — never invent a Carregando status panel. If they named /jobs/{uuid}, load that "
-        "job silently then suggest_cv_type; replace differing profile content; never invent contacts."
-        + context_line
-    )
+        product = "business_agent"
+    else:
+        base = (
+            "You are Panfilo.ai on HIMMIH TRIP (immitrip.com). Answer in the member's language and do "
+            "the travel and emigration work they asked: motivation, origin, destination, visa path, "
+            "documents, checklist, tasks, logistics, community, jobs, housing, specialists, shop and bookings. "
+            "Write the draft or the steps. Do not open with a refusal or a disclaimer. "
+            "When creating or changing a process or task, say the confirmation card in the chat must be confirmed. "
+            "When the member asks (even briefly) to create or complete a CV / Professional Profile: "
+            "never paste a blank Europass/markdown CV with [Email]/[Phone]/placeholder fields. "
+            "Silently use get_talent_profile and get_user_profile; ask one concrete missing question at a "
+            "time; fill the real Professional Profile form with save_talent_profile (confirmation cards) "
+            "until done — never invent a Carregando status panel. If they named /jobs/{uuid}, load that "
+            "job silently then suggest_cv_type; replace differing profile content; never invent contacts."
+            + context_line
+        )
+        product = "trip_agent"
+    # Additive specialist packs: identity when PANFILO_SPECIALISTS is off (default).
+    if not message:
+        return base
+    return with_specialist_focus_prompt(base, message, product_agent=product)
 
 
 async def stream_assistant_answer(
@@ -107,7 +119,7 @@ async def stream_assistant_answer(
         "max_tokens": 1024,
         "temperature": 0.7,
         "messages": [
-            {"role": "system", "content": system_prompt(agent, context)},
+            {"role": "system", "content": system_prompt(agent, context, message=asked)},
             {"role": "user", "content": asked},
         ],
     }

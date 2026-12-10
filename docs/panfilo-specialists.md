@@ -17,12 +17,25 @@ Does **not** replace Trip Agent, Business Agent, discovery, interview, or CV Wor
 
 `migration` · `travel` · `solo_traveler` · `group_travel` · `safety` · `document` · `job` · `integration`
 
-Each pack = keyword router + optional system focus line + preferred **existing** tool names.
-See `src/lib/panfiloSpecialists.ts`.
+Each pack = keyword router + `SPECIALIST_PROMPT_PACK` focus text + preferred **existing** tool names
+(`SPECIALIST_TOOL_FOCUS` / `filterToolsForSpecialist`). See `src/lib/panfiloSpecialists.ts`
+and the Python mirror `apps/ai/app/core/specialists.py` (wired into `assistant_model.system_prompt`
+when the member message is present).
+
+| Id | Label |
+|---|---|
+| `migration` | MigrationAgent |
+| `travel` | TravelAgent |
+| `solo_traveler` | SoloTravelerAgent |
+| `group_travel` | GroupTravelAgent |
+| `safety` | SafetyAgent |
+| `document` | DocumentAgent |
+| `job` | JobAgent |
+| `integration` | IntegrationAgent |
 
 ## Flag
 
-Worker var `PANFILO_SPECIALISTS`:
+Worker var `PANFILO_SPECIALISTS` (also read by apps/ai via the same env name):
 
 | Value | Effect |
 |---|---|
@@ -34,7 +47,7 @@ Worker var `PANFILO_SPECIALISTS`:
 
 | Step | Scope |
 |---|---|
-| **R0** (this) | Module + flag + panel focus hook + tests; default off |
+| **R0** (this) | Module + packs + flag + Worker panel + apps/ai focus hook + tests; default off |
 | R1+ | Enable packs one-by-one behind CSV; golden regression required |
 
 ## Non-negotiables
