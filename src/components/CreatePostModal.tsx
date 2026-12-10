@@ -147,6 +147,21 @@ export function CreatePostModal({ session, avatarUrl: _avatarUrl, onClose, editP
     };
   }, []);
 
+  // Paint html/body with the editor canvas colour so iOS overscroll / safe-area
+  // never flashes the theme paper background under the fixed notes surface.
+  useEffect(() => {
+    const html = document.documentElement;
+    const body = document.body;
+    const prevHtml = html.style.backgroundColor;
+    const prevBody = body.style.backgroundColor;
+    html.style.backgroundColor = editorColor.bg;
+    body.style.backgroundColor = editorColor.bg;
+    return () => {
+      html.style.backgroundColor = prevHtml;
+      body.style.backgroundColor = prevBody;
+    };
+  }, [editorColor.bg]);
+
   // Notes opens ready to type — focus the canvas as soon as TipTap is ready.
   useEffect(() => {
     if (step !== 'write' || !editor) return;

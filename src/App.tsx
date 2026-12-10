@@ -382,7 +382,13 @@ function Layout({ children, chrome = true }: { children: React.ReactNode; chrome
   const isImmersiveTopRoute = isContactProfileRoute || isCountryDetailRoute || isHomeRoute;
 
   return (
-    <div className="min-h-screen bg-background relative overflow-x-clip">
+    <div className={cn(
+      'min-h-screen relative overflow-x-clip',
+      // Compose paints its own full-bleed canvas (fixed inset). Keep the shell
+      // transparent so pink-mode `bg-background` (#FDE7F0) cannot show as a pale
+      // strip under the home indicator.
+      isBareRoute ? 'bg-transparent' : 'bg-background',
+    )}>
       <div className="relative z-10 flex flex-col min-h-screen">
         {chrome && !hideNavbar && (
           <div className={cn((isChatOpenOnMobile || isImmersiveTopRoute) ? "hidden md:block" : "block")}>
