@@ -36,5 +36,8 @@ describe('relocation mirror harden — jsonb text + fail-open', () => {
     expect(sql).toMatch(/documents failed/);
     expect(sql).toMatch(/employee_progress failed/);
     expect(sql).toMatch(/linked_plan failed/);
+    // Per-user caps stay — safe with hundreds of thousands of sharers.
+    expect(sql).toMatch(/limit 80/);
+    expect(sql).toMatch(/limit 100/);
   });
 });
