@@ -44,6 +44,11 @@ import {
   type TurnModelCall,
   type TurnPlan,
 } from "./turn";
+import {
+  filterToolsForSpecialist,
+  withSpecialistFocusPrompt,
+  type SpecialistResolution,
+} from "../../src/lib/panfiloSpecialists";
 
 /**
  * How many of the newest answers' proposals hold a document's validation card back: one proposed
@@ -90,7 +95,10 @@ function isExploring(profile: Record<string, unknown> | null | undefined): boole
 }
 
 /** `now`: the user's date and time as the prompt shows it (formatPromptNow in panfiloText.ts). */
-export async function panelPlan(input: { language: string; now: string }, d: PanelPlanDeps): Promise<TurnPlan> {
+export async function panelPlan(
+  input: { language: string; now: string; specialist?: SpecialistResolution | null },
+  d: PanelPlanDeps,
+): Promise<TurnPlan> {
   // Both start now, in parallel; the state decides the opening, so it is awaited here, the plan's
   // state only in prepare().
   const statePromise = d.loadState().catch(() => null);
@@ -130,27 +138,36 @@ export async function panelPlan(input: { language: string; now: string }, d: Pan
       // ignored, or lost with a reload, comes back after PROPOSAL_LOOKBACK_ANSWERS.
       const proposalNotes = history.filter((m) => m.role === "assistant").slice(-PROPOSAL_LOOKBACK_ANSWERS).flatMap((m) => (m.toolNotes ? [m.toolNotes] : []));
       // withTools false: the answer call, which offers no tools, is never asked for a card.
-      const system = (withTools = true) => withServerSafetyRules(buildPanelSystemPrompt({
-        toolsUnavailable,
-        withTools,
-        earlierToolResults,
-        proposalNotes,
-        proposedDocumentIds: loop.proposals.flatMap((p) => (p.tool === "validate_document" && typeof p.args.document_id === "string" ? [p.args.document_id] : [])),
-        language: input.language,
-        conversation,
-        profile: state.profile,
-        documents: state.documents,
-        platform,
-        brain,
-        now: input.now,
-        dashboard,
-        hasPlan,
-        toolResults: loop.toolResults,
-        proposals: loop.proposals.map(({ tool, summary, args }) => ({ tool, summary, args })),
-      }));
+      const system = (withTools = true) => {
+        const base = withServerSafetyRules(buildPanelSystemPrompt({
+          toolsUnavailable,
+          withTools,
+          earlierToolResults,
+          proposalNotes,
+          proposedDocumentIds: loop.proposals.flatMap((p) => (p.tool === "validate_document" && typeof p.args.document_id === "string" ? [p.args.document_id] : [])),
+          language: input.language,
+          conversation,
+          profile: state.profile,
+          documents: state.documents,
+          platform,
+          brain,
+          now: input.now,
+          dashboard,
+          hasPlan,
+          toolResults: loop.toolResults,
+          proposals: loop.proposals.map(({ tool, summary, args }) => ({ tool, summary, args })),
+        }));
+        // R0: identity when specialist is null / flags off — prompts stay bit-compatible.
+        return input.specialist?.specialist
+          ? withSpecialistFocusPrompt(base, input.specialist)
+          : base;
+      };
       const turnConversation = (withTools = true): ModelMessage[] => [{ role: "system", content: system(withTools) }, ...bounded];
       const basePromptChars = turnConversation().reduce((sum, m) => sum + m.content.length, 0);
-      const tools = toolsForModel(TOOL_DEFINITIONS);
+      // Prefer specialist tool subset when active; identity (full catalogue) when null / fail-open.
+      const tools = toolsForModel(
+        filterToolsForSpecialist(TOOL_DEFINITIONS, input.specialist?.specialist ?? null),
+      );
       const earlier = [...head, ...history].filter((m) => m.role === "assistant").map((m) => m.content);
 
       return {

@@ -57,9 +57,12 @@ async def test_create_invoice_hitl() -> None:
     assert result.requires_approval is True
 
 
-def test_only_search_adapters_still_pending() -> None:
+def test_travel_search_tools_are_implemented() -> None:
+    """Flight/hotel edge tools are no longer adapter_pending stubs."""
     pending = {s.name for s in pending_specs()}
-    assert pending == {"search_flights", "search_hotels"}
+    assert pending == set()
     impl = implemented_names()
+    assert "search_flights" in impl
+    assert "search_hotels" in impl
     assert "create_invoice" in impl
     assert "generate_form_draft" in impl

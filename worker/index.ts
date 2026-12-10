@@ -86,6 +86,10 @@ import { ATTACHMENT_REJECTED_MESSAGE, withServerSafetyRules } from './ai/safety'
 import { handlePanfiloCaseMessage, handlePanfiloCaseStream } from './panfilo/message';
 import { isPanfiloCvAsk } from '../src/lib/panfiloCvProtocol';
 import { withTalentJobPathForModel } from '../src/lib/panfiloLaunch';
+import {
+  parseSpecialistFlags,
+  resolvePanfiloSpecialist,
+} from '../src/lib/panfiloSpecialists';
 import { delegateAgentTurn, runtimeOwnsTurn, tripConversationId } from './panfilo/runtimeTurn';
 import { handleAssistantModelProxy } from './panfilo/assistantModelProxy';
 import { ASSISTANT_PROMPTS } from './ai/prompts';
@@ -440,6 +444,8 @@ export interface Env extends EngagementEnv, ApiMetricsEnv, HomeApiEnv, DbEventsE
    * "off": those chats keep the Worker model. Turn this on only when the AI runtime is deployed.
    */
   PANFILO_RUNTIME?: string;
+  /** CSV of specialist packs, or off/all. Default off — additive Panfilo specialists (R0). */
+  PANFILO_SPECIALISTS?: string;
   /** Shared with apps/ai. The runtime uses it to run member read tools during an open turn. */
   AI_RUNTIME_SHARED_SECRET?: string;
   /** Service binding to immigration-ai (admin runtime health). Prefer this over workers.dev. */
@@ -4951,7 +4957,14 @@ async function handleAiTurn(request: Request, env: Env, ctx: ExecutionContext): 
       turnStoreMessage = null;
       turnQuestionId = update.questionId;
     }
-    plan = await panelPlan({ language, now }, {
+    // Additive specialists (R0/R1): PANFILO_SPECIALISTS=all enables packs; "off" → specialist null
+    // → withSpecialistFocusPrompt is identity. Product agent stays trip/business.
+    const specialist = resolvePanfiloSpecialist({
+      message: turnMessage,
+      productAgent: "trip_agent",
+      enabled: parseSpecialistFlags(env.PANFILO_SPECIALISTS),
+    });
+    plan = await panelPlan({ language, now, specialist }, {
       ...text,
       loadState: () => loadDiscoveryState(token, userId, env),
       findPlatform,

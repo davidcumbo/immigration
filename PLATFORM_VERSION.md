@@ -2,12 +2,19 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.425** |
-| **Name** | **Open-stable — remaining thrash surfaces** |
-| **Declared** | 2026-12-09
+| **Version** | **1.0.426** |
+| **Name** | **Panfilo additive specialists (R0/R1)** |
+| **Declared** | 2026-12-10
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.426 — Panfilo additive specialists (R0/R1)
+
+- Eight internal specialist packs under `trip_agent` / `business_agent` (Migration, Travel, Solo, Group, Safety, Document, Job, Integration)
+- Worker + apps/ai focus/tool preference via `PANFILO_SPECIALISTS` (`all` in production; `off` kill-switch keeps pre-R0 identity)
+- No new browser DB calls; HITL/confirmation cards unchanged; CV Worker path unchanged
+- Docs: `docs/panfilo-specialists.md`
 
 ## 1.0.425 — Open-stable — remaining thrash surfaces
 
