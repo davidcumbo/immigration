@@ -81,7 +81,29 @@ beforeEach(() => {
     disconnect() { this.state.nodes.clear(); }
   });
   vi.stubGlobal('matchMedia', () => ({ matches: true }));
-  HTMLElement.prototype.scrollIntoView = function () { mocks.scroll(this.getAttribute('data-index')); };
+  // One scroll authority is scrollTop on the feed root (never scrollIntoView).
+  // Give cards a stable vertical layout so seating writes a predictable offset.
+  Object.defineProperty(HTMLElement.prototype, 'offsetTop', {
+    configurable: true,
+    get(this: HTMLElement) {
+      const index = this.getAttribute('data-index');
+      return index != null ? Number(index) * 100 : 0;
+    },
+  });
+  Object.defineProperty(HTMLElement.prototype, 'scrollTop', {
+    configurable: true,
+    get(this: HTMLElement & { __scrollTop?: number }) {
+      return this.__scrollTop ?? 0;
+    },
+    set(this: HTMLElement & { __scrollTop?: number }, value: number) {
+      this.__scrollTop = value;
+      // Record the seated timeline index (card height 100 in this harness).
+      mocks.scroll(String(Math.round(Number(value) / 100)));
+    },
+  });
+  HTMLElement.prototype.scrollIntoView = function () {
+    throw new Error('scrollIntoView must not seat Shorts — use scrollTop only');
+  };
   queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   host = document.createElement('div'); document.body.append(host); root = createRoot(host);
 });
@@ -91,6 +113,11 @@ afterEach(() => {
   host.remove();
   setShortsAutoAdvance(false);
   vi.unstubAllGlobals();
+  // Restore layout spies so later suites are not poisoned.
+  // eslint-disable-next-line @typescript-eslint/no-dynamic-delete
+  delete (HTMLElement.prototype as { offsetTop?: unknown }).offsetTop;
+  // eslint-disable-next-line @typescript-eslint/no-dynamic-delete
+  delete (HTMLElement.prototype as { scrollTop?: unknown }).scrollTop;
 });
 describe('Shorts suggestion playback integration', () => {
   it('pauses all videos on a suggestion and continues to the correct video', async () => {
