@@ -1,5 +1,11 @@
 /* Static reference for the platform Inter face.
-   Runtime loads the variable WOFF2 from the Vite-bundled
-   @font-face in src/lib/typography/tokens.css (one download, every surface).
-   Source file: src/lib/typography/InterVariable.woff2
+   index.html preloads /fonts/inter/InterVariable.woff2 for marketing LCP.
+   Runtime also declares the face via Vite-bundled tokens.css (same file bytes).
    Weights in product: 400 / 500 / 600 / 700. font-display: swap. */
+@font-face {
+  font-family: "Inter";
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: swap;
+  src: url("./InterVariable.woff2") format("woff2");
+}

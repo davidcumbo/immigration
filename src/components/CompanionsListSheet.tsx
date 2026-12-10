@@ -18,6 +18,8 @@ import {
   type Companion,
 } from '../lib/recommendations/accompany';
 import { formatCount } from '../lib/formatCount';
+import { RailRowsSkeleton } from './ui/Skeleton';
+import { cancelProfilePrefetch, scheduleProfilePrefetch } from '../lib/prefetchProfileView';
 
 type CompanionsPage = { rows: Companion[]; offset: number };
 
@@ -161,8 +163,8 @@ export function CompanionsListSheet({
 
             <div ref={listRef} className="custom-scrollbar flex-1 overflow-y-auto px-2 pb-2 pt-1">
               {isLoading ? (
-                <div className="flex items-center justify-center py-10 text-muted-foreground">
-                  <Loader2 size={20} className="animate-spin" />
+                <div className="px-1 py-2" aria-busy="true">
+                  <RailRowsSkeleton variant="person" rows={6} />
                 </div>
               ) : rows.length === 0 ? (
                 <p className="py-10 text-center text-sm font-semibold text-muted-foreground">
@@ -178,6 +180,10 @@ export function CompanionsListSheet({
                       <Link
                         to={`/profile/${row.id}`}
                         onClick={onClose}
+                        onPointerEnter={() => scheduleProfilePrefetch(queryClient, row.id, viewerId)}
+                        onPointerLeave={() => cancelProfilePrefetch(row.id)}
+                        onTouchStart={() => scheduleProfilePrefetch(queryClient, row.id, viewerId)}
+                        onTouchEnd={() => cancelProfilePrefetch(row.id)}
                         className="flex min-w-0 flex-1 items-center gap-3"
                       >
                         <Avatar

@@ -83,8 +83,11 @@ const SNAPSHOT_DEADLINE_MS = 1500;
 const OVERLAY_TIMEOUT_MS = 2500;
 /** Scrolled less than this and the reader is "at the top": a newer feed may replace what is shown. */
 const READER_AT_TOP_PX = 160;
-/** A tab hidden at least this long checks the head of the feed when it is looked at again. */
-const HEAD_CHECK_AFTER_HIDDEN_MS = 10 * 60_000;
+/** A tab hidden at least this long checks the head of the feed when it is looked at again.
+ *  0 = any focus return (SWR-style silent revalidate; never spinner / never scroll jump). */
+const HEAD_CHECK_AFTER_HIDDEN_MS = 0;
+/** While the Feed tab is visible, re-check the head this often (background only). */
+const HEAD_CHECK_INTERVAL_MS = 10_000;
 const PAGE_SIZE_POSTS = 20;
 
 const NO_BLOCKS: ReadonlySet<string> = new Set();
@@ -685,7 +688,8 @@ export function useHomeFeed({
     // Bounds what the cache retains (and persists): the same ceiling as the view's
     // MAX_SHOWN_PAGES, so the cache never lets go of a page the reader can still see.
     maxPages: INFINITE_QUERY_MAX_PAGES.feed,
-    staleTime: QUERY_TIMING.frequentlyChangingStaleTime,
+    // 10s: head check + focus treat the first page as soft-stale; cache still paints instantly.
+    staleTime: HEAD_CHECK_INTERVAL_MS,
     // Never refetch every held page on its own: freshness is the head check below.
     refetchOnMount: false,
     refetchOnWindowFocus: false,
@@ -798,7 +802,7 @@ export function useHomeFeed({
     // be restoring. The view cannot have drawn it yet: a restored generation waits for
     // SNAPSHOT_DEADLINE_MS (see canAdoptGeneration in reconcileContext).
     if (restored) trimRestoredSnapshot();
-    const stale = Date.now() - query.dataUpdatedAt > QUERY_TIMING.frequentlyChangingStaleTime;
+    const stale = Date.now() - query.dataUpdatedAt > HEAD_CHECK_INTERVAL_MS;
     if (restored || stale) void checkHeadRef.current();
     if (restored && !snapshotTimerRef.current) {
       snapshotTimerRef.current = setTimeout(() => setSnapshotAllowed(true), SNAPSHOT_DEADLINE_MS);
@@ -810,7 +814,7 @@ export function useHomeFeed({
   // Back online: whatever happened at the top while this device was away.
   useReconnectEffect(() => { void checkHeadRef.current(); });
 
-  // Back after a long while in another tab or app.
+  // Focus return: silent head check (cached feed stays on screen; scroll untouched).
   useEffect(() => {
     if (!canFetch || typeof document === 'undefined') return;
     let hiddenAt = 0;
@@ -820,6 +824,16 @@ export function useHomeFeed({
     };
     document.addEventListener('visibilitychange', onVisibility);
     return () => document.removeEventListener('visibilitychange', onVisibility);
+  }, [canFetch]);
+
+  // Feed tab visible: revalidate head every 10s in the background (SWR). Never spinner.
+  useEffect(() => {
+    if (!canFetch || typeof document === 'undefined') return;
+    const tick = () => {
+      if (document.visibilityState === 'visible') void checkHeadRef.current();
+    };
+    const id = window.setInterval(tick, HEAD_CHECK_INTERVAL_MS);
+    return () => window.clearInterval(id);
   }, [canFetch]);
 
   // A remount after the personal layer was let go of (a long time elsewhere in the app): the

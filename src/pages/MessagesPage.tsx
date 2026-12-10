@@ -224,8 +224,18 @@ function AppointmentsModal({
             <ModalLayer.Provider value="z-[10001]">
               <div className="scrollbar-hide min-h-0 flex-1 overflow-y-auto px-4 py-4">
                 {loading ? (
-                  <div className="flex justify-center py-12">
-                    <Loader2 className="animate-spin text-accent" size={24} />
+                  <div className="space-y-3 py-2" aria-busy="true">
+                    {Array.from({ length: 3 }, (_, i) => (
+                      <div key={i} className="rounded-[var(--ui-radius)] border border-border bg-surface p-3">
+                        <div className="flex items-center gap-3">
+                          <Skeleton className="h-10 w-10 shrink-0 rounded-full" />
+                          <div className="min-w-0 flex-1 space-y-2">
+                            <Skeleton className="h-3.5 w-2/3" />
+                            <Skeleton className="h-3 w-1/2" />
+                          </div>
+                        </div>
+                      </div>
+                    ))}
                   </div>
                 ) : failed ? (
                   <div className="flex flex-col items-center gap-3 py-12 text-center">

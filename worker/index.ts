@@ -238,6 +238,12 @@ import {
   type ImagesBinding,
 } from './imageProfile';
 import {
+  VARIANT_BUCKETS,
+  deleteImageDerivatives,
+  sanitizeBlurhashHeader,
+  storePublicImageDerivatives,
+} from './imageVariants';
+import {
   STORY_VIDEO_LIMITS,
   isStoryId,
   mintStoryPlaybackToken,
@@ -5464,6 +5470,15 @@ async function handleUploadInner(request: Request, env: Env, origin: string): Pr
     });
   }
 
+  // Feed / avatar delivery siblings: BlurHash text + w150 / w800 AVIF (WebP fallback).
+  // Same best-effort contract as chat LQIP — never fails the canonical put.
+  if (!isPrivate && body instanceof Uint8Array && VARIANT_BUCKETS.has(bucket)) {
+    const blurhash = sanitizeBlurhashHeader(request.headers.get("X-Upload-Blurhash"));
+    await storePublicImageDerivatives(env, key, body, blurhash).catch((error: unknown) => {
+      console.error("image variants store failed:", error instanceof Error ? error.message : error);
+    });
+  }
+
   // VIDEO through this route gets the same delivery profile as a Short or a story — it used
   // to be a way around it. Measured on the object that actually landed, and removed again
   // if it does not pass, so nothing unverified is ever left addressable.
@@ -5549,11 +5564,9 @@ async function handleDelete(request: Request, env: Env): Promise<Response> {
   // which also records the deletion.
   if (key.startsWith(TRANSFER_EVIDENCE_KEY_PREFIX)) return json({ error: "Forbidden." }, 403);
   await env.MEDIA.delete(key);
-  // Chat LQIP sibling (uuid.ext → uuid.lqip.webp) is best-effort; drop it with the full object.
-  if (key.startsWith("chat_images/") || key.startsWith("group-images/")) {
-    const lqipKey = key.replace(/\.[a-z0-9]+$/i, ".lqip.webp");
-    if (lqipKey !== key) await env.MEDIA.delete(lqipKey).catch(() => {});
-  }
+  // Delivery siblings (LQIP / BlurHash / w150 / w800) — best-effort with the full object.
+  await deleteImageDerivatives(env, key).catch(() => {});
+
   // Also drop the edge copy serveMedia keeps, so a deleted image stops being served from this
   // edge location at once instead of at the end of its day. (Other locations age it out.)
   if (typeof caches !== "undefined" && !key.startsWith(PRIVATE_PREFIX)) {

@@ -13,6 +13,8 @@
          what actually makes #boot-splash visible or not, based on the
          attributes it sets. A file, not inline: the CSP has no 'unsafe-inline'. -->
     <script src="/boot-splash.js"></script>
+    <!-- Must run in <head> before first paint so the LCP shell is visible (not hidden). -->
+    <script src="/marketing-lcp.js"></script>
     <style>
       /* Launch screen: the mark alone in the optical centre, the name at
          the foot. Colours are the theme tokens of src/index.css (--theme-background /
@@ -116,8 +118,38 @@
     <meta name="author" content="HIMMIH TRIP" />
     <link rel="canonical" href="https://immitrip.com/" />
 
-    <!-- UI face (Inter) is self-hosted at /fonts/inter/ via platformFonts.ts after bootstrap.
-         No Google Fonts preconnect for UI. -->
+    <!-- UI face (Inter): preload the public WOFF2 so the marketing LCP text paints
+         without waiting on the Vite CSS graph. tokens.css still declares @font-face;
+         this hint only starts the bytes early. No Google Fonts. -->
+    <link rel="preload" href="/fonts/inter/InterVariable.woff2" as="font" type="font/woff2" crossorigin />
+    <!-- Marketing hero (Paris, center collage card): fixed public URL so the preload
+         scanner starts it before React / the Feed chunk. Design unchanged. -->
+    <link rel="preload" href="/landing/city-paris.avif" as="image" type="image/avif" fetchpriority="high" />
+    <!-- Critical marketing geometry inlined (same as public/marketing-lcp.css) so
+         there is no extra render-blocking stylesheet round-trip before LCP. -->
+    <style>
+      #marketing-lcp-shell.mlcp { display: none; }
+      html[data-marketing-lcp] #marketing-lcp-shell.mlcp,
+      html[data-marketing-lcp-settled] #marketing-lcp-shell.mlcp {
+        --u: min(calc(min(100vw, 430px) / 375), calc(100dvh / 760));
+        position: fixed; inset: 0; z-index: 10000; display: flex; flex-direction: column;
+        min-height: 100dvh; overflow: hidden; color: #fff; background: #000;
+        font-family: ui-sans-serif, system-ui, Inter, sans-serif;
+      }
+      html[data-marketing-lcp-settled] #marketing-lcp-shell.mlcp { z-index: 0; pointer-events: none; }
+
+      #marketing-lcp-shell .mlcp-body { flex: 1 0 auto; display: flex; flex-direction: column; justify-content: flex-end; padding: 16px 0 48px; }
+      #marketing-lcp-shell .mlcp-collage { position: relative; flex: none; width: calc(375 * var(--u)); height: calc(260 * var(--u)); margin: 0 auto; }
+      #marketing-lcp-shell .mlcp-card { position: absolute; margin: 0; overflow: hidden; background: #161618; }
+      #marketing-lcp-shell .mlcp-card img { display: block; width: 100%; height: 100%; object-fit: cover; }
+      #marketing-lcp-shell .mlcp-card--center { z-index: 2; left: calc(117 * var(--u)); top: calc(7 * var(--u)); width: calc(137 * var(--u)); height: calc(243 * var(--u)); border-radius: calc(18 * var(--u)); }
+      #marketing-lcp-shell .mlcp-card--left, #marketing-lcp-shell .mlcp-card--right { z-index: 1; top: calc(47.5 * var(--u)); width: calc(94 * var(--u)); height: calc(166 * var(--u)); border-radius: calc(14 * var(--u)); }
+      #marketing-lcp-shell .mlcp-card--left { left: calc(66 * var(--u)); transform: rotate(-6deg); }
+      #marketing-lcp-shell .mlcp-card--right { left: calc(212 * var(--u)); transform: rotate(6deg); }
+      #marketing-lcp-shell .mlcp-copy { text-align: center; padding: 28px 28px 0; }
+      #marketing-lcp-shell .mlcp-copy h1 { margin: 0; font-size: calc(28 * var(--u)); font-weight: 700; line-height: 1.2; }
+      #marketing-lcp-shell .mlcp-copy p { margin: 10px 0 0; font-size: calc(15 * var(--u)); line-height: 1.45; color: #9A9CA3; }
+    </style>
 
     <!-- Must load before the module entry below, and from a filename that never
          changes: it is what reloads the page when a stale cached index.html asks
@@ -211,7 +243,39 @@
       </div>
       <p>HIMMIH TRIP</p>
     </div>
+    <!-- Outside #root on purpose: React must not destroy the LCP element before
+         PublicLanding has painted (that was resetting LCP to ~JS-boot time).
+         PublicLanding dismisses this shell after mount. Design matches the join collage. -->
+    <div id="marketing-lcp-shell" class="mlcp" aria-hidden="true">
+      <div class="mlcp-body">
+        <div class="mlcp-collage">
+          <figure class="mlcp-card mlcp-card--left">
+            <picture>
+              <source srcset="/landing/city-nova-iorque.avif" type="image/avif" />
+              <img src="/landing/city-nova-iorque.webp" alt="" width="420" height="746" decoding="async" />
+            </picture>
+          </figure>
+          <figure class="mlcp-card mlcp-card--right">
+            <picture>
+              <source srcset="/landing/city-lisboa.avif" type="image/avif" />
+              <img src="/landing/city-lisboa.webp" alt="" width="420" height="746" decoding="async" />
+            </picture>
+          </figure>
+          <figure class="mlcp-card mlcp-card--center">
+            <picture>
+              <source srcset="/landing/city-paris.avif" type="image/avif" />
+              <img src="/landing/city-paris.webp" alt="" width="540" height="960" fetchpriority="high" decoding="async" />
+            </picture>
+          </figure>
+        </div>
+        <div class="mlcp-copy">
+          <h1>Join HIMMIH TRIP</h1>
+          <p>Share your move abroad with people who have walked the same path.</p>
+        </div>
+      </div>
+    </div>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
+

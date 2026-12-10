@@ -46,6 +46,9 @@ import { mediaSrc, siteUrl } from '../lib/platform';
 import { fetchPromotePostTargets, openPromotePost } from '../lib/promotePost';
 import { VoiceNotePlayer } from './voice/VoiceNotePlayer';
 import { audioMuteTint, audioPostTint } from '../lib/audioPostTint';
+import { hapticLike } from '../lib/haptic';
+import { cancelProfilePrefetch, scheduleProfilePrefetch } from '../lib/prefetchProfileView';
+import { useQueryClient } from '@tanstack/react-query';
 
 // Interaction panels are sizeable and closed for almost every feed render.
 // Download each one only after its action is selected.
@@ -136,6 +139,7 @@ const PostCardImpl: React.FC<{
     : null;
   const { t, language } = useLanguage();
   const { addToast } = useToast();
+  const queryClient = useQueryClient();
   // Shared optimistic toggles. They own the query-cache write and its
   // rollback; this component keeps its own state purely so the button reacts
   // on the same frame and so the card still works where no feed-interactions
@@ -613,6 +617,8 @@ const PostCardImpl: React.FC<{
 
     setIsStamped(!wasStamped);
     setStampsCount(prev => (wasStamped ? Math.max(0, prev - 1) : prev + 1));
+    // Like only — 10ms; unlike is silent. Respects OS / browser vibrate-off.
+    if (!wasStamped) hapticLike();
 
     try {
       // A repeated tap is safe: the mutation treats a 23505 unique violation
@@ -661,6 +667,12 @@ const PostCardImpl: React.FC<{
   };
 
   const handleAuthorClick = () => navigate(`/profile/${post.author.id}`);
+  const armAuthorPrefetch = () => {
+    scheduleProfilePrefetch(queryClient, post.author.id, session?.user?.id);
+  };
+  const cancelAuthorPrefetch = () => {
+    cancelProfilePrefetch(post.author.id);
+  };
 
   const formatTime = (timestamp: string) => formatRelativeTime(timestamp, language);
 
@@ -827,6 +839,11 @@ const PostCardImpl: React.FC<{
               <div
                 className="h-6 w-6 overflow-hidden rounded-full border border-border bg-surface-2 cursor-pointer"
                 onClick={handleAuthorClick}
+                onPointerEnter={armAuthorPrefetch}
+                onPointerLeave={cancelAuthorPrefetch}
+                onTouchStart={armAuthorPrefetch}
+                onTouchEnd={cancelAuthorPrefetch}
+                onTouchCancel={cancelAuthorPrefetch}
               >
                 <Avatar
                   src={post.author.avatar}
@@ -840,6 +857,11 @@ const PostCardImpl: React.FC<{
               <span
                 className="inline-flex h-6 items-center truncate fs-14 font-semibold leading-none text-foreground cursor-pointer hover:underline"
                 onClick={handleAuthorClick}
+                onPointerEnter={armAuthorPrefetch}
+                onPointerLeave={cancelAuthorPrefetch}
+                onTouchStart={armAuthorPrefetch}
+                onTouchEnd={cancelAuthorPrefetch}
+                onTouchCancel={cancelAuthorPrefetch}
               >
                 {post.author.name}
               </span>
