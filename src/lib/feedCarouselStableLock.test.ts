@@ -27,6 +27,10 @@ describe('feed carousel + shorts queue locks', () => {
     expect(row).toContain('frozenRailRef');
     expect(row).toContain('React.memo');
     expect(row).toContain('onSelect(short, tokens[short.id], shorts)');
+
+    const feed = read('src/components/Feed.tsx');
+    const viralBlock = feed.slice(feed.indexOf("item.type === 'viral_shorts'"), feed.indexOf("item.type === 'turismo_group'"));
+    expect(viralBlock).not.toContain('empty:hidden');
   });
 
   it('Feed modal uses useShortsQueue, not viral-only loadPage', () => {
@@ -39,9 +43,12 @@ describe('feed carousel + shorts queue locks', () => {
 
   it('Profile and Search browse grid open into the same chained loader', () => {
     const profile = read('src/pages/ProfilePage.tsx');
-    expect(profile).toContain('createChainedShortsLoader');
-    expect(profile).toContain('recycleWhenEmpty={false}');
+    expect(profile).toContain('useShortsQueue');
+    expect(profile).toContain('profileShortsQueue.loadPage');
+    expect(profile).toContain('profileShortsQueue.initialItems');
     expect(profile).not.toContain('noFurtherShorts');
+    // Never a module-level loader — exhausted flags must not leak across opens.
+    expect(profile).not.toMatch(/const\s+\w+\s*=\s*createChainedShortsLoader\s*\(\s*\)/);
 
     const browse = read('src/components/shorts/ShortsBrowseGrid.tsx');
     expect(browse).toContain('useShortsQueue');

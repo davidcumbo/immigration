@@ -8,8 +8,8 @@
 
 | Bug | Fix |
 |---|---|
-| **A flicker** | `createShortsPin` locks stream index of `viral-shorts-row` for the feed generation; end-splice cannot move it later. `ViralShortsRow` freezes last posters (`frozenRailRef`) so late block filters never `return null` after show. `React.memo` on the row. |
-| **B stuck queue** | `useShortsQueue` / `createChainedShortsLoader` (seed → viral → for_you → browse). Feed, Profile, Search `ShortsBrowseGrid` all use it with `recycleWhenEmpty={false}` + `initialItems`. Prefetch at ≤3 from end. `/shorts/:id` notifications already use For You. |
+| **A flicker** | `createShortsPin` locks stream index of `viral-shorts-row` for the feed generation; end-splice cannot move it later. `ViralShortsRow` freezes last posters (`frozenRailRef`) so late block filters never `return null` after show. `React.memo` on the row. Feed Reveal for `viral_shorts` no longer uses `empty:hidden`. |
+| **B stuck queue** | `useShortsQueue` / `createChainedShortsLoader` (seed → viral → for_you → browse). Feed, Profile, Search `ShortsBrowseGrid` all use it with `recycleWhenEmpty={false}` + `initialItems`. Profile recreates the loader per open (no module singleton). Prefetch at ≤3 from end. `/shorts/:id` notifications already use For You. |
 
 ## Automated
 

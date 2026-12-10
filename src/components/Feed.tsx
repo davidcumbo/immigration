@@ -917,8 +917,10 @@ export function Feed() {
                     );
                   }
                   if (item.type === 'viral_shorts') {
+                    // Never `empty:hidden` here — that collapsed the strip when ViralShortsRow
+                    // briefly returned null after paint (BUG A). Freeze keeps posters once shown.
                     return (
-                      <Reveal immediate={priority} key={item.id} className="mb-0 empty:hidden">
+                      <Reveal immediate={priority} key={item.id} className="mb-0">
                         <ViralShortsRow priority={priority}
                           className="mb-0"
                           enabled={!isAnonymous}
