@@ -71,9 +71,13 @@ describe('Notes-style publication composer', () => {
     expect(composer).toContain('composeEditorColorIdForDocument');
     expect(composer).toContain('visualViewport');
     expect(composer).toContain('keyboardInset');
+    expect(composer).toContain('IOS_ACCESSORY_PX');
+    expect(composer).toContain('focusin');
     expect(composer).toContain("focus('end')");
     expect(composer).toContain('html.style.backgroundColor');
     expect(app).toContain('isBareRoute ? \'bg-transparent\' : \'bg-background\'');
+    // Dock clears keyboard without stacking safe-area on top of --notes-kb.
+    expect(css).toMatch(/\.notes-compose-dock[\s\S]*?bottom:\s*max\(env\(safe-area-inset-bottom/);
   });
 
   it('routes create/edit entry points to /compose instead of mounting a modal', () => {
