@@ -35,6 +35,7 @@ import { createBlockPlanner, type BlockPlanner } from '../lib/discovery/blocks';
 import { createPostMixer, type PostMixer } from '../lib/discovery/postMix';
 import { createFollowedTest, createOwnTest, isOwnedFeedItem, type FeedItemLike } from '../lib/discovery/followed';
 import { createShortsPin, createStoryRouter, type ShortsPin, type StoryRouter } from '../lib/discovery/compose';
+// ShortsPin is part of DiscoveryMix so Feed can lock viral-shorts-row for the generation.
 import {
   observeDiscoveryDepth,
   readDiscoverySession,
@@ -73,6 +74,8 @@ export interface DiscoveryMix {
   planner: BlockPlanner;
   mixer: PostMixer<any>;
   router: StoryRouter;
+  /** Locks the Home Shorts strip index for this feed generation (anti-flicker). */
+  shortsPin: ShortsPin;
 }
 
 /** Stable identity for "no items" — see the budget memo below. */

@@ -59,7 +59,7 @@ import { ExternalVideoGrid, type ExternalVideoPost } from './videos/ExternalVide
 // something only a tile tap needs. Measured: entry 609.86KB -> 635.36KB eager.
 const ShortViewerModal = lazy(() => import('./shorts/ShortViewerModal'));
 import type { ShortFeedItem, ShortPlaybackToken } from '../lib/shortsClient';
-import { createChainedShortsLoader, seedQueueFromRail } from '../lib/shortsGlobalQueue';
+import { useShortsQueue } from '../hooks/useShortsQueue';
 import { ViralShortsRow } from './shorts/ViralShortsRow';
 
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
@@ -542,18 +542,7 @@ export function Feed() {
   const [selectedShort, setSelectedShort] = useState<ShortFeedItem | null>(null);
   const [selectedShortToken, setSelectedShortToken] = useState<ShortPlaybackToken | undefined>();
   const [selectedShortRail, setSelectedShortRail] = useState<ShortFeedItem[]>([]);
-  const loadGlobalShortsPage = useMemo(
-    () => createChainedShortsLoader({
-      seed: selectedShort
-        ? seedQueueFromRail(selectedShortRail, selectedShort.id).filter((item) => item.id !== selectedShort.id)
-        : selectedShortRail,
-    }),
-    [selectedShort, selectedShortRail],
-  );
-  const selectedInitialItems = useMemo(
-    () => (selectedShort ? seedQueueFromRail(selectedShortRail, selectedShort.id) : []),
-    [selectedShort, selectedShortRail],
-  );
+  const shortsQueue = useShortsQueue({ selected: selectedShort, rail: selectedShortRail });
 
   // Whichever tab is open drives the shared scroll-triggered pagination below.
   const activeHasNextPage = feedMode === 'video' ? Boolean(hasNextExternalVideoPage) : feed.hasMore;
@@ -1277,11 +1266,11 @@ export function Feed() {
           // "the viewer picked this exact Short". The DB CHECK allows only four values.
           // Continuation still chains viral → for_you → browse so swipe is not stuck on the rail.
           surface="direct"
-          loadPage={loadGlobalShortsPage}
-          recycleWhenEmpty={false}
+          loadPage={shortsQueue.loadPage}
+          recycleWhenEmpty={shortsQueue.recycleWhenEmpty}
           resetKey={`feed-viral-${selectedShort.id}`}
           initialShort={selectedShort}
-          initialItems={selectedInitialItems}
+          initialItems={shortsQueue.initialItems}
           initialToken={selectedShortToken}
           emptyMessage={t('noShortsYet') || 'Ainda não há Shorts para mostrar.'}
           onClose={() => {

@@ -29,19 +29,23 @@ describe('feed carousel + shorts queue locks', () => {
     expect(row).toContain('onSelect(short, tokens[short.id], shorts)');
   });
 
-  it('Feed modal uses chained global queue, not viral-only loadPage', () => {
+  it('Feed modal uses useShortsQueue, not viral-only loadPage', () => {
     const feed = read('src/components/Feed.tsx');
-    expect(feed).toContain('createChainedShortsLoader');
-    expect(feed).toContain('recycleWhenEmpty={false}');
-    expect(feed).toContain('initialItems={selectedInitialItems}');
+    expect(feed).toContain('useShortsQueue');
+    expect(feed).toContain('shortsQueue.loadPage');
+    expect(feed).toContain('shortsQueue.initialItems');
     expect(feed).not.toMatch(/loadPage=\{loadViralPage\}/);
   });
 
-  it('Profile opens Shorts into the same chained loader', () => {
+  it('Profile and Search browse grid open into the same chained loader', () => {
     const profile = read('src/pages/ProfilePage.tsx');
     expect(profile).toContain('createChainedShortsLoader');
     expect(profile).toContain('recycleWhenEmpty={false}');
     expect(profile).not.toContain('noFurtherShorts');
+
+    const browse = read('src/components/shorts/ShortsBrowseGrid.tsx');
+    expect(browse).toContain('useShortsQueue');
+    expect(browse).toContain('shortsQueue.loadPage');
   });
 
   it('ShortsFeed supports initialItems and optional no-recycle', () => {
