@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Ban, CheckCircle2, XCircle } from 'lucide-react';
 import { useAuth } from '../../lib/AuthContext';
 import { useLanguage } from '../../lib/LanguageContext';
@@ -39,7 +39,12 @@ export const ReportsList: React.FC = () => {
     ...sensitiveQueryOptions(),
     queryKey: queryKeys.admin.reports(user?.id, status, page),
     queryFn: () => fetchConsoleReports({ page, status }),
-    placeholderData: keepPreviousData,
+    // Keep while paging inside the same status — not across status tabs.
+    placeholderData: (previousData, previousQuery) => {
+      if (!previousData || !previousQuery) return undefined;
+      const prevStatus = previousQuery.queryKey.at(-2);
+      return prevStatus === status ? previousData : undefined;
+    },
     enabled: Boolean(user),
   });
   const data = query.data;

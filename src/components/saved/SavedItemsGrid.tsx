@@ -49,6 +49,8 @@ export function SavedItemsGrid({
   const loadMore = useRef(onLoadMore);
   loadMore.current = onLoadMore;
 
+  // Observer stays on hasMore — rebinding on views.length remounted after every
+  // page and chained loads while the sentinel stayed on screen.
   useEffect(() => {
     const node = sentinel.current;
     if (!node || !hasMore) return;
@@ -60,7 +62,7 @@ export function SavedItemsGrid({
     );
     observer.observe(node);
     return () => observer.disconnect();
-  }, [hasMore, views.length]);
+  }, [hasMore]);
 
   return (
     <>

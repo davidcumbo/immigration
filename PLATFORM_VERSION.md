@@ -2,12 +2,25 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.424** |
-| **Name** | **Shorts, Search, route scroll — open-stable** |
+| **Version** | **1.0.425** |
+| **Name** | **Open-stable — remaining thrash surfaces** |
 | **Declared** | 2026-12-09
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.425 — Open-stable — remaining thrash surfaces
+
+- Turismo / Companions / Stories admin / Saved / Messages inbox: durable load-more observers
+- Messages + topic chat: follow live appends only near the end (open still pins hard)
+- Search genre sentinel durable; empty-genre walk latched once per settle
+- Shorts: one `scrollTop` authority (no dual `scrollIntoView`); Comments IO without `loadingMore` rebinds
+- Profile story strip: ask latch until length grows; directory `keepPreviousData` only while searching
+- Journey discovery page scroll seats once on the flag; Business Panfilo follows near-end only
+- Notifications / Messages / Shorts browse: no loading-flip observer remounts; console lists keepPreviousData only within the same status tab
+- Topic highlight seats once (instant); route restore chase capped at 12 frames / 2 stable height frames
+- `platformOpenStableLock.test.ts` refuses length-rebinding IO, splash churn, and entity keepPreviousData flashes
+- Topic chat + Dashboard support: pin-on-open ref before near-bottom follow (open never stuck at top)
 
 ## 1.0.424 — Shorts, Search, route scroll — open-stable
 

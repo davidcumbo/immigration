@@ -320,6 +320,9 @@ export function ChatGroupPage() {
   // Consumed by the auto-scroll effect so prepending older history does not
   // yank the reader back down to the newest message.
   const suppressGroupAutoScrollRef = useRef(false);
+  // Opening a topic always pins to newest once — the near-bottom gate alone
+  // would skip that seat while scrollTop is still ~0 after clear+load.
+  const pinNewestOnOpenRef = useRef(false);
   groupMessageCursorRef.current = groupMessageCursor;
   hasMoreGroupMessagesRef.current = hasMoreGroupMessages;
 
@@ -853,6 +856,8 @@ export function ChatGroupPage() {
     setHasMoreGroupMessages(false);
     groupMessageCursorRef.current = null;
     hasMoreGroupMessagesRef.current = false;
+    pinNewestOnOpenRef.current = true;
+    suppressGroupAutoScrollRef.current = false;
     void fetchMessages();
   }, [id, currentTopicId]);
 
@@ -1668,12 +1673,20 @@ export function ChatGroupPage() {
     };
   }, [id, currentUserId, isMember, currentTopicId]);
 
+  // Seat the highlight once — not on every messages identity growth (that
+  // re-smooth-scrolled while history loaded and fought the bottom pin).
+  const highlightSeatedRef = useRef<string | null>(null);
   useEffect(() => {
-    if (!highlightedMessageId || !messages.some((m) => m.id === highlightedMessageId)) return;
-    const node = document.querySelector(`[data-message-id="${highlightedMessageId}"]`);
-    if (node instanceof HTMLElement) {
-      node.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    if (!highlightedMessageId) {
+      highlightSeatedRef.current = null;
+      return;
     }
+    if (highlightSeatedRef.current === highlightedMessageId) return;
+    if (!messages.some((m) => m.id === highlightedMessageId)) return;
+    const node = document.querySelector(`[data-message-id="${highlightedMessageId}"]`);
+    if (!(node instanceof HTMLElement)) return;
+    highlightSeatedRef.current = highlightedMessageId;
+    node.scrollIntoView({ block: 'center', behavior: 'auto' });
     const timer = window.setTimeout(() => setHighlightedMessageId(null), 2600);
     return () => window.clearTimeout(timer);
   }, [highlightedMessageId, messages]);
@@ -1822,11 +1835,22 @@ export function ChatGroupPage() {
       const node = scrollRef.current;
       if (node) node.scrollTop = node.scrollHeight;
     };
+    if (pinNewestOnOpenRef.current) {
+      pinNewestOnOpenRef.current = false;
+      pinToNewest();
+      // Second paint: bubbles may still be measuring after the first setMessages.
+      requestAnimationFrame(() => {
+        requestAnimationFrame(pinToNewest);
+      });
+      return;
+    }
+    // After open, only follow when near the end so a live append does not yank
+    // a reader who scrolled up.
+    const node = scrollRef.current;
+    if (!node) return;
+    const slack = 48;
+    if (node.scrollHeight - node.scrollTop - node.clientHeight > slack) return;
     pinToNewest();
-    // Second paint: bubbles may still be measuring after the first setMessages.
-    requestAnimationFrame(() => {
-      requestAnimationFrame(pinToNewest);
-    });
   }, [messages]);
 
   /**

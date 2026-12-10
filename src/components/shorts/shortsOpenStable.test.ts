@@ -4,10 +4,9 @@ import { readSource } from '../../test/readSource';
 describe('Shorts opens with one scroll authority', () => {
   const feed = readSource('src/components/shorts/ShortsFeed.tsx');
 
-  it('scrolls instantly via scrollTop — never smooth scrollIntoView', () => {
+  it('scrolls instantly via scrollTop only — never scrollIntoView', () => {
     expect(feed).toContain('root.scrollTop = node.offsetTop - first.offsetTop');
-    expect(feed).toContain("scrollIntoView({ behavior: 'auto', block: 'start' })");
-    expect(feed).not.toMatch(/scrollIntoView\(\{\s*behavior:\s*['"]smooth['"]/);
+    expect(feed).not.toMatch(/scrollIntoView\(/);
   });
 
   it('keeps one active-card IntersectionObserver across timeline appends', () => {

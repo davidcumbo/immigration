@@ -190,9 +190,10 @@ export function PeopleSuggestions({ people, onDismiss, dismissingId, viewerId, p
   const { t } = useLanguage();
   const titleId = useId();
   const railRef = useRef<HTMLElement>(null);
+  const hasPeople = people.length > 0;
   useEffect(() => {
     const rail = railRef.current;
-    if (!rail || !viewerId || !people.length || typeof IntersectionObserver === 'undefined') return;
+    if (!rail || !viewerId || !hasPeople || typeof IntersectionObserver === 'undefined') return;
     const observer = new IntersectionObserver((entries) => {
       if (!entries.some((entry) => entry.isIntersecting)) return;
       markPeopleSuggestionsSeen(viewerId);
@@ -201,7 +202,8 @@ export function PeopleSuggestions({ people, onDismiss, dismissingId, viewerId, p
     }, { threshold: 0.5 });
     observer.observe(rail);
     return () => observer.disconnect();
-  }, [viewerId, people.length]);
+    // hasPeople (not people.length) — growing the rail must not remount mark-seen.
+  }, [viewerId, hasPeople]);
   if (!people.length) return null;
   return (
     <section ref={railRef} aria-labelledby={titleId} className="min-w-0 overflow-hidden rounded-xl bg-background py-3 text-foreground">

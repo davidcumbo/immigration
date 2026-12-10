@@ -768,18 +768,6 @@ export const CommentSection: React.FC<CommentSectionProps> = ({ postId, session,
           ? mergeCommentPage([], pageNodes, viewerId)
           : mergeCommentPage(prev, pageNodes, viewerId)
       ));
-      // One quiet continue if the sentinel is still in the sheet — without remounting
-      // the observer on every comments.length (that chained loads on open).
-      if (mode === 'more' && more) {
-        requestAnimationFrame(() => {
-          const root = listRef.current;
-          const sentinel = sentinelRef.current;
-          if (!root || !sentinel || !hasMoreRef.current || loadingMoreRef.current) return;
-          const sRect = sentinel.getBoundingClientRect();
-          const rRect = root.getBoundingClientRect();
-          if (sRect.top < rRect.bottom + 160) void loadPage(fetchRequestRef.current, 'more');
-        });
-      }
     } catch (err) {
       console.error('Error fetching comments:', err);
       if (mode === 'reset' && fetchRequestRef.current === requestId) setComments([]);
@@ -792,6 +780,18 @@ export const CommentSection: React.FC<CommentSectionProps> = ({ postId, session,
           setLoading(false);
           loadingMoreRef.current = false;
           setLoadingMore(false);
+        }
+        // One quiet continue after flags clear if the sentinel is still in the
+        // sheet — without remounting the observer on loading / length flips.
+        if (hasMoreRef.current) {
+          requestAnimationFrame(() => {
+            const root = listRef.current;
+            const sentinel = sentinelRef.current;
+            if (!root || !sentinel || !hasMoreRef.current || loadingMoreRef.current) return;
+            const sRect = sentinel.getBoundingClientRect();
+            const rRect = root.getBoundingClientRect();
+            if (sRect.top < rRect.bottom + 160) void loadPage(fetchRequestRef.current, 'more');
+          });
         }
       }
     }
@@ -893,38 +893,43 @@ export const CommentSection: React.FC<CommentSectionProps> = ({ postId, session,
     commentLikesTable, commentDislikesTable, resourceColumn, resourceType, postId,
   ]);
 
-  // Scroll the mentioned comment into view once it is in the DOM.
+  // Scroll the mentioned comment into view once — not on every comments identity
+  // growth (that re-smooth-scrolled while pages loaded and shook the sheet).
   useEffect(() => {
     if (!highlightedCommentId || loading) return;
     const root = listRef.current;
     if (!root) return;
     const node = root.querySelector(`[data-comment-id="${highlightedCommentId}"]`);
     if (!(node instanceof HTMLElement)) return;
-    node.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    node.scrollIntoView({ block: 'center', behavior: 'auto' });
     const clear = window.setTimeout(() => setHighlightedCommentId(null), 3200);
     return () => window.clearTimeout(clear);
-  }, [highlightedCommentId, loading, comments]);
+  }, [highlightedCommentId, loading]);
 
   // Next page when the list sentinel enters the sheet's scrollport. Do not rebind
-  // on comments.length — that remounted the observer after every page and chained
-  // loads while the sentinel stayed in range (same open thrash as topic chat).
+  // on comments.length, loading, or loadingMore flips — that remounted the
+  // observer after every page / head settle and chained loads on open.
+  const loadPageRef = useRef(loadPage);
+  loadPageRef.current = loadPage;
+  const loadingHeadRef = useRef(loading);
+  loadingHeadRef.current = loading;
   useEffect(() => {
     const root = listRef.current;
     const sentinel = sentinelRef.current;
-    if (!root || !sentinel || loading || !hasMore) return;
+    if (!root || !sentinel || !hasMore) return;
     if (typeof IntersectionObserver === 'undefined') return;
 
-    const requestId = fetchRequestRef.current;
     const observer = new IntersectionObserver(
       (entries) => {
         if (!entries.some((entry) => entry.isIntersecting)) return;
-        void loadPage(requestId, 'more');
+        if (loadingHeadRef.current || loadingMoreRef.current) return;
+        void loadPageRef.current(fetchRequestRef.current, 'more');
       },
       { root, rootMargin: '160px' },
     );
     observer.observe(sentinel);
     return () => observer.disconnect();
-  }, [hasMore, loading, loadingMore, loadPage]);
+  }, [hasMore, postId]);
 
   /**
    * Hybrid create: the comment appears the instant it's submitted, and the

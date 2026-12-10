@@ -177,9 +177,10 @@ export function CommunitySuggestions({ communities, viewerId, priority = false, 
   const { t } = useLanguage();
   const titleId = useId();
   const railRef = useRef<HTMLElement>(null);
+  const hasCommunities = communities.length > 0;
   useEffect(() => {
     const rail = railRef.current;
-    if (!rail || !viewerId || !communities.length || typeof IntersectionObserver === 'undefined') return;
+    if (!rail || !viewerId || !hasCommunities || typeof IntersectionObserver === 'undefined') return;
     const observer = new IntersectionObserver((entries) => {
       if (!entries.some((entry) => entry.isIntersecting)) return;
       markCommunitySuggestionsSeen(viewerId);
@@ -188,7 +189,8 @@ export function CommunitySuggestions({ communities, viewerId, priority = false, 
     }, { threshold: 0.5 });
     observer.observe(rail);
     return () => observer.disconnect();
-  }, [viewerId, communities.length]);
+    // hasCommunities (not communities.length) — growth must not remount mark-seen.
+  }, [viewerId, hasCommunities]);
   if (!communities.length) return null;
   return (
     <section ref={railRef} aria-labelledby={titleId} className="min-w-0 overflow-hidden rounded-xl bg-background py-3 text-foreground">

@@ -210,21 +210,26 @@ export function NotificationsPage() {
   // waiting for the next pulse to point at it.
   useReconnectEffect(() => { void fetchHead(); });
 
-  // Older pages, well before the reader reaches the end. Rebind on hasMore/loading —
-  // not on notifications.length: that remounted the observer after every page and
-  // auto-chained loads on open when the sentinel stayed in range (list thrash).
+  // Older pages, well before the reader reaches the end. Rebind on hasMore/filter —
+  // not on notifications.length or loading flips: those remounted the observer after
+  // every page and auto-chained loads on open when the sentinel stayed in range.
   // A short first page that still leaves the sentinel visible is continued once
   // from fetchOlder itself when the page returns.
+  const loadingHeadRef = useRef(loading);
+  loadingHeadRef.current = loading;
   useEffect(() => {
     const node = loaderRef.current;
-    if (!node || loading || !hasMore || olderFailed || filter !== 'all' || typeof IntersectionObserver === 'undefined') return;
+    if (!node || !hasMore || olderFailed || filter !== 'all' || typeof IntersectionObserver === 'undefined') return;
     const observer = new IntersectionObserver(
-      (entries) => { if (entries[0]?.isIntersecting) void fetchOlderRef.current(); },
+      (entries) => {
+        if (!entries[0]?.isIntersecting || loadingHeadRef.current) return;
+        void fetchOlderRef.current();
+      },
       { rootMargin: LOAD_MORE_MARGIN },
     );
     observer.observe(node);
     return () => observer.disconnect();
-  }, [filter, hasMore, loading, olderFailed]);
+  }, [filter, hasMore, olderFailed]);
 
   const deleteNotification = async (id: string) => {
     try {

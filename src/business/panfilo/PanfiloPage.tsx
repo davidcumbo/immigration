@@ -157,7 +157,21 @@ function Chat({ data, reload }: { data: PanfiloPageData; reload(): void }) {
   useEffect(() => () => abort.current?.abort(), []);
   // A reload (credits bought, a transfer asked for) brings the organization's allowance as it is now.
   useEffect(() => { setUsage(data.status.usage); }, [data.status.usage]);
-  useEffect(() => { end.current?.scrollIntoView({ block: 'end' }); }, [lines.length, sending]);
+  // Pin once when the chat first has lines; after that follow only near the end
+  // so a stream append does not yank a reader who scrolled up (open/scroll thrash).
+  const pinNewestOnOpenRef = useRef(true);
+  useEffect(() => {
+    const node = end.current?.parentElement;
+    if (!node) return;
+    if (pinNewestOnOpenRef.current) {
+      pinNewestOnOpenRef.current = false;
+      node.scrollTop = node.scrollHeight;
+      return;
+    }
+    const slack = 48;
+    if (node.scrollHeight - node.scrollTop - node.clientHeight > slack) return;
+    node.scrollTop = node.scrollHeight;
+  }, [lines.length, sending]);
 
   const send = useCallback(async (text: string, retryOf: Line | null = null) => {
     const message = text.trim();

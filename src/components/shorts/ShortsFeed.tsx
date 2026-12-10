@@ -723,8 +723,8 @@ function ShortsFeedStream({ surface, loadPage, emptyMessage, initialShort, initi
     const root = containerRef.current;
     const first = cardRefs.current[0];
     if (!node || !root || !first) return;
+    // One scroll authority — never also scrollIntoView (two writers mid-gesture).
     root.scrollTop = node.offsetTop - first.offsetTop;
-    node.scrollIntoView({ behavior: 'auto', block: 'start' });
   }, []);
 
   useEffect(() => {

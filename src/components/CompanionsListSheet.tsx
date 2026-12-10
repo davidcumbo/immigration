@@ -103,22 +103,27 @@ export function CompanionsListSheet({
       ? t('noCompanionsYet') || 'Ainda sem companheiros.'
       : t('noAccompanyingYet') || 'Ainda não acompanha ninguém.';
 
+  const fetchNextPageRef = useRef(fetchNextPage);
+  fetchNextPageRef.current = fetchNextPage;
+  const fetchingNextRef = useRef(isFetchingNextPage);
+  fetchingNextRef.current = isFetchingNextPage;
+  // Stable on open + hasNextPage — length / fetch-flip rebinds chained pages open.
   useEffect(() => {
-    if (!open || !hasNextPage || isFetchingNextPage) return;
+    if (!open || !hasNextPage) return;
     const root = listRef.current;
     const sentinel = sentinelRef.current;
     if (!root || !sentinel || typeof IntersectionObserver === 'undefined') return;
 
     const observer = new IntersectionObserver(
       (entries) => {
-        if (!entries.some((entry) => entry.isIntersecting)) return;
-        void fetchNextPage();
+        if (!entries.some((entry) => entry.isIntersecting) || fetchingNextRef.current) return;
+        void fetchNextPageRef.current();
       },
       { root, rootMargin: '160px' },
     );
     observer.observe(sentinel);
     return () => observer.disconnect();
-  }, [open, hasNextPage, isFetchingNextPage, fetchNextPage, rows.length]);
+  }, [open, hasNextPage]);
 
   return createPortal(
     <AnimatePresence>

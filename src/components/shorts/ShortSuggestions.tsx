@@ -138,11 +138,12 @@ export function ShortPeopleSuggestions({ people, viewerId, active, onDismiss, di
   pageSize?: number;
 }) {
   const size = Math.max(1, pageSize);
+  const hasPeople = people.length > 0;
   useEffect(() => {
-    if (!active || !people.length) return;
+    if (!active || !hasPeople) return;
     markPeopleSuggestionsSeen(viewerId);
     markSuggestionRailShown(viewerId, 'people');
-  }, [active, viewerId, people.length]);
+  }, [active, viewerId, hasPeople]);
   const pages = useMemo(() => chunkPages(people, size), [people, size]);
   const glowUrls = useMemo(() => people.slice(0, Math.min(4, size)).map((person) => person.avatarUrl), [people, size]);
   const pageClass = size === 1 ? 'shorts-suggestion-page shorts-suggestion-page--single' : 'shorts-suggestion-page';
@@ -173,11 +174,12 @@ export function ShortCommunitySuggestions({ communities, viewerId, active, onCon
   communities: SuggestedCommunity[]; viewerId: string; active: boolean; onContinue: () => void;
   surface?: string; continueLabel?: string;
 } & CommunitySuggestionActions) {
+  const hasCommunities = communities.length > 0;
   useEffect(() => {
-    if (!active || !communities.length) return;
+    if (!active || !hasCommunities) return;
     markCommunitySuggestionsSeen(viewerId);
     markSuggestionRailShown(viewerId, 'communities');
-  }, [active, viewerId, communities.length]);
+  }, [active, viewerId, hasCommunities]);
   const pages = useMemo(() => chunkPages(communities, DEFAULT_PAGE_SIZE), [communities]);
   const glowUrls = useMemo(() => communities.slice(0, 4).map(communityGlowUrl), [communities]);
   return (

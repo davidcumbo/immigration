@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { Ban, CheckCircle2, MessageSquare, Trash2, XCircle } from 'lucide-react';
 import { Avatar } from '../Avatar';
 import { useAuth } from '../../lib/AuthContext';
@@ -40,7 +40,13 @@ export const PeopleList: React.FC<{
     ...sensitiveQueryOptions(),
     queryKey: queryKeys.admin.people(user?.id, status, search, page),
     queryFn: () => fetchConsolePeople({ page, status, search }),
-    placeholderData: keepPreviousData,
+    // Keep while paging/searching inside the same status — not across status tabs
+    // (that flashed the previous filter's rows on open).
+    placeholderData: (previousData, previousQuery) => {
+      if (!previousData || !previousQuery) return undefined;
+      const prevStatus = previousQuery.queryKey.at(-3);
+      return prevStatus === status ? previousData : undefined;
+    },
     enabled: Boolean(user),
   });
   const data = query.data;
