@@ -16,19 +16,25 @@
 ```bash
 npx vitest run \
   src/lib/proofCarouselShorts.test.ts \
+  src/lib/shortsFeedOrder.test.ts \
   src/lib/discovery/compose.test.ts \
   src/lib/shortsGlobalQueue.test.ts \
-  src/lib/feedCarouselStableLock.test.ts
+  src/lib/feedCarouselStableLock.test.ts \
+  src/components/shorts/ViralShortsRow.test.tsx \
+  src/components/shorts/ShortsFeedGlobalQueue.test.tsx
 ```
 
 | Gate | Proves |
 |---|---|
 | `proofCarouselShorts.test.ts` | **A** pin index + retain/no empty:hidden; **B** freeze+memo; **C** ≥20 distinct ids past 5-rail; **D** prefetch ≤3 + no dwell-splice |
+| `shortsFeedOrder.test.ts` | **B** `freezeViralShortsRail` keeps posters when live list empties |
+| `ViralShortsRow.test.tsx` | **B** mounted row survives late block filter (runtime) |
+| `ShortsFeedGlobalQueue.test.tsx` | **C/D** prefetch past 5-rail seed; viral ids appear; no recycle |
 | `compose.test.ts` | Shorts strip index stable when page 2 appends (with pin); id `shorts_carousel:home` |
 | `shortsGlobalQueue.test.ts` | Seed → viral → fyp → browse; dedupe |
 | `feedCarouselStableLock.test.ts` | retain + type:id keys; Feed/Profile/Search/deep-link wire; prefetch ≤3; no viral-only loadPage |
 
-**Automated status (2026-12-10 Europe/Lisbon):** A–D logic gates **PASS** via `proofCarouselShorts.test.ts` (36 related tests green). Visual device runs below still recommended before merge.
+**Automated status (2026-12-10 Europe/Lisbon):** Tests A–D logic + runtime component gates **PASS**. Visual device runs below still recommended before merge.
 
 ## Manual Tests A–D (device / lab visual)
 
