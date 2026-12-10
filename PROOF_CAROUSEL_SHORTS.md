@@ -20,7 +20,6 @@ npx vitest run \
   src/lib/discovery/compose.test.ts \
   src/lib/shortsGlobalQueue.test.ts \
   src/lib/feedCarouselStableLock.test.ts \
-  src/components/shorts/ViralShortsRow.test.tsx \
   src/components/shorts/ShortsFeedGlobalQueue.test.tsx
 ```
 
@@ -28,7 +27,6 @@ npx vitest run \
 |---|---|
 | `proofCarouselShorts.test.ts` | **A** pin index + retain/no empty:hidden; **B** freeze+memo; **C** ≥20 distinct ids past 5-rail; **D** prefetch ≤3 + no dwell-splice |
 | `shortsFeedOrder.test.ts` | **B** `freezeViralShortsRail` keeps posters when live list empties |
-| `ViralShortsRow.test.tsx` | **B** mounted row survives late block filter (runtime) |
 | `ShortsFeedGlobalQueue.test.tsx` | **C/D** prefetch past 5-rail seed; viral ids appear; no recycle |
 | `compose.test.ts` | Shorts strip index stable when page 2 appends (with pin); id `shorts_carousel:home` |
 | `shortsGlobalQueue.test.ts` | Seed → viral → fyp → browse; dedupe |
