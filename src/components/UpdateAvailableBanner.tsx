@@ -48,10 +48,11 @@ export function UpdateAvailableBanner() {
       data-testid="update-available-banner"
       className="fixed inset-x-0 top-0 z-[100] flex items-center justify-center gap-3 bg-[#272729] px-4 py-2 text-center text-xs font-bold tracking-wide text-white"
     >
-      <span>{t('newVersionAvailable') || 'Nova versão disponível.'}</span>
+      <span>{t('newVersionAvailable') || 'Nova versão disponível'}</span>
       <button
         type="button"
         onClick={onUpdate}
+        data-testid="update-available-action"
         className="flex items-center gap-1.5 rounded-full bg-cta px-3 py-1 text-cta-foreground transition-opacity hover:opacity-90"
       >
         <RefreshCw size={12} className="shrink-0" />

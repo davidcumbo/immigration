@@ -45,10 +45,12 @@ describe('splash once on cold start — locks', () => {
     expect(body).toContain('notifyUpdateListeners');
   });
 
-  it('chunk recovery signals the update pill and does not full-reload', () => {
+  it('chunk recovery lazy-retries first, then signals the update pill — never full-reloads', () => {
     const chunk = read('src/lib/chunkRecovery.ts');
     expect(chunk).toContain('DEPLOY_UPDATE_EVENT');
     expect(chunk).toContain('preventDefault');
+    expect(chunk).toContain('tryLazyRetryChunk');
+    expect(chunk).toContain('moduleUrlFromPreloadError');
     expect(chunk).not.toContain('location.reload');
     expect(chunk).not.toContain('reloadWithoutBootSplash');
   });
