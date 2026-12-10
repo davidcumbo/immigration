@@ -130,20 +130,51 @@ export function CreatePostModal({ session, avatarUrl: _avatarUrl, onClose, editP
     setEditor(null);
   }, [postType]);
 
-  // Soft-keyboard inset so the floating dock sits on top of the keys (Notes).
+  // Soft-keyboard inset so the floating dock sits above the keys (Notes).
+  // iOS also draws a form accessory (prev/next + Done) over the webview that
+  // visualViewport does not always exclude — without this extra clearance the
+  // glass tools sit under that native bar.
   useEffect(() => {
     const vv = window.visualViewport;
-    if (!vv) return;
-    const sync = () => {
-      const inset = Math.max(0, window.innerHeight - vv.height - vv.offsetTop);
-      setKeyboardInset(inset > 40 ? inset : 0);
+    const appleTouch =
+      /iP(hone|ad|od)/i.test(navigator.userAgent)
+      || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    /** Approx. height of the iOS input accessory over contenteditable. */
+    const IOS_ACCESSORY_PX = 52;
+
+    const editingInCompose = () => {
+      const el = document.activeElement;
+      if (!(el instanceof HTMLElement)) return false;
+      if (!el.closest('.notes-compose')) return false;
+      return (
+        el.isContentEditable
+        || el.tagName === 'TEXTAREA'
+        || el.tagName === 'INPUT'
+        || !!el.closest('.ProseMirror')
+      );
     };
+
+    const sync = () => {
+      const raw = vv
+        ? Math.max(0, window.innerHeight - vv.height - vv.offsetTop)
+        : 0;
+      const open = raw > 40 || editingInCompose();
+      const accessory = open && appleTouch ? IOS_ACCESSORY_PX : 0;
+      // Native Capacitor resize already lifts the layout (raw ≈ 0); still need
+      // accessory clearance while the field is focused. Safari needs raw + accessory.
+      setKeyboardInset(raw > 40 ? raw + accessory : (open ? accessory : 0));
+    };
+
     sync();
-    vv.addEventListener('resize', sync);
-    vv.addEventListener('scroll', sync);
+    vv?.addEventListener('resize', sync);
+    vv?.addEventListener('scroll', sync);
+    document.addEventListener('focusin', sync);
+    document.addEventListener('focusout', sync);
     return () => {
-      vv.removeEventListener('resize', sync);
-      vv.removeEventListener('scroll', sync);
+      vv?.removeEventListener('resize', sync);
+      vv?.removeEventListener('scroll', sync);
+      document.removeEventListener('focusin', sync);
+      document.removeEventListener('focusout', sync);
     };
   }, []);
 

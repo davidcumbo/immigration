@@ -25,8 +25,9 @@
   background: var(--notes-bg, #000);
   /* Immersive: own safe-area padding; platform chrome is hidden on this route. */
   padding-top: env(safe-area-inset-top, 0px);
-  /* Keyboard inset via --notes-kb from visualViewport (0 when the soft keyboard is down). */
-  padding-bottom: calc(env(safe-area-inset-bottom, 0px) + var(--notes-kb, 0px));
+  /* --notes-kb already includes iOS accessory clearance when the keyboard is up;
+     use max() so we do not stack safe-area on top of the keyboard height. */
+  padding-bottom: max(env(safe-area-inset-bottom, 0px), var(--notes-kb, 0px));
   overflow: hidden;
   /* Notes yellow caret on the writing surface. */
   caret-color: #ffd60a;
@@ -160,7 +161,8 @@
   position: absolute;
   left: 0;
   right: 0;
-  bottom: calc(env(safe-area-inset-bottom, 0px) + var(--notes-kb, 0px));
+  /* Sit above the soft keyboard + iOS accessory (folded into --notes-kb). */
+  bottom: max(env(safe-area-inset-bottom, 0px), var(--notes-kb, 0px));
   z-index: 30;
   display: flex;
   align-items: center;
@@ -282,7 +284,7 @@
   position: absolute;
   left: 14px;
   right: 14px;
-  bottom: calc(env(safe-area-inset-bottom, 0px) + var(--notes-kb, 0px) + 64px);
+  bottom: calc(max(env(safe-area-inset-bottom, 0px), var(--notes-kb, 0px)) + 64px);
   z-index: 35;
   border-radius: 16px;
   overflow: hidden;
