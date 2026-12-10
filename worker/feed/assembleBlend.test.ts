@@ -79,4 +79,18 @@ describe('assembleBlendedFeed', () => {
     });
     expect(result.shortIds).toEqual([]);
   });
+
+  it('orders unseen following posts ahead of already-seen ones', async () => {
+    lists.home = [id(1), id(2), id(3), id(4)];
+    lists.seen = new Set([id(1), id(2)]);
+    const result = await assembleBlendedFeed({
+      env: ENV,
+      viewerId: id(100),
+      rankedHomeIds: [],
+      day: '2026-12-09',
+      pageSize: 10,
+    });
+    expect(result.homeIds.slice(0, 2)).toEqual([id(3), id(4)]);
+    expect(result.homeIds.slice(2)).toEqual([id(1), id(2)]);
+  });
 });

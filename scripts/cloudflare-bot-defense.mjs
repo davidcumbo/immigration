@@ -176,8 +176,10 @@ const RULES = [
     action: 'managed_challenge',
     // Scoped away from the routes a crawler legitimately reads: the public SEO API and the
     // sitemap stay open, so indexing is untouched even for a client we do not recognise.
+    // ALL /api/* is also exempt: JSON clients (curl, mobile, soaks) cannot solve Managed Challenge;
+    // Worker auth still gates those routes. SPA/HTML remains challenged for script UAs.
     expression:
-      `(not starts_with(http.request.uri.path, "/api/public/")) and ` +
+      `(not starts_with(http.request.uri.path, "/api/")) and ` +
       `(not starts_with(http.request.uri.path, "/.well-known/")) and ` +
       `(http.request.uri.path ne "/sitemap.xml") and ` +
       `(http.request.uri.path ne "/robots.txt") and ` +

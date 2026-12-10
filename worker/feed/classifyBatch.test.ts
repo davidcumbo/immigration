@@ -36,11 +36,13 @@ vi.mock('../cache/redis', () => ({
 }));
 
 describe('runClassifyBatch', () => {
-  it('exposes a batch size of 100 (one AI call covers the whole batch)', () => {
+  it('exposes a pop batch of 100 with AI chunks of 20', async () => {
+    const { CLASSIFY_AI_CHUNK } = await import('./classifyBatch');
     expect(CLASSIFY_BATCH_LIMIT).toBe(100);
+    expect(CLASSIFY_AI_CHUNK).toBe(20);
   });
 
-  it('classifies many pending posts with exactly ONE prompt call', async () => {
+  it('classifies pending posts in AI chunks (2 ids → one chunk call)', async () => {
     const { setPostData } = await import('../cache/redisStructures');
     const runPrompt = vi.fn(async (prompt: string) => {
       expect(prompt).toContain(ID_A);
@@ -59,12 +61,16 @@ describe('runClassifyBatch', () => {
     expect(setPostData).toHaveBeenCalledWith({}, ID_B, expect.objectContaining({ topics: 'humor' }));
   });
 
-  it('counts failure when the model returns unparseable text (still one AI call)', async () => {
+  it('falls back to Level-2 / noticia without re-queue when model JSON is unusable', async () => {
+    const { setPostData } = await import('../cache/redisStructures');
     const runPrompt = vi.fn(async () => 'not-json');
     const outcome = await runClassifyBatch({}, { runPrompt });
     expect(outcome.aiCalls).toBe(1);
-    expect(outcome.failed).toBe(2);
-    expect(outcome.classified).toBe(0);
+    expect(outcome.failed).toBe(0);
+    expect(outcome.classified).toBe(2);
+    // ID_A caption has housing keywords → moradia; ID_B has no keyword → noticia@0.3
+    expect(setPostData).toHaveBeenCalledWith({}, ID_A, expect.objectContaining({ topics: 'moradia' }));
+    expect(setPostData).toHaveBeenCalledWith({}, ID_B, expect.objectContaining({ topics: 'noticia' }));
   });
 
   it('builds a batch prompt and parses the JSON array', () => {

@@ -65,6 +65,8 @@ export const CUSTOM = {
   edgeDbTunnel: `${MARKER} 1c Edge-db tunnel hostname (Hyperdrive, Access service token in front): skip bot checks, managed rules and rate limits`,
   wellKnown: `${MARKER} 1d Native app /.well-known/ (AASA, assetlinks, ACME): skip bot checks, managed rules and rate limits`,
   nativeAppApi: `${MARKER} 1e Native app WebView Origin: skip Super Bot Fight Mode on /api/`,
+  /** Curl/soak and Worker probes: SBFM must not Managed-Challenge /api/* (JSON clients cannot solve it). */
+  apiSkipChallenge: `${MARKER} 1f API paths: skip Super Bot Fight Mode on /api/*`,
   previews: `${MARKER} 2 Link previews: skip Super Bot Fight Mode on pages and images (never /api/)`,
   countries: `${MARKER} 3 Block unwanted countries (verified crawlers exempt)`,
   admin: `${MARKER} 4 Challenge direct loads of the admin area`,
@@ -175,6 +177,22 @@ export function nativeAppApiRule(): Rule {
 }
 
 /**
+ * Any client under /api/* — including curl soaks and CI — must reach the Worker as JSON.
+ * Super Bot Fight Mode's Managed Challenge returns HTML that no API client can solve.
+ * Worker auth, HMAC webhooks, and [immi-bot] block rules still apply; only SBFM is skipped.
+ */
+export function apiSkipChallengeRule(): Rule {
+  return {
+    description: CUSTOM.apiSkipChallenge,
+    action: 'skip',
+    action_parameters: { phases: ['http_request_sbfm'] },
+    expression: 'starts_with(http.request.uri.path, "/api/")',
+    enabled: true,
+    logging: { enabled: true },
+  };
+}
+
+/**
  * Several chat apps' preview fetchers (one runs on the sender's phone) are not verified
  * bots, so SBFM would challenge them and a shared link would preview as "Just a moment...".
  * Only SBFM is skipped, only for GET/HEAD, never under /api/ — the User-Agent can be spoofed, so
@@ -253,6 +271,7 @@ export function desiredCustomRules(live: Rule[]): { rules: Rule[]; coveredBy?: R
     edgeDbTunnelRule(),
     wellKnownAssociationRule(),
     nativeAppApiRule(),
+    apiSkipChallengeRule(),
     linkPreviewRule(),
     countryRule(),
     adminRule(),

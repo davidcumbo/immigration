@@ -33,6 +33,7 @@ export type FeedJobsOutcome = {
   flushDirty?: number;
   flushApplied?: number;
   flushRows?: number;
+  flushSkippedInvalid?: number;
   fypViewers?: number;
   fypWritten?: number;
   classifyPending?: number;
@@ -104,6 +105,7 @@ export async function runFeedRedisJobs(env: FeedJobsEnv, deps: FeedJobsDeps = {}
         outcome.flushDirty = result.dirty;
         outcome.flushApplied = result.applied;
         outcome.flushRows = result.rows;
+        outcome.flushSkippedInvalid = result.skippedInvalid;
       } catch {
         outcome.flush = 'failed';
       }

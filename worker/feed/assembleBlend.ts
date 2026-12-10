@@ -47,7 +47,7 @@ async function filterBySeen(
   viewerId: string,
   ids: readonly string[],
   kind: SeenCandidate['kind'],
-): Promise<string[]> {
+): Promise<Array<{ id: string; scoreFinal: number }>> {
   if (ids.length === 0) return [];
   const seen = await seenAmong(env, viewerId, ids);
   // One SISMEMBER round-trip; treat already-seen posts as appearance #1 (decay), shorts/stories exclude.
@@ -58,7 +58,8 @@ async function filterBySeen(
     seenCount: seen.has(id) ? 1 : 0,
     alreadySeen: seen.has(id),
   } satisfies SeenCandidate));
-  return filterSeenCandidates(candidates).map((row) => row.id);
+  // Keep scoreFinal so age gate can multiply without burying unseen behind re-shown posts.
+  return filterSeenCandidates(candidates).map((row) => ({ id: row.id, scoreFinal: row.scoreFinal }));
 }
 
 /** Ads under the daily frequency cap (read-only peek; delivery path bumps separately). */
@@ -109,16 +110,17 @@ export async function assembleBlendedFeed(input: AssembleBlendInput): Promise<As
     .filter((row): row is { kind: 'post' | 'short'; id: string } => Boolean(row) && row!.kind === 'short')
     .map((row) => row.id);
 
-  let homeIds = await filterBySeen(env, viewerId, rawHome.length > 0 ? rawHome : rankedHomeIds, 'post');
-  let fypIds = await filterBySeen(env, viewerId, fypPostIds, 'post');
-  const storyIds = await filterBySeen(env, viewerId, rawStories, 'story');
-  const shortIds = await filterBySeen(env, viewerId, Array.from(new Set([...rawShorts, ...fypShortIds])), 'short');
+  const homeScored = await filterBySeen(env, viewerId, rawHome.length > 0 ? rawHome : rankedHomeIds, 'post');
+  const fypScored = await filterBySeen(env, viewerId, fypPostIds, 'post');
+  const storyIds = (await filterBySeen(env, viewerId, rawStories, 'story')).map((row) => row.id);
+  const shortIds = (await filterBySeen(env, viewerId, Array.from(new Set([...rawShorts, ...fypShortIds])), 'short')).map((row) => row.id);
   const adIds = await adsUnderCap(env, viewerId, rawAds, day, cap);
 
   // Age decay + viral exception (48h+) — applied AFTER seen filter, BEFORE blend.
+  // Multiplies into scoreFinal so unseen (1.0) stay ahead of re-shown (0.4 / 0.1) unless age is extreme.
   const nowMs = input.nowMs ?? Date.now();
-  homeIds = await applyAgeGate(env, homeIds, nowMs);
-  fypIds = await applyAgeGate(env, fypIds, nowMs);
+  let homeIds = await applyAgeGate(env, homeScored, nowMs);
+  let fypIds = await applyAgeGate(env, fypScored, nowMs);
 
   // Exploration mode: ensure FYP variety across interest topics when still exploring.
   if (input.exploration && isExplorationMode(input.exploration) && input.explorationTopicPosts) {
@@ -141,19 +143,30 @@ export async function assembleBlendedFeed(input: AssembleBlendInput): Promise<As
   return { items, homeIds, fypIds, storyIds, shortIds, adIds };
 }
 
-/** Drop posts older than 48h unless viral; attach decayed score order (higher first). */
-async function applyAgeGate(env: RedisEnv, ids: readonly string[], nowMs: number): Promise<string[]> {
-  if (ids.length === 0) return [];
-  const scored: Array<{ id: string; score: number }> = [];
-  for (const id of ids) {
-    const data = await getPostData(env, id);
+/** Drop posts older than 48h unless viral; multiply age into the seen-filter score (higher first). */
+async function applyAgeGate(
+  env: RedisEnv,
+  rows: ReadonlyArray<{ id: string; scoreFinal: number }>,
+  nowMs: number,
+): Promise<string[]> {
+  if (rows.length === 0) return [];
+  const scored: Array<{ id: string; score: number; index: number }> = [];
+  for (let index = 0; index < rows.length; index += 1) {
+    const row = rows[index];
+    const data = await getPostData(env, row.id);
     const created = data?.created_at ? Date.parse(String(data.created_at)) : NaN;
     const ageHours = Number.isFinite(created) ? Math.max(0, (nowMs - created) / 3_600_000) : 0;
     const commentsLastHour = Number(data?.comments_last_hour ?? 0) || 0;
     if (!isEligibleByAge(ageHours, commentsLastHour)) continue;
-    scored.push({ id, score: applyAgeDecay(1, ageHours) });
+    scored.push({
+      id: row.id,
+      score: applyAgeDecay(row.scoreFinal, ageHours),
+      index,
+    });
   }
-  // Fail-open: if every post:data miss left age=0, keep original order.
-  if (scored.length === 0) return [...ids];
-  return scored.sort((a, b) => b.score - a.score).map((row) => row.id);
+  // Fail-open: if every row was age-gated out, keep the seen-filter order.
+  if (scored.length === 0) return rows.map((row) => row.id);
+  return scored
+    .sort((a, b) => b.score - a.score || a.index - b.index)
+    .map((row) => row.id);
 }

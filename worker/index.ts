@@ -8805,6 +8805,103 @@ const handlers = {
    * a slow tick overlapping the next one converges rather than corrupts.
    */
   async scheduled(event: ScheduledEvent, env: Env, ctx: ExecutionContext): Promise<void> {
+    // Fast feed-only tick (*/2): flush counters + classify batch + FYP/story prune — no fold, no
+    // payment sweep, no DB_JOBS. Used to drain classify:pending without doubling side-effect crons.
+    if (event.cron === "*/2 * * * *") {
+      if ((env.HOME_AGGREGATOR ?? "off").trim().toLowerCase() !== "off") {
+        ctx.waitUntil(
+          import("./feed/feedJobs").then(async ({ runFeedRedisJobs }) => {
+            const { FEED_FLUSH_RPC } = await import("./feed/flushCounters");
+            const applyFlushRows = env.SUPABASE_SERVICE_ROLE_KEY
+              ? async (rows: Array<{ kind: string; id: string; value: number }>) => {
+                  const answer = await callServiceRoleRpc(FEED_FLUSH_RPC, { p_rows: rows }, env);
+                  if (!answer.ok) {
+                    console.error(JSON.stringify({
+                      msg: "feed_flush_rpc_error",
+                      status: answer.status,
+                      body: answer.data,
+                      rows: rows.length,
+                      sample: rows.slice(0, 3).map((r) => ({ kind: r.kind, id: r.id, value: r.value })),
+                    }));
+                    return 0;
+                  }
+                  const applied = typeof answer.data === "number" ? answer.data : 0;
+                  if (applied === 0 && rows.length > 0) {
+                    console.error(JSON.stringify({
+                      msg: "feed_flush_applied_zero",
+                      rows: rows.length,
+                      sample: rows.slice(0, 5).map((r) => ({ kind: r.kind, id: r.id, value: r.value })),
+                    }));
+                  } else if (applied > 0) {
+                    console.log(JSON.stringify({
+                      msg: "feed_flush_ok",
+                      applied,
+                      rows: rows.length,
+                      sample: rows.slice(0, 3).map((r) => ({ kind: r.kind, id: r.id, value: r.value })),
+                    }));
+                  }
+                  return applied;
+                }
+              : undefined;
+            const runClassifyPrompt =
+              env.CLOUDFLARE_ACCOUNT_ID && env.CLOUDFLARE_API_TOKEN
+                ? async (prompt: string): Promise<string | null> => {
+                    try {
+                      const useGateway = !!(env.AI_GATEWAY_ID && env.CF_AI_GATEWAY_TOKEN);
+                      const url = useGateway
+                        ? `https://gateway.ai.cloudflare.com/v1/${env.CLOUDFLARE_ACCOUNT_ID}/${env.AI_GATEWAY_ID}/compat/chat/completions`
+                        : `https://api.cloudflare.com/client/v4/accounts/${env.CLOUDFLARE_ACCOUNT_ID}/ai/v1/chat/completions`;
+                      const model = useGateway ? `workers-ai/${GLM_MODEL}` : GLM_MODEL;
+                      const response = await fetch(url, {
+                        method: "POST",
+                        headers: {
+                          Authorization: `Bearer ${env.CLOUDFLARE_API_TOKEN}`,
+                          "Content-Type": "application/json",
+                          ...(useGateway
+                            ? {
+                                "cf-aig-authorization": `Bearer ${env.CF_AI_GATEWAY_TOKEN}`,
+                                "cf-aig-collect-log-payload": "false",
+                                "cf-aig-skip-cache": "true",
+                              }
+                            : {}),
+                        },
+                        body: JSON.stringify({
+                          model,
+                          messages: [{ role: "user", content: prompt }],
+                          stream: false,
+                          temperature: 0,
+                          max_completion_tokens: 4096,
+                          chat_template_kwargs: { enable_thinking: false },
+                        }),
+                        signal: AbortSignal.timeout(45_000),
+                      });
+                      if (!response.ok) {
+                        console.error(JSON.stringify({
+                          msg: "classify_prompt_http_error",
+                          status: response.status,
+                          path: "fast",
+                        }));
+                        return null;
+                      }
+                      const body = (await response.json().catch(() => null)) as
+                        | { choices?: Array<{ message?: { content?: string } }> }
+                        | null;
+                      const text = body?.choices?.[0]?.message?.content;
+                      return typeof text === "string" && text.trim() ? text : null;
+                    } catch {
+                      return null;
+                    }
+                  }
+                : undefined;
+            return runFeedRedisJobs(env, { applyFlushRows, runClassifyPrompt });
+          }).then(
+            (outcome) => console.log(JSON.stringify({ msg: "feed_redis_jobs_fast", ...outcome })),
+            (error) => console.error("Feed Redis fast jobs failed:", (error as Error)?.message),
+          ),
+        );
+      }
+      return;
+    }
     // The engagement maintenance (fold → rescore → prune, in bounded loops) has its own schedule
     // (minutes 3, 8, 13 …), away from the database's own pg_cron minutes and from the search
     // drain below — see worker/events/fold.ts. One payload-free line per tick, always.
@@ -8855,7 +8952,33 @@ const handlers = {
           const applyFlushRows = env.SUPABASE_SERVICE_ROLE_KEY
             ? async (rows: Array<{ kind: string; id: string; value: number }>) => {
                 const answer = await callServiceRoleRpc(FEED_FLUSH_RPC, { p_rows: rows }, env);
-                return answer.ok && typeof answer.data === "number" ? answer.data : 0;
+                if (!answer.ok) {
+                  console.error(JSON.stringify({
+                    msg: "feed_flush_rpc_error",
+                    status: answer.status,
+                    body: answer.data,
+                    rows: rows.length,
+                    sample: rows.slice(0, 3).map((r) => ({ kind: r.kind, id: r.id, value: r.value })),
+                  }));
+                  return 0;
+                }
+                const applied = typeof answer.data === "number" ? answer.data : 0;
+                if (applied === 0 && rows.length > 0) {
+                  // UPDATE matched no posts row — usually a fake/expired id, or views kind with no column.
+                  console.error(JSON.stringify({
+                    msg: "feed_flush_applied_zero",
+                    rows: rows.length,
+                    sample: rows.slice(0, 5).map((r) => ({ kind: r.kind, id: r.id, value: r.value })),
+                  }));
+                } else if (applied > 0) {
+                  console.log(JSON.stringify({
+                    msg: "feed_flush_ok",
+                    applied,
+                    rows: rows.length,
+                    sample: rows.slice(0, 3).map((r) => ({ kind: r.kind, id: r.id, value: r.value })),
+                  }));
+                }
+                return applied;
               }
             : undefined;
           const runClassifyPrompt =
@@ -8885,12 +9008,19 @@ const handlers = {
                         messages: [{ role: "user", content: prompt }],
                         stream: false,
                         temperature: 0,
-                        max_completion_tokens: 128,
+                        max_completion_tokens: 4096,
                         chat_template_kwargs: { enable_thinking: false },
                       }),
-                      signal: AbortSignal.timeout(12_000),
+                      signal: AbortSignal.timeout(45_000),
                     });
-                    if (!response.ok) return null;
+                    if (!response.ok) {
+                      console.error(JSON.stringify({
+                        msg: "classify_prompt_http_error",
+                        status: response.status,
+                        path: "main",
+                      }));
+                      return null;
+                    }
                     const body = (await response.json().catch(() => null)) as
                       | { choices?: Array<{ message?: { content?: string } }> }
                       | null;
