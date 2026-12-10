@@ -87,8 +87,10 @@ import { mediaSrc } from '../lib/platform';
 import { profileDisplayName } from '../lib/profileDisplayName';
 import { useGoBack } from '../hooks/useGoBack';
 
-/** A reposted Short opens on its own in the viewer: there is no page of further Shorts to swipe on to. */
-const noFurtherShorts = () => Promise.resolve([]);
+import { createChainedShortsLoader } from '../lib/shortsGlobalQueue';
+
+/** Profile grid opens into the global Shorts chain (viral → for_you → browse). */
+const profileShortsLoadPage = createChainedShortsLoader();
 
 /** Each tab's circle: its symbol, and its name as a translation key with the Portuguese it stands for. */
 const PROFILE_TAB_VIEW: Record<ProfileTabId, { icon: LucideIcon; label: string; fallback: string; phoneOnly?: boolean }> = {
@@ -1867,7 +1869,8 @@ export function ProfilePage() {
         <ShortViewerModal
           shortId={openGridShort.id}
           surface="direct"
-          loadPage={noFurtherShorts}
+          loadPage={profileShortsLoadPage}
+          recycleWhenEmpty={false}
           resetKey={`grid-${openGridShort.id}`}
           initialToken={openGridShort.token}
           onClose={() => setOpenGridShort(null)}

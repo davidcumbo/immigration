@@ -1,0 +1,52 @@
+# PROOF_CAROUSEL_SHORTS — stable rail + infinite Shorts queue
+
+**Date:** 2026-12-10 (Europe/Lisbon)  
+**Branch:** `cursor/feed-carousel-shorts-739b`  
+**Design unchanged:** ViralShortsRow card size/spacing/thumbnail/title/header; Shorts player chrome unchanged — logic only.
+
+## Fixes
+
+| Bug | Fix |
+|---|---|
+| **A flicker** | `createShortsPin` locks stream index of `viral-shorts-row` for the feed generation; end-splice cannot move it later. `ViralShortsRow` freezes last posters (`frozenRailRef`) so late block filters never `return null` after show. `React.memo` on the row. |
+| **B stuck queue** | Feed opens modal with `initialItems` = rail (selected first) + `createChainedShortsLoader` (seed → viral → for_you → browse), `recycleWhenEmpty={false}`. Prefetch already at ≤3 from end. Profile uses the same chain. |
+
+## Automated
+
+```bash
+npx vitest run \
+  src/lib/discovery/compose.test.ts \
+  src/lib/shortsGlobalQueue.test.ts \
+  src/lib/feedCarouselStableLock.test.ts
+```
+
+| Gate | Proves |
+|---|---|
+| `compose.test.ts` | Shorts strip index stable when page 2 appends (with pin) |
+| `shortsGlobalQueue.test.ts` | Seed → viral → fyp → browse; dedupe |
+| `feedCarouselStableLock.test.ts` | Feed/Profile wire chain; no viral-only loadPage |
+
+## Manual Tests A–D
+
+### Test A — Scroll feed 60s, carousel disappear count = 0
+1. Sign in; open Home.
+2. Scroll aggressively for 60s past the Shorts strip and back.
+3. **PASS:** strip never collapses / vanishes (except intentional pull-to-refresh).
+
+### Test B — Scroll down 50 / back up — same position + same videos
+1. Note strip index and poster ids.
+2. Scroll deep (~50 items), scroll back.
+3. **PASS:** strip still between the same neighbours; same poster ids (frozen rail).
+
+### Test C — Open from carousel (≤10 posters), swipe 20 — 20 distinct ids
+1. Open a Short from the Home strip.
+2. Swipe forward 20 times.
+3. **PASS:** not a loop of the rail only; ids continue into viral/for_you/browse. Log ids.
+
+### Test D — Near end, swipe once more — next page loads
+1. Reach near the end of the current loaded queue (or mock thin pages).
+2. Swipe once more when ≤3 from end (prefetch) / at last card.
+3. **PASS:** next page appends; no blank end screen from recycling 5 rail ids.
+
+## Do not merge until
+Tests A–D PASS and the vitest commands above are green.

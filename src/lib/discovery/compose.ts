@@ -47,6 +47,46 @@ export function createStoryRouter(): StoryRouter {
   };
 }
 
+/**
+ * Locks the Home Shorts strip to the first stream index that received it.
+ * Without this, a short first page falls back to an end-splice and a later page
+ * can place `shorts` earlier via the planner — same React key, different row → flicker.
+ */
+export interface ShortsPin {
+  /** 0-based stream index after which the strip sits, or null before first place. */
+  get(): number | null;
+  /** Remember the first placement; later calls keep returning that index. */
+  lock(streamIndex: number): number;
+}
+
+export function createShortsPin(): ShortsPin {
+  let locked: number | null = null;
+  return {
+    get: () => locked,
+    lock(streamIndex) {
+      if (locked === null) locked = Math.max(0, streamIndex);
+      return locked;
+    },
+  };
+}
+
+const VIRAL_SHORTS_ITEM = { id: 'viral-shorts-row', type: 'viral_shorts' as const };
+
+/** Insert the singleton strip immediately after the stream item at `streamIndex`. */
+function insertShortsAfterStreamIndex(out: any[], stream: readonly any[], streamIndex: number): void {
+  const target = stream[Math.min(streamIndex, Math.max(0, stream.length - 1))];
+  if (!target) {
+    out.push({ ...VIRAL_SHORTS_ITEM });
+    return;
+  }
+  const at = out.findIndex((row) => row === target || row?.id === target.id);
+  if (at < 0) {
+    out.push({ ...VIRAL_SHORTS_ITEM });
+    return;
+  }
+  out.splice(at + 1, 0, { ...VIRAL_SHORTS_ITEM });
+}
+
 export interface PrepareOptions {
   budget: DiscoveryBudget;
   mixer: PostMixer<any>;
@@ -139,6 +179,11 @@ export interface ComposeMixOptions<Ad> {
   adFor: (realCount: number) => Ad | undefined;
   /** True while people/community/topic/places/explorers suggestion queries are still in flight. */
   railsPending?: boolean;
+  /**
+   * Session pin for the Shorts strip index. Once the strip has appeared after stream
+   * item N, every later compose keeps it there for this feed generation.
+   */
+  shortsPin?: ShortsPin;
 }
 
 /** Items the feed draws, with the rails, the held-back story rows and the strip folded in. */
@@ -166,10 +211,22 @@ export function composeDiscoveryMix<Ad>(
     options.availableEvents ?? eventPool.length,
   );
 
+  const pin = options.shortsPin;
+  const pinnedAt = pin?.get();
+  // Once pinned, the planner must not place shorts elsewhere — we force-insert at the pin.
+  const shortsAvailable = () => (strips === 0 && pinnedAt === null ? 1 : 0);
+
   stream.forEach((item: any, index: number) => {
     out.push(item);
     const realCount = index + 1;
     const ad = adFor(realCount);
+
+    // Locked slot: place the strip here even when the planner would pick another kind.
+    if (pinnedAt !== null && index === pinnedAt && strips === 0) {
+      out.push({ ...VIRAL_SHORTS_ITEM });
+      strips += 1;
+    }
+
     const kind = planner.blockAt(index, {
       available: {
         people: Math.max(0, options.availablePeople - rails.people * options.peoplePerRail),
@@ -182,7 +239,7 @@ export function composeDiscoveryMix<Ad>(
         // ONE strip per feed. ViralShortsRow serves every strip from the same shared query, so
         // a second one would repeat the same six posters — and giving it an exclusion of its
         // own would put another request on the feed's path.
-        shorts: strips === 0 ? 1 : 0,
+        shorts: shortsAvailable(),
       },
       // A rail glued to a sponsored card reads as more advertising.
       occupied: (position) => Boolean(adFor(position + 1)),
@@ -214,8 +271,9 @@ export function composeDiscoveryMix<Ad>(
       storyCursor += 1;
       if (row) out.push(row);
     } else if (kind === 'shorts') {
-      out.push({ id: 'viral-shorts-row', type: 'viral_shorts' });
+      out.push({ ...VIRAL_SHORTS_ITEM });
       strips += 1;
+      pin?.lock(index);
     }
 
     if (ad) out.push({ id: `ad-slot-${index}`, type: 'ad', ad });
@@ -224,15 +282,32 @@ export function composeDiscoveryMix<Ad>(
   // A feed too short to have reached a discovery slot still gets the strip, as it always has:
   // it is the one place on Home that leads to Shorts at all. Never glue it to a trailing
   // discovery block (stories / people / communities) — sit it after the last post instead.
+  // Once a pin exists, re-insert at that stream index only (never a moving end-splice).
   if (stream.length > 0 && strips === 0) {
-    const strip = { id: 'viral-shorts-row', type: 'viral_shorts' };
-    let at = out.length;
-    while (at > 0) {
-      const type = out[at - 1]?.type;
-      if (type === 'post' || type === 'ad') break;
-      at -= 1;
+    if (pinnedAt !== null) {
+      insertShortsAfterStreamIndex(out, stream, pinnedAt);
+      strips += 1;
+    } else {
+      let at = out.length;
+      while (at > 0) {
+        const type = out[at - 1]?.type;
+        if (type === 'post' || type === 'ad') break;
+        at -= 1;
+      }
+      out.splice(at, 0, { ...VIRAL_SHORTS_ITEM });
+      strips += 1;
+      // Lock to the last stream index that appears before this splice point.
+      let streamIndex = stream.length - 1;
+      for (let i = at - 1; i >= 0; i -= 1) {
+        const row = out[i];
+        const found = stream.findIndex((s) => s === row || s?.id === row?.id);
+        if (found >= 0) {
+          streamIndex = found;
+          break;
+        }
+      }
+      pin?.lock(streamIndex);
     }
-    out.splice(at, 0, strip);
   }
 
   // Same for events: if the planner never opened an `events` slot (short page,

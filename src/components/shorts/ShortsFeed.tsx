@@ -24,10 +24,21 @@ interface ShortsFeedProps {
   emptyMessage: string;
   /** Optional short to open first (deep link). */
   initialShort?: ShortFeedItem | null;
+  /**
+   * Full opening queue (e.g. Home viral rail with selected first). When set, seeds the
+   * swipe list so the player is not stuck on a single `initialShort` until loadMore.
+   */
+  initialItems?: ShortFeedItem[] | null;
   /** Reuses a token already fetched for a profile poster, avoiding a round trip on open. */
   initialToken?: ShortPlaybackToken;
   /** Reset key: changing it (e.g. switching tab) starts a fresh stream. */
   resetKey: string;
+  /**
+   * When true (default), an empty page clears seenIds and re-asks (For You tab loop).
+   * Home / profile global queue sets false so the chained loader can hand off sources
+   * without looping the same five carousel ids.
+   */
+  recycleWhenEmpty?: boolean;
 }
 
 /**
@@ -84,8 +95,32 @@ function jittered(ms: number): number {
  * empty snap slot of the right height. That keeps the DOM and the number of live decoders
  * flat no matter how long the session runs.
  */
-function ShortsFeedStream({ surface, loadPage, emptyMessage, initialShort, initialToken, resetKey }: ShortsFeedProps) {
-  const [items, setItems] = useState<ShortFeedItem[]>(() => (initialShort ? [initialShort] : []));
+function seedItems(initialShort: ShortFeedItem | null | undefined, initialItems: ShortFeedItem[] | null | undefined): ShortFeedItem[] {
+  if (initialItems && initialItems.length > 0) {
+    const seen = new Set<string>();
+    const out: ShortFeedItem[] = [];
+    for (const item of initialItems) {
+      if (seen.has(item.id)) continue;
+      seen.add(item.id);
+      out.push(item);
+    }
+    if (initialShort && !seen.has(initialShort.id)) out.unshift(initialShort);
+    return out;
+  }
+  return initialShort ? [initialShort] : [];
+}
+
+function ShortsFeedStream({
+  surface,
+  loadPage,
+  emptyMessage,
+  initialShort,
+  initialItems,
+  initialToken,
+  resetKey,
+  recycleWhenEmpty = true,
+}: ShortsFeedProps) {
+  const [items, setItems] = useState<ShortFeedItem[]>(() => seedItems(initialShort, initialItems));
   // A handed-over token is seeded when any part of it still works: a live poster pair paints
   // the still image while a fresh playback token is minted (the mint below is driven by
   // usability, so seeding never suppresses it); a token with nothing live left is noise.
@@ -148,7 +183,7 @@ function ShortsFeedStream({ surface, loadPage, emptyMessage, initialShort, initi
   // the `items` it closed over may be stale (the viewer can hide the only card meanwhile).
   const itemCountRef = useRef(items.length);
   itemCountRef.current = items.length;
-  const seenIdsRef = useRef<Set<string>>(new Set(initialShort ? [initialShort.id] : []));
+  const seenIdsRef = useRef<Set<string>>(new Set(seedItems(initialShort, initialItems).map((item) => item.id)));
   // Ids already given a second token after a playback failure — see handlePlaybackError.
   const refreshedAfterErrorRef = useRef<Set<string>>(new Set());
   // Async work belongs to this mounted viewer, not to a transient scroll window.
@@ -235,9 +270,13 @@ function ShortsFeedStream({ surface, loadPage, emptyMessage, initialShort, initi
         // Nothing new. A feed with zero items ever is genuinely empty, not merely at the
         // end of a pass — looping has nothing to loop.
         if (items.length === 0) break;
-        // First attempt exhausted the current pass: reset and let the loop try again with
-        // a clean slate. A second attempt failing too means truly nothing is left.
-        if (attempt === 1) seenIdsRef.current = new Set();
+        // For You tab: recycle by clearing seen. Home/profile global queue: stop — the
+        // chained loader already tried viral → for_you → browse.
+        if (attempt === 1 && recycleWhenEmpty) {
+          seenIdsRef.current = new Set();
+          continue;
+        }
+        break;
       }
       setExhausted(true);
     } catch {
@@ -265,17 +304,18 @@ function ShortsFeedStream({ surface, loadPage, emptyMessage, initialShort, initi
         setLoading(false);
       }
     }
-  }, [exhausted, items, loadPage]);
+  }, [exhausted, items, loadPage, recycleWhenEmpty]);
 
   // Fresh stream whenever the tab/surface changes.
   useEffect(() => {
-    seenIdsRef.current = new Set(initialShort ? [initialShort.id] : []);
+    const seeded = seedItems(initialShort, initialItems);
+    seenIdsRef.current = new Set(seeded.map((item) => item.id));
     tokenStateRef.current = new Map();
     stallCallsRef.current = new Map();
     mintPausedUntilRef.current = 0;
     reviveCountRef.current = 0;
     refreshedAfterErrorRef.current = new Set();
-    setItems(initialShort ? [initialShort] : []);
+    setItems(seeded);
     setTokens(
       initialShort && isPlaybackTokenUsable(initialToken, 'poster') ? { [initialShort.id]: initialToken } : {}
     );
