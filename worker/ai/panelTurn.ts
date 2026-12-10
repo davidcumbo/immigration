@@ -45,6 +45,7 @@ import {
   type TurnPlan,
 } from "./turn";
 import {
+  filterToolsForSpecialist,
   withSpecialistFocusPrompt,
   type SpecialistResolution,
 } from "../../src/lib/panfiloSpecialists";
@@ -157,11 +158,16 @@ export async function panelPlan(
           proposals: loop.proposals.map(({ tool, summary, args }) => ({ tool, summary, args })),
         }));
         // R0: identity when specialist is null / flags off — prompts stay bit-compatible.
-        return input.specialist ? withSpecialistFocusPrompt(base, input.specialist) : base;
+        return input.specialist?.specialist
+          ? withSpecialistFocusPrompt(base, input.specialist)
+          : base;
       };
       const turnConversation = (withTools = true): ModelMessage[] => [{ role: "system", content: system(withTools) }, ...bounded];
       const basePromptChars = turnConversation().reduce((sum, m) => sum + m.content.length, 0);
-      const tools = toolsForModel(TOOL_DEFINITIONS);
+      // Prefer specialist tool subset when active; identity (full catalogue) when null / fail-open.
+      const tools = toolsForModel(
+        filterToolsForSpecialist(TOOL_DEFINITIONS, input.specialist?.specialist ?? null),
+      );
       const earlier = [...head, ...history].filter((m) => m.role === "assistant").map((m) => m.content);
 
       return {
