@@ -28,13 +28,17 @@ describe('list surfaces open without length-rebinding observers', () => {
     );
   });
 
-  it('CommentSection does not rebind page observer on comments.length', () => {
+  it('CommentSection does not rebind page observer on comments.length or loading', () => {
     const page = readSource('src/components/CommentSection.tsx');
+    expect(page).toContain('loadingHeadRef');
     expect(page).not.toMatch(
       /IntersectionObserver\([\s\S]*?loadPage\(requestId, 'more'\)[\s\S]*?\}, \[comments\.length, hasMore, loading, loadingMore, loadPage\]/,
     );
     expect(page).toMatch(
-      /observer\.observe\(sentinel\);\s*return \(\) => observer\.disconnect\(\);\s*\}, \[hasMore, loading\]/,
+      /observer\.observe\(sentinel\);\s*return \(\) => observer\.disconnect\(\);\s*\}, \[hasMore, postId\]/,
+    );
+    expect(page).not.toMatch(
+      /\}, \[hasMore, loading\]/,
     );
     expect(page).not.toMatch(
       /\}, \[hasMore, loading, loadingMore, loadPage\]/,

@@ -112,18 +112,20 @@ export function ProfileStorySequence({
     if (index >= 0 && index >= stories.length - 2) askMore();
   }, [openId, stories, hasMore, onNeedMore]);
 
-  // Keep the desktop side arrows honest as the strip grows or the window resizes.
-  // One ask when the first page fits without overflow — ResizeObserver only
-  // updates arrows (asking from every resize cascaded pages on open).
+  // Durable ResizeObserver — remounting it on every length tick re-armed askMore
+  // mid-open and cascaded pages. Length/hasMore only drive the quiet fill ask.
+  useEffect(() => {
+    const el = trackRef.current;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(() => { updateNav(); });
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
   useEffect(() => {
     updateNav();
     const el = trackRef.current;
     if (!el) return;
     if (hasMore && sequenceTrackNeedsMore(el)) askMore();
-    if (typeof ResizeObserver === 'undefined') return;
-    const observer = new ResizeObserver(() => { updateNav(); });
-    observer.observe(el);
-    return () => observer.disconnect();
   }, [stories.length, hasMore, onNeedMore]);
 
   if (stories.length === 0) return null;

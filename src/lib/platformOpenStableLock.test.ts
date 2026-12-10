@@ -59,6 +59,23 @@ describe('platform open-stable locks', () => {
     expect(offenders).toEqual([]);
   });
 
+  it('no list IntersectionObserver effect still depends on a loading flip', () => {
+    const offenders: string[] = [];
+    const pattern = /IntersectionObserver\([\s\S]{0,900}?\}, \[([^\]]*loading[^\]]*)\]/g;
+    for (const file of files) {
+      const src = readFileSync(file, 'utf8');
+      let match: RegExpExecArray | null;
+      pattern.lastIndex = 0;
+      while ((match = pattern.exec(src))) {
+        const deps = match[1];
+        if (/\b(loading|loadingMore|isFetchingNextPage|isFetchingMore)\b/.test(deps)) {
+          offenders.push(`${rel(file)} deps=[${deps.trim()}]`);
+        }
+      }
+    }
+    expect(offenders).toEqual([]);
+  });
+
   it('Profile and Organization do not keepPreviousData across entity switches', () => {
     const profile = readFileSync(join(ROOT, 'pages/ProfilePage.tsx'), 'utf8');
     const org = readFileSync(join(ROOT, 'pages/OrganizationPage.tsx'), 'utf8');
@@ -98,5 +115,33 @@ describe('platform open-stable locks', () => {
     expect(search).toContain('revealNextGenreRef');
     expect(search).toContain('[genreRevealDone, urlQuery]');
     expect(search).not.toContain('[revealNextGenre, revealedGenreCount, genreQueue.length]');
+  });
+
+  it('Business Panfilo pins on open then follows near the end via scrollTop', () => {
+    const panfilo = readFileSync(join(ROOT, 'business/panfilo/PanfiloPage.tsx'), 'utf8');
+    expect(panfilo).toContain('pinNewestOnOpenRef');
+    expect(panfilo).toContain('scrollHeight - node.scrollTop - node.clientHeight > slack');
+    expect(panfilo).toContain('node.scrollTop = node.scrollHeight');
+    expect(panfilo).not.toMatch(/end\.current\?\.scrollIntoView/);
+  });
+
+  it('Profile story sequence keeps a durable ResizeObserver across length growth', () => {
+    const sequence = readFileSync(join(ROOT, 'components/ProfileStorySequence.tsx'), 'utf8');
+    expect(sequence).toContain('new ResizeObserver(() => { updateNav(); })');
+    expect(sequence).toMatch(/observer\.observe\(el\);\s*return \(\) => observer\.disconnect\(\);\s*\}, \[\]\)/);
+    expect(sequence).not.toMatch(
+      /new ResizeObserver\(\(\) => \{ updateNav\(\); \}\);[\s\S]{0,200}\}, \[stories\.length, hasMore, onNeedMore\]/,
+    );
+  });
+
+  it('CommentSection load-more observer ignores loading flips', () => {
+    const comments = readFileSync(join(ROOT, 'components/CommentSection.tsx'), 'utf8');
+    expect(comments).toContain('loadingHeadRef');
+    expect(comments).toMatch(
+      /observer\.observe\(sentinel\);\s*return \(\) => observer\.disconnect\(\);\s*\}, \[hasMore, postId\]/,
+    );
+    expect(comments).not.toMatch(
+      /observer\.observe\(sentinel\);\s*return \(\) => observer\.disconnect\(\);\s*\}, \[hasMore, loading\]/,
+    );
   });
 });
