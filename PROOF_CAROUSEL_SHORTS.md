@@ -8,8 +8,8 @@
 
 | Bug | Fix |
 |---|---|
-| **A flicker** | `createShortsPin` locks stream index of `viral-shorts-row` for the feed generation; end-splice cannot move it later. `ViralShortsRow` freezes last posters (`frozenRailRef`) so late block filters never `return null` after show. `React.memo` on the row. Feed Reveal for `viral_shorts` no longer uses `empty:hidden`. |
-| **B stuck queue** | `useShortsQueue` / `createChainedShortsLoader` (seed → viral → for_you → browse). Feed, Profile, Search `ShortsBrowseGrid` all use it with `recycleWhenEmpty={false}` + `initialItems`. Profile recreates the loader per open (no module singleton). Prefetch at ≤3 from end. `/shorts/:id` notifications already use For You. |
+| **A flicker** | `createShortsPin` locks stream index of `shorts_carousel:home` for the feed generation; end-splice cannot move it later. Feed keys are `type:id` via `lapKey`. `ViewportFeedItem` **retains** `viral_shorts` (and ads) so off-screen unmount cannot wipe the freeze. `ViralShortsRow` freezes last posters (`frozenRailRef`) + `React.memo`. Reveal no longer uses `empty:hidden`. |
+| **B stuck queue** | `useShortsQueue` / `createChainedShortsLoader` (seed → viral → for_you → browse). Feed, Profile, Search browse, and `/shorts/:id` deep links all use the chain with `recycleWhenEmpty={false}` (+ `initialItems` where a rail exists). Prefetch at ≤3 from end. `seenIds` only exclude future pages — never splice watched ids out of the current queue (dismiss only). Preload window: `SHORTS_PLAYBACK.mountWindow` / `preloadAhead` (1). |
 
 ## Automated
 
@@ -22,9 +22,9 @@ npx vitest run \
 
 | Gate | Proves |
 |---|---|
-| `compose.test.ts` | Shorts strip index stable when page 2 appends (with pin) |
+| `compose.test.ts` | Shorts strip index stable when page 2 appends (with pin); id `shorts_carousel:home` |
 | `shortsGlobalQueue.test.ts` | Seed → viral → fyp → browse; dedupe |
-| `feedCarouselStableLock.test.ts` | Feed/Profile wire chain; no viral-only loadPage |
+| `feedCarouselStableLock.test.ts` | retain + type:id keys; Feed/Profile/Search/deep-link wire; prefetch ≤3; no viral-only loadPage |
 
 ## Manual Tests A–D
 
@@ -36,7 +36,7 @@ npx vitest run \
 ### Test B — Scroll down 50 / back up — same position + same videos
 1. Note strip index and poster ids.
 2. Scroll deep (~50 items), scroll back.
-3. **PASS:** strip still between the same neighbours; same poster ids (frozen rail).
+3. **PASS:** strip still between the same neighbours; same poster ids (frozen rail + retain).
 
 ### Test C — Open from carousel (≤10 posters), swipe 20 — 20 distinct ids
 1. Open a Short from the Home strip.

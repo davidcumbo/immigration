@@ -964,7 +964,10 @@ export function Feed() {
                   })();
                   if (!content) return null;
                   // A repeated lap is not a new view: only the feed itself counts impressions.
-                  return <ViewportFeedItem key={lapKey(item.id, lap)} initial={priority} retain={item.type === 'ad'}
+                  // Retain ads + the Shorts strip: ViewportFeedItem otherwise unmounts
+                  // off-screen children and would wipe ViralShortsRow's freeze (BUG A).
+                  return <ViewportFeedItem key={lapKey(`${item.type}:${item.id}`, lap)} initial={priority}
+                    retain={item.type === 'ad' || item.type === 'viral_shorts'}
                     onVisible={() => { if (lap === 0) reportItemVisible(item); }}>{content}</ViewportFeedItem>;
                 })}
               </div>

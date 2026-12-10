@@ -35,7 +35,7 @@ import { createBlockPlanner, type BlockPlanner } from '../lib/discovery/blocks';
 import { createPostMixer, type PostMixer } from '../lib/discovery/postMix';
 import { createFollowedTest, createOwnTest, isOwnedFeedItem, type FeedItemLike } from '../lib/discovery/followed';
 import { createShortsPin, createStoryRouter, type ShortsPin, type StoryRouter } from '../lib/discovery/compose';
-// ShortsPin is part of DiscoveryMix so Feed can lock viral-shorts-row for the generation.
+// ShortsPin is part of DiscoveryMix so Feed can lock shorts_carousel:home for the generation.
 import {
   observeDiscoveryDepth,
   readDiscoverySession,

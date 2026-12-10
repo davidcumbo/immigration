@@ -34,7 +34,7 @@ describe('the Home feed uses the laps, and the back-to-top arrow', () => {
     expect(FEED).toContain("setLaps((current) => (current < extraLapsAllowed ? current + 1 : current));");
     expect(FEED).toContain('lappedItems.map(({ item, lap }) => {');
     expect(FEED).toContain('laps >= extraLapsAllowed');
-    expect(FEED).toContain('key={lapKey(item.id, lap)}');
+    expect(FEED).toContain('key={lapKey(`${item.type}:${item.id}`, lap)}');
     expect(FEED).toContain('useEffect(() => { setLaps(0); }, [feed.generation]);');
   });
 

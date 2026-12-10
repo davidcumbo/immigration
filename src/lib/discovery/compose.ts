@@ -70,7 +70,9 @@ export function createShortsPin(): ShortsPin {
   };
 }
 
-const VIRAL_SHORTS_ITEM = { id: 'viral-shorts-row', type: 'viral_shorts' as const };
+/** Stable singleton id — `shorts_carousel:{batch}` with one Home batch for the generation. */
+export const SHORTS_CAROUSEL_ID = 'shorts_carousel:home';
+const VIRAL_SHORTS_ITEM = { id: SHORTS_CAROUSEL_ID, type: 'viral_shorts' as const };
 
 /** Insert the singleton strip immediately after the stream item at `streamIndex`. */
 function insertShortsAfterStreamIndex(out: any[], stream: readonly any[], streamIndex: number): void {
