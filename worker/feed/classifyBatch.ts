@@ -12,7 +12,10 @@ import { redisCall, type RedisEnv } from '../cache/redis';
 import { cacheKeys } from '../cache/keys';
 import { getPostData, setPostData } from '../cache/redisStructures';
 import { FEED_TOPICS, type FeedTopic } from './keywords';
-import { parseClassifyAiJson } from './classify3Levels';
+import {
+  classifyFallbackFromText,
+  parseClassifyBatchJsonRobust,
+} from './classify';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -83,48 +86,38 @@ export function classifyBatchPrompt(items: ReadonlyArray<{ id: string; text: str
   ].join('\n');
 }
 
-function asFeedTopics(values: unknown): FeedTopic[] {
-  if (!Array.isArray(values)) return [];
-  const allowed = new Set<string>(FEED_TOPICS);
-  const out: FeedTopic[] = [];
-  for (const raw of values) {
-    const t = String(raw).trim().toLowerCase();
-    if (allowed.has(t) && !out.includes(t as FeedTopic)) out.push(t as FeedTopic);
-  }
-  return out;
-}
-
 /** Parse a batch model reply: JSON array of {id, topics, confidence}. */
 export function parseClassifyBatchJson(
   raw: string,
 ): Array<{ id: string; topics: FeedTopic[]; confidence: number }> {
-  const startArr = raw.indexOf('[');
-  const endArr = raw.lastIndexOf(']');
-  if (startArr >= 0 && endArr > startArr) {
-    try {
-      const parsed = JSON.parse(raw.slice(startArr, endArr + 1)) as unknown;
-      if (!Array.isArray(parsed)) return [];
-      const out: Array<{ id: string; topics: FeedTopic[]; confidence: number }> = [];
-      for (const row of parsed) {
-        if (!row || typeof row !== 'object') continue;
-        const id = String((row as { id?: unknown }).id ?? '');
-        if (!UUID_RE.test(id)) continue;
-        const topics = asFeedTopics((row as { topics?: unknown }).topics);
-        if (topics.length === 0) continue;
-        const confidenceRaw = (row as { confidence?: unknown }).confidence;
-        const confidence = typeof confidenceRaw === 'number' && Number.isFinite(confidenceRaw)
-          ? Math.max(0, Math.min(1, confidenceRaw))
-          : 0.6;
-        out.push({ id, topics, confidence });
-      }
-      return out;
-    } catch {
-      /* fall through to single-object parse */
+  return parseClassifyBatchJsonRobust(raw);
+}
+
+/** Apply Level-2 keywords or noticia@0.3 — never re-queue on bad model JSON. */
+async function applyFallbackTopics(
+  env: RedisEnv,
+  row: { id: string; text: string },
+  deps: ClassifyBatchDeps,
+  reason: string,
+): Promise<'classified' | 'failed'> {
+  const fallback = classifyFallbackFromText(row.text);
+  try {
+    await setPostData(env, row.id, { topics: fallback.topics.join(',') });
+    if (deps.applyTopics) {
+      await deps.applyTopics(row.id, fallback.topics, fallback.confidence).catch(() => false);
     }
+    console.log(JSON.stringify({
+      msg: 'classify_fallback',
+      id: row.id,
+      reason,
+      topics: fallback.topics,
+      confidence: fallback.confidence,
+      level: fallback.level,
+    }));
+    return 'classified';
+  } catch {
+    return 'failed';
   }
-  // Legacy single-object reply (one pending id) — still accept.
-  const single = parseClassifyAiJson(raw);
-  return single ? [{ id: '', topics: single.topics, confidence: single.confidence }] : [];
 }
 
 /**
@@ -168,18 +161,24 @@ export async function runClassifyBatch(
       raw = await deps.runPrompt(prompt);
       outcome.aiCalls += 1;
     } catch {
-      outcome.failed += chunk.length;
       for (const row of chunk) {
-        failedIds.push({ id: row.id, reason: 'prompt_threw' });
-        await enqueueClassify(env, row.id).catch(() => false);
+        const applied = await applyFallbackTopics(env, row, deps, 'prompt_threw');
+        if (applied === 'classified') outcome.classified += 1;
+        else {
+          outcome.failed += 1;
+          failedIds.push({ id: row.id, reason: 'prompt_threw_fallback_failed' });
+        }
       }
       continue;
     }
     if (!raw) {
-      outcome.failed += chunk.length;
       for (const row of chunk) {
-        failedIds.push({ id: row.id, reason: 'prompt_empty' });
-        await enqueueClassify(env, row.id).catch(() => false);
+        const applied = await applyFallbackTopics(env, row, deps, 'prompt_empty');
+        if (applied === 'classified') outcome.classified += 1;
+        else {
+          outcome.failed += 1;
+          failedIds.push({ id: row.id, reason: 'prompt_empty_fallback_failed' });
+        }
       }
       continue;
     }
@@ -193,10 +192,13 @@ export async function runClassifyBatch(
     for (const row of chunk) {
       const hit = byId.get(row.id);
       if (!hit) {
-        outcome.failed += 1;
-        failedIds.push({ id: row.id, reason: 'missing_from_model_json' });
-        // Re-queue so a truncated model reply cannot drop the id forever.
-        await enqueueClassify(env, row.id).catch(() => false);
+        // No infinite re-queue: Level 2 keywords, else noticia@0.3.
+        const applied = await applyFallbackTopics(env, row, deps, 'missing_from_model_json');
+        if (applied === 'classified') outcome.classified += 1;
+        else {
+          outcome.failed += 1;
+          failedIds.push({ id: row.id, reason: 'missing_from_model_json_fallback_failed' });
+        }
         continue;
       }
       try {
@@ -206,9 +208,12 @@ export async function runClassifyBatch(
         }
         outcome.classified += 1;
       } catch {
-        outcome.failed += 1;
-        failedIds.push({ id: row.id, reason: 'write_failed' });
-        await enqueueClassify(env, row.id).catch(() => false);
+        const applied = await applyFallbackTopics(env, row, deps, 'write_failed');
+        if (applied === 'classified') outcome.classified += 1;
+        else {
+          outcome.failed += 1;
+          failedIds.push({ id: row.id, reason: 'write_failed_fallback_failed' });
+        }
       }
     }
   }

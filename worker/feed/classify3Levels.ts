@@ -65,11 +65,11 @@ export function classifyAiPrompt(caption: string, transcript?: string): string {
 
 /** Parse a Level 3 model reply; refuse anything outside the allow-list. */
 export function parseClassifyAiJson(raw: string): { topics: FeedTopic[]; confidence: number } | null {
-  const start = raw.indexOf('{');
-  const end = raw.lastIndexOf('}');
-  if (start < 0 || end <= start) return null;
+  // Extract JSON with /\{[\s\S]*\}/ before JSON.parse — never trust model prose wrappers.
+  const match = raw.match(/\{[\s\S]*\}/);
+  if (!match?.[0]) return null;
   try {
-    const parsed = JSON.parse(raw.slice(start, end + 1)) as { topics?: unknown; confidence?: unknown };
+    const parsed = JSON.parse(match[0]) as { topics?: unknown; confidence?: unknown };
     const topics = asFeedTopics(Array.isArray(parsed.topics) ? parsed.topics.map(String) : []);
     const confidence = typeof parsed.confidence === 'number' && Number.isFinite(parsed.confidence)
       ? Math.max(0, Math.min(1, parsed.confidence))
