@@ -16,7 +16,7 @@ import {
 } from '../../lib/shortsClient';
 import { cn } from '../../lib/utils';
 import { FEED_SIDE_INSET_X } from '../../lib/feedSideInset';
-import { orderViralShortsRail } from '../../lib/shortsFeedOrder';
+import { freezeViralShortsRail, orderViralShortsRail } from '../../lib/shortsFeedOrder';
 import { shortFeedItemAsExplorerContent } from '../../lib/shortExplorerTile';
 import { loadViralShortsRow } from '../../lib/viralShortsRowFill';
 import { CreatorExplorerFeaturedCard } from '../CreatorExplorerFeaturedCard';
@@ -143,11 +143,9 @@ export const ViralShortsRow = React.memo(function ViralShortsRow({ enabled, onSe
     // Rotate which poster leads / sits mid / ends — stable within a short bucket so the
     // rail does not reshuffle under the thumb on every React render.
     const ordered = orderViralShortsRail(capped);
-    if (ordered.length > 0) {
-      frozenRailRef.current = ordered;
-      return ordered;
-    }
-    return frozenRailRef.current ?? ordered;
+    const { rail, nextFrozen } = freezeViralShortsRail(ordered, frozenRailRef.current);
+    frozenRailRef.current = nextFrozen;
+    return rail;
   }, [fetchedShorts, sessionBlocked, knownBlocked]);
 
   const [tokens, setTokens] = useState<Record<string, ShortPlaybackToken>>({});

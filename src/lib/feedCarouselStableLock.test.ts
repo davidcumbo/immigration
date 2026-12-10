@@ -28,12 +28,16 @@ describe('feed carousel + shorts queue locks', () => {
   it('ViralShortsRow freezes posters after first paint and is memoized', () => {
     const row = read('src/components/shorts/ViralShortsRow.tsx');
     expect(row).toContain('frozenRailRef');
+    expect(row).toContain('freezeViralShortsRail');
     expect(row).toContain('React.memo');
     expect(row).toContain('onSelect(short, tokens[short.id], shorts)');
 
     const feed = read('src/components/Feed.tsx');
     const viralBlock = feed.slice(feed.indexOf("item.type === 'viral_shorts'"), feed.indexOf("item.type === 'turismo_group'"));
     expect(viralBlock).not.toContain('empty:hidden');
+
+    const order = read('src/lib/shortsFeedOrder.ts');
+    expect(order).toContain('export function freezeViralShortsRail');
   });
 
   it('Feed modal uses useShortsQueue, not viral-only loadPage', () => {

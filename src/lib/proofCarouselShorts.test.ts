@@ -99,10 +99,10 @@ describe('PROOF A — strip stays after pagination (no mid-scroll disappear from
 });
 
 describe('PROOF B — freeze + memo keep poster ids across re-renders', () => {
-  it('ViralShortsRow freezes first non-empty ordered rail', () => {
+  it('ViralShortsRow uses freezeViralShortsRail + memo', () => {
     const row = read('src/components/shorts/ViralShortsRow.tsx');
-    expect(row).toContain('frozenRailRef.current = ordered');
-    expect(row).toContain('return frozenRailRef.current ?? ordered');
+    expect(row).toContain('freezeViralShortsRail');
+    expect(row).toContain('frozenRailRef');
     expect(row).toContain('React.memo');
   });
 });
