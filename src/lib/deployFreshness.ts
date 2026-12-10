@@ -1,33 +1,17 @@
 /**
- * Deploy freshness — noticing that a newer version of the app has been published, and
- * getting onto it without the person ever seeing an error screen.
+ * Deploy freshness — noticing that a newer version of the app has been published.
  *
- * WHY THIS EXISTS. Every deploy publishes freshly hashed chunk filenames, and Cloudflare
- * Pages serves only the current deployment's files: a request for a chunk from the previous
- * deploy is answered with index.html. A tab that was already open therefore breaks the next
- * time it lazy-loads a route. `chunkRecovery.ts` already turns that into one silent reload —
- * but exactly one per session, on the reasoning that a second failure must be a real fault.
- * On 2026-10-05 four deploys went out within the hour; a phone that had already spent its
- * one reload hit the next deploy and landed on "Something went wrong", with the app
- * perfectly healthy and one reload away.
+ * Owner (2026-12-10): NEVER force `location.reload()` while the member is browsing.
+ * Show the non-blocking "Nova versão disponível — Atualizar" pill; reload only when
+ * they tap it (with boot-splash suppress), or under the narrow idle auto-reload
+ * exception (idle ≥5 min, scrollY=0, no playing video, no modal).
  *
- * The missing piece was the ability to tell "the app is broken" apart from "the app is old".
- * That is a factual question with a cheap answer: fetch index.html and see whether it names
- * the same entry script this page was booted from. If it does not, a newer version exists
- * and reloading is not a retry of something that failed — it is the fix.
- *
- * Two uses, both conservative:
- *   - RECOVERY: when an error reaches the root boundary (or a chunk fails after the one free
- *     reload is spent), reload if — and only if — a newer version is deployed.
- *   - PREVENTION: while the app is open, check now and then; if a newer version is out, the
- *     NEXT in-app navigation becomes a full page load. Never a spontaneous reload: that
- *     could discard something the person was in the middle of writing.
- *
- * Nothing here can loop: automatic reloads are budgeted per session (see `mayAutoReload`).
+ * Chunk failures mark the same update pill — they do not full-reload the page.
  */
 
 import { hasAnyActiveAiRequest } from './aiRequestCoordinator';
-import { suppressBootSplashOnce } from './bootSplashSession';
+import { reloadWithoutBootSplash, suppressBootSplashOnce } from './bootSplashSession';
+import { DEPLOY_UPDATE_EVENT, DEPLOY_UPDATE_FLAG } from './chunkRecovery';
 
 const ENTRY_PATTERN = /assets\/main-[A-Za-z0-9_-]+\.js/;
 
@@ -49,10 +33,6 @@ export function loadedEntry(doc: Document = document): string | null {
  * The entry script of whatever is deployed right now, or null when that cannot be
  * established (offline, a server error, an unexpected document). Null always means "do
  * nothing": an unanswerable question must never be read as "yes, reload".
- *
- * `/index.html` with a throwaway query string and `no-store`: the Service Worker only
- * intercepts navigations and hashed assets, so this goes straight to the network, and no
- * HTTP cache in between can answer it with a stale copy.
  */
 export async function deployedEntry(timeoutMs = 4000): Promise<string | null> {
   try {
@@ -80,24 +60,18 @@ export async function newerVersionIsDeployed(): Promise<boolean> {
   return deployed !== null && deployed !== loaded;
 }
 
-// --- The reload budget ------------------------------------------------------------------
+// --- The reload budget (idle auto-reload + user-tap only) --------------------------------
 
 const BUDGET_KEY = 'deploy-freshness-reloads';
-/** Automatic reloads allowed within the window. More than this is a fault, not staleness. */
+/** Automatic reloads allowed within the window (idle exception only). */
 export const AUTO_RELOAD_LIMIT = 3;
 export const AUTO_RELOAD_WINDOW_MS = 10 * 60 * 1000;
-/** Two reloads closer together than this are a loop, whatever the count says. */
 export const AUTO_RELOAD_MIN_GAP_MS = 5000;
+/** Idle before an automatic upgrade is allowed (owner: ≥5 min). */
+export const IDLE_AUTO_RELOAD_MS = 5 * 60 * 1000;
 
-/**
- * Whether one more automatic reload is allowed, recording it if so.
- *
- * This is the loop guard for everything in this file. A deployment whose index.html keeps
- * naming a different entry than the one that loads (a split edge, a broken build) must end
- * on a visible error with a button, not in a tab that reloads for ever.
- */
 export function mayAutoReload(now: number = Date.now(), storage: Storage | null = safeSessionStorage()): boolean {
-  if (!storage) return false; // no storage means no guard, and no guard means no auto-reload
+  if (!storage) return false;
   let recent: number[] = [];
   try {
     const parsed = JSON.parse(storage.getItem(BUDGET_KEY) ?? '[]');
@@ -126,39 +100,79 @@ function safeSessionStorage(): Storage | null {
 /** Indirection so tests can observe a reload without navigating the test runner. */
 export const page = {
   reload: () => {
-    // Mid-session deploy upgrade must not re-paint the cold-start airplane splash.
     suppressBootSplashOnce();
     window.location.reload();
   },
 };
 
+/** User tapped Atualizar — same URL reload, no airplane splash. */
+export function applyDeployUpdate(): void {
+  reloadWithoutBootSplash();
+}
+
 /**
- * RECOVERY. Reloads onto the new version if one is deployed and the budget allows.
- * Resolves true when a reload was started — the caller should then render nothing rather
- * than an error it is about to navigate away from.
+ * RECOVERY helper for ErrorBoundary: mark update available, do NOT auto-reload.
+ * Returns false always so the boundary can show its Atualizar / reload control.
+ * (Older callers treated `true` as "reloading now".)
  */
 export async function reloadIfNewerVersion(): Promise<boolean> {
   if (!(await newerVersionIsDeployed())) return false;
-  if (!mayAutoReload()) return false;
-  page.reload();
-  return true;
+  markDeployUpdateAvailable();
+  return false;
 }
 
-// --- Prevention -------------------------------------------------------------------------
+// --- Update-available signal (banner) ----------------------------------------------------
 
-/** The flag chunkRecovery.ts sets when it has spent its one unconditional reload. */
-const CHUNK_RELOAD_KEY = 'vite-chunk-reload-once';
-
+type UpdateListener = (available: boolean) => void;
+const updateListeners = new Set<UpdateListener>();
 let staleKnown = false;
 let lastCheck = 0;
-/** How soon a foreground tab may re-ask index.html after a deploy (was 2 min). */
+let lastActivityAt = typeof Date !== 'undefined' ? Date.now() : 0;
+
 export const CHECK_MIN_GAP_MS = 30_000;
-/** Periodic check while the tab stays visible (was 10 min — phones kept the old shell). */
 export const CHECK_INTERVAL_MS = 60_000;
 
-/** Set once a newer version has been seen; the next in-app navigation acts on it. */
 export function newerVersionKnown(): boolean {
   return staleKnown;
+}
+
+export function isDeployUpdateAvailable(): boolean {
+  return staleKnown;
+}
+
+export function subscribeToDeployUpdate(listener: UpdateListener): () => void {
+  updateListeners.add(listener);
+  return () => updateListeners.delete(listener);
+}
+
+function notifyUpdateListeners(): void {
+  for (const listener of updateListeners) listener(staleKnown);
+}
+
+export function markDeployUpdateAvailable(): void {
+  if (staleKnown) return;
+  staleKnown = true;
+  notifyUpdateListeners();
+}
+
+function noteActivity(): void {
+  lastActivityAt = Date.now();
+}
+
+/** Idle ≥5 min, at feed/page top, no modal, no playing video, no AI turn. */
+export function mayIdleAutoReloadNow(now: number = Date.now()): boolean {
+  if (!staleKnown) return false;
+  if (now - lastActivityAt < IDLE_AUTO_RELOAD_MS) return false;
+  if (typeof window === 'undefined' || typeof document === 'undefined') return false;
+  if (window.scrollY > 0) return false;
+  if (hasAnyActiveAiRequest()) return false;
+  if (document.querySelector('[aria-modal="true"], [role="dialog"]')) return false;
+  const videos = document.querySelectorAll('video');
+  for (let i = 0; i < videos.length; i += 1) {
+    const video = videos[i]!;
+    if (!video.paused && !video.ended) return false;
+  }
+  return true;
 }
 
 async function check(): Promise<void> {
@@ -166,16 +180,12 @@ async function check(): Promise<void> {
   const now = Date.now();
   if (now - lastCheck < CHECK_MIN_GAP_MS) return;
   lastCheck = now;
-  if (await newerVersionIsDeployed()) staleKnown = true;
-  // Service Worker update polling lives in registerServiceWorker (visibility +
-  // ~60s) — never import serviceWorker from here: deployFreshness is reachable
-  // from the staff console, and that module is console-forbidden.
+  if (await newerVersionIsDeployed()) markDeployUpdateAvailable();
 }
 
 /**
- * Starts watching for a newer deployment: when the tab comes back to the foreground, and
- * about once a minute while it stays there. One small request each time, never more often
- * than CHECK_MIN_GAP_MS, and none at all once the answer is known.
+ * Starts watching for a newer deployment. Marks the update pill when found.
+ * Never reloads on route change. Idle auto-reload is the only automatic path.
  */
 export function watchForNewerVersion(): () => void {
   if (typeof document === 'undefined') return () => {};
@@ -183,42 +193,49 @@ export function watchForNewerVersion(): () => void {
   document.addEventListener('visibilitychange', onVisible);
   const interval = window.setInterval(() => void check(), CHECK_INTERVAL_MS);
 
-  // A lazy chunk failed to load. chunkRecovery.ts answers the FIRST such failure of a session
-  // with one unconditional reload and then stands down, on the reasoning that a second
-  // failure must be a real fault. A second DEPLOY inside the same session produces exactly
-  // the same failure, though — so when that one reload is already spent, ask the factual
-  // question instead and reload only if a newer version really is out.
-  //
-  // Registered here rather than inside chunkRecovery.ts because that file is also loaded by
-  // the Ads and Business shells, which are kept to a fixed list of shared modules.
-  // Capture phase, so the flag is read before chunkRecovery's own listener sets it.
-  const onPreloadError = () => {
-    if (!safeSessionStorage()?.getItem(CHUNK_RELOAD_KEY)) return; // the free reload is about to handle this one
-    void reloadIfNewerVersion().catch(() => false);
+  const activityEvents = ['pointerdown', 'keydown', 'touchstart', 'scroll', 'wheel'] as const;
+  for (const name of activityEvents) {
+    window.addEventListener(name, noteActivity, { passive: true, capture: true });
+  }
+  lastActivityAt = Date.now();
+
+  const idleInterval = window.setInterval(() => {
+    if (!mayIdleAutoReloadNow()) return;
+    if (!mayAutoReload()) return;
+    page.reload();
+  }, 30_000);
+
+  // Chunk load failure (chunkRecovery): surface the update pill — do NOT full-reload.
+  const onChunkSignal = () => {
+    markDeployUpdateAvailable();
   };
-  window.addEventListener('vite:preloadError', onPreloadError, true);
+  window.addEventListener(DEPLOY_UPDATE_EVENT, onChunkSignal);
+  try {
+    if (safeSessionStorage()?.getItem(DEPLOY_UPDATE_FLAG) === '1') markDeployUpdateAvailable();
+  } catch {
+    /* ignore */
+  }
 
   return () => {
     document.removeEventListener('visibilitychange', onVisible);
-    window.removeEventListener('vite:preloadError', onPreloadError, true);
+    window.removeEventListener(DEPLOY_UPDATE_EVENT, onChunkSignal);
     window.clearInterval(interval);
+    window.clearInterval(idleInterval);
+    for (const name of activityEvents) {
+      window.removeEventListener(name, noteActivity, true);
+    }
   };
 }
 
 /**
- * PREVENTION. Call on every in-app route change. If a newer version is known to be out,
- * the navigation that just happened is completed as a full page load — the address is
- * already the new one, so the person lands where they were going, on the new version,
- * instead of on a route whose chunk no longer exists.
- *
- * Never while an AI answer is on its way (aiRequestCoordinator): a reload would lose it, and
- * the navigation after it settles upgrades just the same.
+ * PREVENTION on route change: NEVER auto-reload while browsing.
+ * Only ensures the update pill is visible when a newer version is known.
+ * Returns true when an update is pending (banner should show), not when reloading.
  */
 export function completeNavigationOnNewVersion(): boolean {
   if (!staleKnown) return false;
-  if (hasAnyActiveAiRequest()) return false;
-  if (!mayAutoReload()) return false;
-  page.reload();
+  // Keep the pill visible; never reload mid-navigation.
+  notifyUpdateListeners();
   return true;
 }
 
@@ -226,4 +243,11 @@ export function completeNavigationOnNewVersion(): boolean {
 export function resetDeployFreshnessForTests(): void {
   staleKnown = false;
   lastCheck = 0;
+  lastActivityAt = Date.now();
+  notifyUpdateListeners();
+}
+
+/** Test seam — simulate idle clock. */
+export function setLastActivityForTests(at: number): void {
+  lastActivityAt = at;
 }

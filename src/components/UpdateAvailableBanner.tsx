@@ -1,37 +1,57 @@
 import { useSyncExternalStore } from 'react';
 import { RefreshCw } from 'lucide-react';
 import { applyUpdate, isUpdateAvailable, subscribeToUpdateAvailable } from '../lib/serviceWorker';
+import {
+  applyDeployUpdate,
+  isDeployUpdateAvailable,
+  subscribeToDeployUpdate,
+} from '../lib/deployFreshness';
 import { useNetworkStatus } from '../lib/networkStatus';
 import { useLanguage } from '../lib/LanguageContext';
 
+function subscribeAppUpdate(onStoreChange: () => void): () => void {
+  const offSw = subscribeToUpdateAvailable(onStoreChange);
+  const offDeploy = subscribeToDeployUpdate(onStoreChange);
+  return () => {
+    offSw();
+    offDeploy();
+  };
+}
+
+function isAppUpdateAvailable(): boolean {
+  return isUpdateAvailable() || isDeployUpdateAvailable();
+}
+
 /**
- * "Nova versão disponível — Atualizar" (Phase 7 §17). Renders in the SAME
- * fixed-top slot as OfflineIndicator, but only one of the two is ever
- * visible: connectivity is the more urgent thing to tell someone about, and
- * a page cannot fetch the new version while offline anyway, so this banner
- * defers to OfflineIndicator whenever the device isn't cleanly online.
- *
- * No auto-reload, no interrupting an in-progress action — this only ever
- * appears after the user's own tap on "Atualizar" (applyUpdate), never on
- * its own.
+ * "Nova versão disponível — Atualizar". Fixed-top pill (same slot as OfflineIndicator).
+ * Never auto-reloads while browsing — only the member's tap (or the narrow idle
+ * exception in deployFreshness) upgrades. Tap suppresses the airplane splash.
  */
 export function UpdateAvailableBanner() {
-  const available = useSyncExternalStore(subscribeToUpdateAvailable, isUpdateAvailable, isUpdateAvailable);
+  const available = useSyncExternalStore(subscribeAppUpdate, isAppUpdateAvailable, isAppUpdateAvailable);
   const network = useNetworkStatus();
   const { t } = useLanguage();
 
   if (!available || network !== 'online') return null;
 
+  const onUpdate = () => {
+    // Prefer SW skipWaiting when a waiting worker exists; otherwise plain reload
+    // onto the new Pages deploy — both paths suppress the cold-start splash.
+    if (isUpdateAvailable()) applyUpdate();
+    else applyDeployUpdate();
+  };
+
   return (
     <div
       role="status"
       aria-live="polite"
+      data-testid="update-available-banner"
       className="fixed inset-x-0 top-0 z-[100] flex items-center justify-center gap-3 bg-[#272729] px-4 py-2 text-center text-xs font-bold tracking-wide text-white"
     >
       <span>{t('newVersionAvailable') || 'Nova versão disponível.'}</span>
       <button
         type="button"
-        onClick={applyUpdate}
+        onClick={onUpdate}
         className="flex items-center gap-1.5 rounded-full bg-cta px-3 py-1 text-cta-foreground transition-opacity hover:opacity-90"
       >
         <RefreshCw size={12} className="shrink-0" />

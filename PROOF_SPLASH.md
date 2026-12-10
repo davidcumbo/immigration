@@ -4,61 +4,80 @@
 **Branch:** `cursor/splash-once-cold-739b`  
 **Design unchanged:** airplane `himmih-icon-hd.png`, pink `#FDE7F0`, four dots, “HIMMIH TRIP” markup/CSS positions.
 
-## Root cause (from Phase 0)
+## Conditions (owner approval)
 
-`#boot-splash` is static HTML. Mid-browse reappear = **full document reload** (primarily `DeployFreshness` → `completeNavigationOnNewVersion` → `page.reload()` after a Pages deploy), not auth / AppState / tab focus.
+1. **No mid-session force reload** — `completeNavigationOnNewVersion` never calls `location.reload`. Pill: “Nova versão disponível — Atualizar”. Auto-reload only if idle ≥5 min AND `scrollY === 0` AND no playing video AND no modal.
+2. **sessionStorage only** — `bootSplashSession=shown` (+ `bootSplashSuppressOnce` before Atualizar). Never localStorage.
+3. **Shell isolation** — `src/lib/bootSplashSession.ts` allowlisted in:
+   - `src/ads/shellIsolation.test.ts` (`SHARED` set)
+   - `src/business/shellIsolation.test.ts` (`SHARED` set)
+
+## Root cause
+
+`#boot-splash` is static HTML. Mid-browse reappear was **full document reload** from DeployFreshness / chunk recovery. Auth/AppState do not remount it.
 
 ## Fix summary
 
 | Mechanism | Behaviour |
 |---|---|
-| `sessionStorage` `himmih:boot-splash:shown` | Set when splash is released or intentionally skipped. Survives reload; cleared on kill → cold start shows splash once. |
-| `himmih:boot-splash:suppress-once` | Set immediately before intentional reload; `boot-splash.js` consumes it and **does not** set `data-standalone-boot`. |
-| `hasShownSplashRef` / `armBootSplashUntilHomeReady` | Never re-arms after consume; no second mount in one JS lifetime. |
-| Auth | Unchanged: `setSessionLoading` only ever clears to `false` after boot. |
+| `sessionStorage` `bootSplashSession=shown` | Set on splash release / 1.5s ceiling / suppress. Survives F5 + reload; cleared on kill. |
+| `bootSplashSuppressOnce` | Set before intentional Atualizar reload; `boot-splash.js` removes `#boot-splash` and skips `data-standalone-boot`. |
+| Update pill | Deploy + chunk + SW → `UpdateAvailableBanner`; tap → `applyDeployUpdate` / `applyUpdate` with suppress. |
+| Chunk recovery | `preventDefault` + `himmih:deploy-update` event — **no** full reload. |
+| Idle exception | ≥5 min idle, top of page, no dialog, no playing `<video>` → budgeted `page.reload()` with suppress. |
 
 ## Automated evidence (CI)
 
 ```bash
-npx vitest run src/lib/bootSplash.test.ts src/lib/splashOnceColdLock.test.ts src/lib/deployFreshness.test.ts
+npx vitest run \
+  src/lib/bootSplash.test.ts \
+  src/lib/splashOnceColdLock.test.ts \
+  src/lib/deployFreshness.test.ts \
+  src/ads/shellIsolation.test.ts \
+  src/business/shellIsolation.test.ts
 ```
 
-| Gate | What it proves |
+| Gate | Proves |
 |---|---|
-| `bootSplash.test.ts` — suppress-once / shown skip | Mid-session reload flags → no `data-standalone-boot` |
-| `bootSplash.test.ts` — never re-arms | `armBootSplashUntilHomeReady` no-op when shown |
-| `splashOnceColdLock.test.ts` | Deploy/chunk/SW/ErrorBoundary call suppress; splash art unchanged; Auth never `setSessionLoading(true)` again |
-| `deployFreshness.test.ts` | Deploy navigation still upgrades via `page.reload` (now suppress-wrapped) |
+| `bootSplash.test.ts` | `bootSplashSession=shown` / suppress skip; 1.5s ceiling; no localStorage |
+| `splashOnceColdLock.test.ts` | No nav auto-reload; chunk no reload; allowlists; Atualizar suppress |
+| `deployFreshness.test.ts` | Deploy noticed → no reload on navigation; ErrorBoundary no auto-reload |
+| shell isolation | Ads/Business SHARED includes `bootSplashSession.ts` |
 
-## Manual Tests 1–4
+## Required Tests (PASS before merge)
 
-### Test 1 — Navigation thrash (splash count after first = 0)
+### Test A — Deploy while scrolling Feed → NO reload, toast shows
 
-1. Install / open standalone PWA (or Capacitor). Confirm **one** airplane splash on cold open.
-2. Navigate Feed → Profile → Shorts → Feed ×10 (and Turismo / Messages).
-3. **Pass:** airplane splash never appears again. No pink full-screen interrupt.
+1. Open standalone / tab on Feed; scroll mid-feed.
+2. Simulate newer deploy (`staleKnown` / change `/index.html` entry in a lab, or wait for real Pages deploy while `watchForNewerVersion` runs).
+3. Navigate Feed → Profile → Shorts (pathname changes).
+4. **PASS:** page does **not** reload; `data-testid="update-available-banner"` shows “Nova versão disponível” + Atualizar.  
+5. **CI lock:** `completeNavigationOnNewVersion` body has no `page.reload` / `location.reload`.
 
-*Lab substitute when standalone unavailable:* with DevTools Application → Session Storage, after first hide `himmih:boot-splash:shown=1`. Call `location.reload()` — `#boot-splash` stays `display:none` (no `data-standalone-boot`).
+### Test B — Tap Atualizar → reload WITHOUT splash, same URL
 
-### Test 2 — ≥70 min / token refresh (splash = 0)
+1. With banner visible on e.g. `/profile/:id`.
+2. Tap **Atualizar**.
+3. **PASS:** `sessionStorage.bootSplashSession === 'shown'` and suppress-once was set before reload; no airplane splash; land on **same URL** (not forced Feed top).  
+4. **Code:** `applyDeployUpdate` → `reloadWithoutBootSplash()`.
 
-1. Stay signed in ≥70 minutes (or force Supabase `TOKEN_REFRESHED` via clock skew / refresh).
-2. Watch network: refresh_token / session update may run.
-3. **Pass:** no splash; UI stays on the same route. Auth never remounts RouteShell as airplane splash (`sessionLoading` stays false after first clear — locked in `splashOnceColdLock.test.ts`).
+### Test C — Kill app and reopen → splash exactly once
 
-### Test 3 — Minimize / restore (same screen)
-
-1. Open Feed (or Profile). Background the tab/app ≥30s. Foreground.
-2. **Pass:** same route; DeployFreshness may re-check version but **must not** paint splash unless a later navigation triggers reload — and that reload must use suppress (no airplane).
-
-### Test 4 — Kill + reopen (exactly once, ≤1.5s to feed)
-
-1. Force-quit the PWA / kill WebView process (clears sessionStorage).
+1. Force-quit PWA / kill WebView (clears sessionStorage).
 2. Reopen.
-3. **Pass:** splash **exactly once**; hold releases when ≥2 feed items (or empty/error path); first interaction ≤ ~1.5s on a warm device/network.
+3. **PASS:** splash once; `bootSplashSession` set within ≤1.5s; removed from DOM.
 
-## Non-goals verified
+### Test D — F5 mid-profile → NO splash
 
-- No change to splash CSS colours, image path, four-dot keyframes, or “HIMMIH TRIP” copy.
-- No `navigation.reset` on token refresh.
-- Root `sessionLoading` gate remains `RouteShell`, not `#boot-splash`.
+1. Open a profile; wait until splash gone (`bootSplashSession=shown`).
+2. Hard refresh (F5) / browser reload.
+3. **PASS:** no airplane splash (`data-standalone-boot` never set); session still has `bootSplashSession=shown`.
+
+## Legacy checks (still valid)
+
+- Nav thrash / token refresh / background-foreground → splash count after first = 0.
+- Auth never `setSessionLoading(true)` after boot.
+
+## Do not merge until
+
+Tests A–D above are **PASS** (manual or lab) and the vitest commands are green.
