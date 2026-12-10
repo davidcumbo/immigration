@@ -81,4 +81,14 @@ describe('feed carousel + shorts queue locks', () => {
     expect(shorts).toContain('recycleWhenEmpty');
     expect(shorts).toContain('seedItems');
   });
+
+  it('preload is asymmetric ±2/1 (1 behind, 2 ahead) — never symmetric ±2', () => {
+    const config = read('src/lib/shortsConfig.ts');
+    expect(config).toMatch(/mountBehind:\s*1/);
+    expect(config).toMatch(/mountAhead:\s*2/);
+    expect(config).toMatch(/preloadAhead:\s*2/);
+    const shorts = read('src/components/shorts/ShortsFeed.tsx');
+    expect(shorts).toContain('activeIndex - behind');
+    expect(shorts).toContain('activeIndex + ahead');
+  });
 });

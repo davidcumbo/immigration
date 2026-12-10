@@ -9,7 +9,7 @@
 | Bug | Fix |
 |---|---|
 | **A flicker** | `createShortsPin` locks stream index of `shorts_carousel:home` for the feed generation; end-splice cannot move it later. Feed keys are `type:id` via `lapKey`. `ViewportFeedItem` **retains** `viral_shorts` (and ads) so off-screen unmount cannot wipe the freeze. `ViralShortsRow` freezes last posters (`frozenRailRef`) + `React.memo`. Reveal no longer uses `empty:hidden`. |
-| **B stuck queue** | `useShortsQueue` / `createChainedShortsLoader` (seed → viral → for_you → browse ≈ home/trending/suggested + FYP). Feed, Profile, Search browse, and `/shorts/:id` deep links all use the chain with `recycleWhenEmpty={false}` (+ `initialItems` where a rail exists). Prefetch at ≤3 from end. `seenIds` only exclude future pages — never splice watched ids out of the current queue (dismiss only). View dwell gate: `SHORTS_PLAYBACK.meaningfulViewMs` (2000ms > 1s) records engagement without removing from queue. Preload: `mountWindow`/`preloadAhead` = 1 (intentional mobile decoder budget; not ±2). |
+| **B stuck queue** | `useShortsQueue` / `createChainedShortsLoader` (seed → viral → for_you → browse ≈ home/trending/suggested + FYP). Feed, Profile, Search browse, and `/shorts/:id` deep links all use the chain with `recycleWhenEmpty={false}` (+ `initialItems` where a rail exists). Prefetch at ≤3 from end. `seenIds` only exclude future pages — never splice watched ids out of the current queue (dismiss only). View dwell gate: `SHORTS_PLAYBACK.meaningfulViewMs` (2000ms > 1s) records engagement without removing from queue. Preload: asymmetric ±2/1 — `mountBehind=1`, `mountAhead=2`, `preloadAhead=2` (max 4 live videos; never symmetric ±2 = 5). |
 
 ## Automated (logic of Tests A–D)
 
@@ -47,7 +47,7 @@ npx vitest run \
 | Global queue chain | seed → viral → for_you → browse | PASS |
 | Open initial + queue | `initialItems` + `useShortsQueue` | PASS |
 | Prefetch ≤3 from end | `ShortsFeed` + GlobalQueue test | PASS |
-| Preload ±2/1 | Platform delivery: `mountWindow`/`preloadAhead`=1 (intentional mobile decoder budget; ±2 regresses bandwidth) | PASS (profile) |
+| Preload ±2/1 | `mountBehind=1` / `mountAhead=2` / `preloadAhead=2` (asymmetric; max 4 `<video>`s) | PASS |
 | Dedupe by id | `dedupeById` / excludeIds | PASS |
 | Dwell >1s no queue remove | `meaningfulViewMs=2000`; only dismiss splices | PASS |
 | Same queue carousel/profile/search/notification | Feed/Profile/Browse/ShortsPage deep link | PASS |

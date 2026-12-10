@@ -128,9 +128,11 @@ describe('formatShortCount', () => {
 
 describe('playback tuning invariants', () => {
   it('keeps the mounted window small enough that a long session cannot accumulate decoders', () => {
-    // 2 neighbours each side => at most 5 live <video> elements, regardless of feed length.
-    expect(SHORTS_PLAYBACK.mountWindow).toBeLessThanOrEqual(2);
-    expect(SHORTS_PLAYBACK.preloadAhead).toBeLessThanOrEqual(SHORTS_PLAYBACK.mountWindow + 1);
+    // Asymmetric ±2/1: 1 behind + 2 ahead + active = 4 live <video>s max (never symmetric ±2 = 5).
+    expect(SHORTS_PLAYBACK.mountBehind).toBe(1);
+    expect(SHORTS_PLAYBACK.mountAhead).toBe(2);
+    expect(SHORTS_PLAYBACK.mountBehind + SHORTS_PLAYBACK.mountAhead + 1).toBeLessThanOrEqual(4);
+    expect(SHORTS_PLAYBACK.preloadAhead).toBe(SHORTS_PLAYBACK.mountAhead);
   });
 
   it('never counts a view before a meaningful amount of playback', () => {

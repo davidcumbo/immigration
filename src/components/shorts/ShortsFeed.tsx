@@ -802,13 +802,13 @@ function ShortsFeedStream({
   const toggleMuted = useCallback(() => setMuted((value) => !value), []);
 
   const visibility = useMemo(() => {
-    const window = SHORTS_PLAYBACK.mountWindow;
+    const behind = SHORTS_PLAYBACK.mountBehind;
+    const ahead = SHORTS_PLAYBACK.mountAhead;
     return timeline.map((_, index) => ({
       isActive: index === activeIndex,
-      isNear: Math.abs(index - activeIndex) <= window,
-      // Forward only, and only one: the card a swipe actually lands on. Being the sole
-      // card cleared to touch the network while another is playing is what keeps a swipe
-      // instant without paying for neighbours the viewer may never reach.
+      // ±2/1: one card behind, two ahead (never symmetric ±2 — that was five decoders).
+      isNear: index >= activeIndex - behind && index <= activeIndex + ahead,
+      // Forward metadata warm for the next swipe landings (matches mountAhead).
       isNext: index > activeIndex && index - activeIndex <= SHORTS_PLAYBACK.preloadAhead,
     }));
   }, [timeline, activeIndex]);
