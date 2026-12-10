@@ -36,12 +36,21 @@ describe('the Home Feed asks for a suggestion rail only when it may show one', (
     expect(FEED).toContain("useViralExplorersFeed(railsWanted('explorers'));");
     expect(FEED).not.toMatch(/railsWanted\('(people|communities|topics|places|explorers)'\) && feedItems\.length/);
     // While those fetches are in flight, compose must pass railsPending so the planner does
-    // not lock page-one misses as null forever.
+    // not lock page-one misses as null forever — capped by openRailsFrozen so late rails
+    // cannot keep inserting above the fold after open.
     expect(FEED).toContain('railsPending');
+    expect(FEED).toContain('railsPendingForCompose');
+    expect(FEED).toContain('openRailsFrozen');
     expect(FEED).toContain('suggestedPeople.loading');
     expect(FEED).toContain('suggestedTopics.loading');
     expect(FEED).toContain('suggestedPlaces.loading');
     expect(FEED).toContain('suggestedExplorers.isLoading');
+  });
+
+  it('does not rebind the load-more observer on every activeLoadMore identity', () => {
+    expect(FEED).toContain('activeLoadMoreRef');
+    expect(FEED).not.toMatch(/observer\.observe\(node\);\s*return \(\) => observer\.disconnect\(\);\s*\}, \[activeLoadMore, feed\.status\]/);
+    expect(FEED).toMatch(/observer\.observe\(node\);\s*return \(\) => observer\.disconnect\(\);\s*\}, \[feedMode, feed\.status\]/);
   });
 
   it('keys the planners on the feed generation, not on the first item', () => {

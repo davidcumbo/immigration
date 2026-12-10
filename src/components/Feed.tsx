@@ -270,30 +270,6 @@ export function Feed() {
    */
   const feed = useHomeFeed({ session, t, enabled: feedMode === 'text' });
 
-  // Standalone / native splash stays until the first two posts are drawn (or the feed
-  // settles without them), so the member does not land on a waiting skeleton.
-  // Gate on session (not the isAnonymous flag) so publicFeedGuard's source scan
-  // still finds PublicLanding as the first anonymous early-return block.
-  useEffect(() => {
-    if (!session) {
-      releaseBootSplashHold();
-      return;
-    }
-    if (feed.status === 'loading') return;
-    if (feed.status === 'error') {
-      releaseBootSplashHold();
-      return;
-    }
-    if (feed.status !== 'ready') return;
-    const posts = feed.items.filter((item) => item.type === 'post').length;
-    if (posts >= BOOT_SPLASH_MIN_FEED_ITEMS) {
-      reportHomeFeedBootReady(posts);
-      return;
-    }
-    // Ready with fewer than two posts (empty or short feed) — do not hold forever.
-    releaseBootSplashHold();
-  }, [session, feed.status, feed.items]);
-
   // Texto/Vídeos tapped on a stuck mode bar (the owner, 2026-10-24: "nada pode mexer"): the page
   // goes back to where the bar sticks — the new mode from its start, under a bar that has not
   // moved — before anything is painted. Tapped at the top, nothing scrolls.
@@ -315,6 +291,10 @@ export function Feed() {
     if (hold !== null) window.scrollTo({ top: hold, behavior: 'instant' });
   }, [feedMode]);
   const feedItems = feed.items;
+  const feedPostCount = useMemo(
+    () => feedItems.filter((item) => item.type === 'post').length,
+    [feedItems],
+  );
 
   // Warm Canvas category shards for the posts on screen — one shard per category, not one
   // request per card — so thumb URLs resolve from cache and the cover can paint without
@@ -401,6 +381,57 @@ export function Feed() {
     || (railsWanted('topics') && suggestedTopics.loading)
     || (railsWanted('places') && suggestedPlaces.loading)
     || (railsWanted('explorers') && suggestedExplorers.isLoading);
+  // Cap how long first-page slots stay undecided. Late rails after this settle commit
+  // below what was already drawn — otherwise each rail arrival inserts above the fold
+  // and the column jumps (same open-thrash class as topic chat).
+  const [openRailsFrozen, setOpenRailsFrozen] = useState(false);
+  useEffect(() => {
+    if (feed.status !== 'ready' || openRailsFrozen) return;
+    if (!railsPending) {
+      setOpenRailsFrozen(true);
+      return;
+    }
+    const timer = window.setTimeout(() => setOpenRailsFrozen(true), 600);
+    return () => window.clearTimeout(timer);
+  }, [feed.status, railsPending, openRailsFrozen]);
+  useEffect(() => {
+    setOpenRailsFrozen(false);
+  }, [feed.generation]);
+  const railsPendingForCompose = railsPending && !openRailsFrozen;
+
+  // Standalone / native splash stays until the first two posts are drawn AND the
+  // open rails window has frozen — otherwise the splash fades onto a column that
+  // is still inserting rails above the fold (same open-thrash class). Latch once
+  // so feed item identity churn cannot re-schedule hide. Gate on session (not
+  // isAnonymous) so publicFeedGuard still finds PublicLanding as the first
+  // anonymous early-return block.
+  const bootSplashLatched = useRef(false);
+  useEffect(() => {
+    if (bootSplashLatched.current) return;
+    if (!session) {
+      bootSplashLatched.current = true;
+      releaseBootSplashHold();
+      return;
+    }
+    if (feed.status === 'loading') return;
+    if (feed.status === 'error') {
+      bootSplashLatched.current = true;
+      releaseBootSplashHold();
+      return;
+    }
+    if (feed.status !== 'ready') return;
+    // Wait for the open rails freeze so the first paint under the splash is stable.
+    if (!openRailsFrozen) return;
+    if (feedPostCount >= BOOT_SPLASH_MIN_FEED_ITEMS) {
+      bootSplashLatched.current = true;
+      reportHomeFeedBootReady(feedPostCount);
+      return;
+    }
+    // Ready with fewer than two posts (empty or short feed) — do not hold forever.
+    bootSplashLatched.current = true;
+    releaseBootSplashHold();
+  }, [session, feed.status, feedPostCount, openRailsFrozen]);
+
   // Step 2: the blocks, and the sponsored cards, between the stream’s items.
   const visibleItems = useMemo(
     () => composeDiscoveryMix(prepared, {
@@ -418,11 +449,11 @@ export function Feed() {
       placesPerSlot: PLACES_PER_SLOT,
       explorersPerSlot: 1,
       adFor: (realCount: number) => adForFeedSlot(feedAds, realCount),
-      railsPending,
+      railsPending: railsPendingForCompose,
     }),
     // The planner is stable for the lifetime of this feed and the budget is memoised, so this
     // recomputes when the stream, the ads or the cadence actually change, not on every render.
-    [prepared, feedAds, mix.budget, mix.planner, suggestedPeople.people, suggestedCommunities.communities, suggestedTopics.topics, suggestedPlaces.countries, suggestedExplorers.people, railsPending],
+    [prepared, feedAds, mix.budget, mix.planner, suggestedPeople.people, suggestedCommunities.communities, suggestedTopics.topics, suggestedPlaces.countries, suggestedExplorers.people, railsPendingForCompose],
   );
 
   /**
@@ -530,23 +561,41 @@ export function Feed() {
     if (feed.hasMore) { feed.loadMore(); return; }
     if (feed.status === 'ready' && !feed.isFetchingMore) setLaps((current) => (current < extraLapsAllowed ? current + 1 : current));
   }, [feedMode, hasNextExternalVideoPage, isFetchingNextExternalVideoPage, fetchNextExternalVideoPage, feed.loadMore, feed.hasMore, feed.status, feed.isFetchingMore, extraLapsAllowed]);
+  const activeLoadMoreRef = useRef(activeLoadMore);
+  activeLoadMoreRef.current = activeLoadMore;
 
   // The next page starts loading well before the reader reaches the end (PREFETCH_MARGIN).
-  // Re-created whenever what "load more" means changes — after every page, and on a tab switch
-  // — and `observe()` always reports the current state at once, so a loader that is still in
-  // range after a short page asks again by itself.
+  // Listener deps stay on the tab/status — rebinding on every activeLoadMore identity
+  // remounted the observer after each page and chained loads on open (list thrash).
   useEffect(() => {
     const node = loaderRef.current;
     if (!node || typeof IntersectionObserver === 'undefined') return;
     const observer = new IntersectionObserver(
       (entries) => {
-        if (entries[0]?.isIntersecting) activeLoadMore();
+        if (entries[0]?.isIntersecting) activeLoadMoreRef.current();
       },
       { rootMargin: PREFETCH_MARGIN },
     );
     observer.observe(node);
     return () => observer.disconnect();
-  }, [activeLoadMore, feed.status]);
+  }, [feedMode, feed.status]);
+
+  // One quiet continue when a fetch finishes and the sentinel is still on screen —
+  // without remounting the observer on every fetch flip. Skips the first ready
+  // paint (the observer handles that) so laps are not double-bumped.
+  const wasFetchingMoreRef = useRef(false);
+  useEffect(() => {
+    if (activeIsFetchingNextPage) {
+      wasFetchingMoreRef.current = true;
+      return;
+    }
+    if (!wasFetchingMoreRef.current || feed.status !== 'ready') return;
+    wasFetchingMoreRef.current = false;
+    const node = loaderRef.current;
+    if (!node || (!activeHasNextPage && laps >= extraLapsAllowed)) return;
+    const rect = node.getBoundingClientRect();
+    if (rect.top < window.innerHeight + 800) activeLoadMoreRef.current();
+  }, [activeIsFetchingNextPage, activeHasNextPage, feed.status, laps, extraLapsAllowed]);
 
   // Zero queries have fired above for this render (every hook is `enabled`-gated on the
   // session). `/` stays indexable — this view is what a crawler and a logged-out visitor
