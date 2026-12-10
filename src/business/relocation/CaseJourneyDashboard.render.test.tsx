@@ -50,6 +50,7 @@ describe('CaseJourneyDashboard render — content parity smoke', () => {
     const rootEl = container!.querySelector('[data-testid="case-journey-dashboard"]');
     expect(rootEl).not.toBeNull();
     expect(rootEl!.getAttribute('data-view')).toBe('overview');
+    expect(rootEl!.getAttribute('data-layout')).toBe('standalone');
     expect(container!.textContent).toContain('Ana Silva');
     expect(container!.textContent).toContain('Your tools');
     expect(container!.querySelector('[data-testid="case-panel-has-plans"]')).not.toBeNull();
@@ -70,6 +71,26 @@ describe('CaseJourneyDashboard render — content parity smoke', () => {
     expect(container!.textContent).toContain('Gather passport');
     expect(container!.querySelector('.biz-journey-reloc-grid')).not.toBeNull();
     expect(container!.textContent).toContain('Recent activity');
+  });
+
+  it('embedded layout omits the page title and name row', async () => {
+    const { CaseJourneyDashboard } = await import('./CaseJourneyDashboard');
+    container = document.createElement('div');
+    document.body.appendChild(container);
+    root = createRoot(container);
+    await act(async () => {
+      root!.render(createElement(CaseJourneyDashboard, {
+        dashboard: casePanelDevFixture(),
+        employee: CASE_PANEL_DEV_EMPLOYEE as never,
+        layout: 'embedded',
+      }));
+    });
+    const rootEl = container!.querySelector('[data-testid="case-journey-dashboard"]');
+    expect(rootEl!.getAttribute('data-layout')).toBe('embedded');
+    expect(container!.querySelector('.biz-journey-page-title')).toBeNull();
+    expect(container!.querySelector('.biz-journey-name')).toBeNull();
+    expect(container!.textContent).toContain('Open planning');
+    expect(container!.textContent).toContain('Your tools');
   });
 
   it('opens planning dossier with every profile field', async () => {
