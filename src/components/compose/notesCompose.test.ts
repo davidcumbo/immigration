@@ -60,6 +60,8 @@ describe('Notes-style publication composer', () => {
     expect(composer).toContain('showCoverPicker');
 
     expect(css).toContain('.notes-compose');
+    expect(css).toContain('position: fixed');
+    expect(css).toContain('inset: 0');
     expect(css).toContain('.notes-compose-pill');
     expect(css).toContain('.notes-compose-check');
     expect(css).toContain('.notes-compose-swatch');
@@ -70,6 +72,8 @@ describe('Notes-style publication composer', () => {
     expect(composer).toContain('visualViewport');
     expect(composer).toContain('keyboardInset');
     expect(composer).toContain("focus('end')");
+    expect(composer).toContain('html.style.backgroundColor');
+    expect(app).toContain('isBareRoute ? \'bg-transparent\' : \'bg-background\'');
   });
 
   it('routes create/edit entry points to /compose instead of mounting a modal', () => {
