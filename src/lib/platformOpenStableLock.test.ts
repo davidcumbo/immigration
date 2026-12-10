@@ -38,7 +38,8 @@ describe('platform open-stable locks', () => {
 
   it('boot splash marks released before the hide rAF so churn cannot re-queue', () => {
     const splash = readFileSync(join(ROOT, 'lib/bootSplash.ts'), 'utf8');
-    expect(splash).toMatch(/released = true;\s*holdArmed = false;\s*requestAnimationFrame/);
+    // noteSplashConsumed() may run after the latch so sessionStorage is marked before the fade.
+    expect(splash).toMatch(/released = true;\s*holdArmed = false;\s*(?:noteSplashConsumed\(\);\s*)?requestAnimationFrame/);
   });
 
   it('no list IntersectionObserver effect still depends on *.length', () => {
