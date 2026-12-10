@@ -11,10 +11,11 @@
 | **A flicker** | `createShortsPin` locks stream index of `shorts_carousel:home` for the feed generation; end-splice cannot move it later. Feed keys are `type:id` via `lapKey`. `ViewportFeedItem` **retains** `viral_shorts` (and ads) so off-screen unmount cannot wipe the freeze. `ViralShortsRow` freezes last posters (`frozenRailRef`) + `React.memo`. Reveal no longer uses `empty:hidden`. |
 | **B stuck queue** | `useShortsQueue` / `createChainedShortsLoader` (seed → viral → for_you → browse). Feed, Profile, Search browse, and `/shorts/:id` deep links all use the chain with `recycleWhenEmpty={false}` (+ `initialItems` where a rail exists). Prefetch at ≤3 from end. `seenIds` only exclude future pages — never splice watched ids out of the current queue (dismiss only). Preload window: `SHORTS_PLAYBACK.mountWindow` / `preloadAhead` (1). |
 
-## Automated
+## Automated (logic of Tests A–D)
 
 ```bash
 npx vitest run \
+  src/lib/proofCarouselShorts.test.ts \
   src/lib/discovery/compose.test.ts \
   src/lib/shortsGlobalQueue.test.ts \
   src/lib/feedCarouselStableLock.test.ts
@@ -22,11 +23,14 @@ npx vitest run \
 
 | Gate | Proves |
 |---|---|
+| `proofCarouselShorts.test.ts` | **A** pin index + retain/no empty:hidden; **B** freeze+memo; **C** ≥20 distinct ids past 5-rail; **D** prefetch ≤3 + no dwell-splice |
 | `compose.test.ts` | Shorts strip index stable when page 2 appends (with pin); id `shorts_carousel:home` |
 | `shortsGlobalQueue.test.ts` | Seed → viral → fyp → browse; dedupe |
 | `feedCarouselStableLock.test.ts` | retain + type:id keys; Feed/Profile/Search/deep-link wire; prefetch ≤3; no viral-only loadPage |
 
-## Manual Tests A–D
+**Automated status (2026-12-10 Europe/Lisbon):** A–D logic gates **PASS** via `proofCarouselShorts.test.ts` (36 related tests green). Visual device runs below still recommended before merge.
+
+## Manual Tests A–D (device / lab visual)
 
 ### Test A — Scroll feed 60s, carousel disappear count = 0
 1. Sign in; open Home.
