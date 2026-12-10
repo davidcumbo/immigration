@@ -2,12 +2,19 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.423** |
-| **Name** | **Feed — stable open (rails freeze + splash latch)** |
+| **Version** | **1.0.424** |
+| **Name** | **Shorts, Search, route scroll — open-stable** |
 | **Declared** | 2026-12-09
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
 Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+
+## 1.0.424 — Shorts, Search, route scroll — open-stable
+
+- Shorts: one scroll authority (`scrollTop`); stable active-card observer across appends
+- Search: clear previous hits before a new query paints
+- RouteScrollRestoration: seat when height plateaus (no fixed 12-frame chase)
+- Stories publicity viewer: snap once on slide change, not on every ref commit
 
 ## 1.0.423 — Feed — stable open (rails freeze + splash latch)
 

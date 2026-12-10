@@ -98,13 +98,27 @@ export function RouteScrollRestoration() {
     });
     let frame = 0;
     let requestId = 0;
+    let lastHeight = 0;
+    let stableFrames = 0;
 
+    // Seat once the document can hold the target, or when height plateaus — not a
+    // fixed 12-frame chase that yanks the window while Home/Profile keep growing
+    // (skeleton → posts → rails) and reads as open thrash.
     const restore = () => {
       if (!target) return;
+      // Ask for the saved offset first (the browser clamps); only chase while
+      // the document is still shorter than that offset and still growing.
       window.scrollTo(target.x, target.y);
+      const height = document.documentElement.scrollHeight;
+      const maxY = Math.max(0, height - window.innerHeight);
+      if (target.y <= maxY) return;
       frame += 1;
-      const maxY = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
-      if (frame < 12 && target.y > maxY) requestId = requestAnimationFrame(restore);
+      if (height === lastHeight) stableFrames += 1;
+      else {
+        stableFrames = 0;
+        lastHeight = height;
+      }
+      if (frame < 20 && stableFrames < 3) requestId = requestAnimationFrame(restore);
     };
     restore();
 

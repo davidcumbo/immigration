@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import { useScrollLock } from '../lib/scrollLock';
 import { openSafeExternalUrl } from '../lib/openSafeExternalUrl';
 import { safeExternalHref } from '../lib/safeUrl';
@@ -327,12 +327,22 @@ export function Stories({ isFullPage = false, isAdmin = false }: { isFullPage?: 
     return () => document.body.classList.remove('no-nav');
   }, [selectedPublicity]);
 
-  const sortedPublicity = [...publicity].sort((a, b) => {
+  const sortedPublicity = useMemo(() => [...publicity].sort((a, b) => {
     if (!userLocation || !a.location || !b.location) return 0;
     const distA = calculateDistance(userLocation.lat, userLocation.lng, a.location.lat, a.location.lng);
     const distB = calculateDistance(userLocation.lat, userLocation.lng, b.location.lat, b.location.lng);
     return distA - distB;
-  });
+  }), [publicity, userLocation]);
+  const publicityScrollRef = useRef<HTMLDivElement | null>(null);
+  // Snap once when the open slide changes — not in the ref callback on every commit
+  // (that wrote scrollTop repeatedly and shook the viewer).
+  useLayoutEffect(() => {
+    const el = publicityScrollRef.current;
+    if (!el || !selectedPublicity) return;
+    const currentIndex = sortedPublicity.findIndex((p) => p.id === selectedPublicity.id);
+    if (currentIndex < 0) return;
+    el.scrollTop = currentIndex * el.clientHeight;
+  }, [selectedPublicity?.id, sortedPublicity]);
 
   // This is the admin's full-page publicity manager (AdminPage renders it with isFullPage).
   // The Home feed's stories gallery is StoriesCoverflow, which Feed.tsx imports directly —
@@ -444,16 +454,7 @@ export function Stories({ isFullPage = false, isAdmin = false }: { isFullPage?: 
                     setSelectedPublicity(sortedPublicity[index]);
                   }
                 }}
-                ref={(el) => {
-                  if (el) {
-                    const currentIndex = sortedPublicity.findIndex(p => p.id === selectedPublicity.id);
-                    const targetScroll = currentIndex * el.clientHeight;
-                    // Only scroll if we aren't already at that position (approximate)
-                    if (Math.abs(el.scrollTop - targetScroll) > 10) {
-                      el.scrollTop = targetScroll;
-                    }
-                  }
-                }}
+                ref={publicityScrollRef}
               >
                 {sortedPublicity.map((item, idx) => (
                   <div key={item.id} className="h-full w-full snap-start relative bg-black">
