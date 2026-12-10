@@ -164,14 +164,21 @@ export function CaseJourneyDashboard({
   employee,
   officeStage,
   officeStatus,
+  layout = 'standalone',
 }: {
   dashboard: SharedDashboard;
   employee?: RelocationCaseDetail['employee'];
   /** Organization case stage — shown on the process card like member case-portal status. */
   officeStage?: string | null;
   officeStatus?: string | null;
+  /**
+   * `embedded` — under the org dossier: no second page title, no repeated name/route,
+   * no duplicate office stage/status (those live in the case header + dossier).
+   */
+  layout?: 'standalone' | 'embedded';
 }) {
   const { t } = useBusinessT();
+  const embedded = layout === 'embedded';
   const [view, setView] = useState<PanelView>('overview');
   const [screen, setScreen] = useState<string | null>(null);
   const profile = dashboard.profile;
@@ -290,24 +297,41 @@ export function CaseJourneyDashboard({
   }
 
   return (
-    <section className="biz-journey" data-testid="case-journey-dashboard" data-view="overview" aria-label={t('relocation.journeyMirrorTitle')}>
-      <div className="biz-journey-page-title">
-        <h2>{t('relocation.journeyMirrorTitle')}</h2>
-        <p>{t('relocation.journeyMirrorBody')}</p>
-      </div>
+    <section
+      className="biz-journey"
+      data-testid="case-journey-dashboard"
+      data-view="overview"
+      data-layout={layout}
+      aria-label={t('relocation.journeyMirrorTitle')}
+    >
+      {!embedded ? (
+        <div className="biz-journey-page-title">
+          <h2>{t('relocation.journeyMirrorTitle')}</h2>
+          <p>{t('relocation.journeyMirrorBody')}</p>
+        </div>
+      ) : null}
 
       <div className="biz-journey-list">
         <CardShell flush>
-          <button type="button" className="biz-journey-row" onClick={() => openTool('planning')}>
-            <span className="biz-journey-avatar">
-              <Avatar name={displayName} url={employee?.avatar_url} size={48} />
-            </span>
-            <span className="biz-journey-main">
-              <span className="biz-journey-title biz-journey-name">{displayName}</span>
-              <span className="biz-journey-desc">{routeLine}</span>
-            </span>
-            <ChevronRight className="biz-journey-chevron" aria-hidden="true" />
-          </button>
+          {embedded ? (
+            <Row
+              icon={User}
+              title={t('relocation.panel.openPlanning')}
+              desc={routeLine}
+              onOpen={() => openTool('planning')}
+            />
+          ) : (
+            <button type="button" className="biz-journey-row" onClick={() => openTool('planning')}>
+              <span className="biz-journey-avatar">
+                <Avatar name={displayName} url={employee?.avatar_url} size={48} />
+              </span>
+              <span className="biz-journey-main">
+                <span className="biz-journey-title biz-journey-name">{displayName}</span>
+                <span className="biz-journey-desc">{routeLine}</span>
+              </span>
+              <ChevronRight className="biz-journey-chevron" aria-hidden="true" />
+            </button>
+          )}
           <div className="biz-journey-row">
             <span className="biz-journey-main">
               <span className="biz-journey-title">{t('relocation.panel.readiness')}</span>
@@ -432,13 +456,13 @@ export function CaseJourneyDashboard({
               </span>
               <span className="biz-journey-value biz-journey-accent">{progress.statusLabel}</span>
             </div>
-            {officeStage && ['intake', 'assessment', 'visa', 'relocation', 'arrived'].includes(officeStage) ? (
+            {!embedded && officeStage && ['intake', 'assessment', 'visa', 'relocation', 'arrived'].includes(officeStage) ? (
               <ValueRow
                 label={t('relocation.panel.officeStage')}
                 value={t(`relocation.stage.${officeStage}` as 'relocation.stage.intake')}
               />
             ) : null}
-            {officeStatus ? (
+            {!embedded && officeStatus ? (
               <ValueRow
                 label={t('relocation.panel.officeStatus')}
                 value={t(`relocation.status.${officeStatus}` as 'relocation.status.active')}

@@ -17,6 +17,7 @@ export function RelocationEmployeeLinkCard({
   busy,
   onInvite,
   onUnlink,
+  compact = false,
 }: {
   row: RelocationCaseDetail;
   manage: boolean;
@@ -24,6 +25,8 @@ export function RelocationEmployeeLinkCard({
   busy: string | null;
   onInvite: (person: BizPersonHit) => Promise<void>;
   onUnlink: () => void;
+  /** Linked cases: unlink only — identity already lives in the page header. */
+  compact?: boolean;
 }) {
   const { t } = useBusinessT();
   const [person, setPerson] = useState<BizPersonHit | null>(null);
@@ -34,6 +37,21 @@ export function RelocationEmployeeLinkCard({
     if (!person || busy) return;
     await onInvite(person);
     setPerson(null);
+  }
+
+  if (compact && linked) {
+    return (
+      <Card title={t('relocation.accessCardTitle')} description={t('relocation.accessGrantedBody')}>
+        {manage && !closed ? (
+          <button type="button" className="biz-btn self-start" disabled={busy !== null} onClick={onUnlink} data-testid="case-unlink">
+            <Link2Off className="h-4 w-4" aria-hidden="true" />
+            {t('relocation.unlink')}
+          </button>
+        ) : (
+          <p className="text-sm text-biz-muted">{t('relocation.accessGrantedBody')}</p>
+        )}
+      </Card>
+    );
   }
 
   return (

@@ -114,5 +114,15 @@ describe('CaseJourneyDashboard — Painel de Viagem parity in the case profile',
     expect(CASE).toContain('<CaseJourneyDashboard');
     expect(CASE).toContain('employee={row.employee}');
     expect(CASE).toContain('data-link-status={row.link_status}');
+    expect(CASE).toContain('layout="embedded"');
+  });
+
+  it('embedded layout drops repeated title, name row and office stage chrome', () => {
+    expect(SOURCE).toContain("layout === 'embedded'");
+    expect(SOURCE).toContain('data-layout={layout}');
+    expect(SOURCE).toContain("!embedded ? (");
+    expect(SOURCE).toContain('relocation.panel.openPlanning');
+    expect(SOURCE).toContain('!embedded && officeStage');
+    expect(SOURCE).toContain('!embedded && officeStatus');
   });
 });
