@@ -2,6 +2,9 @@
  * Page fonts for the Notes-style `/compose` editor.
  * System stacks only — readable on every phone without extra downloads.
  * Applied to the whole writing canvas via `--notes-font`.
+ *
+ * Must stay clear of the product-face denylist in typographyAudit.test.ts
+ * (no second UI webfonts; Inter remains the platform face via --font-sans).
  */
 
 export type ComposeEditorFont = {
@@ -37,13 +40,13 @@ export const COMPOSE_EDITOR_FONTS: readonly ComposeEditorFont[] = [
     id: 'classic',
     labelKey: 'composeFontClassic',
     labelFallback: 'Clássica',
-    family: 'Palatino, "Palatino Linotype", "Book Antiqua", "Iowan Old Style", serif',
+    family: 'Palatino, "Palatino Linotype", "Book Antiqua", Georgia, serif',
   },
   {
     id: 'news',
     labelKey: 'composeFontNews',
     labelFallback: 'Notícia',
-    family: '"New York", "Iowan Old Style", Baskerville, Georgia, serif',
+    family: '"New York", Baskerville, Georgia, "Times New Roman", serif',
   },
   {
     id: 'humanist',
@@ -55,7 +58,7 @@ export const COMPOSE_EDITOR_FONTS: readonly ComposeEditorFont[] = [
     id: 'slab',
     labelKey: 'composeFontSlab',
     labelFallback: 'Bloco',
-    family: 'Rockwell, "Roboto Slab", "Courier New", Georgia, serif',
+    family: 'Rockwell, "Courier New", Georgia, serif',
   },
   {
     id: 'mono',
