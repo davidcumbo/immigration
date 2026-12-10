@@ -44,7 +44,7 @@ npx vitest run \
 | `shorts_carousel:{batch}` + pin | id `shorts_carousel:home` + `createShortsPin` | PASS |
 | Filter without removing on-screen | `freezeViralShortsRail` + retain + no empty:hidden | PASS |
 | Memo carousel | `React.memo(ViralShortsRow)` | PASS |
-| Global queue chain | seed → viral → for_you → browse | PASS |
+| Global queue chain | seed → viral (home) → for_you (fyp) → browse (platform recency; no separate trending/suggested Shorts APIs) | PASS |
 | Open initial + queue | `initialItems` + `useShortsQueue` | PASS |
 | Prefetch ≤3 from end | `ShortsFeed` + GlobalQueue test | PASS |
 | Preload ±2/1 | `mountBehind=1` / `mountAhead=2` / `preloadAhead=2` (asymmetric; max 4 `<video>`s) | PASS |
