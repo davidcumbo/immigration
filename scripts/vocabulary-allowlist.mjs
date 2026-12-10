@@ -163,6 +163,8 @@ export const ALLOWLIST = [
   // ── label ───────────────────────────────────────────────────────────────────────────────────
   { file: MEMBER_LOCALES, tokens: ['YouTube', 'youtube.com', 'WhatsApp', 'Instagram', 'LinkedIn', 'https://linkedin.com'], why: 'label: fields and buttons that link to those services' },
   { file: 'src/components/video/ExternalVideoLinkField.tsx', tokens: ['YouTube', 'youtube.com'], why: 'label: fallbacks of the video link field strings' },
+  { file: 'src/components/CreatePostModal.tsx', tokens: ['Youtube'], why: 'label: lucide icon for the external video post type on the Notes compose dock' },
+  { file: 'src/components/compose/notesCompose.test.ts', tokens: ['Youtube'], why: 'label: contract lock for the compose dock external-video type switch (lucide icon name)' },
   { file: 'src/components/paths/PathsAdminPanel.tsx', tokens: ['YouTube'], why: 'label: fallbacks of the video metadata panel strings' },
   { file: 'src/components/Navigation.tsx', tokens: ['`WhatsApp/Telefone: '], why: 'label: the support contact line' },
   { file: 'src/components/ShareMenu.tsx', tokens: ["import { Facebook, Instagram, MessageCircle, Linkedin, Copy, X, Share2 } from 'lucide-react';", "name: 'WhatsApp'", "name: 'Facebook'", '<Facebook ', 'https://www.facebook.com/sharer/sharer.php', "name: 'Instagram'", '<Instagram ', 'https://www.instagram.com/', "name: 'TikTok'", 'https://www.tiktok.com/', "name: 'LinkedIn'", '<Linkedin ', 'https://www.linkedin.com/sharing/share-offsite/', "link.name === 'Instagram' || link.name === 'TikTok'"], why: 'label + host: external share buttons (their names, icons from the icon package, and share URLs)' },
