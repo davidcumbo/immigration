@@ -52,7 +52,7 @@ describe('CaseJourneyDashboard render — content parity smoke', () => {
     expect(rootEl!.getAttribute('data-view')).toBe('overview');
     expect(rootEl!.getAttribute('data-layout')).toBe('standalone');
     expect(container!.textContent).toContain('Ana Silva');
-    expect(container!.textContent).toContain('Your tools');
+    expect(container!.textContent).toContain('Tools');
     expect(container!.querySelector('[data-testid="case-panel-has-plans"]')).not.toBeNull();
     expect(container!.querySelector('[data-testid="case-panel-task-overdue"]')).not.toBeNull();
     expect(container!.textContent).toContain('Submit biometrics');
@@ -90,7 +90,7 @@ describe('CaseJourneyDashboard render — content parity smoke', () => {
     expect(container!.querySelector('.biz-journey-page-title')).toBeNull();
     expect(container!.querySelector('.biz-journey-name')).toBeNull();
     expect(container!.textContent).toContain('Open planning');
-    expect(container!.textContent).toContain('Your tools');
+    expect(container!.textContent).toContain('Tools');
   });
 
   it('opens planning dossier with every profile field', async () => {
