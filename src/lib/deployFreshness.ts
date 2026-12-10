@@ -27,6 +27,7 @@
  */
 
 import { hasAnyActiveAiRequest } from './aiRequestCoordinator';
+import { suppressBootSplashOnce } from './bootSplashSession';
 
 const ENTRY_PATTERN = /assets\/main-[A-Za-z0-9_-]+\.js/;
 
@@ -124,7 +125,11 @@ function safeSessionStorage(): Storage | null {
 
 /** Indirection so tests can observe a reload without navigating the test runner. */
 export const page = {
-  reload: () => window.location.reload(),
+  reload: () => {
+    // Mid-session deploy upgrade must not re-paint the cold-start airplane splash.
+    suppressBootSplashOnce();
+    window.location.reload();
+  },
 };
 
 /**

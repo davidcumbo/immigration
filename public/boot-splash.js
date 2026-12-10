@@ -36,6 +36,22 @@
       || window.navigator.standalone === true;
   } catch (e) { /* matchMedia unavailable: no launch screen */ }
   if (!standalone) return;
+
+  // Mid-session document reloads (deploy freshness, stale chunk, SW update,
+  // error-boundary retry) must NOT paint the airplane splash again. Keys match
+  // src/lib/bootSplashSession.ts. sessionStorage survives reload; kill clears it.
+  var skipSplash = false;
+  try {
+    if (sessionStorage.getItem('himmih:boot-splash:suppress-once') === '1') {
+      sessionStorage.removeItem('himmih:boot-splash:suppress-once');
+      skipSplash = true;
+    }
+    if (sessionStorage.getItem('himmih:boot-splash:shown') === '1') {
+      skipSplash = true;
+    }
+  } catch (e) { /* storage blocked: show splash once as before */ }
+  if (skipSplash) return;
+
   root.setAttribute('data-standalone-boot', '1');
 
   // Fallback: Home usually releases earlier once two posts are painted. Keep a

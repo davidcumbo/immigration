@@ -1,3 +1,5 @@
+import { reloadWithoutBootSplash } from './bootSplashSession';
+
 /**
  * Stale-deploy recovery shared by both entries (src/main.tsx and src/ads/entry.tsx).
  */
@@ -16,7 +18,7 @@ export function installChunkRecovery(): void {
     event.preventDefault();
     if (sessionStorage.getItem(CHUNK_RELOAD_KEY)) return; // already retried once this session — don't loop
     sessionStorage.setItem(CHUNK_RELOAD_KEY, '1');
-    window.location.reload();
+    reloadWithoutBootSplash();
   });
   // A tab can outlive several deploys. Once this load proves stable, clear the guards so a
   // genuinely NEW stale-chunk failure later in the same tab still gets its one free reload

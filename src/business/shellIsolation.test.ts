@@ -85,6 +85,7 @@ describe('module graph isolation', () => {
       // Catalogue language for Business handoff / browser fallback (African UI → en/pt/fr/es/sw).
       'src/lib/i18n/officialLanguageFallback.ts',
       'src/lib/bootSplash.ts',
+      'src/lib/bootSplashSession.ts',
       // Framework-free visual helpers, independent of all product shells.
       'src/lib/motion.ts',
       'src/lib/viewportMotion.ts',

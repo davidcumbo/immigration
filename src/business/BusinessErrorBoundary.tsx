@@ -1,4 +1,5 @@
 import { Component, type ErrorInfo, type ReactNode } from 'react';
+import { reloadWithoutBootSplash } from '../lib/bootSplashSession';
 import { BusinessLogo } from './Brand';
 // The module-level `t`, not the hook: this is a class component that only renders after a crash.
 import { t } from './i18n/runtime';
@@ -23,7 +24,7 @@ export class BusinessErrorBoundary extends Component<{ children: ReactNode }, { 
         <div className="biz-card w-full max-w-md p-6">
           <h1 className="text-lg font-bold text-biz-text">{t('error.title')}</h1>
           <p className="mt-2 text-sm text-biz-muted">{t('error.body')}</p>
-          <button type="button" className="biz-btn-primary mt-5" onClick={() => window.location.reload()}>{t('error.reload')}</button>
+          <button type="button" className="biz-btn-primary mt-5" onClick={() => reloadWithoutBootSplash()}>{t('error.reload')}</button>
         </div>
       </div>
     );
