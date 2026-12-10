@@ -69,6 +69,7 @@ describe('Notes-style publication composer', () => {
     expect(composer).toContain('composeEditorColorIdForDocument');
     expect(composer).toContain('visualViewport');
     expect(composer).toContain('keyboardInset');
+    expect(composer).toContain("focus('end')");
   });
 
   it('routes create/edit entry points to /compose instead of mounting a modal', () => {
@@ -104,6 +105,7 @@ describe('Notes-style publication composer', () => {
     expect(css).toContain('.notes-compose-body');
     expect(css).toContain('.notes-compose-tools');
     expect(css).toContain('backdrop-filter');
+    expect(css).toMatch(/\.notes-compose-body[\s\S]*?padding:\s*64px 18px 72px/);
     // Cover only after writing; Canva optional
     expect(composer).toContain("setStep('cover')");
     expect(composer).toContain('composeCanvaCover');
