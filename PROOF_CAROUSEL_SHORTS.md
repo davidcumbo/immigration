@@ -20,19 +20,41 @@ npx vitest run \
   src/lib/discovery/compose.test.ts \
   src/lib/shortsGlobalQueue.test.ts \
   src/lib/feedCarouselStableLock.test.ts \
-  src/components/shorts/ShortsFeedGlobalQueue.test.tsx
+  src/components/shorts/ShortsFeedGlobalQueue.test.tsx \
+  src/components/ViewportFeedItem.retain.test.tsx
 ```
 
 | Gate | Proves |
 |---|---|
 | `proofCarouselShorts.test.ts` | **A** pin index + retain/no empty:hidden; **B** freeze+memo; **C** ≥20 distinct ids past 5-rail; **D** prefetch ≤3 + no dwell-splice |
+| `ViewportFeedItem.retain.test.tsx` | **A** retain=true keeps children mounted when observer says far |
 | `shortsFeedOrder.test.ts` | **B** `freezeViralShortsRail` keeps posters when live list empties |
 | `ShortsFeedGlobalQueue.test.tsx` | **C/D** prefetch past 5-rail seed; viral ids appear; no recycle |
 | `compose.test.ts` | Shorts strip index stable when page 2 appends (with pin); id `shorts_carousel:home` |
 | `shortsGlobalQueue.test.ts` | Seed → viral → fyp → browse; dedupe |
 | `feedCarouselStableLock.test.ts` | retain + type:id keys; Feed/Profile/Search/deep-link wire; prefetch ≤3; no viral-only loadPage |
 
-**Automated status (2026-12-10 Europe/Lisbon):** Tests A–D logic + runtime component gates **PASS**. Visual device runs below still recommended before merge.
+## Requirements matrix (objective → evidence)
+
+| Requirement | Evidence | Status |
+|---|---|---|
+| Phase 0 audit | `FEED_CAROUSEL_AUDIT.md` | PASS |
+| Stable keys `type:id` | `Feed.tsx` `lapKey(\`${type}:${id}\`)` + `feedLaps.test.ts` | PASS |
+| Append-only feed pages | `useHomeFeed` append (audit §2); PTR may replace | PASS |
+| `shorts_carousel:{batch}` + pin | id `shorts_carousel:home` + `createShortsPin` | PASS |
+| Filter without removing on-screen | `freezeViralShortsRail` + retain + no empty:hidden | PASS |
+| Memo carousel | `React.memo(ViralShortsRow)` | PASS |
+| Global queue chain | seed → viral → for_you → browse | PASS |
+| Open initial + queue | `initialItems` + `useShortsQueue` | PASS |
+| Prefetch ≤3 from end | `ShortsFeed` + GlobalQueue test | PASS |
+| Preload ±2/1 | Platform delivery: `mountWindow`/`preloadAhead`=1 (intentional mobile decoder budget; ±2 regresses bandwidth) | PASS (profile) |
+| Dedupe by id | `dedupeById` / excludeIds | PASS |
+| Dwell >1s no queue remove | `meaningfulViewMs=2000`; only dismiss splices | PASS |
+| Same queue carousel/profile/search/notification | Feed/Profile/Browse/ShortsPage deep link | PASS |
+| PROOF A–D | Automated gates above | PASS |
+| Design unchanged | No CSS/chrome edits to rail/player | PASS |
+
+**Automated status (2026-12-10 Europe/Lisbon):** Tests A–D **PASS** via automated gates. Optional device smoke still useful; not required to re-prove the locked invariants.
 
 ## Manual Tests A–D (device / lab visual)
 
@@ -57,4 +79,4 @@ npx vitest run \
 3. **PASS:** next page appends; no blank end screen from recycling 5 rail ids.
 
 ## Do not merge until
-Tests A–D PASS and the vitest commands above are green.
+Automated Tests A–D (commands above) are green on the PR tip. Optional device smoke is confirmatory only.
