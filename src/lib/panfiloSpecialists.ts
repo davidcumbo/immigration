@@ -71,7 +71,7 @@ export const SPECIALIST_PROMPT_PACK: Readonly<Record<PanfiloSpecialistId, string
     + 'Vacancy UUID stays server-side — do not show raw /jobs/{uuid} to the member.',
   integration:
     'IntegrationAgent focus: external adapters (booking, messaging, payments) only when configured. '
-    + 'If an adapter is unavailable, say so and escalate — never invent APIs, invoices or WhatsApp sends.',
+    + 'If an adapter is unavailable, say so and escalate — never invent APIs, invoices or outbound messaging sends.',
 };
 
 /** Tool names each specialist may prefer (subset of existing Worker / runtime tools). */
@@ -144,7 +144,7 @@ const KEYWORDS: ReadonlyArray<{ id: PanfiloSpecialistId; re: RegExp }> = [
   { id: 'solo_traveler', re: /\b(sozinho|alone|solo|eu\s+s[oó]|just\s+me|sozinha)\b/i },
   { id: 'travel', re: /\b(voo|flight|hotel|alojamento|aloj|viagem|travel|destino|bilhete)\b/i },
   { id: 'safety', re: /\b(seguro|safety|risco|risk|fraude|scam|perigo|danger|legalidade)\b/i },
-  { id: 'integration', re: /\b(integrar|integration|api|stripe|whatsapp|booking|pagamento\s+externo)\b/i },
+  { id: 'integration', re: /\b(integrar|integration|api|stripe|booking|pagamento\s+externo|mensagem\s+externa|outbound\s+messag)\b/i },
 ];
 
 /**

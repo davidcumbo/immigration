@@ -106,7 +106,9 @@ describe('R0 wiring stays additive', () => {
     const panel = readSource('worker/ai/panelTurn.ts');
     expect(panel).toContain('withSpecialistFocusPrompt');
     expect(panel).toContain('filterToolsForSpecialist');
-    expect(readSource('wrangler.worker.jsonc')).toContain('"PANFILO_SPECIALISTS": "off"');
+    expect(readSource('wrangler.worker.jsonc')).toContain('"PANFILO_SPECIALISTS": "all"');
+    // Kill-switch still documented: parseSpecialistFlags('off') remains the identity path.
+    expect(parseSpecialistFlags('off').size).toBe(0);
     // Product agents remain the only case-runtime names.
     expect(readSource('worker/panfilo/types.ts')).toContain('"trip_agent" | "business_agent"');
   });

@@ -184,7 +184,7 @@ def resolve_specialist(
         ("solo_traveler", re.compile(r"\b(sozinho|alone|solo|eu\s+s[oó]|just\s+me|sozinha)\b", re.I)),
         ("travel", re.compile(r"\b(voo|flight|hotel|alojamento|aloj|viagem|travel|destino|bilhete)\b", re.I)),
         ("safety", re.compile(r"\b(seguro|safety|risco|risk|fraude|scam|perigo|danger|legalidade)\b", re.I)),
-        ("integration", re.compile(r"\b(integrar|integration|api|stripe|whatsapp|booking|pagamento\s+externo)\b", re.I)),
+        ("integration", re.compile(r"\b(integrar|integration|api|stripe|booking|pagamento\s+externo|mensagem\s+externa|outbound\s+messag)\b", re.I)),
     ]
     for sid, pattern in rules:
         if sid in active and pattern.search(text):

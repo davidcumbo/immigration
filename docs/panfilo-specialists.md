@@ -39,16 +39,17 @@ Worker var `PANFILO_SPECIALISTS` (also read by apps/ai via the same env name):
 
 | Value | Effect |
 |---|---|
-| `off` (default) | No specialist; prompts byte-compatible with pre-R0 |
+| `off` | No specialist; prompts byte-compatible with pre-R0 (kill-switch) |
 | `job,document` | Only those packs may activate |
-| `all` / `on` | All eight packs eligible |
+| `all` / `on` (**production**) | All eight packs eligible |
 
 ## Rollout
 
 | Step | Scope |
 |---|---|
-| **R0** (this) | Module + packs + flag + Worker panel + apps/ai focus hook + tests; default off |
-| R1+ | Enable packs one-by-one behind CSV; golden regression required |
+| **R0** | Module + packs + flag + Worker panel + apps/ai focus hook + golden identity; shippable with `off` |
+| **R1** (this tip) | `PANFILO_SPECIALISTS=all` — every pack may keyword-activate; façades unchanged |
+| R2+ | Telemetry / tighter tool allowlists if needed; keep `off` as kill-switch |
 
 ## Non-negotiables
 

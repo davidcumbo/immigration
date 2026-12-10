@@ -4957,7 +4957,7 @@ async function handleAiTurn(request: Request, env: Env, ctx: ExecutionContext): 
       turnStoreMessage = null;
       turnQuestionId = update.questionId;
     }
-    // Additive specialists (R0): default PANFILO_SPECIALISTS=off → resolution.specialist null
+    // Additive specialists (R0/R1): PANFILO_SPECIALISTS=all enables packs; "off" → specialist null
     // → withSpecialistFocusPrompt is identity. Product agent stays trip/business.
     const specialist = resolvePanfiloSpecialist({
       message: turnMessage,

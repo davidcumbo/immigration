@@ -21,10 +21,10 @@ export type PlatformLocale = 'en' | 'pt' | 'fr' | 'es';
 export function platformVersionCopy(lang: PlatformLocale, productLine?: string) {
   const year = new Date().getFullYear();
   const release =
-    lang === 'pt' ? 'Open-stable — remaining thrash surfaces'
-      : lang === 'fr' ? 'Open-stable — remaining thrash surfaces'
-        : lang === 'es' ? 'Open-stable — remaining thrash surfaces'
-          : 'Open-stable — remaining thrash surfaces';
+    lang === 'pt' ? 'Panfilo additive specialists (R0/R1)'
+      : lang === 'fr' ? 'Panfilo additive specialists (R0/R1)'
+        : lang === 'es' ? 'Panfilo additive specialists (R0/R1)'
+          : 'Panfilo additive specialists (R0/R1)';
   const version =
     lang === 'pt' ? `Versão ${PLATFORM_VERSION}`
       : lang === 'fr' ? `Version ${PLATFORM_VERSION}`

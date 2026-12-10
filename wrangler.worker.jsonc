@@ -357,8 +357,9 @@
     // fix the path if it fails; do not flip this flag to "off".
     "PANFILO_RUNTIME": "on",
     // Additive specialist packs (migration,travel,solo_traveler,group_travel,safety,document,job,integration).
-    // "off" (default) = identical prompts/routing to pre-specialist tip. CSV or "all" to enable.
-    "PANFILO_SPECIALISTS": "off",
+    // "off" = identical prompts/routing to pre-specialist tip. "all" enables every pack (R1).
+    // Set "off" to roll back focus/tool preference without undeploying the module.
+    "PANFILO_SPECIALISTS": "all",
     // Shorts engagement through the queue: "off" (today's direct RPC for everyone) | "on" |
     // "drain" (route off, consumer + maintenance keep running until the backlog is empty — the
     // rollback step). ENGAGEMENT_PIPELINE_PERCENT is the share of accounts routed while "on";

@@ -69,4 +69,22 @@ describe('golden identity — specialists off', () => {
       expect(next).toContain(`Product agent remains ${r.productAgent}`);
     }
   });
+
+  it('R1 all-enabled keyword routes cover every specialist id', () => {
+    const enabled = parseSpecialistFlags('all');
+    const samples: Array<{ id: (typeof PANFILO_SPECIALISTS)[number]; message: string }> = [
+      { id: 'job', message: 'Preciso do meu CV para a vaga' },
+      { id: 'document', message: 'Valida o passaporte no checklist' },
+      { id: 'migration', message: 'Como peço o visto AIMA' },
+      { id: 'group_travel', message: 'Viajamos em família com os filhos' },
+      { id: 'solo_traveler', message: 'Viajo sozinho para Lisboa' },
+      { id: 'travel', message: 'Quero um hotel e um voo barato' },
+      { id: 'safety', message: 'Há risco de fraude neste caminho?' },
+      { id: 'integration', message: 'Como integrar stripe e booking?' },
+    ];
+    expect(samples.map((s) => s.id).sort()).toEqual([...PANFILO_SPECIALISTS].sort());
+    for (const sample of samples) {
+      expect(resolvePanfiloSpecialist({ message: sample.message, enabled }).specialist).toBe(sample.id);
+    }
+  });
 });
