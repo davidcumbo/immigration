@@ -5,7 +5,7 @@ import { cn } from '../../lib/utils';
 
 /**
  * Paints a BlurHash under a media frame in ~20ms. Uses the colours of THIS image
- * (not a flat Facebook-gray). Same box / radius as the parent — no layout change.
+ * (not a flat neutral gray). Same box / radius as the parent — no layout change.
  */
 export function BlurhashPlaceholder({
   src,
