@@ -1,7 +1,8 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  Check, Send, Image as ImageIcon, X, Video, Search, BarChart3, ChevronDown, BookOpen, Link2, Loader2, Mic,
+  Check, Send, Image as ImageIcon, X, Search, BarChart3, ChevronDown, BookOpen, Link2, Loader2, Mic,
   ChevronLeft, ArrowUpFromLine, MoreHorizontal, ListChecks, Paperclip, ALargeSmall, SquarePen, Type, Table as TableIcon,
+  Youtube,
 } from 'lucide-react';
 import { Session } from '@supabase/supabase-js';
 import type { Editor } from '@tiptap/react';
@@ -39,6 +40,12 @@ import {
   composeEditorColorIdForDocument,
   type ComposeEditorColorId,
 } from '../lib/composeEditorColors';
+import {
+  COMPOSE_EDITOR_FONTS,
+  composeEditorFont,
+  DEFAULT_COMPOSE_EDITOR_FONT_ID,
+  type ComposeEditorFontId,
+} from '../lib/composeEditorFonts';
 import './compose/notesCompose.css';
 
 interface CreatePostModalProps {
@@ -69,6 +76,8 @@ export function CreatePostModal({ session, avatarUrl: _avatarUrl, onClose, editP
     typeof document !== 'undefined' ? composeEditorColorIdForDocument() : 'blue'
   ));
   const editorColor = useMemo(() => composeEditorColor(editorColorId), [editorColorId]);
+  const [editorFontId, setEditorFontId] = useState<ComposeEditorFontId>(DEFAULT_COMPOSE_EDITOR_FONT_ID);
+  const editorFont = useMemo(() => composeEditorFont(editorFontId), [editorFontId]);
   const [showMoreMenu, setShowMoreMenu] = useState(false);
   const [showFormatBar, setShowFormatBar] = useState(false);
   const [showTypeMenu, setShowTypeMenu] = useState(false);
@@ -178,18 +187,22 @@ export function CreatePostModal({ session, avatarUrl: _avatarUrl, onClose, editP
     };
   }, []);
 
-  // Paint html/body with the editor canvas colour so iOS overscroll / safe-area
-  // never flashes the theme paper background under the fixed notes surface.
+  // Paint html/body/#root with the editor canvas colour so iOS overscroll /
+  // safe-area never flashes the theme paper background under the fixed surface.
   useEffect(() => {
     const html = document.documentElement;
     const body = document.body;
+    const root = document.getElementById('root');
     const prevHtml = html.style.backgroundColor;
     const prevBody = body.style.backgroundColor;
+    const prevRoot = root?.style.backgroundColor ?? '';
     html.style.backgroundColor = editorColor.bg;
     body.style.backgroundColor = editorColor.bg;
+    if (root) root.style.backgroundColor = editorColor.bg;
     return () => {
       html.style.backgroundColor = prevHtml;
       body.style.backgroundColor = prevBody;
+      if (root) root.style.backgroundColor = prevRoot;
     };
   }, [editorColor.bg]);
 
@@ -207,13 +220,18 @@ export function CreatePostModal({ session, avatarUrl: _avatarUrl, onClose, editP
     return () => cancelAnimationFrame(frame);
   }, [editor, step, postType]);
 
-  // Dismiss the ⋯ colour sheet on an outside tap (Notes menus behave the same).
+  // Dismiss colour / type sheets on an outside tap (Notes menus behave the same).
   useEffect(() => {
     if (!showMoreMenu && !showTypeMenu) return;
     const onPointer = (event: PointerEvent) => {
       const target = event.target as Element | null;
       if (!target) return;
-      if (target.closest('.notes-compose-menu') || target.closest('.notes-compose-pill') || target.closest('.notes-compose-fab')) {
+      if (
+        target.closest('.notes-compose-menu')
+        || target.closest('.notes-compose-pill')
+        || target.closest('.notes-compose-fab')
+        || target.closest('.notes-compose-tools')
+      ) {
         return;
       }
       setShowMoreMenu(false);
@@ -658,9 +676,11 @@ export function CreatePostModal({ session, avatarUrl: _avatarUrl, onClose, editP
         ['--notes-bg' as string]: editorColor.bg,
         ['--notes-fg' as string]: editorColor.fg,
         ['--notes-muted' as string]: editorColor.muted,
+        ['--notes-font' as string]: editorFont.family,
         ['--notes-kb' as string]: `${keyboardInset}px`,
         background: editorColor.bg,
         color: editorColor.fg,
+        fontFamily: editorFont.family,
       }}
       role="main"
       aria-label={editingPostId ? (t('editingPostBanner') || 'A editar publicação') : t('createPost')}
@@ -720,7 +740,7 @@ export function CreatePostModal({ session, avatarUrl: _avatarUrl, onClose, editP
       </header>
 
       {showMoreMenu && (
-        <div className="notes-compose-menu" role="menu" aria-label={t('composeBgColors') || 'Fundos de cor'}>
+        <div className="notes-compose-menu notes-compose-menu--colors" role="menu" aria-label={t('composeBgColors') || 'Fundos de cor'}>
           <p className="notes-compose-menu-title">{t('composeBgColors') || 'Fundos de cor'}</p>
           <div className="notes-compose-swatches">
             {COMPOSE_EDITOR_COLORS.map((c) => (
@@ -999,15 +1019,35 @@ export function CreatePostModal({ session, avatarUrl: _avatarUrl, onClose, editP
         )}
       </div>
 
-      {step === 'write' && showFormatBar && editor && postType !== 'audio' && postType !== 'poll' && (
-        <div className="notes-compose-format">
-          <RichTextToolbar editor={editor} />
+      {step === 'write' && showFormatBar && (
+        <div className="notes-compose-format" role="dialog" aria-label={t('composeFonts') || 'Tipos de letra'}>
+          <p className="notes-compose-menu-title">{t('composeFonts') || 'Tipos de letra'}</p>
+          <div className="notes-compose-fonts" role="listbox" aria-label={t('composeFonts') || 'Tipos de letra'}>
+            {COMPOSE_EDITOR_FONTS.map((font) => (
+              <button
+                key={font.id}
+                type="button"
+                role="option"
+                aria-selected={editorFontId === font.id}
+                className={cn('notes-compose-font', editorFontId === font.id && 'notes-compose-font--active')}
+                style={{ fontFamily: font.family }}
+                onClick={() => setEditorFontId(font.id)}
+              >
+                {t(font.labelKey) || font.labelFallback}
+              </button>
+            ))}
+          </div>
+          {editor && postType !== 'audio' && postType !== 'poll' && (
+            <div className="notes-compose-format-toolbar">
+              <RichTextToolbar editor={editor} />
+            </div>
+          )}
         </div>
       )}
 
       {step === 'write' && (
         <footer className="notes-compose-dock">
-          {/* Idle Notes dock = checklist + paperclip + markup; keyboard/Aa expands the ribbon. */}
+          {/* Notes dock: markup + post types (vídeo / sondagem / áudio) adapted to this editor. */}
           <div className="notes-compose-tools" role="toolbar" aria-label={t('editorText') || 'Formatação'}>
             {(showFormatBar || keyboardInset > 0) && (
               <button
@@ -1052,12 +1092,53 @@ export function CreatePostModal({ session, avatarUrl: _avatarUrl, onClose, editP
             <button
               type="button"
               title="Aa"
-              aria-label="Aa"
+              aria-label={t('composeFonts') || 'Aa'}
               aria-pressed={showFormatBar}
               onClick={() => { setShowFormatBar((o) => !o); setShowMoreMenu(false); setShowTypeMenu(false); }}
             >
               <ALargeSmall size={18} />
             </button>
+            {!editingPostId && (
+              <>
+                <span className="notes-compose-tools-sep" aria-hidden="true" />
+                <button
+                  type="button"
+                  title={t('composePostTypeNote') || t('photo') || 'Nota'}
+                  aria-label={t('composePostTypeNote') || t('photo') || 'Nota'}
+                  aria-pressed={postType === 'image'}
+                  onClick={() => { setPostType('image'); setShowTypeMenu(false); setShowMoreMenu(false); }}
+                >
+                  <ImageIcon size={18} />
+                </button>
+                <button
+                  type="button"
+                  title={t('video') || 'Vídeo'}
+                  aria-label={t('video') || 'Vídeo'}
+                  aria-pressed={postType === 'video'}
+                  onClick={() => { setPostType('video'); setShowTypeMenu(false); setShowMoreMenu(false); setShowFormatBar(false); }}
+                >
+                  <Youtube size={18} />
+                </button>
+                <button
+                  type="button"
+                  title={t('poll') || 'Sondagem'}
+                  aria-label={t('poll') || 'Sondagem'}
+                  aria-pressed={postType === 'poll'}
+                  onClick={() => { setPostType('poll'); setShowTypeMenu(false); setShowMoreMenu(false); setShowFormatBar(false); }}
+                >
+                  <BarChart3 size={18} />
+                </button>
+                <button
+                  type="button"
+                  title={t('catAudio') || 'Áudio'}
+                  aria-label={t('catAudio') || 'Áudio'}
+                  aria-pressed={postType === 'audio'}
+                  onClick={() => { setPostType('audio'); setShowTypeMenu(false); setShowMoreMenu(false); setShowFormatBar(false); }}
+                >
+                  <Mic size={18} />
+                </button>
+              </>
+            )}
           </div>
           {!editingPostId && (
             <div className="relative">
@@ -1073,8 +1154,8 @@ export function CreatePostModal({ session, avatarUrl: _avatarUrl, onClose, editP
               {showTypeMenu && (
                 <div className="notes-compose-menu" style={{ top: 'auto', bottom: '52px', right: 0, left: 'auto' }} role="menu">
                   {([
-                    ['image', ImageIcon, t('photo')],
-                    ['video', Video, t('video')],
+                    ['image', ImageIcon, t('composePostTypeNote') || t('photo') || 'Nota'],
+                    ['video', Youtube, t('video') || 'Vídeo'],
                     ['poll', BarChart3, t('poll') || 'Sondagem'],
                     ['audio', Mic, t('catAudio') || 'Áudio'],
                   ] as const).map(([id, Icon, label]) => (
