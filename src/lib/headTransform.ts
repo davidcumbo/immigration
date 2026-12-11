@@ -39,7 +39,7 @@ export function stripMarketingLcpShell(html: string): string {
   const shellStart = html.indexOf('<div id="marketing-lcp-shell"');
   if (shellStart === -1) return html;
   const rootStart = html.indexOf('<div id="root"></div>', shellStart);
-  if (rootStart === -1) throw new Error('index.html: marketing shell must precede the app root');
+  if (rootStart === -1) throw new Error('prerender: expected exactly one <div id="root"> in index.html, found 0');
   return html.slice(0, shellStart) + html.slice(rootStart);
 }
 
