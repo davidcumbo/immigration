@@ -2,12 +2,16 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.426** |
-| **Name** | **Panfilo additive specialists (R0/R1)** |
-| **Declared** | 2026-12-10
+| **Version** | **1.0.427** |
+| **Name** | **Primary Supabase HTTP endpoint** |
+| **Declared** | 2026-12-11
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
-Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
+## 1.0.427 — Primary Supabase HTTP endpoint
+
+- Server-side Supabase Data API requests use the project primary endpoint while Read Replicas are paused
+- GET remains for reads and POST/PATCH/DELETE for writes; the existing Hyperdrive/pooler configuration is unchanged
+- No frontend database-call migration
 
 ## 1.0.426 — Panfilo additive specialists (R0/R1)
 
@@ -15,6 +19,8 @@ Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the qu
 - Worker + apps/ai focus/tool preference via `PANFILO_SPECIALISTS` (`all` in production; `off` kill-switch keeps pre-R0 identity)
 - No new browser DB calls; HITL/confirmation cards unchanged; CV Worker path unchanged
 - Docs: `docs/panfilo-specialists.md`
+
+Owner rule (2026-11-14): **`PANFILO_RUNTIME` never turns off again.** Fix the queue → apps/ai → case SSE path if it fails; do not flip the flag. Admin → Panfilo.ai shows live runtime status.
 
 ## 1.0.425 — Open-stable — remaining thrash surfaces
 

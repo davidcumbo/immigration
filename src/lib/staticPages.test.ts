@@ -74,6 +74,7 @@ describe('buildStaticPages', () => {
         expect(root?.innerHTML).toBe('');
         expect(layer!.compareDocumentPosition(root!) & 4 /* DOCUMENT_POSITION_FOLLOWING */).toBeTruthy();
         expect(doc.querySelectorAll('h1')).toHaveLength(1);
+        expect(doc.getElementById('marketing-lcp-shell')).toBeNull();
         expect(layer!.querySelector('h1')?.textContent).toBe(page.title);
         expect(layer!.querySelectorAll('section')).toHaveLength(page.sections.length);
         // The article is the layer's main landmark, under a bar with the brand and the sign-in link.

@@ -44,7 +44,7 @@
   ],
 
   "vars": {
-    "SUPABASE_URL": "https://aqntoiismiwfjnknjhyk-all.supabase.co"
+    "SUPABASE_URL": "https://aqntoiismiwfjnknjhyk.supabase.co"
   },
 
   // Same logging policy as the main Worker: only the explicit, payload-free events the code emits

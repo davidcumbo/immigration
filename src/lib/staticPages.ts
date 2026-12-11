@@ -28,7 +28,7 @@ import type { SitePage, SiteSlug } from '../content/legal/types';
 import { SOCIAL_IMAGE, buildHeadSeo } from './pageSeo';
 import type { HeadSeo } from './pageSeo';
 import { serializeJsonLd } from './jobPostingSchema';
-import { SEO_OVERLAY_CSS, escapeHtml, replaceOnce, setMeta } from './headTransform';
+import { SEO_OVERLAY_CSS, escapeHtml, replaceOnce, setMeta, stripMarketingLcpShell } from './headTransform';
 
 export { escapeHtml };
 
@@ -79,7 +79,7 @@ function headTags(seo: HeadSeo): string {
 export function buildStaticPage(slug: SiteSlug, { indexHtml, css, year }: StaticPageInput): string {
   const page = getSitePage(slug, DEFAULT_LANG);
   const seo = buildHeadSeo(page);
-  let html = indexHtml;
+  let html = stripMarketingLcpShell(indexHtml);
 
   html = replaceOnce(html, '<html lang="pt">', `<html lang="${page.lang}" data-seo-page>`, '<html lang="pt">');
   html = replaceOnce(html, /<title>[^<]*<\/title>/, `<title>${escapeHtml(seo.title)}</title>`, '<title>');

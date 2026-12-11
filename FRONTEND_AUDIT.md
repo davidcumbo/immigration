@@ -5,7 +5,7 @@
 **Scope:** Performance, navigation, media loading, animations — **design locked**.  
 **Gate:** No Phase 1 code until you reply **`APPROVED`**.
 
-This audit compares HIMMIH TRIP to Facebook-class feed products on **speed / loading / motion / UX logic only**. Where your design is equal or better, the verdict is **KEEP MINE**. Where loading or motion logic is worse, the verdict is **FIX** with a proposal that does **not** change fonts, spacing, colors, radii, header, or tab bar.
+This audit compares HIMMIH TRIP against common high-traffic feed expectations on **speed / loading / motion / UX logic only**. Where your design is equal or better, the verdict is **KEEP MINE**. Where loading or motion logic is worse, the verdict is **FIX** with a proposal that does **not** change fonts, spacing, colors, radii, header, or tab bar.
 
 ---
 
@@ -48,7 +48,7 @@ Source of truth: `src/lib/typography/tokens.css`, `src/index.css`, `src/componen
 | `--type-button-size` | 14 / 600 / 1.2 | Buttons |
 | `--type-meta-size` / label | 12 / 400–500 / 1.4 | Meta / timestamps |
 | Letter-spacing (bars) | `-0.2px` (bar title); `0.04em` (section labels) | Sparse; not a global tracking scale |
-| A11y | `--a11y-text`, `--a11y-leading` multiply every role | KEEP — Facebook has no equivalent member scale |
+| A11y | `--a11y-text`, `--a11y-leading` multiply every role | KEEP — one member scale covers every text role |
 
 ### 1.2 Spacing / chrome
 
@@ -61,7 +61,7 @@ Source of truth: `src/lib/typography/tokens.css`, `src/index.css`, `src/componen
 | `--ui-bar-offset` | `max(10px, env(safe-area-inset-top))` |
 | `--ui-bar-sticky-top` (desktop) | `calc(2rem + env(safe-area-inset-top))` |
 | Tab / BottomNav | Collapsible pill: **h-11 (44px)**, collapsed **44×44**; left inset `left-3`; spring width morph |
-| Card gap (feed) | Driven by feed layout + `ViewportFeedItem` estimate **440px**; not a single Facebook-style 8px gap token |
+| Card gap (feed) | Driven by feed layout + `ViewportFeedItem` estimate **440px**; not a single fixed 8px gap token |
 
 ### 1.3 Color (dark default — Escuro)
 
@@ -77,7 +77,7 @@ Source of truth: `src/lib/typography/tokens.css`, `src/index.css`, `src/componen
 | `--theme-accent` | `#1D9BF0` |
 | `--theme-accent-hover` | `#1A8CD8` |
 | `--theme-error` | `#ff5a5f` (messages only) |
-| Looks | Escuro / Claro / Pink / Mono — full token blocks | KEEP vs Facebook’s single theme |
+| Looks | Escuro / Claro / Pink / Mono — full token blocks | KEEP — four complete looks rather than one theme |
 
 ### 1.4 Shadows / glass
 
@@ -93,7 +93,7 @@ Source of truth: `src/lib/typography/tokens.css`, `src/index.css`, `src/componen
 #### Feed card (`PostCard` → `.ui-card.feed-post-face`)
 - Structure: avatar + author name (`type-*`) → media → caption → action row → inline comment field flush to bottom radius.
 - Radius clipped by `--ui-radius` (14px); comment strip `border-radius: 0 0 var(--ui-radius)`.
-- **Verdict:** **KEEP MINE** — tighter black card than Facebook’s light gray chrome; matches platform look.
+- **Verdict:** **KEEP MINE** — tighter black card with less surrounding light-gray chrome; matches platform look.
 
 #### Profile (`ProfilePage` + `ProfilePageSkeleton`)
 - Sticky toolbar; sequence / visits / posts tabs; skeleton on cold load.
@@ -103,7 +103,7 @@ Source of truth: `src/lib/typography/tokens.css`, `src/index.css`, `src/componen
 #### Header (`Navigation` `site-navbar`)
 - Fixed top, 32px content + safe-area; logo `h-7`; pure black in dark (`dark:bg-background`, transparent border).
 - Shorts: **no header** (full-bleed player) — intentional.
-- **Verdict:** **KEEP MINE — BETTER THAN FACEBOOK** for dark immersion (Facebook keeps denser chrome / more chrome noise).
+- **Verdict:** **KEEP MINE — BETTER FOR DARK IMMERSION** (this layout keeps denser chrome / more chrome detail).
 
 #### Story tray (`StoriesCoverflow` / home stories band)
 - Colored band per look (`--home-stories-band-bg`); coverflow; strip cached with sensitive/gc policy.
@@ -117,7 +117,7 @@ Source of truth: `src/lib/typography/tokens.css`, `src/index.css`, `src/componen
 #### Comments (`CommentSection` via `createPortal` + sheet)
 - Bottom sheet: `ui-card--sheet` + spring `damping: 28, stiffness: 320` (not a new route).
 - Optimistic insert for new comments; `CommentSkeleton` on first load.
-- **Verdict:** Sheet pattern **KEEP MINE** (Facebook-class); no redesign.
+- **Verdict:** Sheet pattern **KEEP MINE** (common bottom-sheet interaction); no redesign.
 
 ---
 
@@ -125,7 +125,7 @@ Source of truth: `src/lib/typography/tokens.css`, `src/index.css`, `src/componen
 
 ### 2.1 Images
 
-| Question | Current | Facebook-class | Verdict |
+| Question | Current | High-traffic feed baseline | Verdict |
 |---|---|---|---|
 | Delivery transform (`?width=&quality=&format=`) | **None.** `mediaSrc()` only rewrites origin for native; browser loads stored `/media/…` bytes | CDN variants + srcset by viewport | **FIX** |
 | Upload compression | Client WebP (fallback JPEG): standard **1600px / ~900KB / q0.82**; metered 1080 / ~450KB; high 1920 | Multi-rendition at upload + CDN | Partial — good upload courtesy; **still FIX delivery** |
@@ -137,7 +137,7 @@ Source of truth: `src/lib/typography/tokens.css`, `src/index.css`, `src/componen
 
 ### 2.2 Video
 
-| Question | Current | Facebook-class | Verdict |
+| Question | Current | High-traffic feed baseline | Verdict |
 |---|---|---|---|
 | Format | Progressive **MP4** (fast-start H.264/AAC); schema allows `hls` but primary player is MP4 | ABR HLS/DASH + codecs ladder | **FIX** (ABR optional later; first step: smaller start segments / stronger prefetch) |
 | Preload next | `preloadAhead: 1` metadata only; `mountWindow: 1` | Prefetch next clip bytes lightly | **KEEP** window discipline; **FIX** optional byte peek for next only |
@@ -157,7 +157,7 @@ Source of truth: `src/lib/typography/tokens.css`, `src/index.css`, `src/componen
 
 | Key | Value | vs “5 min cache” ask |
 |---|---|---|
-| `frequentlyChangingStaleTime` | **60 s** | Social default — back-nav may refetch sooner than Facebook |
+| `frequentlyChangingStaleTime` | **60 s** | Social default — this setting can refetch on back-navigation after 60 seconds |
 | `standardStaleTime` | **5 min** | Matches ask for many feed/config keys |
 | Profile core | **5 min** | **KEEP** |
 | `defaultGcTime` | **30 min** | **KEEP** |
@@ -177,7 +177,7 @@ Source of truth: `src/lib/typography/tokens.css`, `src/index.css`, `src/componen
 
 ### 2.6 Virtual list
 
-| Current | Facebook | Verdict |
+| Current | High-traffic feed baseline | Verdict |
 |---|---|---|---|
 | Not `@tanstack/virtual` fixed-row list | Windowed list | — |
 | `ViewportFeedItem`: IntersectionObserver, `rootMargin: 800px`, unmount off-screen, height placeholder ~440 | Similar intent | **KEEP MINE** — strong; refine estimate accuracy if CLS appears (**FIX** only if measured CLS regresses) |
@@ -205,7 +205,7 @@ Source of truth: `src/lib/typography/tokens.css`, `src/index.css`, `src/componen
 **Interpretation**
 
 - TTFB is fine; **LCP is the problem** (hero collage / JS weight / fonts on cold logged-out).
-- CLS is already Facebook-class (**KEEP**).
+- CLS is already within the intended stability range (**KEEP**).
 - **Signed-in feed / profile / shorts player were not Lighthouse-measurable without session** — treat LCP on authenticated surfaces as **unknown / assume media-bound**; Phase 1 must re-measure after login.
 
 **Verdict:** Marketing LCP **FIX**; CLS **KEEP**; authenticated media path **FIX** by design of delivery (not by redesign).
@@ -214,13 +214,13 @@ Source of truth: `src/lib/typography/tokens.css`, `src/index.css`, `src/componen
 
 ## 3. NAVIGATION & ANIMATION AUDIT
 
-| Transition | Current | Duration / easing | Facebook-class | Verdict |
+| Transition | Current | Duration / easing | Common baseline | Verdict |
 |---|---|---|---|---|
 | Shared motion kit | `src/lib/motion.ts` | fast **180ms**, normal **300ms**, slow **520ms**; ease `cubic-bezier(0.16, 1, 0.3, 1)`; springs page/card/panel/control | ~200–300ms ease-out / spring | **KEEP** (≤400ms; not linear) |
 | Feed → Profile | Opacity fade `0.18s` ease `[0.25,0.1,0.25,1]`; `data-motion="off"` (no route spring) | Calm | Instant feel + optional shared avatar | Visual calm **KEEP**; optional shared element **FIX** (perf/UX logic only) |
 | Feed → Post detail | Route / lightbox patterns; options sheet spring **28/320** | Sheet ~instant settle | Sheet or push | **KEEP** sheets |
 | Feed → Comments | **Bottom sheet** portal (`CommentSection`), not a new page | Spring 28/320 | Bottom sheet | **KEEP MINE** |
-| Tab switching | BottomNav persistent pill; width spring; page swap | Spring + `duration-300` on header hide | Persistent tab bar | **KEEP MINE — BETTER** (collapsible glass pill vs always-full Facebook bar) |
+| Tab switching | BottomNav persistent pill; width spring; page swap | Spring + `duration-300` on header hide | Persistent tab bar | **KEEP MINE — BETTER** (collapsible glass pill vs always-full-width tab bar) |
 | Shared element photo→detail | **Absent** (only `layoutId` on auth switch pill) | — | Common on photo feeds | **FIX** optional, same crop/radius |
 | Haptic on like | **No** — vibrate only on BottomNav arm/tap (`8ms` / `15ms`) | — | Light haptic on like | **FIX** — `navigator.vibrate(10)` on like success only; no visual change |
 | Tab bar persistence | Present on main app; **hidden on Shorts full-bleed** | — | Often hidden in Reels | **KEEP MINE** |
@@ -229,9 +229,9 @@ Source of truth: `src/lib/typography/tokens.css`, `src/index.css`, `src/componen
 
 ## 4. AESTHETIC AUDIT (COMPARE, DON’T REPLACE)
 
-| Area | Current | Facebook | Verdict | Fix proposal without changing design |
+| Area | Current | Common baseline | Verdict | Fix proposal without changing design |
 |---|---|---|---|---|
-| Pure black canvas + flat cards | Ultra-dark `#000` / `#0a0a0b`, light border | Lighter gray surfaces, heavier chrome | **KEEP MINE — BETTER THAN FACEBOOK** — deeper immersion, less visual noise | None |
+| Pure black canvas + flat cards | Ultra-dark `#000` / `#0a0a0b`, light border | Lighter gray surfaces, heavier chrome | **KEEP MINE — BETTER FOR DARK IMMERSION** — deeper immersion, less visual noise | None |
 | Inter role scale + a11y multipliers | Explicit 12–28 roles | System / product fonts, limited user scale | **KEEP MINE — BETTER** | None |
 | Card radius 14px | Soft, consistent | ~8–12px mixed | **KEEP MINE** (equal / preferred brand) | None |
 | Header 32px content band | Slim logo bar | Taller, busier | **KEEP MINE — BETTER** — more content above the fold | None |
@@ -255,7 +255,7 @@ Source of truth: `src/lib/typography/tokens.css`, `src/index.css`, `src/componen
 
 ## 5. MASTER TABLE
 
-| Area | Current | Facebook | Verdict | Fix proposal without changing design |
+| Area | Current | Common baseline | Verdict | Fix proposal without changing design |
 |---|---|---|---|---|
 | Font family / sizes / weights / leading | Inter tokens 12–28 | System/product | **KEEP MINE** | — |
 | Card padding / gap / radius | 14px pad, 14px radius, 4–16 gutter | Similar / busier | **KEEP MINE** | — |

@@ -42,7 +42,7 @@
   // accommodations, blog posts, jobs). SUPABASE_ANON_KEY is the same key already shipped
   // in the client bundle (import.meta.env.VITE_SUPABASE_ANON_KEY) — not a secret.
   "vars": {
-    "SUPABASE_URL": "https://aqntoiismiwfjnknjhyk-all.supabase.co",
+    "SUPABASE_URL": "https://aqntoiismiwfjnknjhyk.supabase.co",
     "SUPABASE_ANON_KEY": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImFxbnRvaWlzbWl3Zmpua25qaHlrIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzQyOTk1MDAsImV4cCI6MjA4OTg3NTUwMH0.yWZqsWLknP6PyijZj8ieYMxrHzEJFm-HzCXeptMz_kg"
   }
 }

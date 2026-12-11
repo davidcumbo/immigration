@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import { decode } from 'blurhash';
 import { mediaBlurhashUrl } from '../../lib/mediaVariants';
+import { platformUrl } from '../../lib/platform';
 import { cn } from '../../lib/utils';
 
 /**
  * Paints a BlurHash under a media frame in ~20ms. Uses the colours of THIS image
- * (not a flat Facebook-gray). Same box / radius as the parent — no layout change.
+ * (not a flat neutral gray). Same box / radius as the parent — no layout change.
  */
 export function BlurhashPlaceholder({
   src,
@@ -32,7 +33,7 @@ export function BlurhashPlaceholder({
       return;
     }
     let cancelled = false;
-    void fetch(url)
+    void fetch(platformUrl(url))
       .then((res) => (res.ok ? res.text() : null))
       .then((text) => {
         if (cancelled) return;

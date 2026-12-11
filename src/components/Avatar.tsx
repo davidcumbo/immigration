@@ -101,7 +101,7 @@ export function Avatar({
       {thumbAvif ? <source srcSet={thumbAvif} type="image/avif" /> : null}
       {thumbWebp ? <source srcSet={thumbWebp} type="image/webp" /> : null}
       <img
-        src={full!}
+        src={full}
         alt={alt}
         className={faceClasses(className, withRing)}
         referrerPolicy="no-referrer"
@@ -112,7 +112,7 @@ export function Avatar({
     </picture>
   ) : (
     <img
-      src={full!}
+      src={full}
       alt={alt}
       className={faceClasses(className, withRing)}
       referrerPolicy="no-referrer"

@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
 import { staffConsoleFailures } from './console-isolation.mjs';
 import { parseJsonc, stripJsonComments } from './jsonc.mjs';
+import { supabaseHttpEndpointFailures } from './supabase-http-endpoint.mjs';
 
 const ROOT = process.cwd();
 const failures = [];
@@ -274,30 +275,15 @@ requireText('worker/index.ts', [
 // should be a decision, not an accident.
 requireText('wrangler.worker.jsonc', ['"images": { "binding": "IMAGES" }']);
 
-// Read Replicas (docs/runbooks/read-replicas.md): vanity himmih.supabase.co skips the API
-// load balancer. Production Workers must point SUPABASE_URL at the *-all host so Data API
-// GETs can leave the Primary. Hyperdrive / Auth writes still hit Primary via the LB.
+// Server-side Supabase Data API requests use the project primary while Read Replicas are paused.
 {
-  const LB = 'https://aqntoiismiwfjnknjhyk-all.supabase.co';
-  for (const relative of [
-    'wrangler.worker.jsonc',
-    'wrangler.social.jsonc',
-    'wrangler.chatbot.jsonc',
-    'wrangler.console.jsonc',
-    'wrangler.jsonc',
-    'wrangler.ai.jsonc',
-  ]) {
-    const text = readIfExists(ROOT, relative);
-    if (text === null) continue;
-    let parsed;
-    try { parsed = parseJsonc(text); } catch { fail(`${relative}: not parseable as JSONC`); continue; }
-    const url = parsed?.vars?.SUPABASE_URL;
-    if (url !== LB) {
-      fail(`${relative}: vars.SUPABASE_URL must be ${LB} (vanity/custom domain skips the Read Replica load balancer)`);
-    }
-  }
+  for (const failure of supabaseHttpEndpointFailures(ROOT)) fail(failure);
   requireText('worker/supabaseRpc.ts', ['REPLICA_SAFE_READ_RPCS', 'shouldUseReplicaGet', 'buildRpcRequest']);
-  requireText('docs/runbooks/read-replicas.md', ['aqntoiismiwfjnknjhyk-all.supabase.co', 'himmih.supabase.co']);
+  requireText('docs/runbooks/read-replicas.md', [
+    'https://aqntoiismiwfjnknjhyk.supabase.co',
+    'does not change Hyperdrive',
+    'VITE_SUPABASE_URL',
+  ]);
   requireText('scripts/supabase-read-replicas.mjs', ['LOAD_BALANCER_URL', 'read-replicas']);
 }
 
