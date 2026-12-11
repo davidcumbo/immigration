@@ -6,10 +6,9 @@
  * money paths (consume/refund, begin/settle/release a turn) all go through one implementation
  * with one timeout. Never used with a service-role key — this Worker holds none.
  *
- * READ vs WRITE. Default is POST (always hits the Primary, even through the `-all` load
- * balancer). Read-only RPCs listed in `REPLICA_SAFE_READ_RPCS` (or `{ get: true }`) use GET so
- * Supabase's API load balancer can geo-route them onto a Read Replica
- * (docs/runbooks/read-replicas.md). Writes and read-your-writes paths must stay POST.
+ * READ vs WRITE. Read-only RPCs listed in `REPLICA_SAFE_READ_RPCS` (or `{ get: true }`) use GET;
+ * writes and read-your-writes paths stay POST. The configured HTTP endpoint is the project
+ * primary, so GET reads and writes both reach the primary while replicas are not in use.
  */
 
 export interface SupabaseRpcEnv {
@@ -28,15 +27,14 @@ export interface RpcResult {
 
 export interface CallUserRpcOptions {
   /**
-   * Use GET so the Supabase API load balancer (`*-all.supabase.co`) may route the call to a
-   * Read Replica. Only for functions that neither write nor must see the Primary's freshest row.
+   * Use GET for a read-only RPC. Only for functions that neither write nor must see the Primary's freshest row.
    * Omit to follow `REPLICA_SAFE_READ_RPCS`; pass `false` to force Primary POST.
    */
   get?: boolean;
 }
 
 /**
- * Read-only RPCs that tolerate replica lag. Auto-GET unless `{ get: false }`.
+ * Read-only RPCs that may use GET. Auto-GET unless `{ get: false }`.
  * Do NOT add money paths, upload completion, entitlement consume, or anything that must
  * see a row just written on Primary.
  */
@@ -99,7 +97,7 @@ export const REPLICA_SAFE_READ_RPCS: ReadonlySet<string> = new Set([
   'group_content_page',
 ]);
 
-/** Whether this RPC should use GET against the `-all` load balancer. */
+/** Whether this RPC is a read that should use GET. */
 export function shouldUseReplicaGet(fn: string, options: CallUserRpcOptions = {}): boolean {
   if (options.get === false) return false;
   if (options.get === true) return true;
@@ -152,7 +150,7 @@ export function rpcArgsAsSearchParams(args: Record<string, unknown>): URLSearchP
   return params;
 }
 
-/** Build a PostgREST RPC request (GET → replica-eligible; POST → Primary). */
+/** Build a PostgREST RPC request (GET for reads; POST for writes). */
 export function buildRpcRequest(
   baseUrl: string,
   fn: string,

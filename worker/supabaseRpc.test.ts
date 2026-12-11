@@ -1,6 +1,8 @@
 import { describe, expect, it, vi, afterEach } from 'vitest';
 import {
   callUserRpc,
+  callUserSelect,
+  callUserWrite,
   rpcArgsAsSearchParams,
   shouldUseReplicaGet,
   REPLICA_SAFE_READ_RPCS,
@@ -44,7 +46,7 @@ describe('shouldUseReplicaGet', () => {
 describe('callUserRpc get / allowlist', () => {
   afterEach(() => vi.unstubAllGlobals());
 
-  it('issues GET with query args so the API load balancer can hit a Read Replica', async () => {
+  it('issues GET with query args against the primary endpoint for a read', async () => {
     const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
       const url = String(input);
       expect(url).toContain('/rest/v1/rpc/feed_page_overlay?');
@@ -56,11 +58,12 @@ describe('callUserRpc get / allowlist', () => {
       'feed_page_overlay',
       { p_post_ids: ['11111111-1111-4111-8111-111111111111'], p_author_ids: [] },
       'jwt',
-      { SUPABASE_URL: 'https://aqntoiismiwfjnknjhyk-all.supabase.co', SUPABASE_ANON_KEY: 'anon' },
+      { SUPABASE_URL: 'https://aqntoiismiwfjnknjhyk.supabase.co', SUPABASE_ANON_KEY: 'anon' },
       { get: true },
     );
     expect(result.ok).toBe(true);
     expect(fetchMock.mock.calls[0][1]?.method).toBe('GET');
+    expect(String(fetchMock.mock.calls[0][0])).toMatch(/^https:\/\/aqntoiismiwfjnknjhyk\.supabase\.co\//);
   });
 
   it('auto-GETs allowlisted reads without an explicit get:true', async () => {
@@ -73,7 +76,7 @@ describe('callUserRpc get / allowlist', () => {
       'rec_blocked_among',
       { p_ids: ['11111111-1111-4111-8111-111111111111'] },
       'jwt',
-      { SUPABASE_URL: 'https://aqntoiismiwfjnknjhyk-all.supabase.co', SUPABASE_ANON_KEY: 'anon' },
+      { SUPABASE_URL: 'https://aqntoiismiwfjnknjhyk.supabase.co', SUPABASE_ANON_KEY: 'anon' },
     );
   });
 
@@ -87,7 +90,27 @@ describe('callUserRpc get / allowlist', () => {
       'shorts_delete',
       { p_short_id: '11111111-1111-4111-8111-111111111111' },
       'jwt',
-      { SUPABASE_URL: 'https://example.supabase.co', SUPABASE_ANON_KEY: 'anon' },
+      { SUPABASE_URL: 'https://aqntoiismiwfjnknjhyk.supabase.co', SUPABASE_ANON_KEY: 'anon' },
     );
+    expect(String(fetchMock.mock.calls[0][0])).toMatch(/^https:\/\/aqntoiismiwfjnknjhyk\.supabase\.co\//);
+  });
+
+  it('keeps table reads as GET and table writes as POST on the primary endpoint', async () => {
+    const fetchMock = vi.fn(async (_input: RequestInfo | URL, _init?: RequestInit) =>
+      Response.json({ ok: true }),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+    const env = {
+      SUPABASE_URL: 'https://aqntoiismiwfjnknjhyk.supabase.co',
+      SUPABASE_ANON_KEY: 'anon',
+    };
+
+    await callUserSelect('profiles?select=id', 'jwt', env);
+    await callUserWrite('POST', 'profiles', { display_name: 'Member' }, 'jwt', env);
+
+    expect(fetchMock.mock.calls.map(([url, init]) => [String(url), init?.method])).toEqual([
+      ['https://aqntoiismiwfjnknjhyk.supabase.co/rest/v1/profiles?select=id', 'GET'],
+      ['https://aqntoiismiwfjnknjhyk.supabase.co/rest/v1/profiles', 'POST'],
+    ]);
   });
 });

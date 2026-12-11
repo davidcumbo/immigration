@@ -11,7 +11,7 @@ Order: GitHub tip first, then always deploy Workers + Pages from that tip (`AGEN
 
 ## Phase 1 — Browse hot path (Worker)
 
-Already on in `wrangler.worker.jsonc`: `HOME_AGGREGATOR=on`, `SHORTS_EDGE=on`, `ENGAGEMENT_PIPELINE=on`, `AUTH_REMOTE_CHECK=shared`, `SUPABASE_URL=…-all` LB.
+Already on in `wrangler.worker.jsonc`: `HOME_AGGREGATOR=on`, `SHORTS_EDGE=on`, `ENGAGEMENT_PIPELINE=on`, `AUTH_REMOTE_CHECK=shared`; `SUPABASE_URL` uses the project primary endpoint.
 
 TTL policy (`worker/cache/ttl.ts`):
 
@@ -24,7 +24,7 @@ TTL policy (`worker/cache/ttl.ts`):
 ## Phase 2 — Async / read-path hardening
 
 - Engagement writes stay on the queue (`ENGAGEMENT_PIPELINE`); do not reintroduce sync like/comment storms on the request path.
-- Prefer Supabase `-all` / read-replica LB for Worker reads (`docs/runbooks/read-replicas.md`).
+- Worker read requests remain HTTP GETs but currently go to the project primary; Read Replicas are not in use (`docs/runbooks/read-replicas.md`).
 - Admin analytics Geral: estimated `COUNT` + capped samples — never full-table profile pulls.
 
 ## Phase 3 — Measure gates (soak)
