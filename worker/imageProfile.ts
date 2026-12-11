@@ -201,7 +201,7 @@ export function storedImageType(format: ImageFormat): { contentType: string; ext
 export interface ImagesBinding {
   input(stream: ReadableStream<Uint8Array>): {
     transform(options: { width: number; height: number; fit: 'scale-down' }): {
-      output(options: { format: 'image/webp'; quality: number }): Promise<{ response(): Response }>;
+      output(options: { format: 'image/webp' | 'image/avif'; quality: number }): Promise<{ response(): Response }>;
     };
   };
 }

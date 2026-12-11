@@ -23,12 +23,15 @@ const PAGE_FALLBACK = <StaticRouteShell />;
 // call site per route (see that file for why).
 import { importFeed, importMyJourneyPage, routeImporters } from './lib/routePrefetch';
 import { importAdDetailPage } from './lib/ads/adDetailNav';
+import { PublicLanding } from './components/PublicLanding';
 // Feed used to be a static import — every visitor downloaded it as part of the
 // entry chunk even on a route with nothing to do with Home (a shared blog
 // link, a business page). It is Home's own content, not app-shell code, so
 // it moved onto lazy() like every other route (Phase 8). Home navigation
 // itself stays fast for a signed-in visitor via prefetchHomeOnIdle (see
 // Navigation.tsx) warming this SAME importer in idle time.
+// Signed-out `/` paints PublicLanding from the entry graph (marketing LCP) —
+// it must NOT wait on the Feed chunk. Feed still returns PublicLanding too.
 const Feed = lazy(importFeed);
 const SpecialistsPage = lazy(routeImporters['/specialists']);
 const RegisterBusinessPage = lazy(() => import('./pages/RegisterBusinessPage').then(m => ({ default: m.RegisterBusinessPage })));
@@ -250,8 +253,12 @@ function PublicProfileRedirect() {
   );
 }
 
-// Placeholder pages (we will implement these next)
-const HomePage = () => <Feed />;
+/** Home: join screen for signed-out visitors (no Feed chunk); Feed when signed in. */
+function HomePage() {
+  const { session } = useAuth();
+  if (!session) return <PublicLanding />;
+  return <Feed />;
+}
 
 // Route path → translation key for the SEO <meta name="description">. Only the
 // public, indexable pages worth a distinct snippet get an entry — everything else

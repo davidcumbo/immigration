@@ -817,7 +817,15 @@ function ShortsFeedStream({
     return (
       <div className="flex h-full w-full flex-col items-center justify-center gap-3 bg-black px-8 text-center">
         {loading ? (
-          <Loader2 size={28} className="animate-spin text-white/60" />
+          // Same black canvas as the player — skeleton plate, never a spinner ring.
+          <div className="flex h-full w-full flex-col justify-end gap-3 p-6" aria-busy="true">
+            <div className="h-10 w-10 animate-pulse rounded-full bg-white/10" />
+            <div className="h-3 w-2/5 animate-pulse rounded-full bg-white/10" />
+            <div className="h-3 w-3/5 animate-pulse rounded-full bg-white/10" />
+            <div className="mt-2 h-10 w-10 self-end animate-pulse rounded-full bg-white/10" />
+            <div className="h-10 w-10 self-end animate-pulse rounded-full bg-white/10" />
+            <div className="h-10 w-10 self-end animate-pulse rounded-full bg-white/10" />
+          </div>
         ) : loadFailed ? (
           // Told apart from an empty catalogue on purpose: this one is recoverable, and
           // saying "there are no Shorts" to someone whose request simply failed is both

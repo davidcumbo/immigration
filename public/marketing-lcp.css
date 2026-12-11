@@ -1,0 +1,86 @@
+/*
+ * Critical paint for signed-out `/` only — same collage geometry as
+ * src/components/publicLanding.css (do not redesign). Loaded from index.html
+ * so the hero can be LCP before the React CSS chunk arrives.
+ */
+/* Hidden unless marketing-lcp.js (in <head>) set data-marketing-lcp before paint. */
+#marketing-lcp-shell.mlcp { display: none; }
+html[data-marketing-lcp] #marketing-lcp-shell.mlcp {
+  --u: min(calc(min(100vw, 430px) / 375), calc(100dvh / 760));
+  position: fixed;
+  inset: 0;
+  z-index: 10000;
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
+  overflow: hidden;
+  color: #ffffff;
+  background: #000000;
+  font-family: Inter, ui-sans-serif, system-ui, sans-serif;
+}
+#marketing-lcp-shell .mlcp-body {
+  flex: 1 0 auto;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  padding: 16px 0 48px;
+}
+#marketing-lcp-shell .mlcp-collage {
+  position: relative;
+  flex: none;
+  width: calc(375 * var(--u));
+  height: calc(260 * var(--u));
+  margin: 0 auto;
+}
+#marketing-lcp-shell .mlcp-card {
+  position: absolute;
+  margin: 0;
+  overflow: hidden;
+  background: #161618;
+}
+#marketing-lcp-shell .mlcp-card img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+#marketing-lcp-shell .mlcp-card--center {
+  z-index: 2;
+  left: calc(117 * var(--u));
+  top: calc(7 * var(--u));
+  width: calc(137 * var(--u));
+  height: calc(243 * var(--u));
+  border-radius: calc(18 * var(--u));
+}
+#marketing-lcp-shell .mlcp-card--left,
+#marketing-lcp-shell .mlcp-card--right {
+  z-index: 1;
+  top: calc(47.5 * var(--u));
+  width: calc(94 * var(--u));
+  height: calc(166 * var(--u));
+  border-radius: calc(14 * var(--u));
+}
+#marketing-lcp-shell .mlcp-card--left {
+  left: calc(66 * var(--u));
+  transform: rotate(-6deg);
+}
+#marketing-lcp-shell .mlcp-card--right {
+  left: calc(212 * var(--u));
+  transform: rotate(6deg);
+}
+#marketing-lcp-shell .mlcp-copy {
+  text-align: center;
+  padding: 28px 28px 0;
+}
+#marketing-lcp-shell .mlcp-copy h1 {
+  margin: 0;
+  font-size: calc(28 * var(--u));
+  font-weight: 700;
+  line-height: 1.2;
+}
+#marketing-lcp-shell .mlcp-copy p {
+  margin: 10px 0 0;
+  font-size: calc(15 * var(--u));
+  line-height: 1.45;
+  color: #9A9CA3;
+}

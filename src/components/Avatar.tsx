@@ -2,6 +2,7 @@ import React from 'react';
 import { User } from 'lucide-react';
 import { cn } from '../lib/utils';
 import { mediaSrc } from '../lib/platform';
+import { mediaThumbAvifUrl, mediaThumbWebpUrl } from '../lib/mediaVariants';
 import { useStoryRingState, type StoryRingState } from '../lib/ActiveStoryAuthorsContext';
 
 interface AvatarProps {
@@ -92,9 +93,26 @@ export function Avatar({
     return wrapStoryRing(ring, face, className);
   }
 
-  const face = (
+  const full = mediaSrc(src);
+  const thumbAvif = mediaThumbAvifUrl(src);
+  const thumbWebp = mediaThumbWebpUrl(src);
+  const face = thumbAvif || thumbWebp ? (
+    <picture>
+      {thumbAvif ? <source srcSet={thumbAvif} type="image/avif" /> : null}
+      {thumbWebp ? <source srcSet={thumbWebp} type="image/webp" /> : null}
+      <img
+        src={full!}
+        alt={alt}
+        className={faceClasses(className, withRing)}
+        referrerPolicy="no-referrer"
+        loading={priority ? 'eager' : undefined}
+        fetchPriority={priority ? 'high' : undefined}
+        onError={() => setFailedSrc(src)}
+      />
+    </picture>
+  ) : (
     <img
-      src={mediaSrc(src)}
+      src={full!}
       alt={alt}
       className={faceClasses(className, withRing)}
       referrerPolicy="no-referrer"

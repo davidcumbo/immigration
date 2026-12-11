@@ -7,6 +7,8 @@ import { MediaUploadError } from './resumableUpload';
 export interface UploadResult {
   url: string;
   key: string;
+  /** BlurHash encoded on-device before upload (also stored as `uuid.blurhash` sidecar). */
+  blurhash?: string;
 }
 
 export interface UploadOptions {
@@ -298,6 +300,18 @@ export async function uploadToR2(
   };
   if (options.private) headers['X-Upload-Visibility'] = 'private';
 
+  // BlurHash for feed/avatar placeholders — encoded here so the Worker never needs a pixel decoder.
+  let blurhash: string | undefined;
+  if (!options.private && contentType.startsWith('image/') && contentType !== 'image/gif') {
+    try {
+      const { encodeBlurhashFromBlob } = await import('./encodeBlurhash');
+      blurhash = (await encodeBlurhashFromBlob(file)) ?? undefined;
+      if (blurhash) headers['X-Upload-Blurhash'] = blurhash;
+    } catch {
+      /* non-fatal — canonical upload still proceeds */
+    }
+  }
+
   const res = await fetch(platformUrl('/api/upload'), {
     method: 'POST',
     headers,
@@ -336,7 +350,12 @@ export async function uploadToR2(
     throw new MediaUploadError(message, code, res.status >= 500, res.status);
   }
   const result = (await res.json()) as UploadResult;
-  return options.private ? result : { ...result, url: stablePublicMediaUrl(result.url) };
+  if (options.private) return result;
+  return {
+    ...result,
+    url: stablePublicMediaUrl(result.url),
+    ...(blurhash ? { blurhash } : {}),
+  };
 }
 
 // Uploads a file straight to Supabase Storage (not R2/the Worker) and returns its public URL.

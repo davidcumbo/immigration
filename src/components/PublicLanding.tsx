@@ -1,13 +1,11 @@
+import { useLayoutEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Check, Heart, Luggage, MapPin, Plane, Star } from 'lucide-react';
 import { useLanguage } from '../lib/LanguageContext';
+import { dismissMarketingLcp, marketingLcpShellPresent, removeMarketingLcp } from '../lib/dismissMarketingLcp';
 import { LanguageSymbolMenu } from './LanguageSymbolMenu';
 import './publicLanding.css';
 
-import lisboa from '../assets/images/landing/city-lisboa.webp';
-import novaIorque from '../assets/images/landing/city-nova-iorque.webp';
-import paris from '../assets/images/landing/city-paris.webp';
-import luanda from '../assets/images/landing/city-luanda.webp';
 import himmihIcon from '../assets/images/himmih-icon-hd.png';
 
 /**
@@ -19,28 +17,72 @@ import himmihIcon from '../assets/images/himmih-icon-hd.png';
  * a boarding pass and a luggage tag. Then the title, one line, "Get started" (→ create account),
  * "I already have an account" (→ sign in), and the brand mark at the foot.
  *
- * Static: no query runs here (see publicFeedGuard.test.ts). The photos come from the story
- * canvas library (public/canvas), recut to the sizes drawn here.
+ * Static: no query runs here (see publicFeedGuard.test.ts). Hero bytes live under
+ * `public/landing/` (AVIF + WebP, width-capped) so index.html can preload Paris for LCP
+ * without waiting on the Vite hashed asset graph. Layout / copy / spacing unchanged.
  */
+const PARIS_AVIF = '/landing/city-paris.avif';
+const PARIS_WEBP = '/landing/city-paris.webp';
+const NY_AVIF = '/landing/city-nova-iorque.avif';
+const NY_WEBP = '/landing/city-nova-iorque.webp';
+const LISBOA_AVIF = '/landing/city-lisboa.avif';
+const LISBOA_WEBP = '/landing/city-lisboa.webp';
+const LUANDA_AVIF = '/landing/city-luanda.avif';
+const LUANDA_WEBP = '/landing/city-luanda.webp';
+
 export function PublicLanding() {
   const { t } = useLanguage();
+  // While the static LCP shell still holds the hero photos, skip duplicate <img>
+  // downloads in React (same crop/size — design unchanged).
+  const [shellPhotos, setShellPhotos] = useState(() => marketingLcpShellPresent());
+
+  useLayoutEffect(() => {
+    dismissMarketingLcp();
+    setShellPhotos(marketingLcpShellPresent());
+    return () => { removeMarketingLcp(); };
+  }, []);
 
   return (
-    <div className="landing">
+    <div className={shellPhotos ? 'landing landing--lcp-shell' : 'landing'}>
       <div className="landing-top">
         <LanguageSymbolMenu />
       </div>
 
       <div className="landing-body">
-        <div className="landing-collage" aria-hidden="true">
+        <div
+          className={shellPhotos ? 'landing-collage landing-collage--lcp-shell' : 'landing-collage'}
+          aria-hidden="true"
+        >
           <figure className="landing-card landing-card--left">
-            <img src={novaIorque} alt="" width={420} height={746} decoding="async" />
+            {!shellPhotos ? (
+              <picture>
+                <source srcSet={NY_AVIF} type="image/avif" />
+                <img src={NY_WEBP} alt="" width={420} height={746} decoding="async" />
+              </picture>
+            ) : null}
           </figure>
           <figure className="landing-card landing-card--right">
-            <img src={lisboa} alt="" width={420} height={746} decoding="async" />
+            {!shellPhotos ? (
+              <picture>
+                <source srcSet={LISBOA_AVIF} type="image/avif" />
+                <img src={LISBOA_WEBP} alt="" width={420} height={746} decoding="async" />
+              </picture>
+            ) : null}
           </figure>
           <figure className="landing-card landing-card--center">
-            <img src={paris} alt="" width={540} height={960} fetchPriority="high" />
+            {!shellPhotos ? (
+              <picture>
+                <source srcSet={PARIS_AVIF} type="image/avif" />
+                <img
+                  src={PARIS_WEBP}
+                  alt=""
+                  width={540}
+                  height={960}
+                  fetchPriority="high"
+                  decoding="async"
+                />
+              </picture>
+            ) : null}
             <span className="landing-progress"><span /></span>
             <span className="landing-reply" />
             <Heart className="landing-like" strokeWidth={2.2} />
@@ -61,7 +103,10 @@ export function PublicLanding() {
             <Check strokeWidth={3} />
           </span>
           <span className="landing-sticker landing-ring">
-            <img src={luanda} alt="" width={180} height={180} decoding="async" />
+            <picture>
+              <source srcSet={LUANDA_AVIF} type="image/avif" />
+              <img src={LUANDA_WEBP} alt="" width={180} height={180} decoding="async" />
+            </picture>
           </span>
 
           {/* Emigration and travel, in the free corners (owner, 2026-10-06): embassy visa stamps,

@@ -16,6 +16,14 @@
   color: var(--color-foreground);
   background: var(--color-background);
 }
+/* Static LCP shell (index.html) already paints the black canvas + city photos.
+   Keep this tree transparent over it so LCP is not reset to a new <img>. */
+:is(#root, body) .landing.landing--lcp-shell {
+  background: transparent;
+}
+:is(#root, body) .landing.landing--lcp-shell .landing-collage--lcp-shell .landing-card {
+  background: transparent;
+}
 
 :is(#root, body) .landing .landing-top {
   display: flex;
