@@ -60,3 +60,22 @@ export function orderViralShortsRail<T extends { id: string }>(
 
 /** Exposed for tests — bucket length in ms. */
 export const SHORTS_FEED_ORDER_BUCKET_MS = BUCKET_MS;
+
+/**
+ * Once the Home Shorts strip has painted posters, never collapse to an empty
+ * rail because a late block/mute filter emptied the live list (BUG A).
+ * Returns the rail to draw and the freeze snapshot to keep.
+ */
+export function freezeViralShortsRail<T>(
+  ordered: readonly T[],
+  previousFrozen: readonly T[] | null,
+): { rail: T[]; nextFrozen: T[] | null } {
+  if (ordered.length > 0) {
+    const snapshot = ordered.slice();
+    return { rail: snapshot, nextFrozen: snapshot };
+  }
+  if (previousFrozen && previousFrozen.length > 0) {
+    return { rail: previousFrozen.slice(), nextFrozen: previousFrozen.slice() };
+  }
+  return { rail: [], nextFrozen: previousFrozen ? previousFrozen.slice() : null };
+}

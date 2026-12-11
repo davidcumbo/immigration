@@ -16,7 +16,7 @@ import {
 } from '../../lib/shortsClient';
 import { cn } from '../../lib/utils';
 import { FEED_SIDE_INSET_X } from '../../lib/feedSideInset';
-import { orderViralShortsRail } from '../../lib/shortsFeedOrder';
+import { freezeViralShortsRail, orderViralShortsRail } from '../../lib/shortsFeedOrder';
 import { shortFeedItemAsExplorerContent } from '../../lib/shortExplorerTile';
 import { loadViralShortsRow } from '../../lib/viralShortsRowFill';
 import { CreatorExplorerFeaturedCard } from '../CreatorExplorerFeaturedCard';
@@ -24,8 +24,11 @@ import { CreatorExplorerFeaturedCard } from '../CreatorExplorerFeaturedCard';
 interface ViralShortsRowProps {
   /** Off while the viewer has no session — every Shorts RPC is authenticated-only. */
   enabled: boolean;
-  /** Hands the tapped Short, and the poster token already minted for it, to the viewer. */
-  onSelect: (short: ShortFeedItem, token: ShortPlaybackToken | undefined) => void;
+  /**
+   * Hands the tapped Short, its poster token, and the full rail (stable queue seed) to the viewer.
+   * The rail list is the posters currently drawn — never remove an on-screen strip mid-scroll.
+   */
+  onSelect: (short: ShortFeedItem, token: ShortPlaybackToken | undefined, rail: ShortFeedItem[]) => void;
   className?: string;
   priority?: boolean;
 }
@@ -64,7 +67,7 @@ const TILE_SHELL = 'aspect-[3/4] w-40 flex-shrink-0';
  * quietly deflate the quality score of exactly the Shorts that earned a place here.
  * Impressions belong to surfaces that actually play something.
  */
-export function ViralShortsRow({ enabled, onSelect, className, priority = false }: ViralShortsRowProps) {
+export const ViralShortsRow = React.memo(function ViralShortsRow({ enabled, onSelect, className, priority = false }: ViralShortsRowProps) {
   const { t, language } = useLanguage();
   const scrollRef = useRef<HTMLDivElement>(null);
 
@@ -128,6 +131,9 @@ export function ViralShortsRow({ enabled, onSelect, className, priority = false 
   const { session } = useAuth();
   const sessionBlocked = useSessionBlocks();
   const knownBlocked = useKnownStoryBlocks(session?.user?.id, fetchedShorts ? answerAskedAt(fetchedShorts) : Number.POSITIVE_INFINITY);
+  // Once this generation has painted posters, never collapse the strip to null because a
+  // late block/mute emptied the filtered list — that was the mid-scroll disappear (BUG A).
+  const frozenRailRef = useRef<ShortFeedItem[] | null>(null);
   const shorts = useMemo(() => {
     const held = fetchedShorts ?? [];
     const allowed = sessionBlocked.size > 0 || knownBlocked.size > 0
@@ -136,7 +142,10 @@ export function ViralShortsRow({ enabled, onSelect, className, priority = false 
     const capped = allowed.length > VIRAL_ROW_LIMIT ? allowed.slice(0, VIRAL_ROW_LIMIT) : allowed;
     // Rotate which poster leads / sits mid / ends — stable within a short bucket so the
     // rail does not reshuffle under the thumb on every React render.
-    return orderViralShortsRail(capped);
+    const ordered = orderViralShortsRail(capped);
+    const { rail, nextFrozen } = freezeViralShortsRail(ordered, frozenRailRef.current);
+    frozenRailRef.current = nextFrozen;
+    return rail;
   }, [fetchedShorts, sessionBlocked, knownBlocked]);
 
   const [tokens, setTokens] = useState<Record<string, ShortPlaybackToken>>({});
@@ -253,7 +262,7 @@ export function ViralShortsRow({ enabled, onSelect, className, priority = false 
                         if (event.button !== 0) return;
                         event.preventDefault();
                         if (!openedRef.current.includes(short.id)) openedRef.current.push(short.id);
-                        onSelect(short, tokens[short.id]);
+                        onSelect(short, tokens[short.id], shorts);
                       }}
                       aria-label={short.page_name ?? t('viralShortsTitle')}
                       className="relative block overflow-hidden rounded-2xl border border-border bg-surface-2 transition-colors hover:border-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent"
@@ -292,4 +301,4 @@ export function ViralShortsRow({ enabled, onSelect, className, priority = false 
       </div>
     </div>
   );
-}
+});

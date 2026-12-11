@@ -59,9 +59,8 @@ import { ExternalVideoGrid, type ExternalVideoPost } from './videos/ExternalVide
 // something only a tile tap needs. Measured: entry 609.86KB -> 635.36KB eager.
 const ShortViewerModal = lazy(() => import('./shorts/ShortViewerModal'));
 import type { ShortFeedItem, ShortPlaybackToken } from '../lib/shortsClient';
-import { fetchViralShorts } from '../lib/shortsClient';
+import { useShortsQueue } from '../hooks/useShortsQueue';
 import { ViralShortsRow } from './shorts/ViralShortsRow';
-import { SHORTS_PLAYBACK } from '../lib/shortsConfig';
 
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { useFooterSwipeTabs } from '../hooks/useFooterSwipeTabs';
@@ -450,10 +449,11 @@ export function Feed() {
       explorersPerSlot: 1,
       adFor: (realCount: number) => adForFeedSlot(feedAds, realCount),
       railsPending: railsPendingForCompose,
+      shortsPin: mix.shortsPin,
     }),
     // The planner is stable for the lifetime of this feed and the budget is memoised, so this
     // recomputes when the stream, the ads or the cadence actually change, not on every render.
-    [prepared, feedAds, mix.budget, mix.planner, suggestedPeople.people, suggestedCommunities.communities, suggestedTopics.topics, suggestedPlaces.countries, suggestedExplorers.people, railsPendingForCompose],
+    [prepared, feedAds, mix.budget, mix.planner, mix.shortsPin, suggestedPeople.people, suggestedCommunities.communities, suggestedTopics.topics, suggestedPlaces.countries, suggestedExplorers.people, railsPendingForCompose],
   );
 
   /**
@@ -537,17 +537,12 @@ export function Feed() {
   );
 
   // The Short opened from the viral strip below, and the poster token that strip already
-  // holds — so the viewer paints the first frame without re-minting.
+  // holds — so the viewer paints the first frame without re-minting. Rail seed + chained
+  // loadPage (viral → for_you → browse) so swipe is not stuck on the carousel's local list.
   const [selectedShort, setSelectedShort] = useState<ShortFeedItem | null>(null);
   const [selectedShortToken, setSelectedShortToken] = useState<ShortPlaybackToken | undefined>();
-
-  // The viral row's continuation inside the viewer. Exclusion-based rather than cursor-based:
-  // its order is a score, not a timeline.
-  const loadViralPage = useCallback(
-    ({ excludeIds }: { excludeIds: string[]; before: string | null }) =>
-      fetchViralShorts(SHORTS_PLAYBACK.feedPageSize, excludeIds),
-    []
-  );
+  const [selectedShortRail, setSelectedShortRail] = useState<ShortFeedItem[]>([]);
+  const shortsQueue = useShortsQueue({ selected: selectedShort, rail: selectedShortRail });
 
   // Whichever tab is open drives the shared scroll-triggered pagination below.
   const activeHasNextPage = feedMode === 'video' ? Boolean(hasNextExternalVideoPage) : feed.hasMore;
@@ -922,13 +917,16 @@ export function Feed() {
                     );
                   }
                   if (item.type === 'viral_shorts') {
+                    // Never `empty:hidden` here — that collapsed the strip when ViralShortsRow
+                    // briefly returned null after paint (BUG A). Freeze keeps posters once shown.
                     return (
-                      <Reveal immediate={priority} key={item.id} className="mb-0 empty:hidden">
+                      <Reveal immediate={priority} key={item.id} className="mb-0">
                         <ViralShortsRow priority={priority}
                           className="mb-0"
                           enabled={!isAnonymous}
-                          onSelect={(short, token) => {
+                          onSelect={(short, token, rail) => {
                             setSelectedShortToken(token);
+                            setSelectedShortRail(rail);
                             setSelectedShort(short);
                           }}
                         />
@@ -966,7 +964,10 @@ export function Feed() {
                   })();
                   if (!content) return null;
                   // A repeated lap is not a new view: only the feed itself counts impressions.
-                  return <ViewportFeedItem key={lapKey(item.id, lap)} initial={priority} retain={item.type === 'ad'}
+                  // Retain ads + the Shorts strip: ViewportFeedItem otherwise unmounts
+                  // off-screen children and would wipe ViralShortsRow's freeze (BUG A).
+                  return <ViewportFeedItem key={lapKey(`${item.type}:${item.id}`, lap)} initial={priority}
+                    retain={item.type === 'ad' || item.type === 'viral_shorts'}
                     onVisible={() => { if (lap === 0) reportItemVisible(item); }}>{content}</ViewportFeedItem>;
                 })}
               </div>
@@ -1268,13 +1269,19 @@ export function Feed() {
           // Not "for_you": the viral strip is its own ranking, so bucketing its views with the
           // ranked feed's would distort that feed's own numbers. `direct` is the surface for
           // "the viewer picked this exact Short". The DB CHECK allows only four values.
+          // Continuation still chains viral → for_you → browse so swipe is not stuck on the rail.
           surface="direct"
-          loadPage={loadViralPage}
+          loadPage={shortsQueue.loadPage}
+          recycleWhenEmpty={shortsQueue.recycleWhenEmpty}
           resetKey={`feed-viral-${selectedShort.id}`}
           initialShort={selectedShort}
+          initialItems={shortsQueue.initialItems}
           initialToken={selectedShortToken}
           emptyMessage={t('noShortsYet') || 'Ainda não há Shorts para mostrar.'}
-          onClose={() => setSelectedShort(null)}
+          onClose={() => {
+            setSelectedShort(null);
+            setSelectedShortRail([]);
+          }}
         />
         </Suspense>
       )}

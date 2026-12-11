@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { SHORTS_FEED_ORDER_BUCKET_MS, orderViralShortsRail } from './shortsFeedOrder';
+import { SHORTS_FEED_ORDER_BUCKET_MS, freezeViralShortsRail, orderViralShortsRail } from './shortsFeedOrder';
 
 const cards = (ids: string[]) => ids.map((id) => ({ id }));
 
@@ -23,5 +23,26 @@ describe('orderViralShortsRail', () => {
     expect(early).not.toEqual(later);
     expect(new Set(early)).toEqual(new Set(input.map((row) => row.id)));
     expect(new Set(later)).toEqual(new Set(input.map((row) => row.id)));
+  });
+});
+
+describe('freezeViralShortsRail (PROOF B — never collapse after paint)', () => {
+  it('snapshots the first non-empty ordered rail', () => {
+    const first = freezeViralShortsRail(cards(['a', 'b']), null);
+    expect(first.rail.map((row) => row.id)).toEqual(['a', 'b']);
+    expect(first.nextFrozen?.map((row) => row.id)).toEqual(['a', 'b']);
+  });
+
+  it('keeps the frozen posters when a late filter empties the live list', () => {
+    const painted = freezeViralShortsRail(cards(['a', 'b', 'c']), null);
+    const emptied = freezeViralShortsRail([], painted.nextFrozen);
+    expect(emptied.rail.map((row) => row.id)).toEqual(['a', 'b', 'c']);
+    expect(emptied.nextFrozen?.map((row) => row.id)).toEqual(['a', 'b', 'c']);
+  });
+
+  it('stays empty before the first paint', () => {
+    const empty = freezeViralShortsRail([], null);
+    expect(empty.rail).toEqual([]);
+    expect(empty.nextFrozen).toBeNull();
   });
 });

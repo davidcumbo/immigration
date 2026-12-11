@@ -34,7 +34,8 @@ import { discoveryBudget, measureInventory, neutralDiscoveryBudget } from '../li
 import { createBlockPlanner, type BlockPlanner } from '../lib/discovery/blocks';
 import { createPostMixer, type PostMixer } from '../lib/discovery/postMix';
 import { createFollowedTest, createOwnTest, isOwnedFeedItem, type FeedItemLike } from '../lib/discovery/followed';
-import { createStoryRouter, type StoryRouter } from '../lib/discovery/compose';
+import { createShortsPin, createStoryRouter, type ShortsPin, type StoryRouter } from '../lib/discovery/compose';
+// ShortsPin is part of DiscoveryMix so Feed can lock shorts_carousel:home for the generation.
 import {
   observeDiscoveryDepth,
   readDiscoverySession,
@@ -73,6 +74,8 @@ export interface DiscoveryMix {
   planner: BlockPlanner;
   mixer: PostMixer<any>;
   router: StoryRouter;
+  /** Locks the Home Shorts strip index for this feed generation (anti-flicker). */
+  shortsPin: ShortsPin;
 }
 
 /** Stable identity for "no items" — see the budget memo below. */
@@ -196,7 +199,13 @@ export function useDiscoveryMix(options: {
   // block and every slot on screen. The first item is only the fallback for a caller that has no
   // generation to give (the Shorts player's rail hooks, which use no planner at all).
   const generationKey = `${viewerId ?? ''}:${generation ?? `item:${items[0]?.id ?? ''}`}`;
-  const plannersRef = useRef<{ key: string; planner: BlockPlanner; mixer: PostMixer<any>; router: StoryRouter } | null>(null);
+  const plannersRef = useRef<{
+    key: string;
+    planner: BlockPlanner;
+    mixer: PostMixer<any>;
+    router: StoryRouter;
+    shortsPin: ShortsPin;
+  } | null>(null);
   if (!plannersRef.current || plannersRef.current.key !== generationKey) {
     // The seed only rotates which kind takes the first free slot (lib/discovery/blocks.ts).
     plannersRef.current = {
@@ -204,6 +213,7 @@ export function useDiscoveryMix(options: {
       planner: createBlockPlanner(budget, hashSeed(generationKey)),
       mixer: createPostMixer<any>(),
       router: createStoryRouter(),
+      shortsPin: createShortsPin(),
     };
   }
   plannersRef.current.planner.setBudget(budget);
@@ -220,6 +230,7 @@ export function useDiscoveryMix(options: {
     planner: plannersRef.current.planner,
     mixer: plannersRef.current.mixer,
     router: plannersRef.current.router,
+    shortsPin: plannersRef.current.shortsPin,
   };
 }
 

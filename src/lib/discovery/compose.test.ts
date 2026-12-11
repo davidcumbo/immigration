@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { composeDiscoveryMix, createStoryRouter, prepareDiscoveryStream } from './compose';
+import { composeDiscoveryMix, createShortsPin, createStoryRouter, prepareDiscoveryStream } from './compose';
 import { createBlockPlanner } from './blocks';
 import { createPostMixer } from './postMix';
 import { discoveryBudget, neutralDiscoveryBudget } from './budget';
@@ -255,12 +255,33 @@ describe('composing the feed with the discovery mix', () => {
   });
 
   it('does not move anything already drawn when the next page arrives', () => {
+    const pin = createShortsPin();
     const one = feed(neutralDiscoveryBudget());
     const first = Array.from({ length: 10 }, (_, index) => post(`p${index}`));
-    const drawn = one.run(first);
-    const withSecondPage = one.run([...first, ...Array.from({ length: 10 }, (_, index) => post(`q${index}`))]);
-    const before = drawn.filter((item) => item.type !== 'viral_shorts').map((item) => item.id);
-    const after = withSecondPage.filter((item) => item.type !== 'viral_shorts').map((item) => item.id);
+    const drawn = one.run(first, true, { shortsPin: pin });
+    const withSecondPage = one.run(
+      [...first, ...Array.from({ length: 10 }, (_, index) => post(`q${index}`))],
+      true,
+      { shortsPin: pin },
+    );
+    const before = drawn.map((item) => item.id);
+    const after = withSecondPage.map((item) => item.id);
     expect(after.slice(0, before.length)).toEqual(before);
+  });
+
+  it('keeps the Shorts strip at the same index once it has appeared', () => {
+    const pin = createShortsPin();
+    const one = feed(neutralDiscoveryBudget());
+    const first = Array.from({ length: 4 }, (_, index) => post(`p${index}`));
+    const drawn = one.run(first, true, { shortsPin: pin });
+    const shortsAt = drawn.findIndex((item) => item.type === 'viral_shorts');
+    expect(shortsAt).toBeGreaterThanOrEqual(0);
+    const withSecondPage = one.run(
+      [...first, ...Array.from({ length: 20 }, (_, index) => post(`q${index}`))],
+      true,
+      { shortsPin: pin },
+    );
+    expect(withSecondPage.findIndex((item) => item.type === 'viral_shorts')).toBe(shortsAt);
+    expect(withSecondPage.filter((item) => item.type === 'viral_shorts')).toHaveLength(1);
   });
 });

@@ -80,15 +80,17 @@ export const SHORTS_PLAYBACK = Object.freeze({
    * down so a long session does not accumulate dozens of decoders — the single biggest
    * cause of a vertical feed dying on a mid-range Android device.
    *
-   * 1, not 2: at 2 a swipe kept FIVE <video> elements alive, and every one of them was
-   * allowed to fetch metadata. On ~17 MB source files that is what made a browsing session
-   * transfer hundreds of megabytes for a handful of actually-watched Shorts. One card
-   * ahead and one behind is all the feed needs to make a swipe feel instant.
+   * Asymmetric on purpose (objective preload ±2/1): 1 behind + 2 ahead + active = 4
+   * mounted max. Symmetric ±2 mounted FIVE decoders and transferred hundreds of MB on
+   * mid-range Androids — never restore that.
    */
+  mountBehind: 1,
+  mountAhead: 2,
+  /** @deprecated Prefer mountBehind/mountAhead; kept as the behind radius for older callers. */
   mountWindow: 1,
   /**
    * How far around the active card playback tokens are kept fresh. Wider than
-   * `mountWindow` so a swipe lands on a card that is already playable rather than on a
+   * the mount window so a swipe lands on a card that is already playable rather than on a
    * spinner waiting for a mint, and still narrow enough that one request covers several
    * cards instead of one request per card.
    */
@@ -110,10 +112,10 @@ export const SHORTS_PLAYBACK = Object.freeze({
   tokenSafetyMarginSeconds: 120,
   /**
    * How many cards AHEAD of the active one are allowed to prepare themselves, and they
-   * only ever reach `preload="metadata"` — never full video. Exactly one: the card the
-   * viewer is about to swipe to. Everything else shows its poster and fetches nothing.
+   * only ever reach `preload="metadata"` — never full video. Matches mountAhead (2):
+   * the next two swipe landings can warm metadata without opening the whole catalogue.
    */
-  preloadAhead: 1,
+  preloadAhead: 2,
   /** A view only counts after this much continuous playback. Entering the DOM is not a view. */
   meaningfulViewMs: 2000,
   /**

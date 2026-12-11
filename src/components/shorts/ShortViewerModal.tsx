@@ -27,7 +27,11 @@ interface Props {
   /** Changing this restarts the stream — see ShortsFeed's reset effect. */
   resetKey: string;
   initialShort?: ShortFeedItem;
+  /** Opening queue (e.g. viral rail) so swipe is not stuck on one Short. */
+  initialItems?: ShortFeedItem[];
   initialToken?: ShortPlaybackToken;
+  /** False for Home/profile global queue — do not loop the same seed ids. */
+  recycleWhenEmpty?: boolean;
   emptyMessage?: string;
   onClose: () => void;
 }
@@ -37,7 +41,8 @@ interface Props {
  * scroll position — no route change, so closing returns to exactly the same view.
  */
 export function ShortViewerModal({
-  shortId, loadPage, surface, resetKey, initialShort, initialToken,
+  shortId, loadPage, surface, resetKey, initialShort, initialItems, initialToken,
+  recycleWhenEmpty,
   emptyMessage = 'Este Short já não está disponível.', onClose,
 }: Props) {
   const { data: fetchedShort = null, isLoading, isError } = useQuery({
@@ -72,7 +77,9 @@ export function ShortViewerModal({
         shortId={shortId}
         surface={surface}
         loadPage={loadPage}
+        initialItems={initialItems}
         initialToken={initialToken}
+        recycleWhenEmpty={recycleWhenEmpty}
         resetKey={resetKey}
         emptyMessage={emptyMessage}
         isError={isError}
@@ -83,7 +90,8 @@ export function ShortViewerModal({
 }
 
 function ShortViewerChrome({
-  onClose, isLoading, short, shortId, surface, loadPage, initialToken, resetKey, emptyMessage, isError,
+  onClose, isLoading, short, shortId, surface, loadPage, initialItems, initialToken,
+  recycleWhenEmpty, resetKey, emptyMessage, isError,
 }: {
   onClose: () => void;
   isLoading: boolean;
@@ -91,7 +99,9 @@ function ShortViewerChrome({
   shortId: string;
   surface: ShortsSurface;
   loadPage: Props['loadPage'];
+  initialItems?: ShortFeedItem[];
   initialToken?: ShortPlaybackToken;
+  recycleWhenEmpty?: boolean;
   resetKey: string;
   emptyMessage: string;
   isError: boolean;
@@ -140,7 +150,9 @@ function ShortViewerChrome({
             surface={surface}
             loadPage={loadPage}
             initialShort={short}
+            initialItems={initialItems}
             initialToken={initialToken}
+            recycleWhenEmpty={recycleWhenEmpty}
             resetKey={resetKey}
             emptyMessage={emptyMessage}
           />

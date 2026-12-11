@@ -87,8 +87,7 @@ import { mediaSrc } from '../lib/platform';
 import { profileDisplayName } from '../lib/profileDisplayName';
 import { useGoBack } from '../hooks/useGoBack';
 
-/** A reposted Short opens on its own in the viewer: there is no page of further Shorts to swipe on to. */
-const noFurtherShorts = () => Promise.resolve([]);
+import { useShortsQueue } from '../hooks/useShortsQueue';
 
 /** Each tab's circle: its symbol, and its name as a translation key with the Portuguese it stands for. */
 const PROFILE_TAB_VIEW: Record<ProfileTabId, { icon: LucideIcon; label: string; fallback: string; phoneOnly?: boolean }> = {
@@ -622,8 +621,21 @@ export function ProfilePage() {
   });
   const repostedShortItems = useMemo(() => repostedShorts.map((reposted) => reposted.short), [repostedShorts]);
   const repostedShortTokens = useShortPosterTokens(repostedShortItems);
-  // The Short opened from a grid (Posts or Reposts), with the token its poster was drawn with.
-  const [openGridShort, setOpenGridShort] = useState<{ id: string; token: ShortPlaybackToken | undefined } | null>(null);
+  // The Short opened from a grid (Posts or Reposts), with the token its poster was drawn with
+  // and the visible grid rail so swipe continues on the global chain (not a one-off fetch).
+  // Repost tiles are a thin row — omit `initial` so ShortViewerModal fetches the full item.
+  const [openGridShort, setOpenGridShort] = useState<{
+    id: string;
+    token: ShortPlaybackToken | undefined;
+    rail: readonly ShortFeedItem[];
+    initial?: ShortFeedItem;
+  } | null>(null);
+  const profileShortsQueue = useShortsQueue({
+    selected: openGridShort
+      ? (openGridShort.initial ?? ({ id: openGridShort.id } as ShortFeedItem))
+      : null,
+    rail: openGridShort?.rail ?? [],
+  });
 
   const [olderReposts, setOlderReposts] = useState<any[]>([]);
   const [olderRepostsDone, setOlderRepostsDone] = useState(false);
@@ -1250,7 +1262,7 @@ export function ProfilePage() {
         pageShorts.map((short) => ({ kind: 'short' as const, id: short.id, at: short.published_at ?? '', short })),
       ).map((tile) => (tile.kind === 'post'
         ? renderProfilePostTile(tile.post)
-        : <ProfileShortGridTile key={`short-${tile.id}`} item={tile.short} token={pageShortTokens[tile.id]} label={shortLabel} onOpen={() => setOpenGridShort({ id: tile.id, token: pageShortTokens[tile.id] })} />))}
+        : <ProfileShortGridTile key={`short-${tile.id}`} item={tile.short} token={pageShortTokens[tile.id]} label={shortLabel} onOpen={() => setOpenGridShort({ id: tile.id, token: pageShortTokens[tile.id], rail: pageShorts, initial: tile.short })} />))}
     </ProfileContentGrid>
   );
   // The Reposts tab: reposted posts and reposted Shorts together, newest repost first.
@@ -1261,7 +1273,7 @@ export function ProfilePage() {
         repostedShorts.map((reposted) => ({ kind: 'short' as const, id: reposted.short.id, at: reposted.repostedAt, short: reposted.short })),
       ).map((tile) => (tile.kind === 'post'
         ? renderProfilePostTile(tile.post)
-        : <ProfileShortGridTile key={`short-${tile.id}`} item={tile.short} token={repostedShortTokens[tile.id]} label={shortLabel} onOpen={() => setOpenGridShort({ id: tile.id, token: repostedShortTokens[tile.id] })} />))}
+        : <ProfileShortGridTile key={`short-${tile.id}`} item={tile.short} token={repostedShortTokens[tile.id]} label={shortLabel} onOpen={() => setOpenGridShort({ id: tile.id, token: repostedShortTokens[tile.id], rail: [] })} />))}
     </ProfileContentGrid>
   );
 
@@ -1867,8 +1879,11 @@ export function ProfilePage() {
         <ShortViewerModal
           shortId={openGridShort.id}
           surface="direct"
-          loadPage={noFurtherShorts}
+          loadPage={profileShortsQueue.loadPage}
+          recycleWhenEmpty={profileShortsQueue.recycleWhenEmpty}
           resetKey={`grid-${openGridShort.id}`}
+          initialShort={openGridShort.initial}
+          initialItems={openGridShort.initial ? profileShortsQueue.initialItems : undefined}
           initialToken={openGridShort.token}
           onClose={() => setOpenGridShort(null)}
         />

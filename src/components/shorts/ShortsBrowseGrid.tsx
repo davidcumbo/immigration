@@ -1,12 +1,12 @@
-import React, { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { Loader2 } from 'lucide-react';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { FEED_FRESHNESS } from '../../lib/feedQuery';
 import { INFINITE_QUERY_MAX_PAGES } from '../../lib/queryPolicy';
 import { queryKeys } from '../../lib/queryKeys';
-import { SHORTS_PLAYBACK } from '../../lib/shortsConfig';
 import type { ShortFeedItem, ShortPlaybackToken } from '../../lib/shortsClient';
 import { fetchBrowseFeed, fetchPlaybackTokens, isPlaybackTokenUsable } from '../../lib/shortsClient';
+import { useShortsQueue } from '../../hooks/useShortsQueue';
 import { ShortsGrid } from './ShortsGrid';
 import { useAuth } from '../../lib/AuthContext';
 import { useExploreAds } from '../../lib/exploreAds';
@@ -140,14 +140,7 @@ export function ShortsBrowseGrid({
   // re-minting.
   const [selectedToken, setSelectedToken] = useState<ShortPlaybackToken | undefined>();
 
-  // Swiping on inside the viewer continues through the same browse feed the grid shows,
-  // picking up right after the Short that was opened (ShortsFeed passes the last item's
-  // published_at as `before`).
-  const loadBrowsePage = useCallback(
-    ({ before }: { excludeIds: string[]; before: string | null }) =>
-      fetchBrowseFeed(SHORTS_PLAYBACK.feedPageSize, before),
-    []
-  );
+  const shortsQueue = useShortsQueue({ selected: selectedShort, rail: items });
 
   return (
     <div className={className}>
@@ -185,10 +178,13 @@ export function ShortsBrowseGrid({
             // would quietly distort that feed's own numbers. `direct` is the existing
             // surface for "the viewer picked this exact Short".
             // The DB CHECK on short_view_events.surface allows only these four values.
+            // Continuation still chains into viral/for_you after the seed so swipe is infinite.
             surface="direct"
-            loadPage={loadBrowsePage}
+            loadPage={shortsQueue.loadPage}
+            recycleWhenEmpty={shortsQueue.recycleWhenEmpty}
             resetKey={`browse-${selectedShort.id}`}
             initialShort={selectedShort}
+            initialItems={shortsQueue.initialItems}
             initialToken={selectedToken}
             emptyMessage={emptyMessage}
             onClose={() => setSelectedShort(null)}

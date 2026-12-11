@@ -10,6 +10,7 @@ import type { ShortFeedItem } from '../lib/shortsClient';
 import {
   fetchFollowingFeed, fetchForYouFeed, fetchShortById, fetchShortsConfig,
 } from '../lib/shortsClient';
+import { createChainedShortsLoader } from '../lib/shortsGlobalQueue';
 import { ShortsFeed } from '../components/shorts/ShortsFeed';
 import { ShortsChromeIdleProvider, useShortsChromeIdle } from '../components/shorts/ShortsChromeIdle';
 import { useShortsImmersive } from '../hooks/useShortsImmersive';
@@ -82,6 +83,10 @@ export function ShortsPage() {
     []
   );
 
+  // Notification / share deep link (`/shorts/:id`): same global chain as Home/Profile
+  // (viral → for_you → browse), not a For-You-only loop that can feel carousel-stuck.
+  const deepLinkLoadPage = useMemo(() => createChainedShortsLoader(), []);
+
   const loadFollowing = useCallback(
     ({ before }: { excludeIds: string[]; before: string | null }) =>
       fetchFollowingFeed(SHORTS_PLAYBACK.feedPageSize, before),
@@ -121,6 +126,7 @@ export function ShortsPage() {
         setComposing={setComposing}
         composing={composing}
         loadForYou={loadForYou}
+        deepLinkLoadPage={deepLinkLoadPage}
         loadFollowing={loadFollowing}
         initialShort={initialShort}
         config={config}
@@ -132,7 +138,7 @@ export function ShortsPage() {
 /** Top chrome reads the shared idle flag so tabs/back/publish leave upward with the card chrome. */
 function ShortsPageChrome({
   tab, setTab, feedNonce, setFeedNonce, deepLinkId, navigate, user, canPublish, setComposing,
-  composing, loadForYou, loadFollowing, initialShort, config,
+  composing, loadForYou, deepLinkLoadPage, loadFollowing, initialShort, config,
 }: {
   tab: Tab;
   setTab: (tab: Tab) => void;
@@ -145,6 +151,7 @@ function ShortsPageChrome({
   setComposing: (open: boolean) => void;
   composing: boolean;
   loadForYou: (cursor: { excludeIds: string[]; before: string | null }) => Promise<ShortFeedItem[]>;
+  deepLinkLoadPage: (cursor: { excludeIds: string[]; before: string | null }) => Promise<ShortFeedItem[]>;
   loadFollowing: (cursor: { excludeIds: string[]; before: string | null }) => Promise<ShortFeedItem[]>;
   initialShort: ShortFeedItem | null;
   config: typeof DEFAULT_SHORTS_CONFIG;
@@ -228,8 +235,9 @@ function ShortsPageChrome({
         <ShortsFeed
           key={`for_you-${feedNonce}`}
           surface="for_you"
-          loadPage={loadForYou}
+          loadPage={deepLinkId ? deepLinkLoadPage : loadForYou}
           initialShort={initialShort}
+          recycleWhenEmpty={!deepLinkId}
           resetKey={`for_you-${feedNonce}-${deepLinkId ?? ''}`}
           emptyMessage="Ainda não há Shorts para mostrar. Volta em breve."
         />
