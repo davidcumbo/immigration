@@ -1,4 +1,5 @@
 import { Component, type ErrorInfo, type ReactNode } from 'react';
+import { reloadWithoutBootSplash } from '../lib/bootSplashSession';
 import { AdsLogo } from './Brand';
 // The module-level `t`, not the hook: this is a class component. It only renders after a crash,
 // where following a language switch live does not matter — the booted language is right.
@@ -27,7 +28,7 @@ export class AdsErrorBoundary extends Component<{ children: ReactNode }, { hasEr
         <div className="ads-card w-full max-w-md p-6">
           <h1 className="text-lg font-bold text-ads-text">{t('error.title')}</h1>
           <p className="mt-2 text-sm text-ads-muted">{t('error.body')}</p>
-          <button type="button" className="ads-btn-primary mt-5" onClick={() => window.location.reload()}>{t('error.reload')}</button>
+          <button type="button" className="ads-btn-primary mt-5" onClick={() => reloadWithoutBootSplash()}>{t('error.reload')}</button>
         </div>
       </div>
     );

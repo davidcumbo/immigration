@@ -132,27 +132,18 @@ describe('the reload budget — nothing here can loop', () => {
 });
 
 describe('recovery', () => {
-  it('reloads onto the new version', async () => {
+  it('marks the update pill when a newer version exists — never auto-reloads', async () => {
     deployed(NEW);
-    await expect(reloadIfNewerVersion()).resolves.toBe(true);
-    expect(reload).toHaveBeenCalledTimes(1);
+    await expect(reloadIfNewerVersion()).resolves.toBe(false);
+    expect(reload).not.toHaveBeenCalled();
+    expect(newerVersionKnown()).toBe(true);
   });
 
-  it('does not reload when the app is simply broken', async () => {
+  it('does not mark an update when the app is simply broken', async () => {
     deployed(OLD);
     await expect(reloadIfNewerVersion()).resolves.toBe(false);
     expect(reload).not.toHaveBeenCalled();
-  });
-
-  it('stops reloading when reloading is not helping', async () => {
-    deployed(NEW);
-    vi.useFakeTimers();
-    for (let i = 0; i < AUTO_RELOAD_LIMIT; i++) {
-      await reloadIfNewerVersion();
-      vi.advanceTimersByTime(AUTO_RELOAD_MIN_GAP_MS + 1);
-    }
-    await expect(reloadIfNewerVersion()).resolves.toBe(false);
-    expect(reload).toHaveBeenCalledTimes(AUTO_RELOAD_LIMIT);
+    expect(newerVersionKnown()).toBe(false);
   });
 });
 
@@ -162,19 +153,19 @@ describe('prevention', () => {
     expect(reload).not.toHaveBeenCalled();
   });
 
-  it('notices a deploy when the tab comes back, and upgrades on the NEXT navigation', async () => {
+  it('notices a deploy when the tab comes back, and never auto-reloads on navigation', async () => {
     deployed(NEW);
     const stop = watchForNewerVersion();
     document.dispatchEvent(new Event('visibilitychange'));
     await vi.waitFor(() => expect(newerVersionKnown()).toBe(true));
-    // Noticing alone must not reload: the person may be in the middle of writing.
+    // Noticing alone must not reload — the update pill shows instead.
     expect(reload).not.toHaveBeenCalled();
     expect(completeNavigationOnNewVersion()).toBe(true);
-    expect(reload).toHaveBeenCalledTimes(1);
+    expect(reload).not.toHaveBeenCalled();
     stop();
   });
 
-  it('never reloads under an AI answer still on its way: the navigation after it settles upgrades', async () => {
+  it('still never reloads while an AI answer is on its way (pill only)', async () => {
     deployed(NEW);
     const stop = watchForNewerVersion();
     document.dispatchEvent(new Event('visibilitychange'));
@@ -182,13 +173,13 @@ describe('prevention', () => {
     let answer!: () => void;
     const turn = startAiRequest('test-deploy-' + crypto.randomUUID(), () => new Promise<void>((resolve) => { answer = resolve; }));
 
-    expect(completeNavigationOnNewVersion()).toBe(false);
+    expect(completeNavigationOnNewVersion()).toBe(true);
     expect(reload).not.toHaveBeenCalled();
 
     answer();
     await turn.promise;
     expect(completeNavigationOnNewVersion()).toBe(true);
-    expect(reload).toHaveBeenCalledTimes(1);
+    expect(reload).not.toHaveBeenCalled();
     stop();
   });
 
@@ -220,11 +211,11 @@ describe('the root error boundary', () => {
     await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); });
   };
 
-  it('reloads onto the new version instead of showing the error screen', async () => {
+  it('does not auto-reload onto a new version — shows the error/Atualizar path instead', async () => {
     deployed(NEW);
     await mount();
-    expect(reload).toHaveBeenCalledTimes(1);
-    expect(host.textContent).not.toContain('Something went wrong');
+    expect(reload).not.toHaveBeenCalled();
+    expect(host.querySelector('button')).toBeTruthy();
   });
 
   it('shows the error screen when no newer version exists — a real fault stays visible', async () => {
@@ -248,23 +239,14 @@ describe('the root error boundary', () => {
   });
 });
 
-describe('a chunk that fails after the one free reload is spent', () => {
-  it('reloads when a newer version is out — the second deploy of a session is not a fault', async () => {
-    deployed(NEW);
-    sessionStorage.setItem('vite-chunk-reload-once', '1');
+describe('a chunk that fails mid-session', () => {
+  it('marks the update pill via CustomEvent and never full-reloads', async () => {
+    const { DEPLOY_UPDATE_EVENT, installChunkRecovery } = await import('./chunkRecovery');
+    installChunkRecovery();
     const stop = watchForNewerVersion();
     window.dispatchEvent(new Event('vite:preloadError'));
-    await vi.waitFor(() => expect(reload).toHaveBeenCalledTimes(1));
-    stop();
-  });
-
-  it('leaves the FIRST failure of a session to the existing free reload', async () => {
-    deployed(NEW);
-    const spy = fetch as unknown as ReturnType<typeof vi.fn>;
-    const stop = watchForNewerVersion();
-    window.dispatchEvent(new Event('vite:preloadError'));
-    await new Promise((resolve) => setTimeout(resolve, 10));
-    expect(spy).not.toHaveBeenCalled();
+    window.dispatchEvent(new Event(DEPLOY_UPDATE_EVENT));
+    await vi.waitFor(() => expect(newerVersionKnown()).toBe(true));
     expect(reload).not.toHaveBeenCalled();
     stop();
   });
@@ -274,7 +256,6 @@ describe('a chunk that fails after the one free reload is spent', () => {
     sessionStorage.setItem('vite-chunk-reload-once', '1');
     const stop = watchForNewerVersion();
     window.dispatchEvent(new Event('vite:preloadError'));
-    await vi.waitFor(() => expect(fetch).toHaveBeenCalled());
     await new Promise((resolve) => setTimeout(resolve, 10));
     expect(reload).not.toHaveBeenCalled();
     stop();

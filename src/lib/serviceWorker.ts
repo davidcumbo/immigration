@@ -1,3 +1,5 @@
+import { reloadWithoutBootSplash } from './bootSplashSession';
+
 /**
  * Service Worker registration and update lifecycle.
  *
@@ -112,7 +114,8 @@ export function subscribeToUpdateAvailable(listener: UpdateListener): () => void
 export function applyUpdate(): void {
   if (!waitingWorker) return;
   navigator.serviceWorker.addEventListener('controllerchange', () => {
-    window.location.reload();
+    // User-chosen upgrade still must not flash the cold-start airplane splash.
+    reloadWithoutBootSplash();
   }, { once: true });
   waitingWorker.postMessage({ type: 'SKIP_WAITING' });
 }

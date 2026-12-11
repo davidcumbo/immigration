@@ -13,6 +13,10 @@
  */
 
 import { nativeBridge } from './nativeBridge';
+import {
+  markBootSplashShown,
+  splashAlreadyShownThisSession,
+} from './bootSplashSession';
 
 /** Visible feed cards required before the splash may leave (owner: first + second). */
 export const BOOT_SPLASH_MIN_FEED_ITEMS = 2;
@@ -20,6 +24,8 @@ export const BOOT_SPLASH_MIN_FEED_ITEMS = 2;
 let holdArmed = false;
 let released = false;
 let nativePainted = false;
+/** In-memory latch: splash must never mount / arm twice in one JS lifetime. */
+const hasShownSplashRef = { current: false };
 
 function paintNativeOnce(): void {
   if (nativePainted) return;
@@ -27,11 +33,22 @@ function paintNativeOnce(): void {
   nativeBridge()?.firstPaint();
 }
 
+function noteSplashConsumed(): void {
+  hasShownSplashRef.current = true;
+  markBootSplashShown();
+}
+
+/** True when this process already showed (or intentionally skipped) the splash. */
+export function bootSplashAlreadyConsumed(): boolean {
+  return hasShownSplashRef.current || splashAlreadyShownThisSession() || released;
+}
+
 /**
  * Removes the splash (fade then DOM remove). Idempotent.
  * Also drops the native Capacitor launch screen on the same beat.
  */
 export function hideBootSplash(): void {
+  noteSplashConsumed();
   if (released) {
     paintNativeOnce();
     return;
@@ -49,15 +66,27 @@ export function hideBootSplash(): void {
 
 /**
  * Keep the splash after React's first paint and show the bouncing dots for
- * the processing wait. No-op when there is no splash (browser tab) or it was
- * already released.
+ * the processing wait. No-op when there is no splash (browser tab), it was
+ * already released, or this is a mid-session reload (splash already shown /
+ * `data-standalone-boot` never set because suppress/shown flags skipped it).
  */
 export function armBootSplashUntilHomeReady(): void {
-  if (released) return;
+  if (released || hasShownSplashRef.current || splashAlreadyShownThisSession()) {
+    // Mid-session / already consumed — never re-arm; release native chrome if needed.
+    hideBootSplash();
+    return;
+  }
+  if (!document.documentElement.hasAttribute('data-standalone-boot')) {
+    // Plain browser tab, or boot-splash.js skipped the marketing splash.
+    paintNativeOnce();
+    noteSplashConsumed();
+    return;
+  }
   const el = document.getElementById('boot-splash');
   if (!el) {
     // No splash to hold — still release the native launch screen on first paint.
     paintNativeOnce();
+    noteSplashConsumed();
     return;
   }
   holdArmed = true;
@@ -80,6 +109,7 @@ export function reportHomeFeedBootReady(visibleCount: number): void {
   // while the first fade is still scheduled (splash thrash on open).
   released = true;
   holdArmed = false;
+  noteSplashConsumed();
   requestAnimationFrame(() => {
     requestAnimationFrame(() => {
       const el = document.getElementById('boot-splash');

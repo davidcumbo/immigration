@@ -1,4 +1,5 @@
 import React from 'react';
+import { reloadWithoutBootSplash } from '../lib/bootSplashSession';
 import { reloadIfNewerVersion } from '../lib/deployFreshness';
 import { resolveInitialLanguage } from '../lib/i18n/language';
 import { getLoadedLocale, loadLocale } from '../lib/i18n/loadLocale';
@@ -101,7 +102,7 @@ export class ErrorBoundary extends React.Component<{ children: React.ReactNode }
             <div className="ui-empty-action">
               <button
                 type="button"
-                onClick={() => window.location.reload()}
+                onClick={() => reloadWithoutBootSplash()}
                 className="inline-flex min-h-11 w-full items-center justify-center rounded-[var(--ui-radius,12px)] bg-accent px-5 text-sm font-black text-black hover:bg-accent-hover transition-colors"
               >
                 {reload}

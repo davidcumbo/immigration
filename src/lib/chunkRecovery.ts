@@ -1,38 +1,81 @@
 /**
  * Stale-deploy recovery shared by both entries (src/main.tsx and src/ads/entry.tsx).
+ *
+ * Owner (2026-12-10): a failed lazy chunk must NOT force a full-page reload.
+ * Cancel the rejection so ErrorBoundary does not blank the app, try one
+ * dynamic re-import of that chunk, and only then surface the social shell's
+ * "Nova versão — Atualizar" pill (CustomEvent + session flag). Reload only
+ * after the member taps Atualizar.
+ *
+ * Framework-free: no deployFreshness / AI imports (Ads/Business isolation).
  */
-export function installChunkRecovery(): void {
-  // Every deploy (`pages:deploy`) publishes freshly hashed JS chunk filenames. A tab that was
-  // already open, or a cached index.html, can still ask for a chunk from the PREVIOUS deploy —
-  // that request 404s, the lazy-loaded route's dynamic import() rejects, and without this handler
-  // that uncaught rejection propagates up to the single root <ErrorBoundary>, blanking the ENTIRE
-  // app to "Something went wrong." for what is really just a one-time stale-cache hiccup. Vite
-  // fires this specific event for exactly that failure; recover with one guarded reload (the
-  // sessionStorage flag stops a real, persistent failure from reload-looping forever).
-  const CHUNK_RELOAD_KEY = 'vite-chunk-reload-once';
-  window.addEventListener('vite:preloadError', (event) => {
-    // Cancel the original rejection so it cannot reach React's error boundary
-    // while this guarded recovery reload is starting.
-    event.preventDefault();
-    if (sessionStorage.getItem(CHUNK_RELOAD_KEY)) return; // already retried once this session — don't loop
-    sessionStorage.setItem(CHUNK_RELOAD_KEY, '1');
-    window.location.reload();
+
+/** Same key deployFreshness / UpdateAvailableBanner read. */
+export const DEPLOY_UPDATE_EVENT = 'himmih:deploy-update';
+export const DEPLOY_UPDATE_FLAG = 'himmih:deploy-update';
+
+const retriedModuleUrls = new Set<string>();
+
+/** Pull a failed module URL out of Vite's preload error message, if present. */
+export function moduleUrlFromPreloadError(error: unknown): string | null {
+  const msg = error instanceof Error ? error.message : String(error ?? '');
+  const match = msg.match(/https?:\/\/[^\s'"<>]+\.js(?:\?[^\s'"<>]*)?/i);
+  return match?.[0] ?? null;
+}
+
+export function signalDeployUpdateAvailable(): void {
+  try {
+    sessionStorage.setItem(DEPLOY_UPDATE_FLAG, '1');
+  } catch {
+    /* ignore */
+  }
+  try {
+    window.dispatchEvent(new Event(DEPLOY_UPDATE_EVENT));
+  } catch {
+    /* ignore */
+  }
+}
+
+/** Test seam. */
+export function resetChunkRecoveryForTests(): void {
+  retriedModuleUrls.clear();
+}
+
+/**
+ * One lazy retry of the failed chunk URL. Returns true when a retry was started
+ * (caller must not surface the update pill yet). Returns false when there is
+ * nothing left to retry — surface the pill instead.
+ */
+export function tryLazyRetryChunk(error: unknown): boolean {
+  const url = moduleUrlFromPreloadError(error);
+  if (!url || retriedModuleUrls.has(url)) return false;
+  retriedModuleUrls.add(url);
+  void import(/* @vite-ignore */ url).catch(() => {
+    signalDeployUpdateAvailable();
   });
-  // A tab can outlive several deploys. Once this load proves stable, clear the guards so a
-  // genuinely NEW stale-chunk failure later in the same tab still gets its one free reload
-  // instead of falling straight through to the error boundary.
-  //
-  // public/boot-recovery.js's guard is released on the SAME timer, and that timing is the whole
-  // point. It used to be cleared at module scope, on the reasoning that reaching that line proves
-  // the entry bundle loaded — which is true, and still leaves a reload loop wide open: the entry
-  // bundle loading says nothing about the LAZY chunks and CSS requested afterwards. When one of
-  // those failed, boot-recovery reloaded, this file ran again and immediately handed back the one
-  // reload it had just spent, and the tab reloaded forever. That is what flickered on a desktop
-  // browser on 2026-09-10 (the same account's phone, with an unpoisoned Service Worker cache, was
-  // fine). Tying the release to 15 seconds of an actually-stable page means a looping tab never
-  // reaches it: it reloads exactly once, then stays up.
+  return true;
+}
+
+export function installChunkRecovery(): void {
+  const CHUNK_FLAG_KEY = 'vite-chunk-reload-once';
+  window.addEventListener('vite:preloadError', (event) => {
+    event.preventDefault();
+    try {
+      sessionStorage.setItem(CHUNK_FLAG_KEY, '1');
+    } catch {
+      /* ignore */
+    }
+    const payload = (event as Event & { payload?: unknown }).payload;
+    // First failure for this URL: re-import once. Do not full-reload.
+    if (tryLazyRetryChunk(payload)) return;
+    signalDeployUpdateAvailable();
+  });
   window.setTimeout(() => {
-    sessionStorage.removeItem(CHUNK_RELOAD_KEY);
+    try {
+      sessionStorage.removeItem(CHUNK_FLAG_KEY);
+    } catch {
+      /* ignore */
+    }
     (window as any).__clearBootRecovery?.();
   }, 15000);
 }

@@ -36,12 +36,33 @@
       || window.navigator.standalone === true;
   } catch (e) { /* matchMedia unavailable: no launch screen */ }
   if (!standalone) return;
+
+  // Mid-session reloads (Atualizar, F5, error retry) must NOT paint the airplane
+  // splash again. Keys match src/lib/bootSplashSession.ts — sessionStorage only
+  // (never localStorage): survives reload; kill clears → cold start shows once.
+  var skipSplash = false;
+  try {
+    if (sessionStorage.getItem('bootSplashSuppressOnce') === '1') {
+      sessionStorage.removeItem('bootSplashSuppressOnce');
+      skipSplash = true;
+    }
+    if (sessionStorage.getItem('bootSplashSession') === 'shown') {
+      skipSplash = true;
+    }
+  } catch (e) { /* storage blocked: show splash once as before */ }
+  if (skipSplash) {
+    // Instant hide before paint — do not set data-standalone-boot (CSS keeps display:none).
+    var hidden = document.getElementById('boot-splash');
+    if (hidden) hidden.remove();
+    return;
+  }
+
   root.setAttribute('data-standalone-boot', '1');
 
-  // Fallback: Home usually releases earlier once two posts are painted. Keep a
-  // longer ceiling so a slow first page still has room before we force-remove.
+  // Cold start ceiling: release by 1.5s even if Home never reports ready.
   window.setTimeout(function () {
+    try { sessionStorage.setItem('bootSplashSession', 'shown'); } catch (e) { /* ignore */ }
     var el = document.getElementById('boot-splash');
     if (el) el.remove();
-  }, 15000);
+  }, 1500);
 })();

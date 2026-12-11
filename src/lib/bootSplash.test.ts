@@ -3,6 +3,13 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { BOOT_SPLASH_MIN_FEED_ITEMS, hideBootSplash } from './bootSplash';
+import {
+  BOOT_SPLASH_SESSION_KEY,
+  BOOT_SPLASH_SESSION_VALUE,
+  BOOT_SPLASH_SUPPRESS_ONCE_KEY,
+  markBootSplashShown,
+  suppressBootSplashOnce,
+} from './bootSplashSession';
 
 const html = readFileSync(resolve(__dirname, '../../index.html'), 'utf8');
 const switchScript = readFileSync(resolve(__dirname, '../../public/boot-splash.js'), 'utf8');
@@ -51,7 +58,9 @@ describe('public/boot-splash.js', () => {
     vi.useRealTimers();
     vi.unstubAllGlobals();
     localStorage.clear();
+    sessionStorage.clear();
     delete document.documentElement.dataset.theme;
+    delete document.documentElement.dataset.mode;
     document.documentElement.removeAttribute('data-standalone-boot');
   });
 
@@ -66,13 +75,14 @@ describe('public/boot-splash.js', () => {
     run(true);
     expect(document.documentElement.dataset.theme).toBe('dark');
   });
-  it('shows the screen only for a home-screen launch, and never longer than 15 s', () => {
+  it('shows the screen only for a home-screen launch, and never longer than 1.5 s', () => {
     run(false);
     expect(document.documentElement.hasAttribute('data-standalone-boot')).toBe(false);
     run(true);
     expect(document.documentElement.getAttribute('data-standalone-boot')).toBe('1');
-    vi.advanceTimersByTime(15000);
+    vi.advanceTimersByTime(1500);
     expect(document.getElementById('boot-splash')).toBeNull();
+    expect(sessionStorage.getItem(BOOT_SPLASH_SESSION_KEY)).toBe(BOOT_SPLASH_SESSION_VALUE);
   });
   it('is faded out and removed once the app has painted', () => {
     run(true);
@@ -81,16 +91,62 @@ describe('public/boot-splash.js', () => {
     vi.advanceTimersByTime(250);
     expect(document.getElementById('boot-splash')).toBeNull();
   });
+  it('skips the airplane splash when suppress-once was set before a mid-session reload', () => {
+    sessionStorage.setItem(BOOT_SPLASH_SUPPRESS_ONCE_KEY, '1');
+    run(true);
+    expect(document.documentElement.hasAttribute('data-standalone-boot')).toBe(false);
+    expect(sessionStorage.getItem(BOOT_SPLASH_SUPPRESS_ONCE_KEY)).toBeNull();
+  });
+  it('skips the airplane splash when bootSplashSession=shown (F5 / same session)', () => {
+    sessionStorage.setItem(BOOT_SPLASH_SESSION_KEY, BOOT_SPLASH_SESSION_VALUE);
+    run(true);
+    expect(document.documentElement.hasAttribute('data-standalone-boot')).toBe(false);
+  });
+  it('keeps storage keys identical to bootSplashSession.ts', () => {
+    expect(switchScript).toContain(`'${BOOT_SPLASH_SESSION_KEY}'`);
+    expect(switchScript).toContain(`'${BOOT_SPLASH_SUPPRESS_ONCE_KEY}'`);
+    expect(switchScript).toContain(`'${BOOT_SPLASH_SESSION_VALUE}'`);
+    expect(switchScript).not.toMatch(/localStorage\.getItem\('bootSplash/);
+  });
+});
+
+describe('bootSplashSession mid-session reload', () => {
+  afterEach(() => {
+    sessionStorage.clear();
+  });
+
+  it('suppressBootSplashOnce marks shown and sets the one-shot token', () => {
+    suppressBootSplashOnce();
+    expect(sessionStorage.getItem(BOOT_SPLASH_SUPPRESS_ONCE_KEY)).toBe('1');
+    expect(sessionStorage.getItem(BOOT_SPLASH_SESSION_KEY)).toBe(BOOT_SPLASH_SESSION_VALUE);
+  });
+
+  it('hideBootSplash persists shown so the next reload in this tab never re-arms', () => {
+    document.body.innerHTML = '<div id="boot-splash"></div>';
+    document.documentElement.setAttribute('data-standalone-boot', '1');
+    hideBootSplash();
+    expect(sessionStorage.getItem(BOOT_SPLASH_SESSION_KEY)).toBe(BOOT_SPLASH_SESSION_VALUE);
+  });
+
+  it('markBootSplashShown uses sessionStorage only (never localStorage)', () => {
+    markBootSplashShown();
+    expect(sessionStorage.getItem(BOOT_SPLASH_SESSION_KEY)).toBe(BOOT_SPLASH_SESSION_VALUE);
+    expect(localStorage.getItem(BOOT_SPLASH_SESSION_KEY)).toBeNull();
+  });
 });
 
 describe('boot splash home-feed hold', () => {
   beforeEach(() => {
     vi.useFakeTimers();
+    sessionStorage.clear();
     document.body.innerHTML = '<div id="boot-splash"><div class="boot-splash-dots"></div></div>';
+    document.documentElement.setAttribute('data-standalone-boot', '1');
   });
   afterEach(() => {
     vi.useRealTimers();
     document.body.innerHTML = '';
+    document.documentElement.removeAttribute('data-standalone-boot');
+    sessionStorage.clear();
     vi.resetModules();
   });
 
@@ -109,6 +165,7 @@ describe('boot splash home-feed hold', () => {
     });
     expect(document.getElementById('boot-splash')?.classList.contains('boot-splash-hidden')).toBe(true);
     expect(mod.bootSplashHoldArmed()).toBe(false);
+    expect(sessionStorage.getItem(BOOT_SPLASH_SESSION_KEY)).toBe(BOOT_SPLASH_SESSION_VALUE);
   });
 
   it('releases early when the feed settles without enough posts', async () => {
@@ -117,5 +174,14 @@ describe('boot splash home-feed hold', () => {
     mod.armBootSplashUntilHomeReady();
     mod.releaseBootSplashHold();
     expect(document.getElementById('boot-splash')?.classList.contains('boot-splash-hidden')).toBe(true);
+  });
+
+  it('never re-arms after splash was already shown this session', async () => {
+    vi.resetModules();
+    sessionStorage.setItem(BOOT_SPLASH_SESSION_KEY, BOOT_SPLASH_SESSION_VALUE);
+    const mod = await import('./bootSplash');
+    mod.armBootSplashUntilHomeReady();
+    expect(mod.bootSplashHoldArmed()).toBe(false);
+    expect(document.getElementById('boot-splash')?.getAttribute('data-boot-waiting')).toBeNull();
   });
 });
