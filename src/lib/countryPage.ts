@@ -36,7 +36,7 @@ import {
 import { GEO_COUNTRIES } from './geo/countries.generated';
 import { countryByCode } from './geo/countries';
 import type { GeoContinent, GeoCountry, GeoLanguage } from './geo/types';
-import { SEO_OVERLAY_CSS, clip, escapeHtml, replaceOnce, setMeta } from './headTransform';
+import { SEO_OVERLAY_CSS, clip, escapeHtml, replaceOnce, setMeta, stripMarketingLcpShell } from './headTransform';
 import { serializeJsonLd } from './jobPostingSchema';
 import { SOCIAL_IMAGE } from './pageHead';
 import type { HeadSeo } from './pageHead';
@@ -360,13 +360,7 @@ function layerHtml(code: string, seo: HeadSeo): string {
  */
 export function renderCountryPage(indexHtml: string, code: string): string {
   const seo = buildCountryHeadSeo(code, BODY_LANGUAGE);
-  let html = indexHtml;
-  const marketingShellStart = html.indexOf('<div id="marketing-lcp-shell"');
-  if (marketingShellStart !== -1) {
-    const rootStart = html.indexOf('<div id="root"></div>', marketingShellStart);
-    if (rootStart === -1) throw new Error('index.html: marketing shell must precede the app root');
-    html = html.slice(0, marketingShellStart) + html.slice(rootStart);
-  }
+  let html = stripMarketingLcpShell(indexHtml);
   html = replaceOnce(html, '<html lang="pt">', `<html lang="${seo.lang}" data-seo-page>`, '<html lang="pt">');
   html = replaceOnce(html, /<title>[^<]*<\/title>/, `<title>${e(seo.title)}</title>`, '<title>');
   html = setMeta(html, 'name', 'description', seo.description);

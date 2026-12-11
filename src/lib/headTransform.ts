@@ -1,7 +1,7 @@
 /**
  * The small, pure string tools that turn the built index.html into the static page of one URL:
- * shared by the institutional pages (src/lib/staticPages.ts, written at build time) and the blog
- * articles (src/lib/blogPage.ts, written per request by functions/blog/[slug].ts).
+ * shared by the country and institutional pages (written at build time) and the blog articles
+ * (src/lib/blogPage.ts, written per request by functions/blog/[slug].ts).
  *
  * No React, no DOM: the Pages Function bundles this file, so it must stay light.
  */
@@ -32,6 +32,15 @@ export function replaceOnce(html: string, pattern: string | RegExp, replacement:
     throw new Error(`prerender: expected exactly one ${label} in index.html, found ${matches}`);
   }
   return html.replace(pattern, () => replacement);
+}
+
+/** Removes the home-page-only LCP shell before inserting another page's content. */
+export function stripMarketingLcpShell(html: string): string {
+  const shellStart = html.indexOf('<div id="marketing-lcp-shell"');
+  if (shellStart === -1) return html;
+  const rootStart = html.indexOf('<div id="root"></div>', shellStart);
+  if (rootStart === -1) throw new Error('index.html: marketing shell must precede the app root');
+  return html.slice(0, shellStart) + html.slice(rootStart);
 }
 
 export function setMeta(html: string, attribute: 'name' | 'property', key: string, value: string): string {

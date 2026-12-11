@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { decode } from 'blurhash';
 import { mediaBlurhashUrl } from '../../lib/mediaVariants';
+import { platformUrl } from '../../lib/platform';
 import { cn } from '../../lib/utils';
 
 /**
@@ -32,7 +33,7 @@ export function BlurhashPlaceholder({
       return;
     }
     let cancelled = false;
-    void fetch(url)
+    void fetch(platformUrl(url))
       .then((res) => (res.ok ? res.text() : null))
       .then((text) => {
         if (cancelled) return;

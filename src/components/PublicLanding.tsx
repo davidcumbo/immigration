@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { Check, Heart, Luggage, MapPin, Plane, Star } from 'lucide-react';
 import { useLanguage } from '../lib/LanguageContext';
 import { dismissMarketingLcp, marketingLcpShellPresent, removeMarketingLcp } from '../lib/dismissMarketingLcp';
+import { mediaSrc } from '../lib/platform';
 import { LanguageSymbolMenu } from './LanguageSymbolMenu';
 import './publicLanding.css';
 
@@ -56,25 +57,25 @@ export function PublicLanding() {
           <figure className="landing-card landing-card--left">
             {!shellPhotos ? (
               <picture>
-                <source srcSet={NY_AVIF} type="image/avif" />
-                <img src={NY_WEBP} alt="" width={420} height={746} decoding="async" />
+                <source srcSet={mediaSrc(NY_AVIF)} type="image/avif" />
+                <img src={mediaSrc(NY_WEBP)} alt="" width={420} height={746} decoding="async" />
               </picture>
             ) : null}
           </figure>
           <figure className="landing-card landing-card--right">
             {!shellPhotos ? (
               <picture>
-                <source srcSet={LISBOA_AVIF} type="image/avif" />
-                <img src={LISBOA_WEBP} alt="" width={420} height={746} decoding="async" />
+                <source srcSet={mediaSrc(LISBOA_AVIF)} type="image/avif" />
+                <img src={mediaSrc(LISBOA_WEBP)} alt="" width={420} height={746} decoding="async" />
               </picture>
             ) : null}
           </figure>
           <figure className="landing-card landing-card--center">
             {!shellPhotos ? (
               <picture>
-                <source srcSet={PARIS_AVIF} type="image/avif" />
+                <source srcSet={mediaSrc(PARIS_AVIF)} type="image/avif" />
                 <img
-                  src={PARIS_WEBP}
+                  src={mediaSrc(PARIS_WEBP)}
                   alt=""
                   width={540}
                   height={960}
@@ -104,8 +105,8 @@ export function PublicLanding() {
           </span>
           <span className="landing-sticker landing-ring">
             <picture>
-              <source srcSet={LUANDA_AVIF} type="image/avif" />
-              <img src={LUANDA_WEBP} alt="" width={180} height={180} decoding="async" />
+              <source srcSet={mediaSrc(LUANDA_AVIF)} type="image/avif" />
+              <img src={mediaSrc(LUANDA_WEBP)} alt="" width={180} height={180} decoding="async" />
             </picture>
           </span>
 

@@ -66,8 +66,8 @@ export function ReflectivePhoto({
   const mediumWebp = !mediumFailed && capable ? mediaMediumWebpUrl(safe) : null;
   const thumbAvif = capable ? mediaThumbAvifUrl(safe) : null;
   const thumbWebp = capable ? mediaThumbWebpUrl(safe) : null;
-  const washSrc = thumbWebp || thumbAvif || mediumWebp || mediumAvif || safe;
-  const sharpSrc = mediumFailed || !capable ? safe : (mediumWebp || mediumAvif || safe);
+  const washSrc = mediaSrc(thumbWebp || thumbAvif || mediumWebp || mediumAvif || safe);
+  const sharpSrc = mediaSrc(mediumFailed || !capable ? safe : (mediumWebp || mediumAvif || safe));
 
   return (
     <div className={cn('relative overflow-hidden bg-black', className)}>
