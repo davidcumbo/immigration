@@ -1,32 +1,43 @@
-import { readdirSync, readFileSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { parseJsonc } from './jsonc.mjs';
+import {
+  PRIMARY_SUPABASE_HTTP_URL,
+  SUPABASE_HTTP_ENDPOINT_CONFIGS,
+  supabaseHttpEndpointFailures,
+} from './supabase-http-endpoint.mjs';
 
-const ROOT = new URL('../', import.meta.url);
-const PRIMARY_URL = 'https://aqntoiismiwfjnknjhyk.supabase.co';
-const EXPECTED_CONFIGS = [
-  'wrangler.ai.jsonc',
-  'wrangler.chatbot.jsonc',
-  'wrangler.console.jsonc',
-  'wrangler.jsonc',
-  'wrangler.social.jsonc',
-  'wrangler.worker.jsonc',
-];
+const ROOT = fileURLToPath(new URL('../', import.meta.url));
 
 describe('server-side Supabase HTTP endpoint configuration', () => {
   it('keeps every configured Wrangler Data API URL on the project primary', () => {
-    const configs = readdirSync(ROOT)
-      .filter((name) => /^wrangler.*\.jsonc$/.test(name))
-      .map((name) => ({
-        name,
-        config: parseJsonc(readFileSync(new URL(name, ROOT), 'utf8')),
-      }))
-      .filter(({ config }) => typeof config.vars?.SUPABASE_URL === 'string')
-      .sort((left, right) => left.name.localeCompare(right.name));
+    expect(supabaseHttpEndpointFailures(ROOT)).toEqual([]);
+  });
 
-    expect(configs.map(({ name }) => name)).toEqual(EXPECTED_CONFIGS);
-    for (const { name, config } of configs) {
-      expect(config.vars.SUPABASE_URL, name).toBe(PRIMARY_URL);
+  it('rejects a replica endpoint and missing or malformed server configs', () => {
+    const root = mkdtempSync(path.join(os.tmpdir(), 'supabase-http-endpoint-'));
+    try {
+      for (const relative of SUPABASE_HTTP_ENDPOINT_CONFIGS) {
+        const file = path.join(root, relative);
+        mkdirSync(path.dirname(file), { recursive: true });
+        writeFileSync(file, JSON.stringify({ vars: { SUPABASE_URL: PRIMARY_SUPABASE_HTTP_URL } }));
+      }
+
+      const replicaConfig = path.join(root, 'wrangler.social.jsonc');
+      writeFileSync(replicaConfig, JSON.stringify({ vars: { SUPABASE_URL: 'https://aqntoiismiwfjnknjhyk-all.supabase.co' } }));
+      expect(supabaseHttpEndpointFailures(root)).toEqual([
+        `wrangler.social.jsonc: vars.SUPABASE_URL must be ${PRIMARY_SUPABASE_HTTP_URL}`,
+      ]);
+
+      rmSync(path.join(root, 'wrangler.ai.jsonc'));
+      expect(supabaseHttpEndpointFailures(root)).toContain('wrangler.ai.jsonc: missing');
+
+      writeFileSync(path.join(root, 'wrangler.ai.jsonc'), '{ invalid jsonc');
+      expect(supabaseHttpEndpointFailures(root)).toContain('wrangler.ai.jsonc: not parseable as JSONC');
+    } finally {
+      rmSync(root, { recursive: true, force: true });
     }
   });
 });

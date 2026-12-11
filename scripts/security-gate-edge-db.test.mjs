@@ -23,6 +23,7 @@ import {
   parseJsonc,
   stripJsonComments,
 } from './security-gate.mjs';
+import { PRIMARY_SUPABASE_HTTP_URL } from './supabase-http-endpoint.mjs';
 
 /**
  * The edge-transport rules run against a fixture tree that passes, then against one mutation at
@@ -95,7 +96,7 @@ const WRANGLER = `{
   //   { "binding": "HYPERDRIVE", "id": "<HYPERDRIVE_CONFIG_ID>" }
   // ],
   "vars": {
-    "SUPABASE_URL": "https://aqntoiismiwfjnknjhyk-all.supabase.co",
+    "SUPABASE_URL": "https://aqntoiismiwfjnknjhyk.supabase.co",
     "EDGE_DB": "off",
     "EDGE_DB_PATHS": "",
     "EDGE_DB_PERCENT": "0"
@@ -373,7 +374,7 @@ describe('edge database transport rules', () => {
 describe('the parsers behind the rules', () => {
   it('strips JSONC comments without touching the inside of strings', () => {
     const parsed = parseJsonc(WRANGLER);
-    expect(parsed.vars.SUPABASE_URL).toBe('https://aqntoiismiwfjnknjhyk-all.supabase.co');
+    expect(parsed.vars.SUPABASE_URL).toBe(PRIMARY_SUPABASE_HTTP_URL);
     expect(parsed.hyperdrive).toBeUndefined();
     expect(parsed.analytics_engine_datasets).toHaveLength(2);
     expect(stripJsonComments('{"a": "x // y", /* c */ "b": 1 // tail\n}')).toBe('{"a": "x // y",  "b": 1 \n}');
