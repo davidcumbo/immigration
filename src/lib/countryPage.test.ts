@@ -45,6 +45,7 @@ describe('a page for every country', () => {
       const canonical = `https://immitrip.com${countryPagePath(code)}`;
       expect(html.split(`<link rel="canonical" href="${canonical}" />`).length - 1, code).toBe(1);
       expect(html.split('<h1>').length - 1, code).toBe(1);
+      expect(html).not.toContain('id="marketing-lcp-shell"');
       const title = /<title>([^<]*)<\/title>/.exec(html)?.[1] ?? '';
       const description = /<meta name="description" content="([^"]*)" \/>/.exec(html)?.[1] ?? '';
       expect(title.length, `${code} title`).toBeGreaterThan(10);

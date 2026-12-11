@@ -361,6 +361,12 @@ function layerHtml(code: string, seo: HeadSeo): string {
 export function renderCountryPage(indexHtml: string, code: string): string {
   const seo = buildCountryHeadSeo(code, BODY_LANGUAGE);
   let html = indexHtml;
+  const marketingShellStart = html.indexOf('<div id="marketing-lcp-shell"');
+  if (marketingShellStart !== -1) {
+    const rootStart = html.indexOf('<div id="root"></div>', marketingShellStart);
+    if (rootStart === -1) throw new Error('index.html: marketing shell must precede the app root');
+    html = html.slice(0, marketingShellStart) + html.slice(rootStart);
+  }
   html = replaceOnce(html, '<html lang="pt">', `<html lang="${seo.lang}" data-seo-page>`, '<html lang="pt">');
   html = replaceOnce(html, /<title>[^<]*<\/title>/, `<title>${e(seo.title)}</title>`, '<title>');
   html = setMeta(html, 'name', 'description', seo.description);

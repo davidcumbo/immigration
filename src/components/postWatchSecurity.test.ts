@@ -2,6 +2,7 @@
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { PostCard } from './PostCard';
 const preload = vi.hoisted(() => vi.fn());
 vi.mock('react-dom', async (importOriginal) => ({ ...(await importOriginal<typeof import('react-dom')>()), createPortal: (children: React.ReactNode) => children, preload }));
@@ -34,10 +35,19 @@ function videoPost(content: string): any {
   };
 }
 
+function renderCard(post: any, options: { priority?: boolean; variant?: 'feed' | 'watch' } = {}): string {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  return renderToStaticMarkup(React.createElement(
+    QueryClientProvider,
+    { client },
+    React.createElement(PostCard, { post, session: null, ...options }),
+  ));
+}
+
 describe('a video page\'s description (PostCard variant="watch")', () => {
   it('keeps rich text while removing executable HTML and unsafe links', () => {
     const post = videoPost('<p><strong>Safe description</strong></p><img src=x onerror=alert(1)><script>alert(1)</script><a href="javascript:alert(1)">link</a>');
-    const markup = renderToStaticMarkup(React.createElement(PostCard, { post, session: null, variant: 'watch' }));
+    const markup = renderCard(post, { variant: 'watch' });
     const doc = new DOMParser().parseFromString(markup, 'text/html');
     const description = doc.querySelector('[data-testid="video-description"]')!;
     expect(description.querySelector('strong')?.textContent).toBe('Safe description');
@@ -46,7 +56,7 @@ describe('a video page\'s description (PostCard variant="watch")', () => {
   });
 
   it('leaves the video to the page above it — no second thumbnail, no player, no frame', () => {
-    const markup = renderToStaticMarkup(React.createElement(PostCard, { post: videoPost('<p>About</p>'), session: null, variant: 'watch' }));
+    const markup = renderCard(videoPost('<p>About</p>'), { variant: 'watch' });
     const doc = new DOMParser().parseFromString(markup, 'text/html');
     expect(doc.querySelector('iframe')).toBeNull();
     expect(doc.querySelector(`img[src*="${VIDEO_ID}"]`)).toBeNull();
@@ -54,9 +64,7 @@ describe('a video page\'s description (PostCard variant="watch")', () => {
 
   it('preloads the same safe video still rendered by a priority feed card', () => {
     preload.mockClear();
-    const markup = renderToStaticMarkup(React.createElement(PostCard, {
-      post: videoPost('<p>About</p>'), session: null, priority: true,
-    }));
+    const markup = renderCard(videoPost('<p>About</p>'), { priority: true });
     const doc = new DOMParser().parseFromString(markup, 'text/html');
     const cover = doc.querySelector<HTMLImageElement>('img[src="https://i.ytimg.com/vi/' + VIDEO_ID + '/hqdefault.jpg"]');
     expect(cover).not.toBeNull();
@@ -69,7 +77,7 @@ describe('a video page\'s description (PostCard variant="watch")', () => {
   });
 
   it('in the feed shows the video\'s still, never a live player', () => {
-    const markup = renderToStaticMarkup(React.createElement(PostCard, { post: videoPost('<p>About</p>'), session: null }));
+    const markup = renderCard(videoPost('<p>About</p>'));
     const doc = new DOMParser().parseFromString(markup, 'text/html');
     expect(doc.querySelector('iframe')).toBeNull();
     expect(doc.querySelector(`img[src="https://i.ytimg.com/vi/${VIDEO_ID}/hqdefault.jpg"]`)).not.toBeNull();

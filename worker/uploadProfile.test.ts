@@ -87,16 +87,18 @@ const send = (request: Request, env: unknown) => worker.fetch(request, env as an
 afterEach(() => vi.unstubAllGlobals());
 
 describe('/api/upload — images are stored by what they measure', () => {
-  it('stores an in-profile image exactly as sent, without calling the image service', async () => {
+  it('stores an in-profile image exactly as sent, with resized siblings separate', async () => {
     stubAuth();
     const { env, stored, transform } = makeEnv({ images: 'ok' });
     const source = webp(1600, 1200);
     const response = await send(upload(source, 'image/webp', 'photo.webp'), env);
     expect(response.status).toBe(200);
-    expect(stored).toHaveLength(1);
-    expect(Array.from(stored[0].bytes)).toEqual(Array.from(source));
-    expect(stored[0].contentType).toBe('image/webp');
-    expect(transform).not.toHaveBeenCalled();
+    const { key } = await response.json() as { key: string };
+    const original = stored.find((item) => item.key === key);
+    expect(original).toBeDefined();
+    expect(Array.from(original!.bytes)).toEqual(Array.from(source));
+    expect(original!.contentType).toBe('image/webp');
+    expect(transform).toHaveBeenCalled();
   });
 
   it('re-encodes a raw camera photo on the server and stores THAT, not the original', async () => {
@@ -106,9 +108,10 @@ describe('/api/upload — images are stored by what they measure', () => {
     expect(response.status).toBe(200);
     const body = await response.json() as { key: string };
     expect(body.key).toMatch(/\.webp$/);
-    expect(stored).toHaveLength(1);
-    expect(measureImage(stored[0].bytes)).toEqual({ format: 'webp', width: 1600, height: 1200 });
-    expect(stored[0].contentType).toBe('image/webp');
+    const original = stored.find((item) => item.key === body.key);
+    expect(original).toBeDefined();
+    expect(measureImage(original!.bytes)).toEqual({ format: 'webp', width: 1600, height: 1200 });
+    expect(original!.contentType).toBe('image/webp');
   });
 
   it('refuses an oversized image when it cannot be re-encoded — the original is never the fallback', async () => {
@@ -196,10 +199,12 @@ describe('/api/upload — raw body (no multipart) is the browser path', () => {
     const source = webp(1600, 1200);
     const response = await send(uploadRaw(source, 'image/webp', 'photo.webp', { bucket: 'stories' }), env);
     expect(response.status).toBe(200);
-    expect(stored).toHaveLength(1);
-    expect(stored[0].key.startsWith(`stories/${USER_ID}/`)).toBe(true);
-    expect(Array.from(stored[0].bytes)).toEqual(Array.from(source));
-    expect(transform).not.toHaveBeenCalled();
+    const { key } = await response.json() as { key: string };
+    expect(key.startsWith(`stories/${USER_ID}/`)).toBe(true);
+    const original = stored.find((item) => item.key === key);
+    expect(original).toBeDefined();
+    expect(Array.from(original!.bytes)).toEqual(Array.from(source));
+    expect(transform).toHaveBeenCalled();
   });
 
   it('returns JSON (not an HTML 500) when R2 refuses the put', async () => {
@@ -223,10 +228,11 @@ describe('/api/upload — chat photos get a tiny LQIP sibling', () => {
       const source = webp(800, 600);
       const response = await send(upload(source, 'image/webp', 'chat.webp', { bucket }), env);
       expect(response.status).toBe(200);
-      expect(stored).toHaveLength(2);
-      expect(stored[0].key.startsWith(`${bucket}/${USER_ID}/`)).toBe(true);
-      expect(stored[1].key).toBe(stored[0].key.replace(/\.[a-z0-9]+$/i, '.lqip.webp'));
-      expect(stored[1].contentType).toBe('image/webp');
+      const { key } = await response.json() as { key: string };
+      expect(key.startsWith(`${bucket}/${USER_ID}/`)).toBe(true);
+      const lqip = stored.find((item) => item.key === key.replace(/\.[a-z0-9]+$/i, '.lqip.webp'));
+      expect(lqip).toBeDefined();
+      expect(lqip!.contentType).toBe('image/webp');
       expect(transform).toHaveBeenCalled();
     }
   });

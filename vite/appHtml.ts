@@ -66,8 +66,8 @@ const WEB_ONLY_ELEMENTS: readonly RegExp[] = [
 export function transformAppHtml(html: string): string {
   let out = html;
   for (const pattern of WEB_ONLY_ELEMENTS) out = out.replace(pattern, '');
-  // The boot splash's <style> block (it styles #boot-splash only).
-  out = out.replace(/<style>\s*\/\* Launch screen[\s\S]*?<\/style>/, '');
+  // The site-only launch and marketing shells are removed, so their critical CSS is too.
+  out = out.replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi, '');
   // Comments explain the site to its maintainers; the phone's copy does without them.
   out = out.replace(/<!--[\s\S]*?-->/g, '');
   const charset = out.match(/<meta charset="[^"]+" \/>/);
