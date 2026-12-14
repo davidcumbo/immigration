@@ -126,7 +126,7 @@ describe('Notes-style publication composer', () => {
     expect(composer).toContain('modeLockedType');
     expect(composer).toContain("postType === 'video' || postType === 'poll' || postType === 'audio'");
     expect(composer).toContain('notes-compose-color--locked');
-    // YouTube video compose: no community-group picker / insert.
+    // External video compose: no community-group picker / insert.
     expect(composer).not.toContain('selectGroups');
     expect(composer).not.toContain('selectedGroupIds');
     expect(composer).not.toContain('post_community_groups');
