@@ -158,6 +158,105 @@
   color: var(--notes-muted, rgba(255, 255, 255, 0.45));
 }
 
+/*
+ * Video / poll / audio sub-forms must read on every editor fill.
+ * Theme tokens (muted-foreground, danger, surface) are for the page paper —
+ * on a Notes canvas they turn maroon-on-navy and become unreadable.
+ * Remap everything here to --notes-fg / --notes-muted.
+ */
+:is(#root, body) .notes-compose-form {
+  color: var(--notes-fg, #fff);
+}
+
+:is(#root, body) .notes-compose-form .ui-field-label,
+:is(#root, body) .notes-compose-form label {
+  color: var(--notes-fg, #fff) !important;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+  padding-top: 0;
+  opacity: 0.95;
+}
+
+:is(#root, body) .notes-compose-form .text-muted-foreground,
+:is(#root, body) .notes-compose-form .opacity-80,
+:is(#root, body) .notes-compose-form .opacity-70,
+:is(#root, body) .notes-compose-form .opacity-60 {
+  color: var(--notes-muted, rgba(255, 255, 255, 0.55)) !important;
+  opacity: 1 !important;
+}
+
+/* Required asterisk — Notes yellow, never theme danger maroon. */
+:is(#root, body) .notes-compose-form .text-danger {
+  color: #ffd60a !important;
+}
+
+/* Errors stay readable on both light and dark fills. */
+:is(#root, body) .notes-compose-form .text-error {
+  color: #ff8b7a !important;
+}
+
+:is(#root, body) .notes-compose-form .text-accent {
+  color: #7dd3fc !important;
+}
+
+:is(#root, body) .notes-compose-form .ui-card,
+:is(#root, body) .notes-compose-form .bg-surface,
+:is(#root, body) .notes-compose-form .bg-surface-2,
+:is(#root, body) .notes-compose-form [class*='bg-surface'] {
+  background: transparent !important;
+  border-color: color-mix(in srgb, var(--notes-fg, #fff) 16%, transparent) !important;
+  color: var(--notes-fg, #fff) !important;
+  box-shadow: none !important;
+}
+
+:is(#root, body) .notes-compose-form .notes-compose-field,
+:is(#root, body) .notes-compose-form input:not([type='checkbox']):not([type='radio']),
+:is(#root, body) .notes-compose-form textarea {
+  color: var(--notes-fg, #fff) !important;
+  caret-color: #ffd60a;
+  background: color-mix(in srgb, var(--notes-fg, #fff) 12%, transparent) !important;
+  border: 1px solid color-mix(in srgb, var(--notes-fg, #fff) 20%, transparent) !important;
+  box-shadow: inset 0 0.5px 0 color-mix(in srgb, var(--notes-fg, #fff) 10%, transparent);
+  -webkit-backdrop-filter: blur(12px) saturate(1.2);
+  backdrop-filter: blur(12px) saturate(1.2);
+}
+
+:is(#root, body) .notes-compose-form .notes-compose-field::placeholder,
+:is(#root, body) .notes-compose-form input::placeholder,
+:is(#root, body) .notes-compose-form textarea::placeholder {
+  color: var(--notes-muted, rgba(255, 255, 255, 0.45)) !important;
+  opacity: 1;
+}
+
+:is(#root, body) .notes-compose-form .notes-compose-field:focus,
+:is(#root, body) .notes-compose-form input:not([type='checkbox']):not([type='radio']):focus,
+:is(#root, body) .notes-compose-form textarea:focus {
+  outline: none;
+  border-color: color-mix(in srgb, #ffd60a 70%, transparent) !important;
+  box-shadow:
+    inset 0 0.5px 0 color-mix(in srgb, var(--notes-fg, #fff) 12%, transparent),
+    0 0 0 3px color-mix(in srgb, #ffd60a 22%, transparent);
+}
+
+:is(#root, body) .notes-compose-form .notes-compose-panel {
+  background: color-mix(in srgb, var(--notes-fg, #fff) 10%, transparent);
+  border: 1px solid color-mix(in srgb, var(--notes-fg, #fff) 14%, transparent);
+  border-radius: 14px;
+  color: var(--notes-fg, #fff);
+}
+
+:is(#root, body) .notes-compose-form .notes-compose-chip {
+  color: var(--notes-fg, #fff);
+  border-color: color-mix(in srgb, var(--notes-fg, #fff) 22%, transparent);
+  background: color-mix(in srgb, var(--notes-fg, #fff) 8%, transparent);
+}
+
+:is(#root, body) .notes-compose-form .notes-compose-chip--on {
+  background: #ffd60a;
+  border-color: #ffd60a;
+  color: #111113;
+}
+
 :is(#root, body) .notes-compose-dock {
   position: absolute;
   left: 0;
