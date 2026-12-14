@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Check, Send, Image as ImageIcon, X, Search, BarChart3, BookOpen, Link2, Loader2, Mic,
   ChevronLeft, MoreHorizontal, ListChecks, Paperclip, ALargeSmall, SquarePen, Type, Table as TableIcon,
-  Youtube, Plus,
+  Youtube, Plus, Play, Pause,
   AlignLeft, AlignCenter, AlignRight,
   AlignVerticalJustifyStart, AlignVerticalJustifyCenter, AlignVerticalJustifyEnd,
 } from 'lucide-react';
@@ -161,6 +161,9 @@ export function CreatePostModal({ session, avatarUrl: _avatarUrl, onClose, editP
     onMicrophoneError: () => addToast(t('toastErrMicrophone'), 'error'),
   });
   const [audioSubmitting, setAudioSubmitting] = useState(false);
+  /** Header play control for the recorded clip (replaces unused colour swatch on Audio). */
+  const [audioPreviewPlaying, setAudioPreviewPlaying] = useState(false);
+  const audioPreviewRef = useRef<HTMLAudioElement | null>(null);
   const [pollDraft, setPollDraft] = useState<PollDraft>(createEmptyPollDraft());
   const [newPostSlides, setNewPostSlides] = useState<SlideDraft[]>(() => (
     editPostId ? [] : openingDeck.slides
@@ -366,6 +369,49 @@ export function CreatePostModal({ session, avatarUrl: _avatarUrl, onClose, editP
       setNewPostVideoUrl(videoUrl);
     }
   }, [newPostContent, postType]);
+
+  // Keep the header play button in sync with the local recording URL.
+  useEffect(() => {
+    const el = audioPreviewRef.current;
+    if (el) {
+      el.pause();
+      el.removeAttribute('src');
+      el.load();
+    }
+    audioPreviewRef.current = null;
+    setAudioPreviewPlaying(false);
+  }, [voice.audioUrl, postType]);
+
+  useEffect(() => () => {
+    const el = audioPreviewRef.current;
+    if (!el) return;
+    el.pause();
+    el.removeAttribute('src');
+    el.load();
+    audioPreviewRef.current = null;
+  }, []);
+
+  const toggleAudioPreview = () => {
+    if (!voice.audioUrl || busy) return;
+    let el = audioPreviewRef.current;
+    if (!el || el.src !== voice.audioUrl) {
+      el?.pause();
+      el = new Audio(voice.audioUrl);
+      audioPreviewRef.current = el;
+      el.onended = () => setAudioPreviewPlaying(false);
+      el.onpause = () => {
+        if (el && el.ended === false && el.paused) setAudioPreviewPlaying(false);
+      };
+    }
+    if (!el.paused) {
+      el.pause();
+      setAudioPreviewPlaying(false);
+      return;
+    }
+    void el.play()
+      .then(() => setAudioPreviewPlaying(true))
+      .catch(() => setAudioPreviewPlaying(false));
+  };
 
   // Deep-linked edit (e.g. `/profile?edit=<id>`): load the post straight into
   // this same composer instead of a second form.
@@ -910,6 +956,19 @@ export function CreatePostModal({ session, avatarUrl: _avatarUrl, onClose, editP
               }}
             >
               <span aria-hidden="true">+</span>
+            </button>
+          ) : postType === 'audio' ? (
+            <button
+              type="button"
+              className="notes-compose-circle notes-compose-audio-play"
+              aria-label={audioPreviewPlaying ? (t('pause') || 'Pausa') : (t('play') || 'Play')}
+              title={audioPreviewPlaying ? (t('pause') || 'Pausa') : (t('play') || 'Play')}
+              disabled={busy || !voice.audioUrl}
+              onClick={toggleAudioPreview}
+            >
+              {audioPreviewPlaying
+                ? <Pause size={18} fill="currentColor" />
+                : <Play size={18} fill="currentColor" className="ml-0.5" />}
             </button>
           ) : (
             <div className="notes-compose-pill">

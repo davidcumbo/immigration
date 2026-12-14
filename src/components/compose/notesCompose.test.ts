@@ -141,6 +141,12 @@ describe('Notes-style publication composer', () => {
     expect(readSource('worker/index.ts')).toContain('Audio posts cannot include a caption.');
     expect(readSource('supabase/migrations/20261214220000_audio_posts_no_caption.sql'))
       .toContain('reject_audio_post_caption');
+    // Audio: colour swatch replaced by circular play/pause for the recording.
+    expect(composer).toContain("postType === 'audio'");
+    expect(composer).toContain('notes-compose-audio-play');
+    expect(composer).toContain('toggleAudioPreview');
+    expect(composer).toContain('<Play');
+    expect(composer).toContain('<Pause');
     // Poll: circular header + adds options; colours control is gone on Poll.
     expect(composer).toContain("postType === 'poll'");
     expect(composer).toContain('pollAddOption');
