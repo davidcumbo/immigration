@@ -161,12 +161,15 @@ describe('Notes-style publication composer', () => {
     expect(composer).toContain('pageFill');
     expect(composer).toContain('applyEditorColor');
     // Notes slide fill comes from the header colour circle — bottom tools are alignment only.
-    expect(readSource('src/components/PostSlidesEditor.tsx')).toContain('notesAlignTools');
     const slidesEditor = readSource('src/components/PostSlidesEditor.tsx');
-    const notesReturn = slidesEditor.slice(slidesEditor.indexOf("if (variant === 'notes')"));
-    expect(notesReturn).toContain('{notesAlignTools}');
-    expect(notesReturn).not.toContain('{slideAlignTools}');
-    expect(notesReturn).not.toContain('SLIDE_THEMES.map');
+    expect(slidesEditor).toContain('notesAlignTools');
+    const notesStart = slidesEditor.indexOf("if (variant === 'notes')");
+    const defaultReturn = slidesEditor.indexOf('\n  return (', notesStart);
+    const notesBlock = slidesEditor.slice(notesStart, defaultReturn > notesStart ? defaultReturn : undefined);
+    expect(notesBlock).toContain('{notesAlignTools}');
+    expect(notesBlock).not.toContain('{slideAlignTools}');
+    expect(notesBlock).not.toContain('SLIDE_THEMES.map');
+    expect(notesBlock).not.toContain('<Palette');
     expect(css).toContain('caret-color: #ffd60a');
     expect(css).toContain('.notes-compose-body .ui-card');
     expect(css).toContain('--notes-kb');
