@@ -16,6 +16,8 @@ interface PollComposerProps {
   draft: PollDraft;
   onDraftChange: (next: PollDraft) => void;
   disabled?: boolean;
+  /** When true, the inline “+ Add option” row is hidden (header owns that action). */
+  hideInlineAddOption?: boolean;
 }
 
 function toDatetimeLocalMin(): string {
@@ -28,7 +30,7 @@ function toDatetimeLocalMin(): string {
 // Standalone poll question/options/settings sub-form, shared verbatim by the post
 // composer (CreatePostModal) and the story composer (StoryComposer) — deliberately
 // its own component, not a mode of PostSlidesEditor: a poll isn't a slide deck.
-export function PollComposer({ draft, onDraftChange, disabled }: PollComposerProps) {
+export function PollComposer({ draft, onDraftChange, disabled, hideInlineAddOption = false }: PollComposerProps) {
   const { t } = useLanguage();
   const deleteAt = computePollDeleteAt(draft.expiresAt);
 
@@ -90,15 +92,17 @@ export function PollComposer({ draft, onDraftChange, disabled }: PollComposerPro
             </div>
           ))}
         </div>
-        <button
-          type="button"
-          onClick={addOption}
-          disabled={disabled || draft.options.length >= MAX_POLL_OPTIONS}
-          className="mt-1.5 sm:mt-2 flex items-center gap-1.5 px-2 sm:px-3 py-1 sm:py-1.5 text-sm font-semibold text-accent hover:text-foreground disabled:opacity-40 transition-colors"
-        >
-          <Plus size={14} />
-          {t('pollAddOption') || 'Adicionar opção'}
-        </button>
+        {!hideInlineAddOption && (
+          <button
+            type="button"
+            onClick={addOption}
+            disabled={disabled || draft.options.length >= MAX_POLL_OPTIONS}
+            className="mt-1.5 sm:mt-2 flex items-center gap-1.5 px-2 sm:px-3 py-1 sm:py-1.5 text-sm font-semibold text-accent hover:text-foreground disabled:opacity-40 transition-colors"
+          >
+            <Plus size={14} />
+            {t('pollAddOption') || 'Adicionar opção'}
+          </button>
+        )}
       </div>
 
       <label className="flex items-start gap-3 cursor-pointer select-none">

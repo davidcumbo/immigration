@@ -41,6 +41,11 @@
   width: 40px;
 }
 
+.voice-note-player--card .vnp-lead--no-play {
+  justify-content: center;
+  width: 28px;
+}
+
 .voice-note-player--card .vnp-transport {
   flex: 1 1 auto;
   min-width: 0;

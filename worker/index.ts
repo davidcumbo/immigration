@@ -2422,12 +2422,12 @@ async function handleAudioPostCreate(request: Request, env: Env, _ctx: Execution
   }
 
   const audioUrl = typeof body.audioUrl === "string" ? body.audioUrl.trim() : "";
-  const caption = typeof body.content === "string" ? body.content.trim() : "";
+  // Audio posts are the recording only — no caption / content field (owner 2026-12-14).
+  if (typeof body.content === "string" && body.content.trim().length > 0) {
+    return json({ error: "Audio posts cannot include a caption.", code: "INVALID_INPUT" }, 400);
+  }
   if (!isOwnedVoiceNoteMediaUrl(audioUrl, userId)) {
     return json({ error: "Invalid voice note.", code: "INVALID_INPUT" }, 400);
-  }
-  if (caption.length > COMMENT_MAX_LENGTH) {
-    return json({ error: "Caption too long.", code: "INVALID_INPUT" }, 400);
   }
 
   if (!(await allowRateLimit(userId, "audio-post-burst", 60, 6, env))) {
@@ -2449,7 +2449,7 @@ async function handleAudioPostCreate(request: Request, env: Env, _ctx: Execution
     body: JSON.stringify({
       id: postId,
       author_id: userId,
-      content: caption || null,
+      content: null,
       audio_url: audioUrl,
     }),
     signal: AbortSignal.timeout(FETCH_TIMEOUT.RPC_MS),

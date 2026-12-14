@@ -1,8 +1,8 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  Check, Send, Image as ImageIcon, X, Search, BarChart3, ChevronDown, BookOpen, Link2, Loader2, Mic,
+  Check, Send, Image as ImageIcon, X, Search, BarChart3, BookOpen, Link2, Loader2, Mic,
   ChevronLeft, MoreHorizontal, ListChecks, Paperclip, ALargeSmall, SquarePen, Type, Table as TableIcon,
-  Youtube, Plus,
+  Youtube, Plus, Play, Pause,
   AlignLeft, AlignCenter, AlignRight,
   AlignVerticalJustifyStart, AlignVerticalJustifyCenter, AlignVerticalJustifyEnd,
 } from 'lucide-react';
@@ -25,7 +25,15 @@ import {
   MAX_SLIDES_PER_POST,
 } from '../lib/postSlides';
 import { PollComposer } from './PollComposer';
-import { PollDraft, createEmptyPollDraft, isPollDraftValid, toCreatePollParams, mapPollRow, POLL_SELECT } from '../lib/pollDraft';
+import {
+  PollDraft,
+  createEmptyPollDraft,
+  isPollDraftValid,
+  toCreatePollParams,
+  mapPollRow,
+  POLL_SELECT,
+  MAX_POLL_OPTIONS,
+} from '../lib/pollDraft';
 import { ReferencedArticle, POST_REFERENCE_SELECT, mapReferencedArticle, useArticleReferenceSearch } from '../lib/postReference';
 import { CanvasPicker } from './canvas/CanvasPicker';
 import { PostCoverEditor } from './PostCoverEditor';
@@ -33,7 +41,6 @@ import { useCanvasEntry } from '../hooks/useCanvasCatalog';
 import { resolveCanvasUrl } from '../lib/canvas/catalog';
 import { cn, extractExternalVideoUrl } from '../lib/utils';
 import { useLanguage } from '../lib/LanguageContext';
-import { communityGroupDisplayName } from '../lib/communityGroupLabel';
 import { useToast } from '../lib/ToastContext';
 import { supabase } from '../lib/supabase';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
@@ -96,7 +103,7 @@ function openingSlideDraft(): SlideDraft {
  */
 export function CreatePostModal({ session, avatarUrl: _avatarUrl, onClose, editPostId, initialReferencedArticleId }: CreatePostModalProps) {
   const sessionUser = session?.user;
-  const { t, language } = useLanguage();
+  const { t } = useLanguage();
   const { addToast } = useToast();
   const queryClient = useQueryClient();
 
@@ -154,6 +161,9 @@ export function CreatePostModal({ session, avatarUrl: _avatarUrl, onClose, editP
     onMicrophoneError: () => addToast(t('toastErrMicrophone'), 'error'),
   });
   const [audioSubmitting, setAudioSubmitting] = useState(false);
+  /** Header play control for the recorded clip (replaces unused colour swatch on Audio). */
+  const [audioPreviewPlaying, setAudioPreviewPlaying] = useState(false);
+  const audioPreviewRef = useRef<HTMLAudioElement | null>(null);
   const [pollDraft, setPollDraft] = useState<PollDraft>(createEmptyPollDraft());
   const [newPostSlides, setNewPostSlides] = useState<SlideDraft[]>(() => (
     editPostId ? [] : openingDeck.slides
@@ -172,12 +182,6 @@ export function CreatePostModal({ session, avatarUrl: _avatarUrl, onClose, editP
     showArticlePicker && !referencedArticle
   );
   const [editor, setEditor] = useState<Editor | null>(null);
-  const [selectedGroupIds, setSelectedGroupIds] = useState<string[]>([]);
-  const [allCommunityGroups, setAllCommunityGroups] = useState<any[]>([]);
-  const [groupSearchQuery, setGroupSearchQuery] = useState('');
-  // Collapsed by default — picking a group is optional and the list can run
-  // long, so it stays out of the way until the author opens it.
-  const [showGroupsPanel, setShowGroupsPanel] = useState(false);
   /** Leave sheet — Discard / Keep editing (never a draft option). */
   const [showLeaveConfirm, setShowLeaveConfirm] = useState(false);
 
@@ -359,27 +363,55 @@ export function CreatePostModal({ session, avatarUrl: _avatarUrl, onClose, editP
   }, [showColorMenu, showPagesMenu, showTypeMenu]);
 
   useEffect(() => {
-    const fetchGroups = async () => {
-      const { data } = await supabase
-        .from('community_groups')
-        .select('id, name, system_key, country_code, host_country_code, category')
-        .order('name');
-      if (data) {
-        setAllCommunityGroups(
-          data.filter((group: { system_key?: string | null }) => !group.system_key),
-        );
-      }
-    };
-    fetchGroups();
-  }, []);
-
-  useEffect(() => {
     const videoUrl = extractExternalVideoUrl(newPostContent);
     if (videoUrl && postType !== 'video') {
       setPostType('video');
       setNewPostVideoUrl(videoUrl);
     }
   }, [newPostContent, postType]);
+
+  // Keep the header play button in sync with the local recording URL.
+  useEffect(() => {
+    const el = audioPreviewRef.current;
+    if (el) {
+      el.pause();
+      el.removeAttribute('src');
+      el.load();
+    }
+    audioPreviewRef.current = null;
+    setAudioPreviewPlaying(false);
+  }, [voice.audioUrl, postType]);
+
+  useEffect(() => () => {
+    const el = audioPreviewRef.current;
+    if (!el) return;
+    el.pause();
+    el.removeAttribute('src');
+    el.load();
+    audioPreviewRef.current = null;
+  }, []);
+
+  const toggleAudioPreview = () => {
+    if (!voice.audioUrl || busy) return;
+    let el = audioPreviewRef.current;
+    if (!el || el.src !== voice.audioUrl) {
+      el?.pause();
+      el = new Audio(voice.audioUrl);
+      audioPreviewRef.current = el;
+      el.onended = () => setAudioPreviewPlaying(false);
+      el.onpause = () => {
+        if (el && el.ended === false && el.paused) setAudioPreviewPlaying(false);
+      };
+    }
+    if (!el.paused) {
+      el.pause();
+      setAudioPreviewPlaying(false);
+      return;
+    }
+    void el.play()
+      .then(() => setAudioPreviewPlaying(true))
+      .catch(() => setAudioPreviewPlaying(false));
+  };
 
   // Deep-linked edit (e.g. `/profile?edit=<id>`): load the post straight into
   // this same composer instead of a second form.
@@ -492,9 +524,6 @@ export function CreatePostModal({ session, avatarUrl: _avatarUrl, onClose, editP
     }
     setPostType('image');
     setPollDraft(createEmptyPollDraft());
-    setSelectedGroupIds([]);
-    setGroupSearchQuery('');
-    setShowGroupsPanel(false);
     setReferencedArticle(null);
     setArticleQuery('');
     setShowArticlePicker(false);
@@ -507,7 +536,6 @@ export function CreatePostModal({ session, avatarUrl: _avatarUrl, onClose, editP
     if (newPostTitle.trim() || !isBlankHtml(newPostContent)) return true;
     if (newPostImage || newPostBackgroundId) return true;
     if (referencedArticle) return true;
-    if (selectedGroupIds.length > 0) return true;
     if (newPostSlides.some((slide) => slide.title.trim().length > 0 || !isBlankHtml(slide.content))) {
       return true;
     }
@@ -529,7 +557,6 @@ export function CreatePostModal({ session, avatarUrl: _avatarUrl, onClose, editP
     newPostImage,
     newPostBackgroundId,
     referencedArticle,
-    selectedGroupIds,
     newPostSlides,
     postType,
     newPostVideoUrl,
@@ -792,7 +819,7 @@ export function CreatePostModal({ session, avatarUrl: _avatarUrl, onClose, editP
       setAudioSubmitting(true);
       try {
         const { url } = await uploadVoiceNote(voice.audioBlob);
-        await audioPostApi.create({ audioUrl: url, content: newPostContent.trim() || undefined });
+        await audioPostApi.create({ audioUrl: url });
         voice.deleteRecording();
         addToast(t('postSentForApproval') || 'Pedido enviado para aprovação da equipa.', 'success');
         resetComposer();
@@ -844,18 +871,10 @@ export function CreatePostModal({ session, avatarUrl: _avatarUrl, onClose, editP
           .select('id')
           .single();
 
-        if (postError) throw postError;
-
-        if (selectedGroupIds.length > 0) {
-          const groupLinks = selectedGroupIds.map(groupId => ({
-            post_id: postData.id,
-            group_id: groupId
-          }));
-          await supabase.from('post_community_groups').insert(groupLinks);
-        }
+        if (postError || !postData?.id) throw postError ?? new Error('video post insert failed');
+        // External video posts never attach community groups (UI + DB guard).
 
         addToast(t('postSentForApproval') || 'Pedido enviado para aprovação da equipa.', 'success');
-        setSelectedGroupIds([]);
         resetComposer();
         queryClient.invalidateQueries({ queryKey: ['feed'] });
         queryClient.invalidateQueries({ queryKey: queryKeys.profiles.posts(sessionUser.id) });
@@ -921,49 +940,81 @@ export function CreatePostModal({ session, avatarUrl: _avatarUrl, onClose, editP
           <ChevronLeft size={22} strokeWidth={2.25} />
         </button>
         <div className="notes-compose-top-right">
-          <div className="notes-compose-pill">
-            {postType === 'image' ? (
-              <button
-                type="button"
-                className="notes-compose-color"
-                aria-label={t('composeBgColors') || 'Fundos de cor'}
-                aria-expanded={showColorMenu}
-                title={t('composeBgColors') || 'Fundos de cor'}
-                onClick={() => {
-                  setShowColorMenu((o) => !o);
-                  setShowPagesMenu(false);
-                  setShowFormatBar(false);
-                  setShowTypeMenu(false);
-                }}
-              >
-                <span className="notes-compose-color-dot" style={{ background: colorDotBg }} aria-hidden="true" />
-              </button>
-            ) : (
-              <span
-                className="notes-compose-color notes-compose-color--locked"
-                title={t('composeBgColors') || 'Fundo do modo'}
-                aria-hidden="true"
-              >
-                <span className="notes-compose-color-dot" style={{ background: modeFill }} />
-              </span>
-            )}
-            {postType === 'image' && (
-              <button
-                type="button"
-                aria-label={t('slidesPlural') || 'Slides'}
-                aria-expanded={showPagesMenu}
-                title={t('slidesPlural') || 'Slides'}
-                onClick={() => {
-                  setShowPagesMenu((o) => !o);
-                  setShowColorMenu(false);
-                  setShowFormatBar(false);
-                  setShowTypeMenu(false);
-                }}
-              >
-                <MoreHorizontal size={18} strokeWidth={2} />
-              </button>
-            )}
-          </div>
+          {postType === 'poll' ? (
+            <button
+              type="button"
+              className="notes-compose-circle notes-compose-poll-add"
+              aria-label={t('pollAddOption') || 'Adicionar opção'}
+              title={t('pollAddOption') || 'Adicionar opção'}
+              disabled={busy || pollDraft.options.length >= MAX_POLL_OPTIONS}
+              onClick={() => {
+                setPollDraft((draft) => (
+                  draft.options.length >= MAX_POLL_OPTIONS
+                    ? draft
+                    : { ...draft, options: [...draft.options, ''] }
+                ));
+              }}
+            >
+              <span aria-hidden="true">+</span>
+            </button>
+          ) : postType === 'audio' ? (
+            <button
+              type="button"
+              className="notes-compose-circle notes-compose-audio-play"
+              aria-label={audioPreviewPlaying ? (t('pause') || 'Pausa') : (t('play') || 'Play')}
+              title={audioPreviewPlaying ? (t('pause') || 'Pausa') : (t('play') || 'Play')}
+              disabled={busy || !voice.audioUrl}
+              onClick={toggleAudioPreview}
+            >
+              {audioPreviewPlaying
+                ? <Pause size={18} fill="currentColor" />
+                : <Play size={18} fill="currentColor" className="ml-0.5" />}
+            </button>
+          ) : (
+            <div className="notes-compose-pill">
+              {postType === 'image' ? (
+                <button
+                  type="button"
+                  className="notes-compose-color"
+                  aria-label={t('composeBgColors') || 'Fundos de cor'}
+                  aria-expanded={showColorMenu}
+                  title={t('composeBgColors') || 'Fundos de cor'}
+                  onClick={() => {
+                    setShowColorMenu((o) => !o);
+                    setShowPagesMenu(false);
+                    setShowFormatBar(false);
+                    setShowTypeMenu(false);
+                  }}
+                >
+                  <span className="notes-compose-color-dot" style={{ background: colorDotBg }} aria-hidden="true" />
+                </button>
+              ) : (
+                <span
+                  className="notes-compose-color notes-compose-color--locked"
+                  title={t('composeBgColors') || 'Fundo do modo'}
+                  aria-hidden="true"
+                >
+                  <span className="notes-compose-color-dot" style={{ background: modeFill }} />
+                </span>
+              )}
+              {postType === 'image' && (
+                <button
+                  type="button"
+                  aria-label={t('slidesPlural') || 'Slides'}
+                  aria-expanded={showPagesMenu}
+                  title={t('slidesPlural') || 'Slides'}
+                  onClick={() => {
+                    setShowPagesMenu((o) => !o);
+                    setShowColorMenu(false);
+                    setShowFormatBar(false);
+                    setShowTypeMenu(false);
+                  }}
+                >
+                  <MoreHorizontal size={18} strokeWidth={2} />
+                </button>
+              )}
+            </div>
+          )}
           {step === 'write' && (keyboardInset > 0 || canFinishWrite) && (
             <button
               type="button"
@@ -1087,70 +1138,6 @@ export function CreatePostModal({ session, avatarUrl: _avatarUrl, onClose, editP
                   disabled={videoSubmitting}
                   inputClassName="notes-compose-field w-full rounded-[14px] px-3 sm:px-4 py-2.5 fs-14 font-medium outline-none transition-all"
                 />
-                <div className="notes-compose-panel">
-                  <button
-                    type="button"
-                    onClick={() => setShowGroupsPanel((open) => !open)}
-                    aria-expanded={showGroupsPanel}
-                    className="w-full flex items-center justify-between gap-3 p-2.5 sm:p-4 text-left"
-                  >
-                    <span className="flex items-center gap-2 min-w-0 text-sm font-semibold">
-                      {t('selectGroups')}
-                      {selectedGroupIds.length > 0 && (
-                        <span className="ui-chip ui-chip--sm ui-chip--accent shrink-0">{selectedGroupIds.length}</span>
-                      )}
-                    </span>
-                    <ChevronDown size={16} className={cn('shrink-0 transition-transform', showGroupsPanel && 'rotate-180')} />
-                  </button>
-                  {showGroupsPanel && (
-                    <div className="px-2.5 sm:px-4 pb-2.5 sm:pb-4">
-                      <div className="notes-compose-field mb-3 flex items-center gap-2 rounded-[14px] px-3 py-1">
-                        <Search size={14} className="shrink-0" style={{ color: 'var(--notes-muted)' }} />
-                        <input
-                          type="text"
-                          placeholder={t('filterGroupsPlaceholder')}
-                          value={groupSearchQuery}
-                          onChange={(e) => setGroupSearchQuery(e.target.value)}
-                          className="w-full bg-transparent border-none text-sm focus:outline-none"
-                          style={{ color: 'var(--notes-fg)' }}
-                        />
-                      </div>
-                      <div className="flex flex-wrap gap-1.5 max-h-[160px] overflow-y-auto p-1 scrollbar-hide">
-                        {allCommunityGroups
-                          .filter((group) => {
-                            const searchTerms = groupSearchQuery.toLowerCase().split(' ').filter((term) => term.trim() !== '');
-                            if (searchTerms.length === 0) return true;
-                            const title = communityGroupDisplayName(group, language, t).toLowerCase();
-                            const groupName = group.name.toLowerCase();
-                            return searchTerms.every((term) => title.includes(term) || groupName.includes(term));
-                          })
-                          .map((group) => {
-                            const groupTitle = communityGroupDisplayName(group, language, t);
-                            return (
-                              <button
-                                key={group.id}
-                                type="button"
-                                onClick={() => {
-                                  if (selectedGroupIds.includes(group.id)) {
-                                    setSelectedGroupIds((prev) => prev.filter((id) => id !== group.id));
-                                  } else {
-                                    setSelectedGroupIds((prev) => [...prev, group.id]);
-                                  }
-                                }}
-                                className={cn(
-                                  'notes-compose-chip px-2.5 py-1 rounded-sm text-xs font-bold transition-all border flex items-center gap-1.5',
-                                  selectedGroupIds.includes(group.id) && 'notes-compose-chip--on',
-                                )}
-                              >
-                                {selectedGroupIds.includes(group.id) && <Check size={12} />}
-                                {groupTitle}
-                              </button>
-                            );
-                          })}
-                      </div>
-                    </div>
-                  )}
-                </div>
               </div>
             )}
 
@@ -1163,7 +1150,7 @@ export function CreatePostModal({ session, avatarUrl: _avatarUrl, onClose, editP
                   recorder={voice}
                   isUploading={audioSubmitting}
                   onIdleMic={() => { void voice.startRecording(); }}
-                  onSend={voice.audioBlob ? () => { void handleCreatePost(); } : undefined}
+                  hidePlay
                   labels={{
                     deleteRecording: t('deleteRecording') || 'Eliminar',
                     sendAudio: t('publish') || t('post') || 'Publicar',
@@ -1174,13 +1161,6 @@ export function CreatePostModal({ session, avatarUrl: _avatarUrl, onClose, editP
                     recordAudio: t('recordAudioMessage') || 'Gravar áudio',
                   }}
                 />
-                <textarea
-                  value={newPostContent}
-                  onChange={(e) => setNewPostContent(e.target.value)}
-                  placeholder={t('optionalCaption') || 'Legenda opcional…'}
-                  rows={3}
-                  className="notes-compose-field w-full resize-none rounded-[14px] px-3 py-2 outline-none"
-                />
               </div>
             ) : postType === 'poll' ? (
               <div className="notes-compose-form">
@@ -1188,6 +1168,7 @@ export function CreatePostModal({ session, avatarUrl: _avatarUrl, onClose, editP
                   draft={pollDraft}
                   onDraftChange={setPollDraft}
                   disabled={createPollPostMutation.isPending}
+                  hideInlineAddOption
                 />
               </div>
             ) : (
@@ -1357,10 +1338,60 @@ export function CreatePostModal({ session, avatarUrl: _avatarUrl, onClose, editP
 
       {showNotesDock && (
         <footer className="notes-compose-dock">
-          {/* One bottom stack: align row (slides) + tools row — never mid-canvas. */}
-          <div className="notes-compose-dock-stack">
+          {/* One mixed glass bar: format + align (+ FAB). Never a second bottom strip. */}
+          <div className="notes-compose-tools" role="toolbar" aria-label={t('editorText') || 'Formatação'}>
+            {(showFormatBar || keyboardInset > 0) && (
+              <button
+                type="button"
+                aria-pressed={showFormatBar}
+                title={t('editorText') || 'Aa'}
+                aria-label={t('editorText') || 'Aa'}
+                onClick={() => { setShowFormatBar((o) => !o); setShowColorMenu(false); setShowPagesMenu(false); setShowTypeMenu(false); }}
+              >
+                <Type size={18} />
+              </button>
+            )}
+            <button
+              type="button"
+              title={t('bulletList') || 'Lista'}
+              aria-label={t('bulletList') || 'Lista'}
+              disabled={!editor && postType === 'image'}
+              onClick={() => editor?.chain().focus().toggleBulletList().run()}
+            >
+              <ListChecks size={18} />
+            </button>
+            {(showFormatBar || keyboardInset > 0) && (
+              <button
+                type="button"
+                title={t('insertTable') || 'Tabela'}
+                aria-label={t('insertTable') || 'Tabela'}
+                disabled={!editor}
+                onClick={() => editor?.chain().focus().insertTable({ rows: 2, cols: 2, withHeaderRow: true }).run()}
+              >
+                <TableIcon size={18} />
+              </button>
+            )}
+            <button
+              type="button"
+              title={t('postReferenceLabel') || 'Anexar'}
+              aria-label={t('postReferenceLabel') || 'Anexar'}
+              aria-pressed={showArticlePicker}
+              onClick={() => { setShowArticlePicker((o) => !o); setShowColorMenu(false); setShowPagesMenu(false); setShowFormatBar(false); }}
+            >
+              <Paperclip size={18} />
+            </button>
+            <button
+              type="button"
+              title="Aa"
+              aria-label={t('composeFonts') || 'Aa'}
+              aria-pressed={showFormatBar}
+              onClick={() => { setShowFormatBar((o) => !o); setShowColorMenu(false); setShowPagesMenu(false); setShowTypeMenu(false); }}
+            >
+              <ALargeSmall size={18} />
+            </button>
             {activeDeckSlide && (
-              <div className="notes-compose-align-bar" role="toolbar" aria-label={t('editorAlignment') || 'Alinhamento'}>
+              <>
+                <span className="notes-compose-align-sep" aria-hidden="true" />
                 <div className="notes-compose-align" role="group" aria-label={t('editorAlignment') || 'Alinhamento'}>
                   {([
                     ['left', AlignLeft] as [TextAlign, typeof AlignLeft],
@@ -1385,7 +1416,6 @@ export function CreatePostModal({ session, avatarUrl: _avatarUrl, onClose, editP
                     </button>
                   ))}
                 </div>
-                <span className="notes-compose-align-sep" aria-hidden="true" />
                 <div className="notes-compose-align" role="group" aria-label={t('editorAlignment') || 'Alinhamento'}>
                   {([
                     ['top', AlignVerticalJustifyStart] as [VerticalAlign, typeof AlignVerticalJustifyStart],
@@ -1410,103 +1440,50 @@ export function CreatePostModal({ session, avatarUrl: _avatarUrl, onClose, editP
                     </button>
                   ))}
                 </div>
-              </div>
+              </>
             )}
-            <div className="notes-compose-dock-row">
-              <div className="notes-compose-tools" role="toolbar" aria-label={t('editorText') || 'Formatação'}>
-                {(showFormatBar || keyboardInset > 0) && (
-                  <button
-                    type="button"
-                    aria-pressed={showFormatBar}
-                    title={t('editorText') || 'Aa'}
-                    aria-label={t('editorText') || 'Aa'}
-                    onClick={() => { setShowFormatBar((o) => !o); setShowColorMenu(false); setShowPagesMenu(false); setShowTypeMenu(false); }}
-                  >
-                    <Type size={18} />
-                  </button>
-                )}
-                <button
-                  type="button"
-                  title={t('bulletList') || 'Lista'}
-                  aria-label={t('bulletList') || 'Lista'}
-                  disabled={!editor && postType === 'image'}
-                  onClick={() => editor?.chain().focus().toggleBulletList().run()}
-                >
-                  <ListChecks size={18} />
-                </button>
-                {(showFormatBar || keyboardInset > 0) && (
-                  <button
-                    type="button"
-                    title={t('insertTable') || 'Tabela'}
-                    aria-label={t('insertTable') || 'Tabela'}
-                    disabled={!editor}
-                    onClick={() => editor?.chain().focus().insertTable({ rows: 2, cols: 2, withHeaderRow: true }).run()}
-                  >
-                    <TableIcon size={18} />
-                  </button>
-                )}
-                <button
-                  type="button"
-                  title={t('postReferenceLabel') || 'Anexar'}
-                  aria-label={t('postReferenceLabel') || 'Anexar'}
-                  aria-pressed={showArticlePicker}
-                  onClick={() => { setShowArticlePicker((o) => !o); setShowColorMenu(false); setShowPagesMenu(false); setShowFormatBar(false); }}
-                >
-                  <Paperclip size={18} />
-                </button>
-                <button
-                  type="button"
-                  title="Aa"
-                  aria-label={t('composeFonts') || 'Aa'}
-                  aria-pressed={showFormatBar}
-                  onClick={() => { setShowFormatBar((o) => !o); setShowColorMenu(false); setShowPagesMenu(false); setShowTypeMenu(false); }}
-                >
-                  <ALargeSmall size={18} />
-                </button>
-              </div>
-              {/* Type switch lives only on the FAB menu — not repeated as dock icons. */}
-              {!editingPostId && (
-                <div className="relative">
-                  <button
-                    type="button"
-                    className="notes-compose-fab"
-                    aria-label={t('createPost') || 'Tipo'}
-                    aria-expanded={showTypeMenu}
-                    onClick={() => { setShowTypeMenu((o) => !o); setShowColorMenu(false); setShowPagesMenu(false); setShowFormatBar(false); }}
-                  >
-                    <SquarePen size={18} />
-                  </button>
-                  {showTypeMenu && (
-                    <div className="notes-compose-menu" style={{ top: 'auto', bottom: '52px', right: 0, left: 'auto' }} role="menu">
-                      {([
-                        ['image', ImageIcon, t('composePostTypeNote') || 'Texto'],
-                        ['video', Youtube, t('video') || 'Vídeo'],
-                        ['poll', BarChart3, t('poll') || 'Sondagem'],
-                        ['audio', Mic, (t('catAudio') || 'Áudio').replace(/^\u{1F3A4}\s*/u, '')],
-                      ] as const).map(([id, Icon, label]) => (
-                        <button
-                          key={id}
-                          type="button"
-                          role="menuitemradio"
-                          aria-pressed={postType === id}
-                          className="w-full flex items-center gap-2 rounded-sm px-2 py-2 text-left text-sm font-semibold"
-                          onClick={() => {
-                            setPostType(id);
-                            if (id === 'image') ensureOpeningSlide();
-                            else setStep('write');
-                            setShowTypeMenu(false);
-                          }}
-                        >
-                          <Icon size={16} />
-                          {label}
-                        </button>
-                      ))}
-                    </div>
-                  )}
+          </div>
+          {/* Type switch lives only on the FAB menu — not repeated as dock icons. */}
+          {!editingPostId && (
+            <div className="relative">
+              <button
+                type="button"
+                className="notes-compose-fab"
+                aria-label={t('createPost') || 'Tipo'}
+                aria-expanded={showTypeMenu}
+                onClick={() => { setShowTypeMenu((o) => !o); setShowColorMenu(false); setShowPagesMenu(false); setShowFormatBar(false); }}
+              >
+                <SquarePen size={18} />
+              </button>
+              {showTypeMenu && (
+                <div className="notes-compose-menu" style={{ top: 'auto', bottom: '52px', right: 0, left: 'auto' }} role="menu">
+                  {([
+                    ['image', ImageIcon, t('composePostTypeNote') || 'Texto'],
+                    ['video', Youtube, t('video') || 'Vídeo'],
+                    ['poll', BarChart3, t('poll') || 'Sondagem'],
+                    ['audio', Mic, (t('catAudio') || 'Áudio').replace(/^\u{1F3A4}\s*/u, '')],
+                  ] as const).map(([id, Icon, label]) => (
+                    <button
+                      key={id}
+                      type="button"
+                      role="menuitemradio"
+                      aria-pressed={postType === id}
+                      className="w-full flex items-center gap-2 rounded-sm px-2 py-2 text-left text-sm font-semibold"
+                      onClick={() => {
+                        setPostType(id);
+                        if (id === 'image') ensureOpeningSlide();
+                        else setStep('write');
+                        setShowTypeMenu(false);
+                      }}
+                    >
+                      <Icon size={16} />
+                      {label}
+                    </button>
+                  ))}
                 </div>
               )}
             </div>
-          </div>
+          )}
         </footer>
       )}
 
