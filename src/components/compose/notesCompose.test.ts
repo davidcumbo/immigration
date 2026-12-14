@@ -95,11 +95,12 @@ describe('Notes-style publication composer', () => {
     expect(composer).toContain('COMPOSE_EDITOR_COLORS');
     expect(composer).toContain('COMPOSE_EDITOR_FONTS');
     expect(composer).toContain('Youtube');
-    expect(composer).toContain("setPostType('video')");
-    expect(composer).toContain("setPostType('poll')");
-    expect(composer).toContain("setPostType('audio')");
     // Nota/Vídeo/Sondagem/Áudio only via FAB menu — not repeated as dock icons.
     expect(composer).toContain('notes-compose-fab');
+    expect(composer).toContain("['video', Youtube");
+    expect(composer).toContain("['poll', BarChart3");
+    expect(composer).toContain("['audio', Mic");
+    expect(composer).toContain('setPostType(id)');
     expect(composer).not.toContain('notes-compose-tools-sep');
     expect(composer).toContain('notes-compose-check');
     expect(composer).toContain('MoreHorizontal');
