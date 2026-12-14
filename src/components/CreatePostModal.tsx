@@ -1243,7 +1243,10 @@ export function CreatePostModal({ session, avatarUrl: _avatarUrl, onClose, editP
                 aria-selected={editorSizeId === size.id}
                 className={cn('notes-compose-size', editorSizeId === size.id && 'notes-compose-size--active')}
                 style={{ fontSize: size.rem }}
-                onClick={() => setEditorSizeId(size.id)}
+                onClick={() => {
+                  setEditorSizeId(size.id);
+                  setShowFormatBar(false);
+                }}
               >
                 {size.label}
               </button>
