@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { supabase } from '../../lib/supabase';
+import { platformUrl } from '../../lib/platform';
 import { HardDrive, RefreshCw, ShieldCheck, Download } from 'lucide-react';
 
 interface BackupRun {
@@ -48,7 +49,7 @@ export default function AdminBackups() {
     setError(null);
     try {
       const headers = await authHeaders();
-      const res = await fetch('/api/backup/runs', { headers });
+      const res = await fetch(platformUrl('/api/backup/runs'), { headers });
       const body = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(body.error || `HTTP ${res.status}`);
       setRuns(Array.isArray(body.runs) ? body.runs : []);
@@ -69,7 +70,7 @@ export default function AdminBackups() {
     setError(null);
     try {
       const headers = await authHeaders();
-      const res = await fetch(`/api/backup/run?reason=console&kind=${kind}`, { method: 'POST', headers });
+      const res = await fetch(platformUrl(`/api/backup/run?reason=console&kind=${kind}`), { method: 'POST', headers });
       const body = await res.json().catch(() => ({}));
       if (!res.ok || body.ok === false) throw new Error(body.error || `HTTP ${res.status}`);
       setNotice(kind === 'weekly' ? 'Backup semanal pedido.' : 'Backup manual pedido.');
@@ -87,7 +88,7 @@ export default function AdminBackups() {
     setError(null);
     try {
       const headers = await authHeaders();
-      const res = await fetch('/api/backup/restore-test', { method: 'POST', headers });
+      const res = await fetch(platformUrl('/api/backup/restore-test'), { method: 'POST', headers });
       const body = await res.json().catch(() => ({}));
       if (!res.ok || body.ok === false) throw new Error(body.error || 'Restore test falhou');
       setNotice('Restore test OK.');
@@ -109,13 +110,14 @@ export default function AdminBackups() {
     setError(null);
     try {
       const headers = await authHeaders();
-      const signRes = await fetch('/api/backup/sign', {
+      const signRes = await fetch(platformUrl('/api/backup/sign'), {
         method: 'POST',
         headers,
         body: JSON.stringify({ key }),
       });
       const signed = await signRes.json().catch(() => ({}));
       if (!signRes.ok) throw new Error(signed.error || 'Sign failed');
+      // Absolute HMAC download URL minted by himmih-backup (not a site-relative path).
       const dl = await fetch(signed.url as string, { headers });
       if (!dl.ok) throw new Error(`Download HTTP ${dl.status}`);
       const blob = await dl.blob();
