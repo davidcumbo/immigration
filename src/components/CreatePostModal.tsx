@@ -37,6 +37,7 @@ import { VoiceNoteComposer } from './voice/VoiceNoteComposer';
 import {
   COMPOSE_EDITOR_COLORS,
   composeEditorColor,
+  composeEditorColorForDocument,
   composeEditorColorIdForDocument,
   type ComposeEditorColorId,
 } from '../lib/composeEditorColors';
@@ -73,9 +74,15 @@ export function CreatePostModal({ session, avatarUrl: _avatarUrl, onClose, editP
 
   const [step, setStep] = useState<ComposeStep>('write');
   const [editorColorId, setEditorColorId] = useState<ComposeEditorColorId>(() => (
-    typeof document !== 'undefined' ? composeEditorColorIdForDocument() : 'blue'
+    typeof document !== 'undefined' ? composeEditorColorIdForDocument() : 'black'
   ));
-  const editorColor = useMemo(() => composeEditorColor(editorColorId), [editorColorId]);
+  // Default fill tracks the mode page canvas; a manual ⋯ pick uses the swatch as-is.
+  const editorColor = useMemo(
+    () => (typeof document !== 'undefined'
+      ? composeEditorColorForDocument(document.documentElement, editorColorId)
+      : composeEditorColor(editorColorId)),
+    [editorColorId],
+  );
   const [editorFontId, setEditorFontId] = useState<ComposeEditorFontId>(DEFAULT_COMPOSE_EDITOR_FONT_ID);
   const editorFont = useMemo(() => composeEditorFont(editorFontId), [editorFontId]);
   const [showMoreMenu, setShowMoreMenu] = useState(false);
