@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Check, Send, Image as ImageIcon, X, Search, BarChart3, BookOpen, Link2, Loader2, Mic,
-  ChevronLeft, MoreHorizontal, ListChecks, Paperclip, ALargeSmall, SquarePen, Type, Table as TableIcon,
+  ChevronLeft, MoreHorizontal, ListChecks, ALargeSmall, SquarePen,
   Youtube, Plus, Play, Pause,
   AlignLeft, AlignCenter, AlignRight,
   AlignVerticalJustifyStart, AlignVerticalJustifyCenter, AlignVerticalJustifyEnd,
@@ -182,6 +182,8 @@ export function CreatePostModal({ session, avatarUrl: _avatarUrl, onClose, editP
     showArticlePicker && !referencedArticle
   );
   const [editor, setEditor] = useState<Editor | null>(null);
+  /** Non-empty text range — show the dock so bold / italic / size stay reachable. */
+  const [hasTextSelection, setHasTextSelection] = useState(false);
   /** Leave sheet — Discard / Keep editing (never a draft option). */
   const [showLeaveConfirm, setShowLeaveConfirm] = useState(false);
 
@@ -239,16 +241,48 @@ export function CreatePostModal({ session, avatarUrl: _avatarUrl, onClose, editP
   }, []);
 
   const keyboardOpen = keyboardInset > 40;
+  // While a range is selected, keep the glass dock (and Aa panel) visible even if
+  // the soft keyboard / iOS focus accessory would otherwise hide them for typing.
+  const hideDockForTyping = keyboardOpen && !hasTextSelection;
 
-  // Close Aa / menus when the keyboard opens. Never scrollIntoView — that shifts
-  // the fixed Notes shell on iOS and leaves the dock floating mid-canvas.
+  // TipTap selection → format affordances. Empty caret = typing; range = format.
   useEffect(() => {
-    if (!keyboardOpen) return;
+    if (!editor) {
+      setHasTextSelection(false);
+      return;
+    }
+    const syncSelection = () => {
+      const { empty, from, to } = editor.state.selection;
+      setHasTextSelection(!empty && to > from);
+    };
+    syncSelection();
+    editor.on('selectionUpdate', syncSelection);
+    editor.on('transaction', syncSelection);
+    return () => {
+      editor.off('selectionUpdate', syncSelection);
+      editor.off('transaction', syncSelection);
+    };
+  }, [editor]);
+
+  // Close Aa / menus when the keyboard opens for typing. Keep them when the
+  // author just finished selecting — they may want size / bold / italic next.
+  // Never scrollIntoView — that shifts the fixed Notes shell on iOS.
+  useEffect(() => {
+    if (!keyboardOpen || hasTextSelection) return;
     setShowFormatBar(false);
     setShowColorMenu(false);
     setShowPagesMenu(false);
     setShowTypeMenu(false);
-  }, [keyboardOpen]);
+  }, [keyboardOpen, hasTextSelection]);
+
+  // Selection finished → open Aa so bold / italic / size are one tap away.
+  useEffect(() => {
+    if (!hasTextSelection) return;
+    setShowFormatBar(true);
+    setShowColorMenu(false);
+    setShowPagesMenu(false);
+    setShowTypeMenu(false);
+  }, [hasTextSelection]);
 
   // Pin the layout viewport while /compose is open so Safari cannot rubber-band
   // or scroll the fixed shell (the “distorted editor” look).
@@ -915,7 +949,7 @@ export function CreatePostModal({ session, avatarUrl: _avatarUrl, onClose, editP
 
   return (
     <div
-      className={cn('notes-compose', keyboardOpen && 'notes-compose--writing')}
+      className={cn('notes-compose', hideDockForTyping && 'notes-compose--writing')}
       style={{
         ['--notes-bg' as string]: pageFill,
         ['--notes-fg' as string]: pageInk.fg,
@@ -1340,17 +1374,8 @@ export function CreatePostModal({ session, avatarUrl: _avatarUrl, onClose, editP
         <footer className="notes-compose-dock">
           {/* One mixed glass bar: format + align (+ FAB). Never a second bottom strip. */}
           <div className="notes-compose-tools" role="toolbar" aria-label={t('editorText') || 'Formatação'}>
-            {(showFormatBar || keyboardInset > 0) && (
-              <button
-                type="button"
-                aria-pressed={showFormatBar}
-                title={t('editorText') || 'Aa'}
-                aria-label={t('editorText') || 'Aa'}
-                onClick={() => { setShowFormatBar((o) => !o); setShowColorMenu(false); setShowPagesMenu(false); setShowTypeMenu(false); }}
-              >
-                <Type size={18} />
-              </button>
-            )}
+            {/* Dock keeps list + Aa + align only — table lives in the Aa panel;
+                T / paperclip were redundant with Aa and unused for Notes. */}
             <button
               type="button"
               title={t('bulletList') || 'Lista'}
@@ -1359,26 +1384,6 @@ export function CreatePostModal({ session, avatarUrl: _avatarUrl, onClose, editP
               onClick={() => editor?.chain().focus().toggleBulletList().run()}
             >
               <ListChecks size={18} />
-            </button>
-            {(showFormatBar || keyboardInset > 0) && (
-              <button
-                type="button"
-                title={t('insertTable') || 'Tabela'}
-                aria-label={t('insertTable') || 'Tabela'}
-                disabled={!editor}
-                onClick={() => editor?.chain().focus().insertTable({ rows: 2, cols: 2, withHeaderRow: true }).run()}
-              >
-                <TableIcon size={18} />
-              </button>
-            )}
-            <button
-              type="button"
-              title={t('postReferenceLabel') || 'Anexar'}
-              aria-label={t('postReferenceLabel') || 'Anexar'}
-              aria-pressed={showArticlePicker}
-              onClick={() => { setShowArticlePicker((o) => !o); setShowColorMenu(false); setShowPagesMenu(false); setShowFormatBar(false); }}
-            >
-              <Paperclip size={18} />
             </button>
             <button
               type="button"

@@ -245,6 +245,18 @@ describe('Notes-style publication composer', () => {
     expect(css).not.toContain('.notes-compose-dock--over-slide');
     // Exactly one bottom tools pill (align mixed in) — never a second strip.
     expect(composer).toContain('One mixed glass bar');
+    // Dock: list + Aa + align only — no T, table, or paperclip (those live in Aa / nowhere).
+    const toolsStart = composer.indexOf('className="notes-compose-tools"');
+    const toolsEnd = composer.indexOf('Type switch lives only on the FAB');
+    const toolsBlock = composer.slice(toolsStart, toolsEnd > toolsStart ? toolsEnd : undefined);
+    expect(toolsBlock).toContain('ListChecks');
+    expect(toolsBlock).toContain('ALargeSmall');
+    expect(toolsBlock).toContain('notes-compose-align');
+    expect(toolsBlock).not.toContain('<Type');
+    expect(toolsBlock).not.toContain('TableIcon');
+    expect(toolsBlock).not.toContain('insertTable');
+    expect(toolsBlock).not.toContain('Paperclip');
+    expect(toolsBlock).not.toContain('showArticlePicker');
     expect(css).toContain('caret-color: #ffd60a');
     expect(css).toContain('.notes-compose-body .ui-card');
     expect(composer).toContain('composeEditorColorIdForDocument');
@@ -254,6 +266,9 @@ describe('Notes-style publication composer', () => {
     expect(composer).toContain('keyboardInset');
     expect(composer).toContain('keyboardOpen');
     expect(composer).toContain('notes-compose--writing');
+    expect(composer).toContain('hideDockForTyping');
+    expect(composer).toContain('hasTextSelection');
+    expect(composer).toContain('selectionUpdate');
     expect(composer).toContain('IOS_ACCESSORY_PX');
     expect(composer).toContain('focusin');
     expect(composer).toContain("focus('end')");
@@ -263,7 +278,9 @@ describe('Notes-style publication composer', () => {
     expect(composer).toContain('html.style.backgroundColor');
     expect(app).toContain('isBareRoute ? \'bg-transparent\' : \'bg-background\'');
     // Dock glued to shell bottom; layout viewport pinned (no mid-canvas float).
+    // Writing hides dock; a text range clears --writing so format tools return.
     expect(css).toContain('.notes-compose--writing .notes-compose-dock');
+    expect(composer).toContain('hideDockForTyping && \'notes-compose--writing\'');
     expect(css).toMatch(/\.notes-compose-dock[\s\S]*?bottom:\s*0/);
     expect(css).not.toMatch(/\.notes-compose-dock[\s\S]*?var\(--notes-kb/);
     expect(css).toContain('touch-action: manipulation');
@@ -271,6 +288,23 @@ describe('Notes-style publication composer', () => {
     expect(readSource('src/components/PostSlidesEditor.tsx')).toContain('notes-slides-title');
     expect(css).toContain(".notes-slides-canvas input:not([type='checkbox']):not([type='radio'])");
     expect(css).toMatch(/\.notes-slides-canvas input[\s\S]*?border:\s*0\s*!important/);
+    // Long slide → modal with Split (not an inline footer hint).
+    expect(slidesEditor).toContain('ConfirmDialog');
+    expect(slidesEditor).toContain('splitSlideHtml');
+    expect(slidesEditor).toContain('slideSplit');
+    expect(slidesEditor).toContain('slideTooLongTitle');
+    expect(slidesEditor).toContain('splitActiveSlide');
+    expect(slidesEditor).not.toMatch(/tooLong && \(\s*<p/);
+    expect(readSource('src/lib/postSlides.ts')).toContain('splitSlideHtml');
+    expect(readSource('src/lib/postSlides.ts')).toContain('SLIDE_VISIBLE_LINES');
+    expect(readSource('src/lib/i18n/locales/en.ts')).toContain('slideSplit');
+    expect(readSource('src/lib/i18n/locales/pt.ts')).toContain('"slideSplit": "Dividir"');
+    // Table size popover opens above the bottom format bar (not below / clipped).
+    const richToolbar = readSource('src/components/RichTextEditor.tsx');
+    expect(richToolbar).toContain('placeTablePopover');
+    expect(richToolbar).toContain('rect.top - height - gap');
+    expect(richToolbar).toContain('data-table-size-popover');
+    expect(richToolbar).not.toContain('rect.bottom + 8');
     // Leave sheet: Discard + Keep editing only — never Save draft.
     expect(composer).toContain('showLeaveConfirm');
     expect(composer).toContain('requestLeave');

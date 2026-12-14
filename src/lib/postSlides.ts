@@ -114,6 +114,154 @@ export function getAdaptiveSlideFontSize(
 /** Above this many characters a single slide stops being comfortable to read. */
 export const SLIDE_LENGTH_HINT = 850;
 
+/**
+ * Target plain-text budget when auto-splitting a long slide.
+ * Lands in the ~18px band of `getAdaptiveSlideFontSize` so each piece stays readable.
+ */
+export const SLIDE_VISIBLE_CHARS = 400;
+
+/** Soft cap on list items / paragraphs / wrapped lines packed into one slide. */
+export const SLIDE_VISIBLE_LINES = 10;
+
+type SlideBlock = {
+  /** Markup for this unit (a `<li>`, `<p>`, …). */
+  html: string;
+  plain: string;
+  kind: 'li' | 'p' | 'other';
+};
+
+function plainFromHtml(html: string): string {
+  return html.replace(/<[^>]*>/g, ' ').replace(/&nbsp;/g, ' ').replace(/\s+/g, ' ').trim();
+}
+
+/** Break a single oversized plain string into word-aware `<p>` chunks. */
+function chunkPlainText(text: string, maxChars: number): string[] {
+  const words = text.split(/\s+/).filter(Boolean);
+  if (words.length === 0) return [];
+  const parts: string[] = [];
+  let buf: string[] = [];
+  let len = 0;
+  for (const word of words) {
+    const next = len === 0 ? word.length : len + 1 + word.length;
+    if (buf.length > 0 && next > maxChars) {
+      parts.push(`<p>${buf.join(' ')}</p>`);
+      buf = [word];
+      len = word.length;
+    } else {
+      buf.push(word);
+      len = next;
+    }
+  }
+  if (buf.length > 0) parts.push(`<p>${buf.join(' ')}</p>`);
+  return parts;
+}
+
+/**
+ * Turn rich HTML into ordered block units so auto-split can keep list items
+ * and paragraphs intact instead of cutting mid-sentence when possible.
+ */
+export function extractSlideBlocks(html: string): SlideBlock[] {
+  const source = (html || '').trim();
+  if (!source || isBlankHtml(source)) return [];
+
+  const liMatches = [...source.matchAll(/<li\b[^>]*>([\s\S]*?)<\/li>/gi)];
+  if (liMatches.length >= 2 || (liMatches.length === 1 && /<ul\b|<ol\b/i.test(source))) {
+    return liMatches.map((match) => {
+      const inner = match[1] ?? '';
+      return { html: `<li>${inner}</li>`, plain: plainFromHtml(inner), kind: 'li' as const };
+    }).filter((block) => block.plain.length > 0);
+  }
+
+  const paraMatches = [...source.matchAll(/<(p|h[1-6]|blockquote)\b[^>]*>([\s\S]*?)<\/\1>/gi)];
+  if (paraMatches.length > 0) {
+    return paraMatches.map((match) => {
+      const tag = (match[1] || 'p').toLowerCase();
+      const inner = match[2] ?? '';
+      const kind = tag === 'p' ? 'p' as const : 'other' as const;
+      return {
+        html: `<${tag}>${inner}</${tag}>`,
+        plain: plainFromHtml(inner),
+        kind,
+      };
+    }).filter((block) => block.plain.length > 0);
+  }
+
+  // TipTap sometimes stores soft breaks as <br> inside one paragraph wrapper we already missed.
+  const withBreaks = source
+    .replace(/<br\s*\/?>/gi, '\n')
+    .replace(/<\/(p|div|li|h[1-6])>/gi, '\n')
+    .replace(/<[^>]+>/g, ' ');
+  const lines = withBreaks.split(/\n+/).map((line) => plainFromHtml(line)).filter(Boolean);
+  if (lines.length > 1) {
+    return lines.map((line) => ({ html: `<p>${line}</p>`, plain: line, kind: 'p' as const }));
+  }
+
+  const plain = plainFromHtml(source);
+  if (!plain) return [];
+  return [{ html: `<p>${plain}</p>`, plain, kind: 'p' }];
+}
+
+function wrapSlideBlocks(blocks: SlideBlock[]): string {
+  if (blocks.length === 0) return '';
+  if (blocks.every((block) => block.kind === 'li')) {
+    return `<ul>${blocks.map((block) => block.html).join('')}</ul>`;
+  }
+  return blocks.map((block) => (
+    block.kind === 'li' ? `<ul>${block.html}</ul>` : block.html
+  )).join('');
+}
+
+/**
+ * Split oversized slide HTML into several readable pieces.
+ * Packs whole blocks (list items / paragraphs) until `SLIDE_VISIBLE_LINES` or
+ * `SLIDE_VISIBLE_CHARS` would be exceeded — so each resulting slide stays visible
+ * at a comfortable size. Oversized single blocks are word-wrapped.
+ */
+export function splitSlideHtml(
+  html: string,
+  options: { maxLines?: number; maxChars?: number } = {},
+): string[] {
+  const maxLines = options.maxLines ?? SLIDE_VISIBLE_LINES;
+  const maxChars = options.maxChars ?? SLIDE_VISIBLE_CHARS;
+  const blocks = extractSlideBlocks(html);
+  if (blocks.length === 0) return isBlankHtml(html) ? [] : [html];
+
+  const expanded: SlideBlock[] = [];
+  for (const block of blocks) {
+    if (block.plain.length <= maxChars) {
+      expanded.push(block);
+      continue;
+    }
+    for (const piece of chunkPlainText(block.plain, maxChars)) {
+      expanded.push({ html: piece, plain: plainFromHtml(piece), kind: 'p' });
+    }
+  }
+
+  const chunks: string[] = [];
+  let bucket: SlideBlock[] = [];
+  let bucketChars = 0;
+
+  const flush = () => {
+    if (bucket.length === 0) return;
+    chunks.push(wrapSlideBlocks(bucket));
+    bucket = [];
+    bucketChars = 0;
+  };
+
+  for (const block of expanded) {
+    const nextChars = bucketChars === 0 ? block.plain.length : bucketChars + 1 + block.plain.length;
+    const wouldOverflow =
+      bucket.length > 0
+      && (bucket.length >= maxLines || nextChars > maxChars);
+    if (wouldOverflow) flush();
+    bucket.push(block);
+    bucketChars = bucketChars === 0 ? block.plain.length : bucketChars + 1 + block.plain.length;
+  }
+  flush();
+
+  return chunks.length > 0 ? chunks : [html];
+}
+
 interface SlideSourcePost {
   id: string;
   content?: string | null;

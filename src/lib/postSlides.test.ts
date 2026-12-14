@@ -16,6 +16,10 @@ import {
   createSlideDraft,
   isBlankHtml,
   slideTextLength,
+  splitSlideHtml,
+  extractSlideBlocks,
+  SLIDE_VISIBLE_CHARS,
+  SLIDE_VISIBLE_LINES,
   getSlidePosition,
   setSlidePosition,
   clearSlidePositions,
@@ -183,6 +187,40 @@ describe('text helpers', () => {
 
   it('measures plain-text length ignoring markup', () => {
     expect(slideTextLength('<p><strong>abc</strong> def</p>')).toBe(7);
+  });
+});
+
+describe('auto-split long slides', () => {
+  it('keeps short HTML as a single piece', () => {
+    expect(splitSlideHtml('<p>Hello world</p>')).toEqual(['<p>Hello world</p>']);
+  });
+
+  it('packs list items into visible-line groups', () => {
+    const items = Array.from({ length: 25 }, (_, i) => `<li>Item ${i + 1} with enough words</li>`).join('');
+    const html = `<ul>${items}</ul>`;
+    const blocks = extractSlideBlocks(html);
+    expect(blocks).toHaveLength(25);
+    expect(blocks.every((b) => b.kind === 'li')).toBe(true);
+
+    const parts = splitSlideHtml(html, { maxLines: SLIDE_VISIBLE_LINES, maxChars: SLIDE_VISIBLE_CHARS });
+    expect(parts.length).toBeGreaterThan(1);
+    expect(parts.every((part) => part.includes('<ul>') && part.includes('<li>'))).toBe(true);
+    // Each piece stays within the line budget (last may be shorter).
+    for (const part of parts) {
+      const count = (part.match(/<li\b/gi) || []).length;
+      expect(count).toBeGreaterThan(0);
+      expect(count).toBeLessThanOrEqual(SLIDE_VISIBLE_LINES);
+    }
+    // Words survive the split (chunk boundaries may drop a single collapsed space).
+    const strip = (value: string) => value.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
+    expect(parts.map(strip).join(' ')).toBe(strip(html));
+  });
+
+  it('word-wraps a single oversized paragraph', () => {
+    const words = Array.from({ length: 120 }, (_, i) => `word${i}`).join(' ');
+    const parts = splitSlideHtml(`<p>${words}</p>`, { maxChars: 80, maxLines: 3 });
+    expect(parts.length).toBeGreaterThan(1);
+    expect(parts.every((p) => slideTextLength(p) <= 80)).toBe(true);
   });
 });
 

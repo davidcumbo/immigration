@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   Image as ImageIcon,
   Plus,
@@ -23,6 +23,7 @@ import {
 import { cn } from '../lib/utils';
 import { useLanguage } from '../lib/LanguageContext';
 import { RichTextEditor } from './RichTextEditor';
+import { ConfirmDialog } from './ui/ConfirmDialog';
 import type { Editor } from '@tiptap/react';
 import {
   SlideDraft,
@@ -30,6 +31,7 @@ import {
   MAX_SLIDES_PER_POST,
   SLIDE_LENGTH_HINT,
   slideTextLength,
+  splitSlideHtml,
   getAdaptiveSlideFontSize,
   TextAlign,
   VerticalAlign,
@@ -97,8 +99,11 @@ export const PostSlidesEditor: React.FC<PostSlidesEditorProps> = ({
   const { t } = useLanguage();
   const [renamingKey, setRenamingKey] = useState<string | null>(null);
   const [showCustomColor, setShowCustomColor] = useState(false);
+  const [splitPromptOpen, setSplitPromptOpen] = useState(false);
   const dragIndex = useRef<number | null>(null);
   const [dragOverIndex, setDragOverIndex] = useState<number | null>(null);
+  /** After dismiss, stay quiet until this slide grows again (or another slide). */
+  const splitDismissed = useRef<{ key: string; length: number } | null>(null);
 
   const activeIndex = slides.findIndex((slide) => slide.key === activeKey);
   const activeSlide = activeIndex >= 0 ? slides[activeIndex] : null;
@@ -159,6 +164,61 @@ export const PostSlidesEditor: React.FC<PostSlidesEditorProps> = ({
   const textLength = activeSlide ? slideTextLength(activeSlide.content) : 0;
   const tooLong = textLength > SLIDE_LENGTH_HINT;
   const previewFontSize = activeSlide ? getAdaptiveSlideFontSize(activeSlide.title, activeSlide.content) : 16;
+
+  // Long-slide warning is a modal with Split — not an inline footer hint.
+  useEffect(() => {
+    if (!activeSlide || !tooLong) {
+      setSplitPromptOpen(false);
+      return;
+    }
+    const dismissed = splitDismissed.current;
+    if (dismissed && dismissed.key === activeSlide.key && textLength <= dismissed.length) return;
+    setSplitPromptOpen(true);
+  }, [activeSlide?.key, tooLong, textLength]);
+
+  const dismissSplitPrompt = () => {
+    if (activeSlide) {
+      splitDismissed.current = { key: activeSlide.key, length: textLength };
+    }
+    setSplitPromptOpen(false);
+  };
+
+  /** Pack the active slide into several visible slides (title stays on the first). */
+  const splitActiveSlide = () => {
+    if (!activeSlide || activeIndex < 0) {
+      setSplitPromptOpen(false);
+      return;
+    }
+    const chunks = splitSlideHtml(activeSlide.content);
+    if (chunks.length <= 1) {
+      dismissSplitPrompt();
+      return;
+    }
+    // Replace the active slide; room left for new pieces after that replacement.
+    const room = Math.max(1, MAX_SLIDES_PER_POST - slides.length + 1);
+    const used = chunks.slice(0, room);
+    if (used.length < chunks.length) {
+      used[used.length - 1] = `${used[used.length - 1]}${chunks.slice(used.length).join('')}`;
+    }
+    const replacements: SlideDraft[] = used.map((content, index) => {
+      if (index === 0) {
+        return { ...activeSlide, content };
+      }
+      return {
+        ...createSlideDraft(activeSlide.backgroundColor),
+        title: '',
+        content,
+        textAlign: activeSlide.textAlign,
+        verticalAlign: activeSlide.verticalAlign,
+      };
+    });
+    const next = [...slides];
+    next.splice(activeIndex, 1, ...replacements);
+    onSlidesChange(next);
+    onActiveKeyChange(replacements[0].key);
+    splitDismissed.current = null;
+    setSplitPromptOpen(false);
+  };
 
   // Cover + slides as one pager (Notes has no card rail).
   const pageKeys = [COVER_KEY, ...slides.map((s) => s.key)];
@@ -409,21 +469,14 @@ export const PostSlidesEditor: React.FC<PostSlidesEditorProps> = ({
                 {textLength}/{SLIDE_LENGTH_HINT}
               </span>
             </div>
-            {/* Alignment lives in the shared Notes dock — no second tools bar. */}
-            {(garish || tooLong) && (
+            {/* Alignment lives in the shared Notes dock — no second tools bar.
+                Long-slide warning is ConfirmDialog (Split), not an inline hint. */}
+            {garish && (
               <div className="notes-slides-hints">
-                {garish && (
-                  <p>
-                    <AlertCircle size={12} />
-                    {t('slideGarishHint') || 'Cor muito viva. Prefira tons sóbrios para uma leitura confortável.'}
-                  </p>
-                )}
-                {tooLong && (
-                  <p>
-                    <AlertCircle size={12} />
-                    {t('slideTooLongHint') || 'Este slide está longo. Considere dividir o conteúdo em novos slides.'}
-                  </p>
-                )}
+                <p>
+                  <AlertCircle size={12} />
+                  {t('slideGarishHint') || 'Cor muito viva. Prefira tons sóbrios para uma leitura confortável.'}
+                </p>
               </div>
             )}
           </>
@@ -432,6 +485,16 @@ export const PostSlidesEditor: React.FC<PostSlidesEditorProps> = ({
             {children}
           </div>
         )}
+
+        <ConfirmDialog
+          open={splitPromptOpen && !!activeSlide && tooLong}
+          title={t('slideTooLongTitle') || 'Este slide está longo'}
+          message={t('slideTooLongHint') || 'Este slide está longo. Considere dividir o conteúdo em novos slides.'}
+          confirmLabel={t('slideSplit') || 'Dividir'}
+          cancelLabel={t('cancel') || 'Cancelar'}
+          onConfirm={splitActiveSlide}
+          onCancel={dismissSplitPrompt}
+        />
       </div>
     );
   }
@@ -634,21 +697,12 @@ export const PostSlidesEditor: React.FC<PostSlidesEditorProps> = ({
 
           {slideAlignTools}
 
-          {(garish || tooLong) && (
+          {garish && (
             <div className="mt-2 space-y-1">
-              {garish && (
-                <p className="flex items-start gap-1.5 text-xs font-bold text-muted-foreground">
-                  <AlertCircle size={12} className="shrink-0 mt-0.5" />
-                  {t('slideGarishHint') || 'Cor muito viva. Prefira tons sóbrios para uma leitura confortável.'}
-                </p>
-              )}
-              {tooLong && (
-                <p className="flex items-start gap-1.5 text-xs font-bold text-muted-foreground">
-                  <AlertCircle size={12} className="shrink-0 mt-0.5 text-accent" />
-                  {t('slideTooLongHint') || 'Este slide está longo. Considere dividir o conteúdo em novos slides.'}
-                  {' '}({textLength} {t('characters') || 'caracteres'})
-                </p>
-              )}
+              <p className="flex items-start gap-1.5 text-xs font-bold text-muted-foreground">
+                <AlertCircle size={12} className="shrink-0 mt-0.5" />
+                {t('slideGarishHint') || 'Cor muito viva. Prefira tons sóbrios para uma leitura confortável.'}
+              </p>
             </div>
           )}
           </>
@@ -656,6 +710,19 @@ export const PostSlidesEditor: React.FC<PostSlidesEditorProps> = ({
           children
         )}
       </div>
+
+      <ConfirmDialog
+        open={splitPromptOpen && !!activeSlide && tooLong}
+        title={t('slideTooLongTitle') || 'Este slide está longo'}
+        message={
+          `${t('slideTooLongHint') || 'Este slide está longo. Considere dividir o conteúdo em novos slides.'}`
+          + ` (${textLength} ${t('characters') || 'caracteres'})`
+        }
+        confirmLabel={t('slideSplit') || 'Dividir'}
+        cancelLabel={t('cancel') || 'Cancelar'}
+        onConfirm={splitActiveSlide}
+        onCancel={dismissSplitPrompt}
+      />
     </div>
   );
 };
