@@ -1357,10 +1357,60 @@ export function CreatePostModal({ session, avatarUrl: _avatarUrl, onClose, editP
 
       {showNotesDock && (
         <footer className="notes-compose-dock">
-          {/* One bottom stack: align row (slides) + tools row — never mid-canvas. */}
-          <div className="notes-compose-dock-stack">
+          {/* One mixed glass bar: format + align (+ FAB). Never a second bottom strip. */}
+          <div className="notes-compose-tools" role="toolbar" aria-label={t('editorText') || 'Formatação'}>
+            {(showFormatBar || keyboardInset > 0) && (
+              <button
+                type="button"
+                aria-pressed={showFormatBar}
+                title={t('editorText') || 'Aa'}
+                aria-label={t('editorText') || 'Aa'}
+                onClick={() => { setShowFormatBar((o) => !o); setShowColorMenu(false); setShowPagesMenu(false); setShowTypeMenu(false); }}
+              >
+                <Type size={18} />
+              </button>
+            )}
+            <button
+              type="button"
+              title={t('bulletList') || 'Lista'}
+              aria-label={t('bulletList') || 'Lista'}
+              disabled={!editor && postType === 'image'}
+              onClick={() => editor?.chain().focus().toggleBulletList().run()}
+            >
+              <ListChecks size={18} />
+            </button>
+            {(showFormatBar || keyboardInset > 0) && (
+              <button
+                type="button"
+                title={t('insertTable') || 'Tabela'}
+                aria-label={t('insertTable') || 'Tabela'}
+                disabled={!editor}
+                onClick={() => editor?.chain().focus().insertTable({ rows: 2, cols: 2, withHeaderRow: true }).run()}
+              >
+                <TableIcon size={18} />
+              </button>
+            )}
+            <button
+              type="button"
+              title={t('postReferenceLabel') || 'Anexar'}
+              aria-label={t('postReferenceLabel') || 'Anexar'}
+              aria-pressed={showArticlePicker}
+              onClick={() => { setShowArticlePicker((o) => !o); setShowColorMenu(false); setShowPagesMenu(false); setShowFormatBar(false); }}
+            >
+              <Paperclip size={18} />
+            </button>
+            <button
+              type="button"
+              title="Aa"
+              aria-label={t('composeFonts') || 'Aa'}
+              aria-pressed={showFormatBar}
+              onClick={() => { setShowFormatBar((o) => !o); setShowColorMenu(false); setShowPagesMenu(false); setShowTypeMenu(false); }}
+            >
+              <ALargeSmall size={18} />
+            </button>
             {activeDeckSlide && (
-              <div className="notes-compose-align-bar" role="toolbar" aria-label={t('editorAlignment') || 'Alinhamento'}>
+              <>
+                <span className="notes-compose-align-sep" aria-hidden="true" />
                 <div className="notes-compose-align" role="group" aria-label={t('editorAlignment') || 'Alinhamento'}>
                   {([
                     ['left', AlignLeft] as [TextAlign, typeof AlignLeft],
@@ -1385,7 +1435,6 @@ export function CreatePostModal({ session, avatarUrl: _avatarUrl, onClose, editP
                     </button>
                   ))}
                 </div>
-                <span className="notes-compose-align-sep" aria-hidden="true" />
                 <div className="notes-compose-align" role="group" aria-label={t('editorAlignment') || 'Alinhamento'}>
                   {([
                     ['top', AlignVerticalJustifyStart] as [VerticalAlign, typeof AlignVerticalJustifyStart],
@@ -1410,103 +1459,50 @@ export function CreatePostModal({ session, avatarUrl: _avatarUrl, onClose, editP
                     </button>
                   ))}
                 </div>
-              </div>
+              </>
             )}
-            <div className="notes-compose-dock-row">
-              <div className="notes-compose-tools" role="toolbar" aria-label={t('editorText') || 'Formatação'}>
-                {(showFormatBar || keyboardInset > 0) && (
-                  <button
-                    type="button"
-                    aria-pressed={showFormatBar}
-                    title={t('editorText') || 'Aa'}
-                    aria-label={t('editorText') || 'Aa'}
-                    onClick={() => { setShowFormatBar((o) => !o); setShowColorMenu(false); setShowPagesMenu(false); setShowTypeMenu(false); }}
-                  >
-                    <Type size={18} />
-                  </button>
-                )}
-                <button
-                  type="button"
-                  title={t('bulletList') || 'Lista'}
-                  aria-label={t('bulletList') || 'Lista'}
-                  disabled={!editor && postType === 'image'}
-                  onClick={() => editor?.chain().focus().toggleBulletList().run()}
-                >
-                  <ListChecks size={18} />
-                </button>
-                {(showFormatBar || keyboardInset > 0) && (
-                  <button
-                    type="button"
-                    title={t('insertTable') || 'Tabela'}
-                    aria-label={t('insertTable') || 'Tabela'}
-                    disabled={!editor}
-                    onClick={() => editor?.chain().focus().insertTable({ rows: 2, cols: 2, withHeaderRow: true }).run()}
-                  >
-                    <TableIcon size={18} />
-                  </button>
-                )}
-                <button
-                  type="button"
-                  title={t('postReferenceLabel') || 'Anexar'}
-                  aria-label={t('postReferenceLabel') || 'Anexar'}
-                  aria-pressed={showArticlePicker}
-                  onClick={() => { setShowArticlePicker((o) => !o); setShowColorMenu(false); setShowPagesMenu(false); setShowFormatBar(false); }}
-                >
-                  <Paperclip size={18} />
-                </button>
-                <button
-                  type="button"
-                  title="Aa"
-                  aria-label={t('composeFonts') || 'Aa'}
-                  aria-pressed={showFormatBar}
-                  onClick={() => { setShowFormatBar((o) => !o); setShowColorMenu(false); setShowPagesMenu(false); setShowTypeMenu(false); }}
-                >
-                  <ALargeSmall size={18} />
-                </button>
-              </div>
-              {/* Type switch lives only on the FAB menu — not repeated as dock icons. */}
-              {!editingPostId && (
-                <div className="relative">
-                  <button
-                    type="button"
-                    className="notes-compose-fab"
-                    aria-label={t('createPost') || 'Tipo'}
-                    aria-expanded={showTypeMenu}
-                    onClick={() => { setShowTypeMenu((o) => !o); setShowColorMenu(false); setShowPagesMenu(false); setShowFormatBar(false); }}
-                  >
-                    <SquarePen size={18} />
-                  </button>
-                  {showTypeMenu && (
-                    <div className="notes-compose-menu" style={{ top: 'auto', bottom: '52px', right: 0, left: 'auto' }} role="menu">
-                      {([
-                        ['image', ImageIcon, t('composePostTypeNote') || 'Texto'],
-                        ['video', Youtube, t('video') || 'Vídeo'],
-                        ['poll', BarChart3, t('poll') || 'Sondagem'],
-                        ['audio', Mic, (t('catAudio') || 'Áudio').replace(/^\u{1F3A4}\s*/u, '')],
-                      ] as const).map(([id, Icon, label]) => (
-                        <button
-                          key={id}
-                          type="button"
-                          role="menuitemradio"
-                          aria-pressed={postType === id}
-                          className="w-full flex items-center gap-2 rounded-sm px-2 py-2 text-left text-sm font-semibold"
-                          onClick={() => {
-                            setPostType(id);
-                            if (id === 'image') ensureOpeningSlide();
-                            else setStep('write');
-                            setShowTypeMenu(false);
-                          }}
-                        >
-                          <Icon size={16} />
-                          {label}
-                        </button>
-                      ))}
-                    </div>
-                  )}
+          </div>
+          {/* Type switch lives only on the FAB menu — not repeated as dock icons. */}
+          {!editingPostId && (
+            <div className="relative">
+              <button
+                type="button"
+                className="notes-compose-fab"
+                aria-label={t('createPost') || 'Tipo'}
+                aria-expanded={showTypeMenu}
+                onClick={() => { setShowTypeMenu((o) => !o); setShowColorMenu(false); setShowPagesMenu(false); setShowFormatBar(false); }}
+              >
+                <SquarePen size={18} />
+              </button>
+              {showTypeMenu && (
+                <div className="notes-compose-menu" style={{ top: 'auto', bottom: '52px', right: 0, left: 'auto' }} role="menu">
+                  {([
+                    ['image', ImageIcon, t('composePostTypeNote') || 'Texto'],
+                    ['video', Youtube, t('video') || 'Vídeo'],
+                    ['poll', BarChart3, t('poll') || 'Sondagem'],
+                    ['audio', Mic, (t('catAudio') || 'Áudio').replace(/^\u{1F3A4}\s*/u, '')],
+                  ] as const).map(([id, Icon, label]) => (
+                    <button
+                      key={id}
+                      type="button"
+                      role="menuitemradio"
+                      aria-pressed={postType === id}
+                      className="w-full flex items-center gap-2 rounded-sm px-2 py-2 text-left text-sm font-semibold"
+                      onClick={() => {
+                        setPostType(id);
+                        if (id === 'image') ensureOpeningSlide();
+                        else setStep('write');
+                        setShowTypeMenu(false);
+                      }}
+                    >
+                      <Icon size={16} />
+                      {label}
+                    </button>
+                  ))}
                 </div>
               )}
             </div>
-          </div>
+          )}
         </footer>
       )}
 
