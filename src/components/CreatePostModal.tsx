@@ -856,7 +856,10 @@ export function CreatePostModal({ session, avatarUrl: _avatarUrl, onClose, editP
         </div>
       )}
 
-      <div ref={scrollRef} className="notes-compose-body">
+      <div
+        ref={scrollRef}
+        className={cn('notes-compose-body', step === 'cover' && 'notes-compose-body--cover')}
+      >
         {step === 'write' ? (
           <>
             {postType === 'video' && (
@@ -1062,7 +1065,7 @@ export function CreatePostModal({ session, avatarUrl: _avatarUrl, onClose, editP
             )}
           </>
         ) : (
-          <div className="notes-compose-form notes-compose-cover-stage space-y-3">
+          <div className="notes-compose-form notes-compose-cover-stage">
             <PostSlidesEditor
               variant="notes"
               externalNav
@@ -1074,6 +1077,7 @@ export function CreatePostModal({ session, avatarUrl: _avatarUrl, onClose, editP
               onEditorReady={setEditor}
             >
               <PostCoverEditor
+                variant="notes"
                 image={coverImage}
                 title={newPostTitle}
                 onTitleChange={setNewPostTitle}

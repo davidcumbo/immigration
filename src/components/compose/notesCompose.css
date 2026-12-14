@@ -555,11 +555,29 @@
   color: #fff !important;
 }
 
+/* Cover step: flush full-bleed canvas (no card padding / rounded plate). */
+:is(#root, body) .notes-compose-body--cover {
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  overflow: hidden;
+}
+
 :is(#root, body) .notes-compose-cover-actions {
+  position: absolute;
+  left: 14px;
+  right: 14px;
+  bottom: calc(max(env(safe-area-inset-bottom, 0px), var(--notes-kb, 0px)) + 14px);
+  z-index: 25;
   display: flex;
   flex-direction: column;
   gap: 10px;
-  margin-top: 18px;
+  margin-top: 0;
+  pointer-events: none;
+}
+
+:is(#root, body) .notes-compose-cover-actions > * {
+  pointer-events: auto;
 }
 
 :is(#root, body) .notes-compose-cover-btn {
@@ -602,11 +620,22 @@
   color: color-mix(in srgb, var(--notes-fg, #fff) 82%, transparent);
 }
 
-/* Full-bleed Notes slides — no card rail; + sits on the slide top-right. */
+/* Full-bleed Notes cover/slides — canvas fills the compose page. */
 :is(#root, body) .notes-compose-cover-stage {
+  position: relative;
   display: flex;
   flex-direction: column;
-  min-height: calc(100dvh - 8rem);
+  width: 100%;
+  height: 100%;
+  min-height: 100%;
+}
+
+:is(#root, body) .notes-compose-body--cover .notes-compose-slides,
+:is(#root, body) .notes-compose-body--cover .notes-slides-stage {
+  flex: 1 1 auto;
+  min-height: 100%;
+  height: 100%;
+  gap: 0;
 }
 
 :is(#root, body) .notes-slides-stage {
@@ -704,16 +733,36 @@
   flex-direction: column;
 }
 
+:is(#root, body) .notes-compose-body--cover .notes-slides-canvas {
+  min-height: 100%;
+  height: 100%;
+  border-radius: 0;
+}
+
 :is(#root, body) .notes-slides-canvas--cover {
   background: transparent;
   min-height: 52dvh;
 }
 
+:is(#root, body) .notes-compose-body--cover .notes-slides-canvas--cover {
+  min-height: 100%;
+  height: 100%;
+}
+
 :is(#root, body) .notes-slides-canvas--cover .post-cover-empty,
+:is(#root, body) .notes-slides-canvas--cover .post-cover-editor,
 :is(#root, body) .notes-slides-canvas--cover > div {
   min-height: 52dvh;
   height: 100%;
   aspect-ratio: auto !important;
+}
+
+:is(#root, body) .notes-compose-body--cover .notes-slides-canvas--cover .post-cover-empty,
+:is(#root, body) .notes-compose-body--cover .notes-slides-canvas--cover .post-cover-editor,
+:is(#root, body) .notes-compose-body--cover .notes-slides-canvas--cover > div {
+  min-height: 100%;
+  height: 100%;
+  border-radius: 0 !important;
 }
 
 :is(#root, body) .notes-slides-canvas-inner {

@@ -26,6 +26,9 @@ import { mediaSrc } from '../lib/platform';
  *
  * Text is always white here because every cover carries the same dark scrim —
  * unlike slides, whose background is author-chosen and needs a derived colour.
+ *
+ * `variant="notes"` — full-bleed `/compose` cover: fills the page, no overlay
+ * alignment / “Choose cover” chrome (those live on the bottom dock / actions).
  */
 export const PostCoverEditor: React.FC<{
   image: string | null;
@@ -39,6 +42,7 @@ export const PostCoverEditor: React.FC<{
   onVerticalAlignChange: (align: VerticalAlign) => void;
   onEditorReady?: (editor: Editor) => void;
   onPickCover: () => void;
+  variant?: 'default' | 'notes';
 }> = ({
   image,
   title,
@@ -51,8 +55,10 @@ export const PostCoverEditor: React.FC<{
   onVerticalAlignChange,
   onEditorReady,
   onPickCover,
+  variant = 'default',
 }) => {
   const { t } = useLanguage();
+  const notes = variant === 'notes';
 
   // White prose tokens: these have to ride on the `.prose` node itself, which is
   // why RichTextEditor forwards them through editorProps rather than a wrapper.
@@ -79,7 +85,12 @@ export const PostCoverEditor: React.FC<{
       <button
         type="button"
         onClick={onPickCover}
-        className="post-cover-empty w-full aspect-[4/5] rounded-[14px] border-dashed border-border bg-surface-2 hover:border-accent/40 hover:bg-border transition-colors flex flex-col items-center justify-center gap-3 text-muted-foreground"
+        className={cn(
+          'post-cover-empty flex flex-col items-center justify-center gap-3 text-muted-foreground transition-colors',
+          notes
+            ? 'post-cover-empty--notes w-full h-full min-h-0 border-0 rounded-none bg-transparent'
+            : 'w-full aspect-[4/5] rounded-[14px] border-dashed border-border bg-surface-2 hover:border-accent/40 hover:bg-border',
+        )}
       >
         <div className="w-12 h-12 rounded-sm bg-accent/10 border border-accent/20 flex items-center justify-center">
           <ImageIcon size={22} className="text-accent" />
@@ -90,28 +101,35 @@ export const PostCoverEditor: React.FC<{
   }
 
   const alignBtnClass = (active: boolean) => cn(
-    "w-6 h-6 sm:w-7 sm:h-7 flex items-center justify-center rounded-sm transition-colors",
-    active ? "bg-white/90 text-black" : "text-white/80 hover:text-white"
+    'w-6 h-6 sm:w-7 sm:h-7 flex items-center justify-center rounded-sm transition-colors',
+    active ? 'bg-white/90 text-black' : 'text-white/80 hover:text-white',
   );
 
   return (
-    <div className="relative w-full aspect-[4/5] rounded-sm overflow-hidden border border-border">
+    <div
+      className={cn(
+        'post-cover-editor relative overflow-hidden',
+        notes
+          ? 'post-cover-editor--notes w-full h-full min-h-0 rounded-none border-0'
+          : 'w-full aspect-[4/5] rounded-sm border border-border',
+      )}
+    >
       <div className="absolute inset-0">
         <img src={mediaSrc(image)} alt="" className="h-full w-full object-cover" decoding="async" />
       </div>
-      <div className={cn("absolute inset-0", coverScrimClass(verticalAlign))} />
+      <div className={cn('absolute inset-0', coverScrimClass(verticalAlign))} />
 
       {/* Copy sits wherever verticalAlign packs it — `min-h-0` plus the inner
           scroll is what keeps a long description inside the cover box instead of
-          stretching it, no matter which edge it's anchored to. Extra top padding
-          only when top-anchored: that's the one position where the text would
-          otherwise start right under the alignment buttons in the corner above. */}
+          stretching it, no matter which edge it's anchored to. */}
       <div className={cn(
-        "absolute inset-x-0 top-0 bottom-0 flex flex-col p-4 md:p-6 min-h-0",
-        verticalAlign === 'top' && "pt-12 md:pt-14",
-        verticalAlignClass(verticalAlign)
+        'absolute inset-x-0 top-0 bottom-0 flex flex-col min-h-0',
+        notes ? 'p-5 pt-16 pb-28 md:p-8 md:pt-20 md:pb-32' : 'p-4 md:p-6',
+        !notes && verticalAlign === 'top' && 'pt-12 md:pt-14',
+        notes && verticalAlign === 'top' && 'pt-20 md:pt-24',
+        verticalAlignClass(verticalAlign),
       )}>
-        <div className={cn("min-h-0", textAlignClass(textAlign))}>
+        <div className={cn('min-h-0', textAlignClass(textAlign))}>
           <input
             type="text"
             value={title}
@@ -119,7 +137,10 @@ export const PostCoverEditor: React.FC<{
             placeholder={t('postTitlePlaceholder')}
             maxLength={200}
             style={{ textAlign }}
-            className="w-full bg-transparent border-0 text-white text-xl md:text-2xl font-bold leading-[1.05] tracking-tight outline-none placeholder:text-white/50 mb-1 shrink-0"
+            className={cn(
+              'w-full bg-transparent border-0 text-white font-bold leading-[1.05] tracking-tight outline-none placeholder:text-white/50 mb-1 shrink-0',
+              notes ? 'text-2xl md:text-3xl' : 'text-xl md:text-2xl',
+            )}
           />
 
           <div className="min-h-0 overflow-y-auto scrollbar-hide">
@@ -135,61 +156,68 @@ export const PostCoverEditor: React.FC<{
               // change, so a class that varies per-click would go stale. The
               // wrapper above carries the alignment instead and `text-align`
               // inherits into the paragraphs — no editor teardown, no lost cursor.
-              editorClassName={cn('min-h-0 px-0 py-0 text-sm md:text-base', COVER_TEXT_LINE_HEIGHT)}
+              editorClassName={cn(
+                'min-h-0 px-0 py-0',
+                notes ? 'text-base md:text-lg' : 'text-sm md:text-base',
+                COVER_TEXT_LINE_HEIGHT,
+              )}
             />
           </div>
         </div>
       </div>
 
-      {/* Alignment controls, top-left — "Choose cover" keeps the top-right corner
-          it already had. Same compact dark-pill treatment as that button. */}
-      <div className="absolute top-3 left-3 flex items-center gap-1.5">
-        <div className="flex items-center gap-0.5 px-1 py-1 bg-black/60 rounded-sm backdrop-blur-sm">
-          {([
-            ['left', AlignLeft] as [TextAlign, typeof AlignLeft],
-            ['center', AlignCenter] as [TextAlign, typeof AlignCenter],
-            ['right', AlignRight] as [TextAlign, typeof AlignRight],
-          ]).map(([value, Icon]) => (
-            <button
-              key={value}
-              type="button"
-              onClick={() => onTextAlignChange(value)}
-              title={t(`textAlign_${value}`) || value}
-              aria-label={t(`textAlign_${value}`) || value}
-              className={alignBtnClass(textAlign === value)}
-            >
-              <Icon size={13} />
-            </button>
-          ))}
-        </div>
-        <div className="flex items-center gap-0.5 px-1 py-1 bg-black/60 rounded-sm backdrop-blur-sm">
-          {([
-            ['top', AlignVerticalJustifyStart] as [VerticalAlign, typeof AlignVerticalJustifyStart],
-            ['center', AlignVerticalJustifyCenter] as [VerticalAlign, typeof AlignVerticalJustifyCenter],
-            ['bottom', AlignVerticalJustifyEnd] as [VerticalAlign, typeof AlignVerticalJustifyEnd],
-          ]).map(([value, Icon]) => (
-            <button
-              key={value}
-              type="button"
-              onClick={() => onVerticalAlignChange(value)}
-              title={t(`verticalAlign_${value}`) || value}
-              aria-label={t(`verticalAlign_${value}`) || value}
-              className={alignBtnClass(verticalAlign === value)}
-            >
-              <Icon size={13} />
-            </button>
-          ))}
-        </div>
-      </div>
+      {/* Classic modal chrome only — Notes uses the bottom actions / dock. */}
+      {!notes && (
+        <>
+          <div className="absolute top-3 left-3 flex items-center gap-1.5">
+            <div className="flex items-center gap-0.5 px-1 py-1 bg-black/60 rounded-sm backdrop-blur-sm">
+              {([
+                ['left', AlignLeft] as [TextAlign, typeof AlignLeft],
+                ['center', AlignCenter] as [TextAlign, typeof AlignCenter],
+                ['right', AlignRight] as [TextAlign, typeof AlignRight],
+              ]).map(([value, Icon]) => (
+                <button
+                  key={value}
+                  type="button"
+                  onClick={() => onTextAlignChange(value)}
+                  title={t(`textAlign_${value}`) || value}
+                  aria-label={t(`textAlign_${value}`) || value}
+                  className={alignBtnClass(textAlign === value)}
+                >
+                  <Icon size={13} />
+                </button>
+              ))}
+            </div>
+            <div className="flex items-center gap-0.5 px-1 py-1 bg-black/60 rounded-sm backdrop-blur-sm">
+              {([
+                ['top', AlignVerticalJustifyStart] as [VerticalAlign, typeof AlignVerticalJustifyStart],
+                ['center', AlignVerticalJustifyCenter] as [VerticalAlign, typeof AlignVerticalJustifyCenter],
+                ['bottom', AlignVerticalJustifyEnd] as [VerticalAlign, typeof AlignVerticalJustifyEnd],
+              ]).map(([value, Icon]) => (
+                <button
+                  key={value}
+                  type="button"
+                  onClick={() => onVerticalAlignChange(value)}
+                  title={t(`verticalAlign_${value}`) || value}
+                  aria-label={t(`verticalAlign_${value}`) || value}
+                  className={alignBtnClass(verticalAlign === value)}
+                >
+                  <Icon size={13} />
+                </button>
+              ))}
+            </div>
+          </div>
 
-      <button
-        type="button"
-        onClick={onPickCover}
-        className="ui-chip ui-chip--sm absolute top-3 right-3 border-transparent bg-black/60 hover:bg-black/80 text-white font-semibold transition-colors backdrop-blur-sm"
-      >
-        <ImageIcon size={14} />
-        {t('chooseCover')}
-      </button>
+          <button
+            type="button"
+            onClick={onPickCover}
+            className="ui-chip ui-chip--sm absolute top-3 right-3 border-transparent bg-black/60 hover:bg-black/80 text-white font-semibold transition-colors backdrop-blur-sm"
+          >
+            <ImageIcon size={14} />
+            {t('chooseCover')}
+          </button>
+        </>
+      )}
     </div>
   );
 };
