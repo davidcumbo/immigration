@@ -75,10 +75,17 @@ interface CreatePostModalProps {
 
 type ComposeStep = 'write' | 'cover';
 
+/** Opening Notes canvas = first slide, filled with the active mode background. */
+function openingSlideDraft(): SlideDraft {
+  return createSlideDraft(
+    typeof document !== 'undefined' ? composeModeBackgroundHex() : '#000000',
+  );
+}
+
 /**
  * Notes-style publication composer on its own `/compose` page (owner, 2026-12-09):
- * write first on a full-page colour canvas; Canva cover is optional and only after ✓.
- * Not a modal — callers navigate here; `onClose` leaves the page.
+ * the mode-coloured canvas that opens is already slide 1; Canva cover is optional
+ * via ⋯ → Capa. Not a modal — callers navigate here; `onClose` leaves the page.
  */
 export function CreatePostModal({ session, avatarUrl: _avatarUrl, onClose, editPostId, initialReferencedArticleId }: CreatePostModalProps) {
   const sessionUser = session?.user;
@@ -86,11 +93,16 @@ export function CreatePostModal({ session, avatarUrl: _avatarUrl, onClose, editP
   const { addToast } = useToast();
   const queryClient = useQueryClient();
 
-  const [step, setStep] = useState<ComposeStep>('write');
+  // New note: open on slide 1 (mode fill). Edit deep-links still load then jump as before.
+  const [openingDeck] = useState(() => {
+    const slide = openingSlideDraft();
+    return { slides: [slide] as SlideDraft[], key: slide.key };
+  });
+  const [step, setStep] = useState<ComposeStep>(() => (editPostId ? 'write' : 'cover'));
   const [editorColorId, setEditorColorId] = useState<ComposeEditorColorId>(() => (
     typeof document !== 'undefined' ? composeEditorColorIdForDocument() : 'black'
   ));
-  // Default fill tracks the mode page canvas; a manual ⋯ pick uses the swatch as-is.
+  // Default fill tracks the mode page canvas; a manual pick uses the swatch as-is.
   const editorColor = useMemo(
     () => (typeof document !== 'undefined'
       ? composeEditorColorForDocument(document.documentElement, editorColorId)
@@ -134,8 +146,12 @@ export function CreatePostModal({ session, avatarUrl: _avatarUrl, onClose, editP
   });
   const [audioSubmitting, setAudioSubmitting] = useState(false);
   const [pollDraft, setPollDraft] = useState<PollDraft>(createEmptyPollDraft());
-  const [newPostSlides, setNewPostSlides] = useState<SlideDraft[]>([]);
-  const [activeSlideKey, setActiveSlideKey] = useState<string>(COVER_KEY);
+  const [newPostSlides, setNewPostSlides] = useState<SlideDraft[]>(() => (
+    editPostId ? [] : openingDeck.slides
+  ));
+  const [activeSlideKey, setActiveSlideKey] = useState<string>(() => (
+    editPostId ? COVER_KEY : openingDeck.key
+  ));
   // "Read more" link to one of the author's own published articles. Available on every
   // post type — it is one field on `posts`, independent of content type — collapsed by
   // default like the group picker below, since attaching one is optional.
@@ -391,8 +407,12 @@ export function CreatePostModal({ session, avatarUrl: _avatarUrl, onClose, editP
     setVideoHashtags('');
     setVideoRoute('');
     setVideoAttempted(false);
-    setNewPostSlides([]);
-    setActiveSlideKey(COVER_KEY);
+    {
+      const slide = openingSlideDraft();
+      setNewPostSlides([slide]);
+      setActiveSlideKey(slide.key);
+      setStep('cover');
+    }
     setPostType('image');
     setPollDraft(createEmptyPollDraft());
     setSelectedGroupIds([]);
@@ -519,6 +539,12 @@ export function CreatePostModal({ session, avatarUrl: _avatarUrl, onClose, editP
   const hasSlideContent = newPostSlides.length > 0 && toSlidePayload(newPostSlides).length > 0;
   const hasWritableImageBody = !isBlankHtml(newPostContent) || hasSlideContent || !!newPostTitle.trim();
   const coverImage = newPostCanvasEntry ? resolveCanvasUrl(newPostCanvasEntry, 'preview') : newPostImage;
+  const activeDeckSlide = step === 'cover'
+    ? newPostSlides.find((slide) => slide.key === activeSlideKey) ?? null
+    : null;
+  const colorDotBg = activeDeckSlide?.backgroundColor || editorColor.bg;
+  const showNotesDock = step === 'write'
+    || (step === 'cover' && postType === 'image' && activeSlideKey !== COVER_KEY);
   const proseSurfaceStyle = {
     backgroundColor: 'transparent',
     borderColor: 'transparent',
@@ -557,6 +583,29 @@ export function CreatePostModal({ session, avatarUrl: _avatarUrl, onClose, editP
     openDeckPage(draft.key);
   };
 
+  const ensureOpeningSlide = () => {
+    if (newPostSlides.length > 0) {
+      openDeckPage(newPostSlides[0].key);
+      return;
+    }
+    const slide = openingSlideDraft();
+    setNewPostSlides([slide]);
+    openDeckPage(slide.key);
+  };
+
+  const applyEditorColor = (colorId: ComposeEditorColorId) => {
+    setEditorColorId(colorId);
+    const next = composeEditorColor(colorId);
+    if (activeDeckSlide) {
+      setNewPostSlides((prev) => prev.map((slide) => (
+        slide.key === activeDeckSlide.key
+          ? { ...slide, backgroundColor: next.bg }
+          : slide
+      )));
+    }
+    setShowColorMenu(false);
+  };
+
   const finishWriting = () => {
     setShowColorMenu(false);
     setShowPagesMenu(false);
@@ -564,8 +613,8 @@ export function CreatePostModal({ session, avatarUrl: _avatarUrl, onClose, editP
     setShowTypeMenu(false);
     if (postType === 'image') {
       if (!hasWritableImageBody) return;
-      setActiveSlideKey(COVER_KEY);
-      setStep('cover');
+      // Opening canvas is already slide 1 — ✓ publishes (or opens Capa via ⋯).
+      void handleCreatePost();
       return;
     }
     void handleCreatePost();
@@ -725,13 +774,7 @@ export function CreatePostModal({ session, avatarUrl: _avatarUrl, onClose, editP
           type="button"
           className="notes-compose-circle"
           aria-label={t('back') || 'Voltar'}
-          onClick={() => {
-            if (step === 'cover') {
-              setStep('write');
-              return;
-            }
-            resetComposer();
-          }}
+          onClick={() => { resetComposer(); }}
         >
           <ChevronLeft size={22} strokeWidth={2.25} />
         </button>
@@ -750,7 +793,7 @@ export function CreatePostModal({ session, avatarUrl: _avatarUrl, onClose, editP
                 setShowTypeMenu(false);
               }}
             >
-              <span className="notes-compose-color-dot" style={{ background: editorColor.bg }} aria-hidden="true" />
+              <span className="notes-compose-color-dot" style={{ background: colorDotBg }} aria-hidden="true" />
             </button>
             <button
               type="button"
@@ -805,7 +848,7 @@ export function CreatePostModal({ session, avatarUrl: _avatarUrl, onClose, editP
                 aria-label={c.id}
                 className="notes-compose-swatch"
                 style={{ background: c.swatch }}
-                onClick={() => { setEditorColorId(c.id); setShowColorMenu(false); }}
+                onClick={() => { applyEditorColor(c.id); }}
               />
             ))}
           </div>
@@ -1129,7 +1172,7 @@ export function CreatePostModal({ session, avatarUrl: _avatarUrl, onClose, editP
         )}
       </div>
 
-      {step === 'write' && showFormatBar && (
+      {showNotesDock && showFormatBar && (
         <div className="notes-compose-format" role="dialog" aria-label={t('composeFonts') || 'Tipos de letra'}>
           <p className="notes-compose-menu-title">{t('composeFonts') || 'Tipos de letra'}</p>
           <div className="notes-compose-fonts" role="listbox" aria-label={t('composeFonts') || 'Tipos de letra'}>
@@ -1155,8 +1198,8 @@ export function CreatePostModal({ session, avatarUrl: _avatarUrl, onClose, editP
         </div>
       )}
 
-      {step === 'write' && (
-        <footer className="notes-compose-dock">
+      {showNotesDock && (
+        <footer className={cn('notes-compose-dock', step === 'cover' && 'notes-compose-dock--over-slide')}>
           {/* Notes dock: markup + post types (vídeo / sondagem / áudio) adapted to this editor. */}
           <div className="notes-compose-tools" role="toolbar" aria-label={t('editorText') || 'Formatação'}>
             {(showFormatBar || keyboardInset > 0) && (
@@ -1216,7 +1259,13 @@ export function CreatePostModal({ session, avatarUrl: _avatarUrl, onClose, editP
                   title={t('composePostTypeNote') || t('photo') || 'Nota'}
                   aria-label={t('composePostTypeNote') || t('photo') || 'Nota'}
                   aria-pressed={postType === 'image'}
-                  onClick={() => { setPostType('image'); setShowTypeMenu(false); setShowColorMenu(false); setShowPagesMenu(false); }}
+                  onClick={() => {
+                    setPostType('image');
+                    ensureOpeningSlide();
+                    setShowTypeMenu(false);
+                    setShowColorMenu(false);
+                    setShowPagesMenu(false);
+                  }}
                 >
                   <ImageIcon size={18} />
                 </button>
@@ -1225,7 +1274,14 @@ export function CreatePostModal({ session, avatarUrl: _avatarUrl, onClose, editP
                   title={t('video') || 'Vídeo'}
                   aria-label={t('video') || 'Vídeo'}
                   aria-pressed={postType === 'video'}
-                  onClick={() => { setPostType('video'); setShowTypeMenu(false); setShowColorMenu(false); setShowPagesMenu(false); setShowFormatBar(false); }}
+                  onClick={() => {
+                    setPostType('video');
+                    setStep('write');
+                    setShowTypeMenu(false);
+                    setShowColorMenu(false);
+                    setShowPagesMenu(false);
+                    setShowFormatBar(false);
+                  }}
                 >
                   <Youtube size={18} />
                 </button>
@@ -1234,7 +1290,14 @@ export function CreatePostModal({ session, avatarUrl: _avatarUrl, onClose, editP
                   title={t('poll') || 'Sondagem'}
                   aria-label={t('poll') || 'Sondagem'}
                   aria-pressed={postType === 'poll'}
-                  onClick={() => { setPostType('poll'); setShowTypeMenu(false); setShowColorMenu(false); setShowPagesMenu(false); setShowFormatBar(false); }}
+                  onClick={() => {
+                    setPostType('poll');
+                    setStep('write');
+                    setShowTypeMenu(false);
+                    setShowColorMenu(false);
+                    setShowPagesMenu(false);
+                    setShowFormatBar(false);
+                  }}
                 >
                   <BarChart3 size={18} />
                 </button>
@@ -1243,7 +1306,14 @@ export function CreatePostModal({ session, avatarUrl: _avatarUrl, onClose, editP
                   title={t('catAudio') || 'Áudio'}
                   aria-label={t('catAudio') || 'Áudio'}
                   aria-pressed={postType === 'audio'}
-                  onClick={() => { setPostType('audio'); setShowTypeMenu(false); setShowColorMenu(false); setShowPagesMenu(false); setShowFormatBar(false); }}
+                  onClick={() => {
+                    setPostType('audio');
+                    setStep('write');
+                    setShowTypeMenu(false);
+                    setShowColorMenu(false);
+                    setShowPagesMenu(false);
+                    setShowFormatBar(false);
+                  }}
                 >
                   <Mic size={18} />
                 </button>
@@ -1275,7 +1345,12 @@ export function CreatePostModal({ session, avatarUrl: _avatarUrl, onClose, editP
                       role="menuitemradio"
                       aria-pressed={postType === id}
                       className="w-full flex items-center gap-2 rounded-sm px-2 py-2 text-left text-sm font-semibold"
-                      onClick={() => { setPostType(id); setShowTypeMenu(false); }}
+                      onClick={() => {
+                        setPostType(id);
+                        if (id === 'image') ensureOpeningSlide();
+                        else setStep('write');
+                        setShowTypeMenu(false);
+                      }}
                     >
                       <Icon size={16} />
                       {label}

@@ -320,6 +320,11 @@
   pointer-events: none;
 }
 
+/* Over a full-bleed slide: sit above the slide alignment / palette strip. */
+:is(#root, body) .notes-compose-dock--over-slide {
+  bottom: calc(max(env(safe-area-inset-bottom, 0px), var(--notes-kb, 0px)) + 96px);
+}
+
 :is(#root, body) .notes-compose-dock > * {
   pointer-events: auto;
 }
