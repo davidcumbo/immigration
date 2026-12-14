@@ -271,6 +271,17 @@ describe('Notes-style publication composer', () => {
     expect(readSource('src/components/PostSlidesEditor.tsx')).toContain('notes-slides-title');
     expect(css).toContain(".notes-slides-canvas input:not([type='checkbox']):not([type='radio'])");
     expect(css).toMatch(/\.notes-slides-canvas input[\s\S]*?border:\s*0\s*!important/);
+    // Long slide → modal with Split (not an inline footer hint).
+    expect(slidesEditor).toContain('ConfirmDialog');
+    expect(slidesEditor).toContain('splitSlideHtml');
+    expect(slidesEditor).toContain('slideSplit');
+    expect(slidesEditor).toContain('slideTooLongTitle');
+    expect(slidesEditor).toContain('splitActiveSlide');
+    expect(slidesEditor).not.toMatch(/tooLong && \(\s*<p/);
+    expect(readSource('src/lib/postSlides.ts')).toContain('splitSlideHtml');
+    expect(readSource('src/lib/postSlides.ts')).toContain('SLIDE_VISIBLE_LINES');
+    expect(readSource('src/lib/i18n/locales/en.ts')).toContain('slideSplit');
+    expect(readSource('src/lib/i18n/locales/pt.ts')).toContain('"slideSplit": "Dividir"');
     // Leave sheet: Discard + Keep editing only — never Save draft.
     expect(composer).toContain('showLeaveConfirm');
     expect(composer).toContain('requestLeave');
