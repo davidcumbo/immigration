@@ -48,6 +48,7 @@ import { VoiceNotePlayer } from './voice/VoiceNotePlayer';
 import { audioMuteTint, audioPostTint } from '../lib/audioPostTint';
 import { hapticLike } from '../lib/haptic';
 import { cancelProfilePrefetch, scheduleProfilePrefetch } from '../lib/prefetchProfileView';
+import { avatarTransitionName, postMediaTransitionName, withViewTransition } from '../lib/viewTransition';
 import { useQueryClient } from '@tanstack/react-query';
 
 // Interaction panels are sizeable and closed for almost every feed render.
@@ -319,6 +320,11 @@ const PostCardImpl: React.FC<{
               alt={t('postAlt')}
               eager={priority}
               className="h-full w-full"
+              transitionName={
+                location.pathname === `/post/${post.id}`
+                  ? postMediaTransitionName(post.id)
+                  : undefined
+              }
             />
           </div>
         )}
@@ -666,7 +672,14 @@ const PostCardImpl: React.FC<{
     }
   };
 
-  const handleAuthorClick = () => navigate(`/profile/${post.author.id}`);
+  const authorAvatarRef = useRef<HTMLDivElement | null>(null);
+  const handleAuthorClick = () => {
+    // Name only the clicked face so duplicate authors in the feed never share
+    // the same view-transition-name in one document.
+    const node = authorAvatarRef.current;
+    if (node) node.style.viewTransitionName = avatarTransitionName(post.author.id);
+    withViewTransition(() => navigate(`/profile/${post.author.id}`));
+  };
   const armAuthorPrefetch = () => {
     scheduleProfilePrefetch(queryClient, post.author.id, session?.user?.id);
   };
@@ -837,6 +850,7 @@ const PostCardImpl: React.FC<{
           <div className="flex h-6 min-w-0 items-center gap-2 overflow-hidden">
             <div className="relative h-6 w-6 shrink-0 self-center">
               <div
+                ref={authorAvatarRef}
                 className="h-6 w-6 overflow-hidden rounded-full border border-border bg-surface-2 cursor-pointer"
                 onClick={handleAuthorClick}
                 onPointerEnter={armAuthorPrefetch}

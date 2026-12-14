@@ -23,6 +23,8 @@ interface AvatarProps {
    * When omitted, the shared active-authors map decides from `userId`.
    */
   storyRing?: StoryRingState;
+  /** CSS view-transition-name for feed ↔ profile morph (Phase 2). */
+  transitionName?: string;
 }
 
 function faceClasses(className: string | undefined, withRing: boolean): string {
@@ -68,11 +70,15 @@ export function Avatar({
   priority = false,
   userId,
   storyRing,
+  transitionName,
 }: AvatarProps) {
   const [failedSrc, setFailedSrc] = React.useState<string | null>(null);
   const fromAuthors = useStoryRingState(userId);
   const ring = storyRing ?? fromAuthors;
   const withRing = ring !== 'none';
+  const transitionStyle = transitionName
+    ? ({ viewTransitionName: transitionName } as React.CSSProperties)
+    : undefined;
 
   // Associate a failure with the URL that failed. A newly saved avatar gets a fresh
   // load attempt instead of inheriting a transient error from the previous image.
@@ -83,6 +89,7 @@ export function Avatar({
           'flex items-center justify-center bg-border overflow-hidden shrink-0',
           withRing ? faceClasses(className, true) : className,
         )}
+        style={transitionStyle}
       >
         <User
           className={cn('text-muted-foreground', iconClassName || 'w-1/2 h-1/2')}
@@ -97,7 +104,7 @@ export function Avatar({
   const thumbAvif = mediaThumbAvifUrl(src);
   const thumbWebp = mediaThumbWebpUrl(src);
   const face = thumbAvif || thumbWebp ? (
-    <picture>
+    <picture style={transitionStyle}>
       {thumbAvif ? <source srcSet={thumbAvif} type="image/avif" /> : null}
       {thumbWebp ? <source srcSet={thumbWebp} type="image/webp" /> : null}
       <img
@@ -115,6 +122,7 @@ export function Avatar({
       src={full}
       alt={alt}
       className={faceClasses(className, withRing)}
+      style={transitionStyle}
       referrerPolicy="no-referrer"
       loading={priority ? 'eager' : undefined}
       fetchPriority={priority ? 'high' : undefined}

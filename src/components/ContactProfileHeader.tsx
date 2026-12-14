@@ -14,6 +14,7 @@ import {
 import { cn } from '../lib/utils';
 import './contactProfile.css';
 import { mediaSrc } from '../lib/platform';
+import { avatarTransitionName } from '../lib/viewTransition';
 
 /**
  * The area the header's observers watch: from `line` (px from the top of the screen) down to far
@@ -428,6 +429,7 @@ function ProfileAvatar({ name, userId, avatar, liveStoryIds, seal, accompany }: 
       userId={userId}
       storyRing="none"
       className="h-full w-full rounded-full object-cover"
+      transitionName={userId ? avatarTransitionName(userId) : undefined}
     />
   );
   const photo = ring === 'none' ? face : (

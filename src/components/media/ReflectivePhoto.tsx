@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type CSSProperties } from 'react';
 import { mediaSrc } from '../../lib/platform';
 import {
   isVariantCapableMedia,
@@ -25,13 +25,19 @@ export function ReflectivePhoto({
   className,
   eager = false,
   blurhash,
+  transitionName,
 }: {
   src: unknown;
   alt: string;
   className?: string;
   eager?: boolean;
   blurhash?: string | null;
+  /** CSS view-transition-name for grid ↔ permalink morph (Phase 2). */
+  transitionName?: string;
 }) {
+  const transitionStyle = transitionName
+    ? ({ viewTransitionName: transitionName } as CSSProperties)
+    : undefined;
   const saver = useDataSaver();
   const safe = mediaSrc(typeof src === 'string' ? src : null);
   const [opened, setOpened] = useState(false);
@@ -48,6 +54,7 @@ export function ReflectivePhoto({
       <button
         type="button"
         className={cn('relative overflow-hidden bg-surface', className)}
+        style={transitionStyle}
         aria-label={alt}
         onClick={(event) => {
           event.stopPropagation();
@@ -70,7 +77,7 @@ export function ReflectivePhoto({
   const sharpSrc = mediaSrc(mediumFailed || !capable ? safe : (mediumWebp || mediumAvif || safe));
 
   return (
-    <div className={cn('relative overflow-hidden bg-black', className)}>
+    <div className={cn('relative overflow-hidden bg-black', className)} style={transitionStyle}>
       <BlurhashPlaceholder src={safe} hash={blurhash} />
       <img
         src={washSrc}

@@ -1,6 +1,7 @@
 import React from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useLocation, useParams } from 'react-router-dom';
+import { motion } from 'motion/react';
 import { supabase } from '../lib/supabase';
 import { PostCard } from '../components/PostCard';
 import { PollDetailView } from '../components/PollDetailView';
@@ -166,13 +167,21 @@ export function PostPage() {
     return <PollDetailView post={post} session={session} />;
   }
 
+  // Same calm open as ProfilePage: opacity only, skip the route page spring
+  // (was a 700ms translate/scale). Design / layout unchanged.
   return (
-    <div className="ui-page min-h-screen bg-background pb-20">
+    <motion.div
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      transition={{ duration: 0.18, ease: [0.25, 0.1, 0.25, 1] }}
+      data-motion="off"
+      className="ui-page min-h-screen bg-background pb-20"
+    >
       <div className="max-w-2xl mx-auto px-4">
         <PageHeader backTo="/" title="Publicação" />
 
         <PostCard post={post} session={session} />
       </div>
-    </div>
+    </motion.div>
   );
 }

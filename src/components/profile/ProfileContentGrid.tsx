@@ -1,5 +1,5 @@
 import React from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { BarChart3, Clapperboard, Copy, Mic, Play, Video } from 'lucide-react';
 import { useCanvasEntry } from '../../hooks/useCanvasCatalog';
 import { resolveCanvasUrl } from '../../lib/canvas/catalog';
@@ -9,6 +9,7 @@ import { cn } from '../../lib/utils';
 import '../saved/saved.css';
 import { mediaSrc } from '../../lib/platform';
 import { useDataSaver } from '../media/HeldPhoto';
+import { postMediaTransitionName, withViewTransition } from '../../lib/viewTransition';
 
 /**
  * A profile's posts and Shorts, drawn exactly as the Guardados grid draws them (the owner,
@@ -55,6 +56,7 @@ export function postPlainText(post: ProfileGridPost, fallback: string): string {
 
 export function ProfilePostTile({ post, fallbackLabel }: { post: ProfileGridPost; fallbackLabel: string }) {
   const saver = useDataSaver();
+  const navigate = useNavigate();
   const photo = post.image || post.cover_image || null;
   // A text post written on a Canvas background: that photo, resolved from the static catalog
   // (no database read). Until it resolves — or if it never does — the words are shown alone.
@@ -64,14 +66,30 @@ export function ProfilePostTile({ post, fallbackLabel }: { post: ProfileGridPost
   const words = postPlainText(post, fallbackLabel);
   const isAudio = Boolean(post.audio_url) && !post.youtube_url;
   const badge = post.youtube_url ? <Video size={12} /> : post.poll ? <BarChart3 size={12} /> : (post.slides?.length ?? 0) > 1 ? <Copy size={12} /> : null;
+  const mediaName = src && !saver ? postMediaTransitionName(post.id) : undefined;
 
   return (
     <Link
       to={`/post/${post.id}`}
       aria-label={words}
       className={cn('saved-tile', canvasPhoto && 'saved-tile--over-photo')}
+      onClick={(event) => {
+        // Shared-element morph into the permalink when View Transitions are available.
+        if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return;
+        event.preventDefault();
+        withViewTransition(() => navigate(`/post/${post.id}`));
+      }}
     >
-      {src && !saver && <img src={mediaSrc(src)} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" />}
+      {src && !saver && (
+        <img
+          src={mediaSrc(src)}
+          alt=""
+          loading="lazy"
+          decoding="async"
+          referrerPolicy="no-referrer"
+          style={mediaName ? ({ viewTransitionName: mediaName } as React.CSSProperties) : undefined}
+        />
+      )}
       {(!src || canvasPhoto || saver) && (
         <span className="saved-tile-text">
           <span className="saved-tile-title">{words}</span>
