@@ -1,8 +1,7 @@
 import React from 'react';
 import { reloadWithoutBootSplash } from '../lib/bootSplashSession';
+import { DEPLOY_UPDATE_FLAG } from '../lib/chunkRecovery';
 import { reloadIfNewerVersion, isDeployUpdateAvailable } from '../lib/deployFreshness';
-import { isUpdateAvailable } from '../lib/serviceWorker';
-import { performAppUpdate } from '../lib/appUpdate';
 import { setUpdateBannerSuppressed } from '../lib/updateBannerGate';
 import { resolveInitialLanguage } from '../lib/i18n/language';
 import { getLoadedLocale, loadLocale } from '../lib/i18n/loadLocale';
@@ -39,6 +38,9 @@ type State = {
  * Root last-resort catcher (socialMain / console). Class component — no hooks — so copy
  * comes from the locale already loaded before first paint (`getLoadedLocale`), with
  * English fallbacks only when the dictionary is missing.
+ *
+ * Must NOT import `serviceWorker` / `appUpdate` (even dynamically — the security gate
+ * follows `import()`): this module is shared with the staff console.
  */
 function rootErrorCopy(): { title: string; reload: string; update: string; updating: string } {
   const language = resolveInitialLanguage();
@@ -51,8 +53,12 @@ function rootErrorCopy(): { title: string; reload: string; update: string; updat
   };
 }
 
-function updatePending(): boolean {
-  return isUpdateAvailable() || isDeployUpdateAvailable();
+function clearDeployUpdateFlag(): void {
+  try {
+    sessionStorage.removeItem(DEPLOY_UPDATE_FLAG);
+  } catch {
+    /* ignore */
+  }
 }
 
 export class ErrorBoundary extends React.Component<{ children: React.ReactNode }, State> {
@@ -96,9 +102,11 @@ export class ErrorBoundary extends React.Component<{ children: React.ReactNode }
   handleUpdate = () => {
     if (this.state.updating) return;
     this.setState({ updating: true });
-    void performAppUpdate().catch(() => {
-      if (!this.unmounted) this.setState({ updating: false });
-    });
+    // Console-safe path: clear the deploy flag and splash-suppressed reload.
+    // Full SW skipWaiting + owned-cache wipe lives on the public banner / RouteErrorBoundary
+    // (`performAppUpdate`) — those modules must not reach this shared catcher.
+    clearDeployUpdateFlag();
+    reloadWithoutBootSplash();
   };
 
   render() {
@@ -107,7 +115,9 @@ export class ErrorBoundary extends React.Component<{ children: React.ReactNode }
         return <div className="min-h-screen bg-background" aria-busy="true" />;
       }
       const { title, reload, update, updating } = rootErrorCopy();
-      const canUpdate = updatePending();
+      // Deploy freshness only (no SW import): reloadIfNewerVersion marks this when a
+      // newer Pages tip exists — the common stale-chunk crash path.
+      const canUpdate = isDeployUpdateAvailable();
       return (
         <div
           className="min-h-screen bg-background flex items-center justify-center p-6"
