@@ -55,19 +55,44 @@ jobs:
         env:
           VITE_SUPABASE_URL: https://ci.supabase.invalid
           VITE_SUPABASE_ANON_KEY: ci-placeholder-anon-key
+          VITE_TURNSTILE_SITE_KEY: 0x4AAAA-ci-placeholder
         run: npm test
+
+      # Sitekey is public; prefer repo var, else Cloudflare Turnstile widgets API.
+      - name: Resolve Turnstile sitekey for the web build
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          VITE_TURNSTILE_SITE_KEY: ${{ vars.VITE_TURNSTILE_SITE_KEY }}
+        run: |
+          set -euo pipefail
+          if [ -n "${VITE_TURNSTILE_SITE_KEY:-}" ]; then
+            echo "Turnstile sitekey present from repository variables"
+            echo "VITE_TURNSTILE_SITE_KEY=$VITE_TURNSTILE_SITE_KEY" >> "$GITHUB_ENV"
+            exit 0
+          fi
+          node --input-type=module <<'EOF'
+          import { appendFileSync } from 'node:fs';
+          import { resolveTurnstileSiteKey } from './scripts/cloud-agent-secrets.mjs';
+          const resolved = await resolveTurnstileSiteKey();
+          if (!resolved.sitekey) {
+            console.error('Turnstile sitekey missing:', resolved.detail || resolved.source);
+            process.exit(1);
+          }
+          console.log('Turnstile sitekey resolved from', resolved.source);
+          appendFileSync(process.env.GITHUB_ENV, `VITE_TURNSTILE_SITE_KEY=${resolved.sitekey}\n`);
+          EOF
 
       - name: Build production assets for the main Worker
         env:
           VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
           VITE_SUPABASE_ANON_KEY: ${{ vars.VITE_SUPABASE_ANON_KEY }}
-          VITE_TURNSTILE_SITE_KEY: ${{ vars.VITE_TURNSTILE_SITE_KEY }}
         run: |
           set -euo pipefail
           test -n "$VITE_SUPABASE_URL"
           test -n "$VITE_SUPABASE_ANON_KEY"
           test -n "$VITE_TURNSTILE_SITE_KEY"
           npm run build:web
+          node scripts/verify-turnstile-published.mjs
 
       - name: Preflight all four Worker targets
         env:
@@ -120,3 +145,4 @@ jobs:
               >/dev/null
             echo "Primary Supabase endpoint active: $worker"
           done
+          node scripts/verify-turnstile-published.mjs
