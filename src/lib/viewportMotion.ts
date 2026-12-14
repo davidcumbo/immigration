@@ -51,7 +51,8 @@ export function installPageSpring(element: HTMLElement): () => void {
     started = true;
     for (const target of content) {
       animatedElements.push(target);
-      const animation = target.animate(pageSpringFrames(), { duration: 700, easing: 'linear' });
+      // Cap at ~normal motion kit (0.3s) + spring settle — was 700ms and felt slow on tab switches.
+      const animation = target.animate(pageSpringFrames(), { duration: 400, easing: 'linear' });
       animations.push(animation);
       animation.onfinish = () => {
         if (animations.every(item => item.playState === 'finished')) mutations.disconnect();
