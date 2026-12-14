@@ -1,44 +1,42 @@
 import { useState, useSyncExternalStore } from 'react';
 import { RefreshCw } from 'lucide-react';
-import { applyUpdate, isUpdateAvailable, subscribeToUpdateAvailable } from '../lib/serviceWorker';
+import { isAppUpdateAvailable, performAppUpdate, subscribeAppUpdate } from '../lib/appUpdate';
 import {
-  applyDeployUpdate,
-  isDeployUpdateAvailable,
-  subscribeToDeployUpdate,
-} from '../lib/deployFreshness';
-import { DEPLOY_UPDATE_FLAG } from '../lib/chunkRecovery';
+  isUpdateBannerSuppressed,
+  subscribeUpdateBannerSuppressed,
+} from '../lib/updateBannerGate';
 import { useNetworkStatus } from '../lib/networkStatus';
 import { useLanguage } from '../lib/LanguageContext';
+import { cn } from '../lib/utils';
 
-function subscribeAppUpdate(onStoreChange: () => void): () => void {
-  const offSw = subscribeToUpdateAvailable(onStoreChange);
-  const offDeploy = subscribeToDeployUpdate(onStoreChange);
+function subscribeBanner(onStoreChange: () => void): () => void {
+  const offUpdate = subscribeAppUpdate(onStoreChange);
+  const offGate = subscribeUpdateBannerSuppressed(onStoreChange);
   return () => {
-    offSw();
-    offDeploy();
+    offUpdate();
+    offGate();
   };
 }
 
-function isAppUpdateAvailable(): boolean {
-  return isUpdateAvailable() || isDeployUpdateAvailable();
-}
-
-function clearUpdateSignals(): void {
-  try {
-    sessionStorage.removeItem(DEPLOY_UPDATE_FLAG);
-  } catch {
-    /* ignore */
-  }
+function bannerVisible(): boolean {
+  return isAppUpdateAvailable() && !isUpdateBannerSuppressed();
 }
 
 /**
  * "Nova versão disponível — Atualizar".
- * Sits BELOW the site navbar (same height as `.site-navbar`), never over it.
- * Tap runs a real upgrade (SW skipWaiting + reload, or deploy reload) and the
- * banner is gone after the new build boots (in-memory flags reset).
+ *
+ * Mounted in-flow at the top of `<main>` (Layout), sticky under the fixed
+ * site navbar — never a second fixed strip under the status bar. Tap runs
+ * `performAppUpdate` (SW + owned-cache clear + reload); the pill is gone on
+ * the fresh boot. Hidden while an error screen already offers Atualizar.
  */
-export function UpdateAvailableBanner() {
-  const available = useSyncExternalStore(subscribeAppUpdate, isAppUpdateAvailable, isAppUpdateAvailable);
+export function UpdateAvailableBanner({
+  underNavbar = true,
+}: {
+  /** When true, sticky top clears `.site-navbar`. Immersive phone uses safe-area only until md. */
+  underNavbar?: boolean;
+}) {
+  const available = useSyncExternalStore(subscribeBanner, bannerVisible, bannerVisible);
   const network = useNetworkStatus();
   const { t } = useLanguage();
   const [busy, setBusy] = useState(false);
@@ -48,12 +46,11 @@ export function UpdateAvailableBanner() {
   const onUpdate = () => {
     if (busy) return;
     setBusy(true);
-    clearUpdateSignals();
-    // Prefer SW skipWaiting when a waiting worker exists; otherwise plain reload
-    // onto the new Pages deploy — both paths suppress the cold-start splash.
-    // applyUpdate itself falls back to reload if nothing is waiting.
-    if (isUpdateAvailable()) applyUpdate();
-    else applyDeployUpdate();
+    void performAppUpdate().catch(() => {
+      // Last resort — never leave the member staring at a spinning button.
+      setBusy(false);
+      void performAppUpdate();
+    });
   };
 
   return (
@@ -62,7 +59,13 @@ export function UpdateAvailableBanner() {
       aria-live="polite"
       data-testid="update-available-banner"
       data-updating={busy ? '1' : '0'}
-      className="fixed inset-x-0 top-[calc(2rem+env(safe-area-inset-top,0px))] z-40 flex items-center justify-center gap-3 border-b border-white/10 bg-[#272729] px-4 py-2 text-center text-xs font-bold tracking-wide text-white"
+      data-under-navbar={underNavbar ? '1' : '0'}
+      className={cn(
+        'sticky z-40 flex w-full items-center justify-center gap-3 border-b border-white/10 bg-[#272729] px-4 py-2 text-center text-xs font-bold tracking-wide text-white',
+        underNavbar
+          ? 'top-[calc(2rem+env(safe-area-inset-top,0px))]'
+          : 'top-[env(safe-area-inset-top,0px)] md:top-[calc(2rem+env(safe-area-inset-top,0px))]',
+      )}
     >
       <span>{t('newVersionAvailable') || 'Nova versão disponível'}</span>
       <button
@@ -75,8 +78,8 @@ export function UpdateAvailableBanner() {
       >
         <RefreshCw size={12} className={`shrink-0${busy ? ' animate-spin' : ''}`} aria-hidden="true" />
         {busy
-          ? (t('updatingNow') || t('updateNow') || 'A atualizar…')
-          : (t('updateNow') || 'Atualizar')}
+          ? (t('updatingNow') || 'A atualizar…')
+          : (t('updateNow') || t('appUpdateAction') || 'Atualizar')}
       </button>
     </div>
   );

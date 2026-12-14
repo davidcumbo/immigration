@@ -1,7 +1,9 @@
-import React from 'react';
+import React, { useEffect, useSyncExternalStore } from 'react';
 import { reloadIfNewerVersion } from '../lib/deployFreshness';
+import { isAppUpdateAvailable, performAppUpdate, subscribeAppUpdate } from '../lib/appUpdate';
+import { setUpdateBannerSuppressed } from '../lib/updateBannerGate';
 import { Link, useLocation } from 'react-router-dom';
-import { AlertTriangle } from 'lucide-react';
+import { AlertTriangle, RefreshCw } from 'lucide-react';
 import { useLanguage } from '../lib/LanguageContext';
 
 // Root cause this component addresses: previously the ONLY error boundary in the app lived at
@@ -22,15 +24,16 @@ type RouteErrorBoundaryProps = {
   children: React.ReactNode;
   t: (key: string) => string;
   resetKey: string;
+  updateAvailable: boolean;
 };
 
 class RouteErrorBoundaryImpl extends React.Component<
   RouteErrorBoundaryProps,
-  { error: Error | null }
+  { error: Error | null; updating: boolean }
 > {
   constructor(props: RouteErrorBoundaryProps) {
     super(props);
-    this.state = { error: null };
+    this.state = { error: null, updating: false };
   }
 
   static getDerivedStateFromError(error: Error) {
@@ -45,24 +48,43 @@ class RouteErrorBoundaryImpl extends React.Component<
     // A page that failed because this tab outlived a deploy is fixed by loading the new
     // version, which this does when — and only when — one is actually deployed.
     void reloadIfNewerVersion().catch(() => false);
+    setUpdateBannerSuppressed(true);
   }
 
   componentDidUpdate(previousProps: RouteErrorBoundaryProps) {
     if (this.state.error && previousProps.resetKey !== this.props.resetKey) {
-      this.setState({ error: null });
+      this.setState({ error: null, updating: false });
+      setUpdateBannerSuppressed(false);
     }
   }
 
+  componentWillUnmount() {
+    setUpdateBannerSuppressed(false);
+  }
+
   handleRetry = () => {
-    this.setState({ error: null });
+    this.setState({ error: null, updating: false });
+    setUpdateBannerSuppressed(false);
+  };
+
+  handleUpdate = () => {
+    if (this.state.updating) return;
+    this.setState({ updating: true });
+    void performAppUpdate().catch(() => {
+      this.setState({ updating: false });
+    });
   };
 
   render() {
-    const { error } = this.state;
+    const { error, updating } = this.state;
     if (error) {
-      const { t } = this.props;
+      const { t, updateAvailable } = this.props;
       return (
-        <div className="min-h-[50vh] flex items-center justify-center p-6 text-center">
+        <div
+          className="min-h-[50vh] flex items-center justify-center p-6 text-center"
+          role="alert"
+          data-error-boundary="route"
+        >
           <div className="max-w-sm">
             <div className="w-12 h-12 rounded-sm bg-accent/10 border border-accent/20 flex items-center justify-center mx-auto mb-4 text-accent">
               <AlertTriangle size={22} />
@@ -70,11 +92,30 @@ class RouteErrorBoundaryImpl extends React.Component<
             <h2 className="text-base font-semibold text-foreground mb-2">
               {t('somethingWentWrong') || 'Something went wrong.'}
             </h2>
-            <div className="flex items-center justify-center gap-3 mt-5">
+            <div className="flex flex-wrap items-center justify-center gap-3 mt-5">
+              {updateAvailable && (
+                <button
+                  type="button"
+                  onClick={this.handleUpdate}
+                  disabled={updating}
+                  aria-busy={updating}
+                  data-testid="route-error-update"
+                  className="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-[var(--ui-radius,12px)] bg-accent px-4 text-xs font-black text-black hover:bg-accent-hover transition-colors disabled:opacity-60"
+                >
+                  <RefreshCw size={14} className={updating ? 'animate-spin' : undefined} aria-hidden="true" />
+                  {updating
+                    ? (t('updatingNow') || 'A atualizar…')
+                    : (t('updateNow') || t('appUpdateAction') || 'Atualizar')}
+                </button>
+              )}
               <button
                 type="button"
                 onClick={this.handleRetry}
-                className="inline-flex min-h-10 items-center justify-center rounded-[var(--ui-radius,12px)] bg-accent px-4 text-xs font-black text-black hover:bg-accent-hover transition-colors"
+                className={
+                  updateAvailable
+                    ? 'inline-flex min-h-10 items-center justify-center rounded-[var(--ui-radius,12px)] bg-surface-2 border border-border px-4 text-xs font-semibold text-foreground hover:bg-border transition-colors'
+                    : 'inline-flex min-h-10 items-center justify-center rounded-[var(--ui-radius,12px)] bg-accent px-4 text-xs font-black text-black hover:bg-accent-hover transition-colors'
+                }
               >
                 {t('tryAgain') || 'Try Again'}
               </button>
@@ -98,10 +139,24 @@ class RouteErrorBoundaryImpl extends React.Component<
 export function RouteErrorBoundary({ children }: { children: React.ReactNode }) {
   const location = useLocation();
   const { t } = useLanguage();
+  const updateAvailable = useSyncExternalStore(
+    subscribeAppUpdate,
+    isAppUpdateAvailable,
+    isAppUpdateAvailable,
+  );
+
   // Remounting on pathname change is what makes "navigate to another page" a valid recovery
   // path after a crash, without requiring a full window reload.
+  useEffect(() => {
+    return () => setUpdateBannerSuppressed(false);
+  }, [location.pathname, location.search, location.hash]);
+
   return (
-    <RouteErrorBoundaryImpl t={t} resetKey={`${location.pathname}${location.search}${location.hash}`}>
+    <RouteErrorBoundaryImpl
+      t={t}
+      updateAvailable={updateAvailable}
+      resetKey={`${location.pathname}${location.search}${location.hash}`}
+    >
       {children}
     </RouteErrorBoundaryImpl>
   );

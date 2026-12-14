@@ -32,4 +32,17 @@ describe('root ErrorBoundary', () => {
     expect(SRC).not.toMatch(/from 'lucide-react'/);
     expect(SRC).toContain('data-error-boundary="root"');
   });
+
+  it('offers Atualizar when a newer version is pending, without pulling the public SW', () => {
+    expect(SRC).toContain('isDeployUpdateAvailable');
+    expect(SRC).toContain('data-testid="root-error-update"');
+    expect(SRC).toContain('setUpdateBannerSuppressed');
+    expect(SRC).toContain('DEPLOY_UPDATE_FLAG');
+    // Shared with the staff console — must never reach serviceWorker / appUpdate.
+    expect(SRC).not.toMatch(/from ['"][^'"]*serviceWorker['"]/);
+    expect(SRC).not.toMatch(/from ['"][^'"]*appUpdate['"]/);
+    expect(SRC).not.toMatch(/import\(['"][^'"]*appUpdate['"]\)/);
+  });
 });
+
+

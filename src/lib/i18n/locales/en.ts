@@ -6468,6 +6468,10 @@ const en: Record<string, string> = {
   "appUpdateTitle": "Update the app",
   "appUpdateBody": "This version of HIMMIH TRIP is no longer supported. Install the latest version to continue.",
   "appUpdateAction": "Update",
+  "newVersionAvailable": "New version available",
+  "updateNow": "Update",
+  "updatingNow": "Updating…",
+
   "settingsDeleteAccount": "Delete account",
   "deleteAccountDesc": "Deletes your account and your personal data. This cannot be undone.",
   "deleteAccountTitle": "Delete your account?",

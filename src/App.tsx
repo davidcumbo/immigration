@@ -387,6 +387,9 @@ function Layout({ children, chrome = true }: { children: React.ReactNode; chrome
   // Destinos country page: capa goes to the top of the screen (mockup) — no mobile navbar strip above it.
   const isCountryDetailRoute = /^\/countries\/[^/]+$/i.test(location.pathname);
   const isImmersiveTopRoute = isContactProfileRoute || isCountryDetailRoute || isHomeRoute;
+  // Sticky banners park under `.site-navbar` when it is on screen; immersive phone
+  // (navbar `hidden md:block`) only clears the status bar until the desktop bar appears.
+  const bannersUnderNavbar = chrome && !hideNavbar && !isChatOpenOnMobile && !isImmersiveTopRoute;
 
   return (
     <div className={cn(
@@ -426,6 +429,13 @@ function Layout({ children, chrome = true }: { children: React.ReactNode; chrome
           isImmersiveTopRoute && !hideNavbar && !isShortsRoute && "pt-0 md:pt-[calc(2rem+env(safe-area-inset-top))]",
           (isChatOpenOnMobile || hideNavbar || isShortsRoute || isComposeRoute) && "pt-0"
         )}>
+          {/* Connectivity + deploy banners — in-flow under the site navbar (not fixed under the status bar). */}
+          {chrome && !isAuthPage && !isBareRoute && (
+            <>
+              <OfflineIndicator underNavbar={bannersUnderNavbar} />
+              <UpdateAvailableBanner underNavbar={bannersUnderNavbar} />
+            </>
+          )}
           {/* On a computer every page beside the menu sits in the Painel de Viagem's column (`.platform-column`,
               index.css); the Shorts player, Messages and a call keep the whole screen (the owner, 2026-10-31). */}
           <div className={cn("max-w-screen-2xl mx-auto w-full", !isAuthPage && !isBareRoute && !isShortsRoute && !isMessagesRoute && !isComposeRoute && "platform-column")}>
@@ -758,17 +768,14 @@ export default function App() {
     <QueryProvider>
       <ThemeProvider>
         <LanguageProvider>
-          {/* Connectivity + deploy banners — below the site navbar (not over it).
-              UpdateAvailableBanner defers to OfflineIndicator when not online. */}
-          <OfflineIndicator />
-          <UpdateAvailableBanner />
           {/* The native app only (folded away on the web): the paths the OS asks it to open, and
               the update screen the Worker can require — inside the language provider it speaks with. */}
           {NATIVE_BUILD && <NativeShell />}
-          {/* Install recommendation sheet — global, like the two banners above.
+          {/* Install recommendation sheet — global.
               Provider owns the beforeinstallprompt capture + session-scoped
               visibility (see InstallPromptContext.tsx); needs no auth/session
-              state, so it sits outside AuthProvider. */}
+              state, so it sits outside AuthProvider.
+              Connectivity + deploy banners live in Layout (in-flow under Navbar). */}
           <InstallPromptProvider>
             <InstallPromptSheet />
             <DataSaverOffer />
