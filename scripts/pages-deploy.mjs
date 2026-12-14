@@ -5,8 +5,10 @@
  * here; putting the gate as a separate `&&` step left those flags only on wrangler, so a
  * dirty non-main worktree could still publish as main (owner, 2026-11-10).
  *
- * web-build-smoke (owner, 2026-11-10): refuses a missing VITE_SUPABASE_* .env and a dist
- * that does not embed them — that bug shipped a black empty #root once.
+ * web-build-smoke (owner, 2026-11-10 / 2026-12-14): refuses a missing
+ * VITE_SUPABASE_* or VITE_TURNSTILE_SITE_KEY .env and a dist that does not embed
+ * them — missing Supabase shipped a black empty #root; missing Turnstile shipped
+ * login/signup stuck on captcha_required.
  */
 
 import { spawnSync } from 'node:child_process';
@@ -36,9 +38,11 @@ run(npm, ['run', 'security:check']);
 run('node', ['scripts/web-build-smoke.mjs', '--pre']);
 run(npx, ['vite', 'build']);
 run('node', ['scripts/web-build-smoke.mjs', 'dist']);
+run('node', ['scripts/verify-turnstile-published.mjs']);
 run(npm, ['run', 'build:seo']);
 run(npm, ['run', 'build:sw']);
 run(npm, ['run', 'mobile:well-known']);
 run('node', ['scripts/third-party-notices.mjs', 'dist']);
 run('node', ['scripts/console-isolation.mjs', 'dist']);
 run(npx, ['wrangler', 'pages', 'deploy', ...args]);
+run('node', ['scripts/verify-turnstile-published.mjs']);

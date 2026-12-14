@@ -20,6 +20,11 @@ It does not change Hyperdrive, the existing pooler configuration, or the browser
 `VITE_SUPABASE_URL` and any frontend Data API migration are explicitly outside this
 runbook's scope; do not treat this server-side endpoint change as that migration.
 
+Production web builds still require `VITE_TURNSTILE_SITE_KEY` (Auth captcha). A deploy
+without it stubs Turnstile and every login/signup returns `captcha_required`. The Cloud
+Agent materialize path fills that public sitekey from the Turnstile widgets API when the
+env var is absent; `web-build-smoke` refuses the build otherwise.
+
 ## Current inventory
 
 | Piece | Value |

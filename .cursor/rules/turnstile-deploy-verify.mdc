@@ -1,0 +1,47 @@
+---
+description: Every web publish must bake and prove the Turnstile site key (login/signup)
+alwaysApply: true
+---
+
+# Turnstile on every web publish (locked 2026-12-14)
+
+Owner: **sempre verificar** que o build publicado leva `VITE_TURNSTILE_SITE_KEY`. Sem a site key, `AuthPage` stubba o Turnstile, envia `turnstileToken: ""`, e login/cadastro falham com `captcha_required`.
+
+## Why this exists
+
+2026-12-14: Cloud Agent `--materialize` só escrevia `VITE_SUPABASE_*`. Um `build:web` / Worker assets / Pages tip saiu sem Turnstile → produção com Auth morta até republicar com a key.
+
+## Hard stops
+
+1. Do **not** run `pages:deploy`, `cf:deploy`, `build:web`, or `wrangler deploy` with Worker `assets` from a `dist/` that was not checked by `web-build-smoke` **after** Turnstile is in `.env`.
+2. Do **not** treat “site mounts / #root has HTML” as Auth OK — that passes while captcha is broken.
+3. Do **not** skip `node scripts/cloud-agent-secrets.mjs --materialize` before a Cloud Agent web build (fills Turnstile from env or Cloudflare widgets API).
+4. Do **not** weaken `scripts/web-build-smoke.mjs` to make Turnstile optional.
+
+## Every session — before publish
+
+```bash
+node scripts/cloud-agent-secrets.mjs --materialize
+node scripts/web-build-smoke.mjs --pre   # must mention Turnstile / refuse if missing
+# then only: npm run build:web | pages:deploy | cf:deploy
+```
+
+## Every session — after publish (mandatory proof)
+
+```bash
+node scripts/verify-turnstile-published.mjs
+# optional live: node scripts/verify-turnstile-published.mjs --live
+```
+
+Exit `0` only when the sitekey is in `.env` **and** baked into `dist` (and, with `--live`, into the AuthPage chunk served for `immitrip.com`). Print presence/lengths only — never treat a missing key as success.
+
+## Canonical pieces
+
+| Piece | Role |
+|---|---|
+| `scripts/cloud-agent-secrets.mjs` | Materialize sitekey (env or CF widgets) |
+| `scripts/web-build-smoke.mjs` | Refuse pre-build + dist without sitekey |
+| `scripts/verify-turnstile-published.mjs` | Post-publish proof agents must run |
+| `src/components/TurnstileWidget.tsx` / `AuthPage` | Fail closed when key absent |
+
+Works with `production-deploy-path.mdc`, `cloud-agent-secrets.mdc`, and `version-sync-three-sites.mdc`.

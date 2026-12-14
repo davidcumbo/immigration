@@ -11,7 +11,7 @@ Owner rule (2026-11-10): platform versions are controlled on **GitHub**. Local a
 
 After any shippable change is on GitHub (merged to `main`, or the shared tip the deploy gate accepts), **deploy production in the same session** — Workers (`cf:deploy` / soak as needed) and Pages (`pages:deploy`). Do not stop at “pushed” or “PR open”. “SEMPRE” means: GitHub tip → production, every time.
 
-**Never publish a web build that was not smoke-tested.** `scripts/web-build-smoke.mjs` runs before and after `vite build` inside `pages:deploy` / `cf:deploy` / `build:web`: it refuses a missing `.env` (`VITE_SUPABASE_URL` / anon key) and refuses a `dist/` that does not contain those values (that bug shipped a black screen on 2026-11-10). Do not bypass with env hacks. After Pages is live, open the site once and confirm `#root` mounts (not an empty black canvas).
+**Never publish a web build that was not smoke-tested.** `scripts/web-build-smoke.mjs` runs before and after `vite build` inside `pages:deploy` / `cf:deploy` / `build:web`: it refuses a missing `.env` (`VITE_SUPABASE_URL` / anon key / `VITE_TURNSTILE_SITE_KEY`) and refuses a `dist/` that does not contain those values (missing Supabase shipped a black screen on 2026-11-10; missing Turnstile shipped dead login/signup on 2026-12-14). Do not bypass with env hacks. After Pages is live, open the site once and confirm `#root` mounts (not an empty black canvas), then run `node scripts/verify-turnstile-published.mjs` (see `turnstile-deploy-verify.mdc`).
 
 ## Platform version baseline
 

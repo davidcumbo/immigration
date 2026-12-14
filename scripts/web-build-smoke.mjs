@@ -4,6 +4,8 @@
  *
  * Without VITE_SUPABASE_URL the social bundle crashes on boot:
  *   authUrlPrefix(undefined) → undefined.trim() → black screen, empty #root.
+ * Without VITE_TURNSTILE_SITE_KEY AuthPage ships with Turnstile stubbed out and
+ * every sign-in / sign-up returns captcha_required (login/cadastro dead).
  * That shipped once from a worktree that had no .env. This gate refuses both the
  * missing env BEFORE vite build and a dist that does not contain the URL AFTER.
  *
@@ -18,7 +20,11 @@ import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
-export const REQUIRED_VITE_KEYS = ['VITE_SUPABASE_URL', 'VITE_SUPABASE_ANON_KEY'];
+export const REQUIRED_VITE_KEYS = [
+  'VITE_SUPABASE_URL',
+  'VITE_SUPABASE_ANON_KEY',
+  'VITE_TURNSTILE_SITE_KEY',
+];
 
 /** Parse KEY=VALUE lines from a .env file (no expansion). */
 export function parseEnvFile(text) {
@@ -58,7 +64,7 @@ export function loadViteEnv(root = ROOT, env = process.env) {
 
 /**
  * @param {Record<string, string>} env
- * @returns {{ ok: true, url: string, host: string, anonPrefix: string } | { ok: false, reason: string }}
+ * @returns {{ ok: true, url: string, host: string, anonPrefix: string, turnstileSiteKey: string } | { ok: false, reason: string }}
  */
 export function judgeViteEnv(env) {
   const missing = REQUIRED_VITE_KEYS.filter((key) => !env[key] || !String(env[key]).trim());
@@ -68,7 +74,7 @@ export function judgeViteEnv(env) {
       reason:
         `web-build-smoke: missing ${missing.join(', ')}. `
         + 'Copy a real .env into this checkout (never commit it) or export the vars before deploy. '
-        + 'A vite build without them ships a black screen (auth URL .trim on undefined).',
+        + 'A vite build without Supabase vars ships a black screen; without Turnstile, login/signup die on captcha_required.',
     };
   }
   const url = String(env.VITE_SUPABASE_URL).trim();
@@ -85,7 +91,16 @@ export function judgeViteEnv(env) {
   if (anon.length < 40) {
     return { ok: false, reason: 'web-build-smoke: VITE_SUPABASE_ANON_KEY is too short to be a real anon JWT' };
   }
-  return { ok: true, url, host, anonPrefix: anon.slice(0, 24) };
+  const turnstileSiteKey = String(env.VITE_TURNSTILE_SITE_KEY).trim();
+  if (turnstileSiteKey.length < 10 || !turnstileSiteKey.startsWith('0x')) {
+    return {
+      ok: false,
+      reason:
+        'web-build-smoke: VITE_TURNSTILE_SITE_KEY looks wrong (expected a Cloudflare Turnstile sitekey). '
+        + 'Without it AuthPage never loads the check and /api/auth/* answers captcha_required.',
+    };
+  }
+  return { ok: true, url, host, anonPrefix: anon.slice(0, 24), turnstileSiteKey };
 }
 
 function listJsFiles(dir) {
@@ -99,7 +114,7 @@ function listJsFiles(dir) {
 
 /**
  * @param {string} distDir
- * @param {{ host: string, anonPrefix: string }} expected
+ * @param {{ host: string, anonPrefix: string, turnstileSiteKey: string }} expected
  * @returns {{ ok: true, files: number } | { ok: false, reason: string }}
  */
 export function judgeBuiltBundle(distDir, expected) {
@@ -112,6 +127,7 @@ export function judgeBuiltBundle(distDir, expected) {
   }
   let hostHits = 0;
   let anonHits = 0;
+  let turnstileHits = 0;
   let hasSocialOrMain = false;
   for (const file of files) {
     const base = path.basename(file);
@@ -119,6 +135,7 @@ export function judgeBuiltBundle(distDir, expected) {
     const text = fs.readFileSync(file, 'utf8');
     if (text.includes(expected.host)) hostHits += 1;
     if (text.includes(expected.anonPrefix)) anonHits += 1;
+    if (text.includes(expected.turnstileSiteKey)) turnstileHits += 1;
   }
   if (!hasSocialOrMain) {
     return { ok: false, reason: 'web-build-smoke: dist has no socialMain-*/main-* chunk — build looks incomplete' };
@@ -137,6 +154,14 @@ export function judgeBuiltBundle(distDir, expected) {
       reason:
         'web-build-smoke: built JS does not contain VITE_SUPABASE_ANON_KEY. '
         + 'Refuse deploy — the client cannot talk to Auth/PostgREST.',
+    };
+  }
+  if (turnstileHits === 0) {
+    return {
+      ok: false,
+      reason:
+        'web-build-smoke: built JS does not contain VITE_TURNSTILE_SITE_KEY. '
+        + 'Refuse deploy — AuthPage would stub Turnstile and login/signup would fail with captcha_required.',
     };
   }
   return { ok: true, files: files.length };
@@ -164,5 +189,7 @@ if (IS_ENTRY) {
     console.error(judgedDist.reason);
     process.exit(1);
   }
-  console.log(`web-build-smoke: dist-ok (${judgedDist.files} JS files contain Supabase host + anon key)`);
+  console.log(
+    `web-build-smoke: dist-ok (${judgedDist.files} JS files contain Supabase host + anon key + Turnstile sitekey)`,
+  );
 }
