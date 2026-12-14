@@ -241,7 +241,8 @@
          the fonts, or any JS has loaded, which is the whole point (replacing
          what would otherwise be a blank flash on a cold app launch). Stays up
          with four thick bouncing dots under the logo until Home has drawn the first
-         two posts (src/lib/bootSplash.ts + Feed.tsx); fallback in boot-splash.js. -->
+         two posts (src/lib/bootSplash.ts + Feed.tsx). boot-splash.js only has a long
+         safety ceiling — it must not cut the two-post wait short. -->
     <div id="boot-splash" aria-hidden="true">
       <div class="boot-splash-mark">
         <img src="/src/assets/images/himmih-icon-hd.png" alt="" width="493" height="146" />

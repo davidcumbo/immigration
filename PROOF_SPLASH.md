@@ -20,7 +20,7 @@
 
 | Mechanism | Behaviour |
 |---|---|
-| `sessionStorage` `bootSplashSession=shown` | Set on splash release / 1.5s ceiling / suppress. Survives F5 + reload; cleared on kill. |
+| `sessionStorage` `bootSplashSession=shown` | Set on splash release / 20s safety ceiling / suppress. Survives F5 + reload; cleared on kill. Cold start holds until ≥2 Home posts (Feed), not the short timer. |
 | `bootSplashSuppressOnce` | Set before intentional Atualizar reload; `boot-splash.js` removes `#boot-splash` and skips `data-standalone-boot`. |
 | Update pill | Deploy + chunk + SW → `UpdateAvailableBanner`; tap → `applyDeployUpdate` / `applyUpdate` with suppress. |
 | Chunk recovery | `preventDefault` → `tryLazyRetryChunk` once → on fail `himmih:deploy-update` — **no** full reload. |
@@ -42,7 +42,7 @@ npx vitest run \
 | Gate | Proves |
 |---|---|
 | `proofSplash.test.ts` | **A–D** owner proof locks + idle exception + allowlist paths |
-| `bootSplash.test.ts` | `bootSplashSession=shown` / suppress skip; 1.5s ceiling; no localStorage |
+| `bootSplash.test.ts` | `bootSplashSession=shown` / suppress skip; 20s safety ceiling; still up at 1.5s; no localStorage |
 | `splashOnceColdLock.test.ts` | No nav auto-reload; chunk lazy-retry; allowlists; Atualizar suppress |
 | `chunkRecovery.test.ts` | Lazy-retry once per URL; never `location.reload` |
 | `deployFreshness.test.ts` | Deploy noticed → no reload on navigation; ErrorBoundary no auto-reload |
@@ -69,8 +69,8 @@ npx vitest run \
 
 1. Force-quit PWA / kill WebView (clears sessionStorage).
 2. Reopen.
-3. **PASS:** splash once; `bootSplashSession` set within ≤1.5s; removed from DOM.  
-4. **CI:** empty sessionStorage → `data-standalone-boot`; 1.5s ceiling marks `shown` (`bootSplash.test.ts` / `proofSplash.test.ts`).
+3. **PASS:** splash once; holds until ≥2 feed posts (or empty/error); `bootSplashSession` set on release; 20s safety only if Home never answers.  
+4. **CI:** empty sessionStorage → `data-standalone-boot`; still present at 1.5s; 20s ceiling marks `shown` (`bootSplash.test.ts` / `proofSplash.test.ts`).
 
 ### Test D — F5 mid-profile → NO splash — **PASS** (automated)
 

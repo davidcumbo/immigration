@@ -24,7 +24,8 @@ describe('splash once on cold start — locks', () => {
     expect(js).toContain(`'${BOOT_SPLASH_SESSION_VALUE}'`);
     expect(js).toContain(`'${BOOT_SPLASH_SUPPRESS_ONCE_KEY}'`);
     expect(js).toMatch(/skipSplash/);
-    expect(js).toContain('1500');
+    expect(js).toContain('20000');
+    expect(js).not.toMatch(/\}, 1500\);/);
     expect(js).not.toMatch(/localStorage\.setItem\('bootSplash/);
   });
 

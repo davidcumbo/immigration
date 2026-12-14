@@ -75,10 +75,12 @@
     document.addEventListener('DOMContentLoaded', paintSplashCanvas, { once: true });
   }
 
-  // Cold start ceiling: release by 1.5s even if Home never reports ready.
+  // Safety ceiling only — Home dismisses when ≥2 posts are ready
+  // (src/lib/bootSplash.ts + Feed.tsx). Must NOT cut the wait short, or the
+  // member lands on a feed still painting cards. 20s covers a broken Home.
   window.setTimeout(function () {
     try { sessionStorage.setItem('bootSplashSession', 'shown'); } catch (e) { /* ignore */ }
     var el = document.getElementById('boot-splash');
     if (el) el.remove();
-  }, 1500);
+  }, 20000);
 })();

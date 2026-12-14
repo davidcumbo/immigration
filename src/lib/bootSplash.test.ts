@@ -78,12 +78,15 @@ describe('public/boot-splash.js', () => {
     run(true);
     expect(document.documentElement.dataset.theme).toBe('dark');
   });
-  it('shows the screen only for a home-screen launch, and never longer than 1.5 s', () => {
+  it('shows the screen only for a home-screen launch; safety ceiling is 20s (Home dismisses sooner on ≥2 posts)', () => {
     run(false);
     expect(document.documentElement.hasAttribute('data-standalone-boot')).toBe(false);
     run(true);
     expect(document.documentElement.getAttribute('data-standalone-boot')).toBe('1');
+    // Must still be up at 1.5s — otherwise the member lands on cards still painting.
     vi.advanceTimersByTime(1500);
+    expect(document.getElementById('boot-splash')).not.toBeNull();
+    vi.advanceTimersByTime(20000 - 1500);
     expect(document.getElementById('boot-splash')).toBeNull();
     expect(sessionStorage.getItem(BOOT_SPLASH_SESSION_KEY)).toBe(BOOT_SPLASH_SESSION_VALUE);
   });

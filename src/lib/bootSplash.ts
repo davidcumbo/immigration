@@ -9,7 +9,8 @@
  * Ads / Business still dismiss on first paint via hideBootSplash().
  *
  * Safe when the element was never present (plain browser tab) or already
- * removed by the fallback timeout in public/boot-splash.js.
+ * removed by the long safety ceiling in public/boot-splash.js (20s — only if
+ * Home never reports; must not preempt the two-post wait).
  */
 
 import { nativeBridge } from './nativeBridge';
