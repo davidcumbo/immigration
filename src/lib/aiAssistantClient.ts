@@ -301,6 +301,121 @@ export async function deleteAssistantConversation(id: string): Promise<void> {
   if (!response.ok && response.status !== 404) throw errorFromRefusal(response, data);
 }
 
+/** One row from GET /api/ai/conversations (includes archived threads for Muse history). */
+export interface AiConversationSummary {
+  id: string;
+  kind: string;
+  title: string;
+  createdAt: number;
+  updatedAt: number;
+  messageCount: number;
+  archived: boolean;
+}
+
+export async function listAiConversations(options: {
+  kind?: JourneyAssistant | string;
+  limit?: number;
+  before?: number;
+} = {}): Promise<{ available: false } | { available: true; conversations: AiConversationSummary[]; nextBefore: number | null }> {
+  const params = new URLSearchParams();
+  if (options.kind) params.set('kind', options.kind);
+  if (options.limit) params.set('limit', String(Math.min(Math.max(Math.floor(options.limit), 1), 50)));
+  if (options.before) params.set('before', String(Math.floor(options.before)));
+  const query = params.toString();
+  const { response, data } = await requestJson(
+    `/api/ai/conversations${query ? `?${query}` : ''}`,
+    { headers: await authHeaders(false) },
+    READ_TIMEOUT_MS,
+  );
+  if (!response.ok) {
+    const error = errorFromRefusal(response, data);
+    if (error.kind === 'assistant_off') return { available: false };
+    throw error;
+  }
+  if (!isWireRecord(data) || !Array.isArray(data.conversations)) throw new AssistantError('unavailable');
+  const conversations = data.conversations.flatMap((raw) => {
+    if (!isWireRecord(raw) || typeof raw.id !== 'string') return [];
+    return [{
+      id: String(raw.id),
+      kind: String(raw.kind ?? ''),
+      title: String(raw.title ?? ''),
+      createdAt: Number(raw.createdAt) || 0,
+      updatedAt: Number(raw.updatedAt) || 0,
+      messageCount: Number(raw.messageCount) || 0,
+      archived: raw.archived === true || raw.archived === 1,
+    } satisfies AiConversationSummary];
+  });
+  const nextBefore = typeof data.nextBefore === 'number' ? data.nextBefore : null;
+  return { available: true, conversations, nextBefore };
+}
+
+/** Archives the active discovery/interview thread and opens a blank one (history kept). */
+export async function startAiConversation(
+  kind: JourneyAssistant,
+  opening?: string,
+): Promise<AiConversationSummary> {
+  const { response, data } = await requestJson(
+    '/api/ai/conversation/new',
+    {
+      method: 'POST',
+      headers: await authHeaders(true),
+      body: JSON.stringify({ kind, ...(opening ? { opening } : {}) }),
+    },
+    READ_TIMEOUT_MS,
+  );
+  if (!response.ok) throw errorFromRefusal(response, data);
+  if (!isWireRecord(data) || typeof data.id !== 'string') throw new AssistantError('unavailable');
+  return {
+    id: String(data.id),
+    kind: String(data.kind ?? kind),
+    title: String(data.title ?? ''),
+    createdAt: Number(data.createdAt) || 0,
+    updatedAt: Number(data.updatedAt) || 0,
+    messageCount: Number(data.messageCount) || 0,
+    archived: false,
+  };
+}
+
+/** Makes an older conversation the active "latest" for by-kind / turns. */
+export async function activateAiConversation(id: string): Promise<AiConversationSummary> {
+  const { response, data } = await requestJson(
+    '/api/ai/conversation/activate',
+    { method: 'POST', headers: await authHeaders(true), body: JSON.stringify({ id }) },
+    READ_TIMEOUT_MS,
+  );
+  if (!response.ok) throw errorFromRefusal(response, data);
+  if (!isWireRecord(data) || typeof data.id !== 'string') throw new AssistantError('unavailable');
+  return {
+    id: String(data.id),
+    kind: String(data.kind ?? ''),
+    title: String(data.title ?? ''),
+    createdAt: Number(data.createdAt) || 0,
+    updatedAt: Number(data.updatedAt) || 0,
+    messageCount: Number(data.messageCount) || 0,
+    archived: false,
+  };
+}
+
+/** Loads one conversation by id (for switching Muse history threads). */
+export async function getAiConversationById(
+  id: string,
+  options: { messages?: number } = {},
+): Promise<{ available: false } | { available: true; conversation: AssistantConversation | null }> {
+  const limit = options.messages ? `&limit=${Math.min(Math.max(Math.floor(options.messages), 1), 999)}` : '';
+  const { response, data } = await requestJson(
+    `/api/ai/conversation?id=${encodeURIComponent(id)}${limit}`,
+    { headers: await authHeaders(false) },
+    READ_TIMEOUT_MS,
+  );
+  if (!response.ok) {
+    const error = errorFromRefusal(response, data);
+    if (error.kind === 'assistant_off') return { available: false };
+    throw error;
+  }
+  if (!isWireRecord(data)) throw new AssistantError('unavailable');
+  return { available: true, conversation: data.id ? toConversation(data) : null };
+}
+
 const REVIEW_STATUSES = ['approved', 'rejected', 'needs_correction'] as const;
 
 export interface DocumentReviewResult {

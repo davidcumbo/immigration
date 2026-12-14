@@ -8,7 +8,7 @@ vi.mock('./shortsClient', () => ({
   fetchBrowseFeed: (...args: unknown[]) => fetchBrowseFeed(...args),
 }));
 
-import { loadViralShortsRow } from './viralShortsRowFill';
+import { loadViralShortsRow, preferFullerViralShortsSeed } from './viralShortsRowFill';
 import type { ShortFeedItem } from './shortsClient';
 
 function short(id: string, author = 'a'): ShortFeedItem {
@@ -88,3 +88,29 @@ describe('loadViralShortsRow', () => {
     expect(rows.map((row) => row.id)).toEqual(['v1', 'b1', 'b2']);
   });
 });
+
+describe('preferFullerViralShortsSeed', () => {
+  it('keeps a fuller previous strip when the incoming seed is thin (10 → 2)', () => {
+    const previous = Array.from({ length: 10 }, (_, i) => short(`p${i}`));
+    const incoming = [short('a'), short('b')];
+    expect(preferFullerViralShortsSeed(previous, incoming)).toBe(previous);
+  });
+
+  it('takes a near-full page seed even when the strip already holds ten (block filter)', () => {
+    const previous = Array.from({ length: 10 }, (_, i) => short(`v${i}`));
+    const incoming = Array.from({ length: 9 }, (_, i) => short(`p${i}`));
+    expect(preferFullerViralShortsSeed(previous, incoming)).toBe(incoming);
+  });
+
+  it('takes the incoming seed when it is fuller than what was held', () => {
+    const previous = [short('a'), short('b')];
+    const incoming = Array.from({ length: 10 }, (_, i) => short(`n${i}`));
+    expect(preferFullerViralShortsSeed(previous, incoming)).toBe(incoming);
+  });
+
+  it('keeps previous when the incoming seed is empty', () => {
+    const previous = [short('a'), short('b')];
+    expect(preferFullerViralShortsSeed(previous, [])).toBe(previous);
+  });
+});
+

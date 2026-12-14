@@ -23,7 +23,7 @@ import {
   Redo2,
 } from 'lucide-react';
 import { cn } from '../lib/utils';
-import { useState, useEffect, useRef, useCallback } from 'react';
+import { useState, useEffect, useLayoutEffect, useRef, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import { useLanguage } from '../lib/LanguageContext';
 import { MentionSuggest } from './MentionSuggest';
@@ -60,8 +60,32 @@ export function RichTextToolbar({ editor }: { editor: Editor | null }) {
   // have one axis "visible" and the other "auto" per the CSS overflow spec. A
   // plain `absolute` popover would get clipped to the toolbar's own short height,
   // so this is portaled to <body> and positioned from the trigger's own
-  // measured position instead.
+  // measured position instead. Opens ABOVE the trigger (compose format bar sits
+  // near the bottom; opening below was clipped by the screen edge).
   const [tablePopoverPos, setTablePopoverPos] = useState<{ top: number; left: number } | null>(null);
+  const TABLE_POPOVER_WIDTH = 224;
+  const TABLE_POPOVER_EST_HEIGHT = 280;
+
+  const placeTablePopover = useCallback(() => {
+    const rect = tableMenuRef.current?.getBoundingClientRect();
+    if (!rect) return;
+    const popover = tablePopoverRef.current;
+    const height = popover?.offsetHeight || TABLE_POPOVER_EST_HEIGHT;
+    const width = popover?.offsetWidth || TABLE_POPOVER_WIDTH;
+    const gap = 8;
+    // Prefer above the trigger so the 6×6 grid is fully visible on phones.
+    let top = rect.top - height - gap;
+    if (top < gap) {
+      // Not enough room above either — pin under the status/safe area instead of
+      // dropping below the bottom toolbar where it was getting cut off.
+      top = gap + (window.visualViewport?.offsetTop ?? 0);
+    }
+    const maxLeft = window.innerWidth - width - gap;
+    const left = Math.min(Math.max(gap, rect.right - width), Math.max(gap, maxLeft));
+    setTablePopoverPos((prev) => (
+      prev && prev.top === top && prev.left === left ? prev : { top, left }
+    ));
+  }, []);
 
   // Tiptap keeps the same Editor instance while the selection changes. Listen to
   // its transactions so pressed/disabled states behave like a desktop ribbon.
@@ -91,17 +115,30 @@ export function RichTextToolbar({ editor }: { editor: Editor | null }) {
     const closeOnScroll = () => setShowTableConfig(false);
     document.addEventListener('pointerdown', closeOnOutsideClick);
     window.addEventListener('scroll', closeOnScroll, true);
+    window.addEventListener('resize', placeTablePopover);
+    window.visualViewport?.addEventListener('resize', placeTablePopover);
+    window.visualViewport?.addEventListener('scroll', placeTablePopover);
     return () => {
       document.removeEventListener('pointerdown', closeOnOutsideClick);
       window.removeEventListener('scroll', closeOnScroll, true);
+      window.removeEventListener('resize', placeTablePopover);
+      window.visualViewport?.removeEventListener('resize', placeTablePopover);
+      window.visualViewport?.removeEventListener('scroll', placeTablePopover);
     };
-  }, [showTableConfig]);
+  }, [showTableConfig, placeTablePopover]);
+
+  // After the portaled grid mounts, remeasure so `top` uses the real height.
+  useLayoutEffect(() => {
+    if (!showTableConfig) return;
+    placeTablePopover();
+  }, [showTableConfig, placeTablePopover]);
 
   if (!editor) return null;
 
   const insertTable = (rows: number, cols: number) => {
     editor.chain().focus().insertTable({ rows, cols, withHeaderRow: true }).run();
     setShowTableConfig(false);
+    setTablePopoverPos(null);
   };
 
   const toolButtonClass = (active = false) => cn(
@@ -171,10 +208,8 @@ export function RichTextToolbar({ editor }: { editor: Editor | null }) {
           onClick={() => {
             setShowTableConfig((open) => {
               const next = !open;
-              if (next) {
-                const rect = tableMenuRef.current?.getBoundingClientRect();
-                if (rect) setTablePopoverPos({ top: rect.bottom + 8, left: rect.left });
-              }
+              if (next) placeTablePopover();
+              else setTablePopoverPos(null);
               return next;
             });
           }}
@@ -187,7 +222,8 @@ export function RichTextToolbar({ editor }: { editor: Editor | null }) {
         {showTableConfig && tablePopoverPos && createPortal(
           <div
             ref={tablePopoverRef}
-            style={{ top: tablePopoverPos.top, left: Math.min(tablePopoverPos.left, window.innerWidth - 224 - 8) }}
+            data-table-size-popover="true"
+            style={{ top: tablePopoverPos.top, left: tablePopoverPos.left }}
             className="ui-card ui-card--flush ui-card--padded fixed z-[120] w-56 shadow-xl shadow-black/30"
           >
             <div className="flex items-center justify-between gap-3 mb-3">

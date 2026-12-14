@@ -133,9 +133,10 @@ describe('the panel has two chats — Panfilo.ai and the interview simulator —
     expect(JOURNEY_SOURCE).toContain('<AssistantProposalCards');
     expect(JOURNEY_SOURCE).toContain('void fetchData(user.id, { silent: true });');
     expect(JOURNEY_SOURCE).toContain('invalidateJourneyCache(user.id);');
-    // The line "Alteração aplicada." ends with the member's next message; a new conversation, or a reset of the whole process, forgets the cards of the old one.
+    // The line "Alteração aplicada." ends with the member's next message; a new conversation
+    // (Muse "Nova conversa"), or a reset of the whole process, forgets the cards of the old one.
     expect(JOURNEY_SOURCE).toContain('assistantProposals.clearNotice();\n    if (overrideText === undefined) setDiscoveryInput(\'\');');
-    expect(JOURNEY_SOURCE.match(/assistantProposals\.clear\(\);/g)).toHaveLength(2);
+    expect(JOURNEY_SOURCE.match(/assistantProposals\.clear\(\);/g)).toHaveLength(3);
     expect(readSource('src/components/ai/AssistantProposals.tsx')).toContain('confirmToken: proposal.token');
   });
 

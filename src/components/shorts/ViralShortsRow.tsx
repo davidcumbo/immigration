@@ -18,7 +18,7 @@ import { cn } from '../../lib/utils';
 import { FEED_SIDE_INSET_X } from '../../lib/feedSideInset';
 import { freezeViralShortsRail, orderViralShortsRail } from '../../lib/shortsFeedOrder';
 import { shortFeedItemAsExplorerContent } from '../../lib/shortExplorerTile';
-import { loadViralShortsRow } from '../../lib/viralShortsRowFill';
+import { loadViralShortsRow, THIN_VIRAL_SEED_MAX } from '../../lib/viralShortsRowFill';
 import { CreatorExplorerFeaturedCard } from '../CreatorExplorerFeaturedCard';
 
 interface ViralShortsRowProps {
@@ -98,15 +98,14 @@ export const ViralShortsRow = React.memo(function ViralShortsRow({ enabled, onSe
 
   // Aggregator seed can land a thin viral window (a couple of posters). Fill from browse
   // without waiting for mayFetch (seed turns mayFetch off). Only when the seed is clearly
-  // thin — not when a block/mute merely drops one of ten — so the strip does not ask on
-  // its own after every overlay change. Skip while the seed is still unknown.
-  const THIN_SEED_MAX = 3;
+  // thin — a fuller painted rail is kept by preferFullerViralShortsSeed + freeze, so this
+  // does not re-ask after every overlay. Skip while the seed is still unknown.
   const fillAttemptedForRef = useRef<string | null>(null);
   useEffect(() => {
     if (!enabled || stripsGate.waiting || stripsGate.mayFetch) return;
     if (fetchedShorts === undefined) return;
     const held = fetchedShorts;
-    if (held.length === 0 || held.length > THIN_SEED_MAX) return;
+    if (held.length === 0 || held.length > THIN_VIRAL_SEED_MAX) return;
     const key = held.map((short) => short.id).join(',');
     if (fillAttemptedForRef.current === key) return;
     fillAttemptedForRef.current = key;
@@ -123,29 +122,26 @@ export const ViralShortsRow = React.memo(function ViralShortsRow({ enabled, onSe
   // The skeleton only while it holds no answer at all: an empty row it already holds stays hidden
   // while the next first page is on its way, instead of flashing six tiles on every refresh.
   const isLoading = fetchingFirst || (enabled && stripsGate.waiting && fetchedShorts === undefined);
-  // Capped here too: a cached answer from before the cap may hold more. And never a Short by an
-  // account blocked with the viewer since that answer was given (the server leaves them out of every
-  // answer after it): one the viewer blocked or muted on this device, or one a block answer of the
-  // stories strip named — in the last few minutes, or after this row's answer was asked (the same accounts the
-  // strip hides, hooks/useKnownStoryBlocks.ts). Either way it leaves the row at once.
+  // Freeze the held list first (never shrink 10→2 on a thin re-seed). Block/mute filter runs
+  // after freeze so a painted rail stays full while still honouring blocks on what is shown.
   const { session } = useAuth();
   const sessionBlocked = useSessionBlocks();
   const knownBlocked = useKnownStoryBlocks(session?.user?.id, fetchedShorts ? answerAskedAt(fetchedShorts) : Number.POSITIVE_INFINITY);
-  // Once this generation has painted posters, never collapse the strip to null because a
-  // late block/mute emptied the filtered list — that was the mid-scroll disappear (BUG A).
+  // Once this generation has painted posters, never collapse/shrink the strip because a
+  // late seed emptied or thinned the live list (BUG A + owner 2026-12-14).
   const frozenRailRef = useRef<ShortFeedItem[] | null>(null);
   const shorts = useMemo(() => {
     const held = fetchedShorts ?? [];
-    const allowed = sessionBlocked.size > 0 || knownBlocked.size > 0
-      ? held.filter((short) => !sessionBlocked.has(short.author_user_id) && !knownBlocked.has(short.author_user_id))
-      : held;
-    const capped = allowed.length > VIRAL_ROW_LIMIT ? allowed.slice(0, VIRAL_ROW_LIMIT) : allowed;
+    const capped = held.length > VIRAL_ROW_LIMIT ? held.slice(0, VIRAL_ROW_LIMIT) : held;
     // Rotate which poster leads / sits mid / ends — stable within a short bucket so the
     // rail does not reshuffle under the thumb on every React render.
     const ordered = orderViralShortsRail(capped);
     const { rail, nextFrozen } = freezeViralShortsRail(ordered, frozenRailRef.current);
     frozenRailRef.current = nextFrozen;
-    return rail;
+    if (sessionBlocked.size === 0 && knownBlocked.size === 0) return rail;
+    return rail.filter(
+      (short) => !sessionBlocked.has(short.author_user_id) && !knownBlocked.has(short.author_user_id),
+    );
   }, [fetchedShorts, sessionBlocked, knownBlocked]);
 
   const [tokens, setTokens] = useState<Record<string, ShortPlaybackToken>>({});

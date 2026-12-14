@@ -126,6 +126,41 @@ describe('Notes-style publication composer', () => {
     expect(composer).toContain('modeLockedType');
     expect(composer).toContain("postType === 'video' || postType === 'poll' || postType === 'audio'");
     expect(composer).toContain('notes-compose-color--locked');
+    // External video compose: no community-group picker / insert.
+    expect(composer).not.toContain('selectGroups');
+    expect(composer).not.toContain('selectedGroupIds');
+    expect(composer).not.toContain('post_community_groups');
+    expect(composer).not.toContain('showGroupsPanel');
+    expect(readSource('supabase/migrations/20261214210000_video_posts_no_community_groups.sql'))
+      .toContain('reject_video_post_community_groups');
+    // Audio compose: no optional caption field / API content.
+    expect(composer).not.toContain('optionalCaption');
+    expect(composer).not.toContain('content: newPostContent.trim() || undefined');
+    expect(composer).toContain('audioPostApi.create({ audioUrl: url })');
+    expect(readSource('src/lib/socialApi.ts')).not.toMatch(/audioPostApi[\s\S]{0,200}content\?:/);
+    expect(readSource('worker/index.ts')).toContain('Audio posts cannot include a caption.');
+    expect(readSource('supabase/migrations/20261214220000_audio_posts_no_caption.sql'))
+      .toContain('reject_audio_post_caption');
+    // Audio: colour swatch replaced by circular play/pause for the recording.
+    expect(composer).toContain("postType === 'audio'");
+    expect(composer).toContain('notes-compose-audio-play');
+    expect(composer).toContain('toggleAudioPreview');
+    expect(composer).toContain('<Play');
+    expect(composer).toContain('<Pause');
+    // Compose strip: no duplicate play/send — header play + ✓ publish own those.
+    expect(composer).toContain('hidePlay');
+    expect(composer).not.toMatch(/VoiceNoteComposer[\s\S]{0,400}onSend=/);
+    expect(readSource('src/components/voice/VoiceNoteComposer.tsx')).toContain('hidePlay');
+    expect(readSource('src/components/voice/VoiceNotePlayer.tsx')).toContain('hidePlay');
+    // Poll: circular header + adds options; colours control is gone on Poll.
+    expect(composer).toContain("postType === 'poll'");
+    expect(composer).toContain('pollAddOption');
+    expect(composer).toContain('notes-compose-poll-add');
+    expect(composer).toContain('<span aria-hidden="true">+</span>');
+    expect(composer).toContain('MAX_POLL_OPTIONS');
+    expect(composer).toContain('hideInlineAddOption');
+    expect(css).toContain('.notes-compose-poll-add');
+    expect(readSource('src/components/PollComposer.tsx')).toContain('hideInlineAddOption');
     expect(composer).toContain("postType === 'image' && showColorMenu");
     expect(composer).toContain('notes-compose-check');
     expect(composer).toContain('MoreHorizontal');
@@ -200,14 +235,28 @@ describe('Notes-style publication composer', () => {
     expect(notesBlock).not.toContain('SLIDE_THEMES.map');
     expect(notesBlock).not.toContain('<Palette');
     expect(composer).toContain('notes-compose-align');
-    expect(composer).toContain('notes-compose-align-bar');
-    expect(composer).toContain('notes-compose-dock-stack');
+    expect(composer).not.toContain('notes-compose-align-bar');
+    expect(composer).not.toContain('notes-compose-dock-stack');
     expect(composer).toContain('AlignLeft');
     expect(composer).toContain('AlignVerticalJustifyStart');
     expect(css).toContain('.notes-compose-align');
-    expect(css).toContain('.notes-compose-align-bar');
-    expect(css).toContain('.notes-compose-dock-stack');
+    expect(css).not.toContain('.notes-compose-align-bar');
+    expect(css).not.toContain('.notes-compose-dock-stack');
     expect(css).not.toContain('.notes-compose-dock--over-slide');
+    // Exactly one bottom tools pill (align mixed in) — never a second strip.
+    expect(composer).toContain('One mixed glass bar');
+    // Dock: list + Aa + align only — no T, table, or paperclip (those live in Aa / nowhere).
+    const toolsStart = composer.indexOf('className="notes-compose-tools"');
+    const toolsEnd = composer.indexOf('Type switch lives only on the FAB');
+    const toolsBlock = composer.slice(toolsStart, toolsEnd > toolsStart ? toolsEnd : undefined);
+    expect(toolsBlock).toContain('ListChecks');
+    expect(toolsBlock).toContain('ALargeSmall');
+    expect(toolsBlock).toContain('notes-compose-align');
+    expect(toolsBlock).not.toContain('<Type');
+    expect(toolsBlock).not.toContain('TableIcon');
+    expect(toolsBlock).not.toContain('insertTable');
+    expect(toolsBlock).not.toContain('Paperclip');
+    expect(toolsBlock).not.toContain('showArticlePicker');
     expect(css).toContain('caret-color: #ffd60a');
     expect(css).toContain('.notes-compose-body .ui-card');
     expect(composer).toContain('composeEditorColorIdForDocument');
@@ -217,6 +266,9 @@ describe('Notes-style publication composer', () => {
     expect(composer).toContain('keyboardInset');
     expect(composer).toContain('keyboardOpen');
     expect(composer).toContain('notes-compose--writing');
+    expect(composer).toContain('hideDockForTyping');
+    expect(composer).toContain('hasTextSelection');
+    expect(composer).toContain('selectionUpdate');
     expect(composer).toContain('IOS_ACCESSORY_PX');
     expect(composer).toContain('focusin');
     expect(composer).toContain("focus('end')");
@@ -226,7 +278,9 @@ describe('Notes-style publication composer', () => {
     expect(composer).toContain('html.style.backgroundColor');
     expect(app).toContain('isBareRoute ? \'bg-transparent\' : \'bg-background\'');
     // Dock glued to shell bottom; layout viewport pinned (no mid-canvas float).
+    // Writing hides dock; a text range clears --writing so format tools return.
     expect(css).toContain('.notes-compose--writing .notes-compose-dock');
+    expect(composer).toContain('hideDockForTyping && \'notes-compose--writing\'');
     expect(css).toMatch(/\.notes-compose-dock[\s\S]*?bottom:\s*0/);
     expect(css).not.toMatch(/\.notes-compose-dock[\s\S]*?var\(--notes-kb/);
     expect(css).toContain('touch-action: manipulation');
@@ -234,6 +288,23 @@ describe('Notes-style publication composer', () => {
     expect(readSource('src/components/PostSlidesEditor.tsx')).toContain('notes-slides-title');
     expect(css).toContain(".notes-slides-canvas input:not([type='checkbox']):not([type='radio'])");
     expect(css).toMatch(/\.notes-slides-canvas input[\s\S]*?border:\s*0\s*!important/);
+    // Long slide → modal with Split (not an inline footer hint).
+    expect(slidesEditor).toContain('ConfirmDialog');
+    expect(slidesEditor).toContain('splitSlideHtml');
+    expect(slidesEditor).toContain('slideSplit');
+    expect(slidesEditor).toContain('slideTooLongTitle');
+    expect(slidesEditor).toContain('splitActiveSlide');
+    expect(slidesEditor).not.toMatch(/tooLong && \(\s*<p/);
+    expect(readSource('src/lib/postSlides.ts')).toContain('splitSlideHtml');
+    expect(readSource('src/lib/postSlides.ts')).toContain('SLIDE_VISIBLE_LINES');
+    expect(readSource('src/lib/i18n/locales/en.ts')).toContain('slideSplit');
+    expect(readSource('src/lib/i18n/locales/pt.ts')).toContain('"slideSplit": "Dividir"');
+    // Table size popover opens above the bottom format bar (not below / clipped).
+    const richToolbar = readSource('src/components/RichTextEditor.tsx');
+    expect(richToolbar).toContain('placeTablePopover');
+    expect(richToolbar).toContain('rect.top - height - gap');
+    expect(richToolbar).toContain('data-table-size-popover');
+    expect(richToolbar).not.toContain('rect.bottom + 8');
     // Leave sheet: Discard + Keep editing only — never Save draft.
     expect(composer).toContain('showLeaveConfirm');
     expect(composer).toContain('requestLeave');
@@ -280,7 +351,7 @@ describe('Notes-style publication composer', () => {
     expect(css).toContain('.notes-compose-body');
     expect(css).toContain('.notes-compose-tools');
     expect(css).toContain('backdrop-filter');
-    expect(css).toMatch(/\.notes-compose-body[\s\S]*?padding:\s*64px 18px 120px/);
+    expect(css).toMatch(/\.notes-compose-body[\s\S]*?padding:\s*64px 18px 72px/);
     // Cover after writing or via ⋯ → Capa; Canva optional
     expect(composer).toContain("setStep('cover')");
     expect(composer).toContain('composeCanvaCover');

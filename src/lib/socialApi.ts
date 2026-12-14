@@ -164,9 +164,9 @@ export const commentApi = {
     authedWorkerPost<{ success: true }>('/api/social/comment-delete', { commentId }),
 };
 
-/** Worker-mediated audio post — voice note on /media/audios/{userId}/… (same caps as group chat). */
+/** Worker-mediated audio post — voice note on /media/audios/{userId}/… (same caps as group chat). No caption. */
 export const audioPostApi = {
-  create: (intent: { id?: string; audioUrl: string; content?: string }) =>
+  create: (intent: { id?: string; audioUrl: string }) =>
     authedWorkerPost<{ success: true; id: string; created_at: string }>('/api/social/audio-post', intent),
 };
 

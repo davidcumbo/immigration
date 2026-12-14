@@ -8,10 +8,17 @@ const OTHER = '22222222-2222-4222-8222-222222222222';
 function setup() {
   let clock = 1_700_000_000_000;
   const assistant = new AiAssistant(sqliteState(), undefined, () => clock);
-  const call = (path: string, { user = OWNER as string | null, method = 'GET' } = {}) =>
+  const call = (
+    path: string,
+    { user = OWNER as string | null, method = 'GET', body }: { user?: string | null; method?: string; body?: unknown } = {},
+  ) =>
     assistant.fetch(new Request(`https://ai-assistant${path}`, {
       method,
-      headers: user === null ? {} : { [AI_USER_HEADER]: user },
+      headers: {
+        ...(user === null ? {} : { [AI_USER_HEADER]: user }),
+        ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
+      },
+      body: body === undefined ? undefined : JSON.stringify(body),
     }));
   return {
     assistant,
@@ -102,6 +109,49 @@ describe('AiAssistant — conversations', () => {
     const page2 = await (await call(`/conversations?limit=2&before=${page1.nextBefore}`)).json() as any;
     expect(page2.conversations.map((c: any) => c.title)).toEqual(['c0']);
     expect(page2.nextBefore).toBeNull();
+  });
+});
+
+describe('AiAssistant — Muse history (archive / new / activate)', () => {
+  it('archives the active thread and opens a blank one without deleting history', async () => {
+    const { assistant, call } = setup();
+    const first = assistant.createConversation('discovery');
+    assistant.appendMessage(first.id, { role: 'user', content: 'Quero trabalhar no Canadá' });
+
+    const created = await (await call('/conversation/new', {
+      method: 'POST',
+      body: { kind: 'discovery', opening: 'Para onde queres ir?' },
+    })).json() as any;
+    expect(created.kind).toBe('discovery');
+    expect(created.archived).toBe(false);
+    expect(created.id).not.toBe(first.id);
+
+    const listed = await (await call('/conversations?kind=discovery')).json() as any;
+    expect(listed.conversations).toHaveLength(2);
+    const archived = listed.conversations.find((c: any) => c.id === first.id);
+    expect(archived.archived).toBe(true);
+    expect(archived.messageCount).toBe(1);
+
+    const byKind = await (await call('/conversation/by-kind?kind=discovery')).json() as any;
+    expect(byKind.conversation.id).toBe(created.id);
+  });
+
+  it('activates an older conversation as the latest for by-kind', async () => {
+    const { assistant, call } = setup();
+    const older = assistant.createConversation('discovery');
+    assistant.appendMessage(older.id, { role: 'user', content: 'Casa em Toronto' });
+    await call('/conversation/new', { method: 'POST', body: { kind: 'discovery', opening: 'Olá' } });
+
+    const activated = await (await call('/conversation/activate', {
+      method: 'POST',
+      body: { id: older.id },
+    })).json() as any;
+    expect(activated.id).toBe(older.id);
+    expect(activated.archived).toBe(false);
+
+    const byKind = await (await call('/conversation/by-kind?kind=discovery')).json() as any;
+    expect(byKind.conversation.id).toBe(older.id);
+    expect(byKind.conversation.messages.some((m: any) => m.content === 'Casa em Toronto')).toBe(true);
   });
 });
 

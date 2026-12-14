@@ -2,16 +2,23 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.428** |
+| **Version** | **1.0.429** |
 | **Name** | **Encrypted backup Worker + restore test** |
 | **Declared** | 2026-12-14
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
-## 1.0.428 — Encrypted backup Worker + restore test
+## 1.0.429 — Encrypted backup Worker + restore test
 
 - Dedicated `himmih-backup` Worker + private R2 `immitrip-backups-private` (AES-256-GCM, SHA-256, admin signed downloads)
 - Daily/weekly/retention crons; `ops_backup_runs` + console **Backups** tab; restore-test marks failures `untrusted`
 - Docs: `BACKUP_RESTORE.md`, Fase 0 audit; **no** fake-backup DROP / schema domain moves yet
+
+## 1.0.428 — Muse-style Painel de Viagem shell
+
+- `/my-journey` opens chat-first with collapsible sidebar (Nova conversa, history, Explorar) and bottom nav (Chat, Documents, Ideas, Goals, Library)
+- Conversation history via Durable Object archive/new/activate — previous threads kept; no Supabase schema change
+- Explore shortcuts keep existing routes (turismo, accommodations, jobs, specialists, services, events, groups, community, education, market, reservations)
+- Attach documents opens the existing Documents tab (Paperclip; Panfilo composer still has no media "+")
 
 ## 1.0.427 — Primary Supabase HTTP endpoint
 
