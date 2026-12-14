@@ -188,16 +188,14 @@ export function CreatePostModal({ session, avatarUrl: _avatarUrl, onClose, editP
     setEditor(null);
   }, [postType]);
 
-  // Soft-keyboard inset so the floating dock sits above the keys (Notes).
-  // iOS also draws a form accessory (prev/next + Done) over the webview that
-  // visualViewport does not always exclude — without this extra clearance the
-  // glass tools sit under that native bar.
+  // Detect soft keyboard / field focus so we can hide the glass dock while
+  // typing — the bar must not rise with the keyboard; the writing surface stays
+  // centred in the visible viewport.
   useEffect(() => {
     const vv = window.visualViewport;
     const appleTouch =
       /iP(hone|ad|od)/i.test(navigator.userAgent)
       || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-    /** Approx. height of the iOS input accessory over contenteditable. */
     const IOS_ACCESSORY_PX = 52;
 
     const editingInCompose = () => {
@@ -218,8 +216,6 @@ export function CreatePostModal({ session, avatarUrl: _avatarUrl, onClose, editP
         : 0;
       const open = raw > 40 || editingInCompose();
       const accessory = open && appleTouch ? IOS_ACCESSORY_PX : 0;
-      // Native Capacitor resize already lifts the layout (raw ≈ 0); still need
-      // accessory clearance while the field is focused. Safari needs raw + accessory.
       setKeyboardInset(raw > 40 ? raw + accessory : (open ? accessory : 0));
     };
 
@@ -235,6 +231,27 @@ export function CreatePostModal({ session, avatarUrl: _avatarUrl, onClose, editP
       document.removeEventListener('focusout', sync);
     };
   }, []);
+
+  const keyboardOpen = keyboardInset > 40;
+
+  // Close Aa / menus when the keyboard opens; keep the caret visible mid-viewport.
+  useEffect(() => {
+    if (!keyboardOpen) return;
+    setShowFormatBar(false);
+    setShowColorMenu(false);
+    setShowPagesMenu(false);
+    setShowTypeMenu(false);
+    const frame = requestAnimationFrame(() => {
+      const el = document.activeElement;
+      if (!(el instanceof HTMLElement) || !el.closest('.notes-compose')) return;
+      try {
+        el.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'smooth' });
+      } catch {
+        /* scrollIntoView options unsupported */
+      }
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [keyboardOpen]);
 
   // Vídeo / sondagem / áudio stay on the mode canvas — no custom colour picker.
   useEffect(() => {
@@ -801,14 +818,13 @@ export function CreatePostModal({ session, avatarUrl: _avatarUrl, onClose, editP
 
   return (
     <div
-      className="notes-compose"
+      className={cn('notes-compose', keyboardOpen && 'notes-compose--writing')}
       style={{
         ['--notes-bg' as string]: pageFill,
         ['--notes-fg' as string]: pageInk.fg,
         ['--notes-muted' as string]: pageInk.muted,
         ['--notes-font' as string]: editorFont.family,
         ['--notes-font-size' as string]: editorSize.rem,
-        ['--notes-kb' as string]: `${keyboardInset}px`,
         background: pageFill,
         color: pageInk.fg,
         fontFamily: editorFont.family,

@@ -23,14 +23,20 @@
   box-sizing: border-box;
   color: var(--notes-fg, #fff);
   background: var(--notes-bg, #000);
-  /* Immersive: own safe-area padding; platform chrome is hidden on this route. */
+  /* Immersive: own safe-area padding; platform chrome is hidden on this route.
+     Soft keyboard must NOT lift the page or dock — writing stays centred. */
   padding-top: env(safe-area-inset-top, 0px);
-  /* --notes-kb already includes iOS accessory clearance when the keyboard is up;
-     use max() so we do not stack safe-area on top of the keyboard height. */
-  padding-bottom: max(env(safe-area-inset-bottom, 0px), var(--notes-kb, 0px));
+  padding-bottom: env(safe-area-inset-bottom, 0px);
   overflow: hidden;
   /* Notes yellow caret on the writing surface. */
   caret-color: #ffd60a;
+}
+
+/* While typing: hide the glass dock so it does not jump above the keyboard. */
+:is(#root, body) .notes-compose--writing .notes-compose-dock,
+:is(#root, body) .notes-compose--writing .notes-compose-format {
+  visibility: hidden;
+  pointer-events: none;
 }
 
 :is(#root, body) .notes-compose-top {
@@ -318,8 +324,8 @@
   position: absolute;
   left: 0;
   right: 0;
-  /* Sit above the soft keyboard + iOS accessory (folded into --notes-kb). */
-  bottom: max(env(safe-area-inset-bottom, 0px), var(--notes-kb, 0px));
+  /* Fixed to the page bottom — never rides the soft keyboard. */
+  bottom: env(safe-area-inset-bottom, 0px);
   z-index: 30;
   display: flex;
   align-items: center;
@@ -525,7 +531,7 @@
   position: absolute;
   left: 14px;
   right: 14px;
-  bottom: calc(max(env(safe-area-inset-bottom, 0px), var(--notes-kb, 0px)) + 64px);
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 64px);
   z-index: 35;
   border-radius: 16px;
   overflow: hidden;
@@ -620,7 +626,7 @@
   position: absolute;
   left: 14px;
   right: 14px;
-  bottom: calc(max(env(safe-area-inset-bottom, 0px), var(--notes-kb, 0px)) + 14px);
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 14px);
   z-index: 25;
   display: flex;
   flex-direction: column;
@@ -699,7 +705,7 @@
   position: absolute;
   left: 14px;
   right: 14px;
-  bottom: calc(max(env(safe-area-inset-bottom, 0px), var(--notes-kb, 0px)) + 64px);
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 64px);
   z-index: 19;
   margin: 0;
 }
