@@ -193,116 +193,124 @@ export const PostSlidesEditor: React.FC<PostSlidesEditorProps> = ({
     ['--tw-prose-td-borders' as string]: palette.border,
   };
 
-  const slideAlignTools = activeSlide ? (
-    <div className={cn(variant === 'notes' ? 'notes-slides-tools' : 'mt-3 p-2.5 bg-surface-2 rounded-[14px] space-y-2')}>
-      <div className="flex items-center gap-2 flex-wrap">
-        {variant !== 'notes' && (
-          <span className="hidden sm:inline text-xs font-bold uppercase tracking-[0.12em] text-muted-foreground shrink-0">
-            {t('editorAlignment')}
-          </span>
-        )}
-        <div className="ui-segmented ui-segmented--icons flex items-center gap-1">
-          {([
-            ['left', AlignLeft] as [TextAlign, typeof AlignLeft],
-            ['center', AlignCenter] as [TextAlign, typeof AlignCenter],
-            ['right', AlignRight] as [TextAlign, typeof AlignRight],
-          ]).map(([value, Icon]) => (
-            <button
-              key={value}
-              type="button"
-              onClick={() => updateSlide(activeSlide.key, { textAlign: value })}
-              title={t(`textAlign_${value}`) || value}
-              aria-label={t(`textAlign_${value}`) || value}
-              className={cn(
-                'w-7 h-7 flex items-center justify-center rounded-sm transition-colors',
-                activeSlide.textAlign === value
-                  ? (variant === 'notes' ? 'bg-white/90 text-black' : 'bg-cta text-cta-foreground')
-                  : (variant === 'notes' ? 'text-white/80 hover:text-white' : 'text-muted-foreground hover:text-foreground'),
-              )}
-            >
-              <Icon size={14} />
-            </button>
-          ))}
-        </div>
-        <div className="ui-segmented ui-segmented--icons flex items-center gap-1">
-          {([
-            ['top', AlignVerticalJustifyStart] as [VerticalAlign, typeof AlignVerticalJustifyStart],
-            ['center', AlignVerticalJustifyCenter] as [VerticalAlign, typeof AlignVerticalJustifyCenter],
-            ['bottom', AlignVerticalJustifyEnd] as [VerticalAlign, typeof AlignVerticalJustifyEnd],
-          ]).map(([value, Icon]) => (
-            <button
-              key={value}
-              type="button"
-              onClick={() => updateSlide(activeSlide.key, { verticalAlign: value })}
-              title={t(`verticalAlign_${value}`) || value}
-              aria-label={t(`verticalAlign_${value}`) || value}
-              className={cn(
-                'w-7 h-7 flex items-center justify-center rounded-sm transition-colors',
-                activeSlide.verticalAlign === value
-                  ? (variant === 'notes' ? 'bg-white/90 text-black' : 'bg-cta text-cta-foreground')
-                  : (variant === 'notes' ? 'text-white/80 hover:text-white' : 'text-muted-foreground hover:text-foreground'),
-              )}
-            >
-              <Icon size={14} />
-            </button>
-          ))}
-        </div>
-      </div>
-
-      {/* Notes: fill colour is the header colour circle (same surface as the page).
-          Classic modal keeps the in-pane palette. */}
-      {variant !== 'notes' && (
-        <div className="flex items-center gap-2 pt-2 border-t border-border">
-          <Palette size={14} className="shrink-0 text-muted-foreground" />
-          <div className="flex-1 min-w-0 flex items-center gap-1.5 overflow-x-auto scrollbar-hide py-0.5">
-            {SLIDE_THEMES.map((theme) => {
-              const selected = normalizeHex(activeSlide.backgroundColor) === normalizeHex(theme.hex);
-              return (
-                <button
-                  key={theme.key}
-                  type="button"
-                  onClick={() => updateSlide(activeSlide.key, { backgroundColor: theme.hex })}
-                  title={t(theme.key) || theme.label}
-                  aria-label={t(theme.key) || theme.label}
-                  className={cn(
-                    'w-7 h-7 rounded-sm border transition-all flex items-center justify-center shrink-0',
-                    selected
-                      ? 'border-accent ring-1 ring-accent'
-                      : 'border-border hover:scale-105',
-                  )}
-                  style={{ backgroundColor: theme.hex }}
-                >
-                  {selected && <Check size={12} style={{ color: getSlidePalette(theme.hex).text }} />}
-                </button>
-              );
-            })}
-            <label
-              title={t('customColor') || 'Personalizada'}
-              className="w-7 h-7 rounded-sm border border-dashed border-border flex items-center justify-center transition-all cursor-pointer shrink-0 relative overflow-hidden text-muted-foreground hover:text-foreground"
-            >
-              <Plus size={12} />
-              <input
-                type="color"
-                value={normalizeHex(activeSlide.backgroundColor)}
-                onChange={(e) => updateSlide(activeSlide.key, { backgroundColor: e.target.value })}
-                className="absolute inset-0 opacity-0 cursor-pointer"
-                aria-label={t('customColor') || 'Personalizada'}
-              />
-            </label>
-          </div>
-          <span
+  const alignButtons = activeSlide ? (
+    <>
+      <div className="ui-segmented ui-segmented--icons flex items-center gap-1">
+        {([
+          ['left', AlignLeft] as [TextAlign, typeof AlignLeft],
+          ['center', AlignCenter] as [TextAlign, typeof AlignCenter],
+          ['right', AlignRight] as [TextAlign, typeof AlignRight],
+        ]).map(([value, Icon]) => (
+          <button
+            key={value}
+            type="button"
+            onClick={() => updateSlide(activeSlide.key, { textAlign: value })}
+            title={t(`textAlign_${value}`) || value}
+            aria-label={t(`textAlign_${value}`) || value}
             className={cn(
-              'text-xs font-bold px-2 py-1 rounded-sm border shrink-0',
-              grade === 'AAA'
-                ? 'bg-accent/10 text-accent border-accent/20'
-                : 'bg-surface-2 text-muted-foreground border-border',
+              'w-7 h-7 flex items-center justify-center rounded-sm transition-colors',
+              activeSlide.textAlign === value
+                ? (variant === 'notes' ? 'bg-white/90 text-black' : 'bg-cta text-cta-foreground')
+                : (variant === 'notes' ? 'text-white/80 hover:text-white' : 'text-muted-foreground hover:text-foreground'),
             )}
-            title={`${t('slideContrastHint') || 'Contraste entre o texto e o fundo'} — ${palette.contrast.toFixed(1)}:1`}
           >
-            {grade}
-          </span>
+            <Icon size={14} />
+          </button>
+        ))}
+      </div>
+      <div className="ui-segmented ui-segmented--icons flex items-center gap-1">
+        {([
+          ['top', AlignVerticalJustifyStart] as [VerticalAlign, typeof AlignVerticalJustifyStart],
+          ['center', AlignVerticalJustifyCenter] as [VerticalAlign, typeof AlignVerticalJustifyCenter],
+          ['bottom', AlignVerticalJustifyEnd] as [VerticalAlign, typeof AlignVerticalJustifyEnd],
+        ]).map(([value, Icon]) => (
+          <button
+            key={value}
+            type="button"
+            onClick={() => updateSlide(activeSlide.key, { verticalAlign: value })}
+            title={t(`verticalAlign_${value}`) || value}
+            aria-label={t(`verticalAlign_${value}`) || value}
+            className={cn(
+              'w-7 h-7 flex items-center justify-center rounded-sm transition-colors',
+              activeSlide.verticalAlign === value
+                ? (variant === 'notes' ? 'bg-white/90 text-black' : 'bg-cta text-cta-foreground')
+                : (variant === 'notes' ? 'text-white/80 hover:text-white' : 'text-muted-foreground hover:text-foreground'),
+            )}
+          >
+            <Icon size={14} />
+          </button>
+        ))}
+      </div>
+    </>
+  ) : null;
+
+  /** Notes: alignment only — fill colour lives in the header colour circle. */
+  const notesAlignTools = activeSlide ? (
+    <div className="notes-slides-tools" aria-label={t('editorAlignment') || 'Alinhamento'}>
+      <div className="flex items-center gap-2 flex-wrap">
+        {alignButtons}
+      </div>
+    </div>
+  ) : null;
+
+  const slideAlignTools = activeSlide ? (
+    <div className="mt-3 p-2.5 bg-surface-2 rounded-[14px] space-y-2">
+      <div className="flex items-center gap-2 flex-wrap">
+        <span className="hidden sm:inline text-xs font-bold uppercase tracking-[0.12em] text-muted-foreground shrink-0">
+          {t('editorAlignment')}
+        </span>
+        {alignButtons}
+      </div>
+      <div className="flex items-center gap-2 pt-2 border-t border-border">
+        <Palette size={14} className="shrink-0 text-muted-foreground" />
+        <div className="flex-1 min-w-0 flex items-center gap-1.5 overflow-x-auto scrollbar-hide py-0.5">
+          {SLIDE_THEMES.map((theme) => {
+            const selected = normalizeHex(activeSlide.backgroundColor) === normalizeHex(theme.hex);
+            return (
+              <button
+                key={theme.key}
+                type="button"
+                onClick={() => updateSlide(activeSlide.key, { backgroundColor: theme.hex })}
+                title={t(theme.key) || theme.label}
+                aria-label={t(theme.key) || theme.label}
+                className={cn(
+                  'w-7 h-7 rounded-sm border transition-all flex items-center justify-center shrink-0',
+                  selected
+                    ? 'border-accent ring-1 ring-accent'
+                    : 'border-border hover:scale-105',
+                )}
+                style={{ backgroundColor: theme.hex }}
+              >
+                {selected && <Check size={12} style={{ color: getSlidePalette(theme.hex).text }} />}
+              </button>
+            );
+          })}
+          <label
+            title={t('customColor') || 'Personalizada'}
+            className="w-7 h-7 rounded-sm border border-dashed border-border flex items-center justify-center transition-all cursor-pointer shrink-0 relative overflow-hidden text-muted-foreground hover:text-foreground"
+          >
+            <Plus size={12} />
+            <input
+              type="color"
+              value={normalizeHex(activeSlide.backgroundColor)}
+              onChange={(e) => updateSlide(activeSlide.key, { backgroundColor: e.target.value })}
+              className="absolute inset-0 opacity-0 cursor-pointer"
+              aria-label={t('customColor') || 'Personalizada'}
+            />
+          </label>
         </div>
-      )}
+        <span
+          className={cn(
+            'text-xs font-bold px-2 py-1 rounded-sm border shrink-0',
+            grade === 'AAA'
+              ? 'bg-accent/10 text-accent border-accent/20'
+              : 'bg-surface-2 text-muted-foreground border-border',
+          )}
+          title={`${t('slideContrastHint') || 'Contraste entre o texto e o fundo'} — ${palette.contrast.toFixed(1)}:1`}
+        >
+          {grade}
+        </span>
+      </div>
     </div>
   ) : null;
 
@@ -410,7 +418,7 @@ export const PostSlidesEditor: React.FC<PostSlidesEditorProps> = ({
                 {textLength}/{SLIDE_LENGTH_HINT}
               </span>
             </div>
-            {slideAlignTools}
+            {notesAlignTools}
             {(garish || tooLong) && (
               <div className="notes-slides-hints">
                 {garish && (
