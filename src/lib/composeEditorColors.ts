@@ -40,13 +40,25 @@ export type ComposeEditorColor = {
   swatch: string;
 };
 
+/**
+ * Mode grounds (must match `src/index.css` / `THEME_CHROME` page canvas):
+ * Escuro/mono → #000000, Claro → #FFFFFF, Rosa → #FDE7F0.
+ * Opening fill always picks one of these; ⋯ can still change to any swatch.
+ */
+export const COMPOSE_MODE_COLORS = {
+  black: '#000000',
+  gray: '#FFFFFF',
+  pink: '#FDE7F0',
+} as const;
+
 /** 32 readable page fills — owner asked for more than 30 eligible letter/background pairs. */
 export const COMPOSE_EDITOR_COLORS: readonly ComposeEditorColor[] = [
-  // Locked mode defaults (tests + opening fill)
-  swatch('black', '#000000'),
+  // Locked mode defaults (opening fill = mode page background)
+  swatch('black', COMPOSE_MODE_COLORS.black),
   swatch('blue', '#0B2F6B'),
-  swatch('gray', '#E9E9E6'),
-  swatch('pink', '#F5A8C8'),
+  swatch('gray', COMPOSE_MODE_COLORS.gray),
+  swatch('pink', COMPOSE_MODE_COLORS.pink),
+  swatch('blush', '#F5A8C8'),
   swatch('yellow', '#F5E6A8'),
   swatch('green', '#1B4D3E'),
   swatch('purple', '#3B1F5E'),
@@ -92,13 +104,44 @@ export function isComposeEditorColorId(value: unknown): value is ComposeEditorCo
 }
 
 /**
- * Opening fill for `/compose` from the active look (⋯ can still change it):
- * Escuro/mono → loaded blue, Claro → white-gray, Rosa → pink.
+ * Opening fill for `/compose` = the active mode's page background
+ * (`--theme-background`). ⋯ can still change it afterwards.
+ * Escuro/mono → black, Claro → white paper, Rosa → baby pink.
  */
 export function composeEditorColorIdForDocument(root: HTMLElement = document.documentElement): ComposeEditorColorId {
   if (root.dataset.mode === 'pink') return 'pink';
   if (root.dataset.theme === 'light') return 'gray';
-  return 'blue';
+  return 'black';
+}
+
+/** Live `--theme-background` when the selected id is still the mode default. */
+export function composeEditorColorForDocument(
+  root: HTMLElement = document.documentElement,
+  selectedId?: string | null,
+): ComposeEditorColor {
+  const modeId = composeEditorColorIdForDocument(root);
+  const id = selectedId && isComposeEditorColorId(selectedId) ? selectedId : modeId;
+  const base = composeEditorColor(id);
+  if (id !== modeId || typeof getComputedStyle !== 'function') return base;
+  const raw = getComputedStyle(root).getPropertyValue('--theme-background').trim();
+  const bg = cssColorToHex(raw);
+  if (!bg) return base;
+  return { id, bg, ...pairForBg(bg) };
+}
+
+function cssColorToHex(value: string): string | null {
+  if (!value) return null;
+  if (/^#[0-9A-Fa-f]{6}$/.test(value)) return value;
+  if (/^#[0-9A-Fa-f]{3}$/.test(value)) {
+    const r = value[1];
+    const g = value[2];
+    const b = value[3];
+    return `#${r}${r}${g}${g}${b}${b}`;
+  }
+  const rgb = value.match(/^rgba?\(\s*([\d.]+)\s*,\s*([\d.]+)\s*,\s*([\d.]+)/i);
+  if (!rgb) return null;
+  const hex = (n: string) => Math.max(0, Math.min(255, Math.round(Number(n)))).toString(16).padStart(2, '0');
+  return `#${hex(rgb[1])}${hex(rgb[2])}${hex(rgb[3])}`;
 }
 
 /** Contrast ratio of the paired fg on bg — used by contract tests (WCAG AA body ≥ 4.5). */

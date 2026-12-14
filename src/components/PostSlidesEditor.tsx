@@ -64,6 +64,11 @@ interface PostSlidesEditorProps {
    * `default` — classic rail used by the older edit modal.
    */
   variant?: 'default' | 'notes';
+  /**
+   * When true with `variant="notes"`, hide the in-canvas pager/+ chrome —
+   * `/compose` navigates Capa/slides from the header ⋯ vertical rail instead.
+   */
+  externalNav?: boolean;
 }
 
 /**
@@ -81,6 +86,7 @@ export const PostSlidesEditor: React.FC<PostSlidesEditorProps> = ({
   children,
   className,
   variant = 'default',
+  externalNav = false,
 }) => {
   const { t } = useLanguage();
   const [renamingKey, setRenamingKey] = useState<string | null>(null);
@@ -294,66 +300,68 @@ export const PostSlidesEditor: React.FC<PostSlidesEditorProps> = ({
   if (variant === 'notes') {
     return (
       <div className={cn('notes-slides-stage', className)}>
-        <div className="notes-slides-chrome">
-          <div className="notes-slides-pager" role="navigation" aria-label={t('slidesPlural') || 'Slides'}>
+        {!externalNav && (
+          <div className="notes-slides-chrome">
+            <div className="notes-slides-pager" role="navigation" aria-label={t('slidesPlural') || 'Slides'}>
+              <button
+                type="button"
+                className="notes-slides-icon"
+                aria-label={t('back') || 'Anterior'}
+                disabled={pageIndex <= 0}
+                onClick={() => goPage(pageIndex - 1)}
+              >
+                <ChevronLeft size={18} strokeWidth={2.25} />
+              </button>
+              <span className="notes-slides-pager-label">
+                {activeSlide
+                  ? `${activeIndex + 1}/${Math.max(slides.length, 1)}`
+                  : (t('slideCover') || 'Capa')}
+              </span>
+              <button
+                type="button"
+                className="notes-slides-icon"
+                aria-label={t('next') || 'Seguinte'}
+                disabled={pageIndex >= pageKeys.length - 1}
+                onClick={() => goPage(pageIndex + 1)}
+              >
+                <ChevronRight size={18} strokeWidth={2.25} />
+              </button>
+              {activeSlide && (
+                <>
+                  <button
+                    type="button"
+                    className="notes-slides-icon"
+                    title={t('duplicate') || 'Duplicar'}
+                    aria-label={t('duplicate') || 'Duplicar'}
+                    disabled={atLimit}
+                    onClick={() => duplicateSlide(activeIndex)}
+                  >
+                    <Copy size={16} />
+                  </button>
+                  <button
+                    type="button"
+                    className="notes-slides-icon notes-slides-icon--danger"
+                    title={t('delete') || 'Excluir'}
+                    aria-label={t('delete') || 'Excluir'}
+                    onClick={() => removeSlide(activeIndex)}
+                  >
+                    <Trash2 size={16} />
+                  </button>
+                </>
+              )}
+            </div>
             <button
               type="button"
-              className="notes-slides-icon"
-              aria-label={t('back') || 'Anterior'}
-              disabled={pageIndex <= 0}
-              onClick={() => goPage(pageIndex - 1)}
+              className="notes-slides-add"
+              title={t('newSlide') || 'Novo slide'}
+              aria-label={t('newSlide') || 'Novo slide'}
+              disabled={atLimit}
+              onClick={addSlide}
             >
-              <ChevronLeft size={18} strokeWidth={2.25} />
+              <Plus size={22} strokeWidth={2.5} />
             </button>
-            <span className="notes-slides-pager-label">
-              {activeSlide
-                ? `${activeIndex + 1}/${Math.max(slides.length, 1)}`
-                : (t('slideCover') || 'Capa')}
-            </span>
-            <button
-              type="button"
-              className="notes-slides-icon"
-              aria-label={t('next') || 'Seguinte'}
-              disabled={pageIndex >= pageKeys.length - 1}
-              onClick={() => goPage(pageIndex + 1)}
-            >
-              <ChevronRight size={18} strokeWidth={2.25} />
-            </button>
-            {activeSlide && (
-              <>
-                <button
-                  type="button"
-                  className="notes-slides-icon"
-                  title={t('duplicate') || 'Duplicar'}
-                  aria-label={t('duplicate') || 'Duplicar'}
-                  disabled={atLimit}
-                  onClick={() => duplicateSlide(activeIndex)}
-                >
-                  <Copy size={16} />
-                </button>
-                <button
-                  type="button"
-                  className="notes-slides-icon notes-slides-icon--danger"
-                  title={t('delete') || 'Excluir'}
-                  aria-label={t('delete') || 'Excluir'}
-                  onClick={() => removeSlide(activeIndex)}
-                >
-                  <Trash2 size={16} />
-                </button>
-              </>
-            )}
           </div>
-          <button
-            type="button"
-            className="notes-slides-add"
-            title={t('newSlide') || 'Novo slide'}
-            aria-label={t('newSlide') || 'Novo slide'}
-            disabled={atLimit}
-            onClick={addSlide}
-          >
-            <Plus size={22} strokeWidth={2.5} />
-          </button>
-        </div>
+        )}
 
         {activeSlide ? (
           <>

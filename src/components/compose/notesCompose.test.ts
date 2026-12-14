@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { readSource } from '../../test/readSource';
 import {
   COMPOSE_EDITOR_COLORS,
+  COMPOSE_MODE_COLORS,
   DEFAULT_COMPOSE_EDITOR_COLOR_ID,
   composeEditorColor,
   composeEditorColorIdForDocument,
@@ -17,9 +18,11 @@ import {
 
 /**
  * Owner lock (2026-12-09): publication editor is a Notes-style `/compose` page —
- * not a modal — with colour fills from ⋯ and Canva cover only after writing.
- * Extended (2026-12-10): 30+ readable backgrounds, fonts, and video/poll/audio
- * type switches on the bottom letters dock.
+ * not a modal — with colour fills from the current-colour circle and Canva cover
+ * after writing (or via ⋯ → Capa). Extended (2026-12-10): 30+ readable
+ * backgrounds, fonts, and video/poll/audio type switches on the bottom dock.
+ * Extended (2026-12-14): share control replaced by colour circle; ⋯ opens a
+ * vertical Capa / Slide 1… / + rail that switches the open page.
  */
 describe('Notes-style publication composer', () => {
   it('exposes 30+ solid editor colours with WCAG AA letter contrast', () => {
@@ -29,8 +32,13 @@ describe('Notes-style publication composer', () => {
       expect.arrayContaining(['black', 'blue', 'gray', 'pink']),
     );
     expect(composeEditorColor('blue').bg).toBe('#0B2F6B');
-    expect(composeEditorColor('gray').bg).toBe('#E9E9E6');
-    expect(composeEditorColor('pink').bg).toBe('#F5A8C8');
+    // Mode grounds = page canvas (Escuro / Claro / Rosa)
+    expect(composeEditorColor('black').bg).toBe(COMPOSE_MODE_COLORS.black);
+    expect(composeEditorColor('gray').bg).toBe(COMPOSE_MODE_COLORS.gray);
+    expect(composeEditorColor('pink').bg).toBe(COMPOSE_MODE_COLORS.pink);
+    expect(COMPOSE_MODE_COLORS.black).toBe('#000000');
+    expect(COMPOSE_MODE_COLORS.gray).toBe('#FFFFFF');
+    expect(COMPOSE_MODE_COLORS.pink).toBe('#FDE7F0');
     expect(isComposeEditorColorId('blue')).toBe(true);
     expect(isComposeEditorColorId('nope')).toBe(false);
     for (const color of COMPOSE_EDITOR_COLORS) {
@@ -38,7 +46,10 @@ describe('Notes-style publication composer', () => {
     }
     const root = { dataset: {} as DOMStringMap } as HTMLElement;
     root.dataset.theme = 'dark';
-    expect(composeEditorColorIdForDocument(root)).toBe('blue');
+    expect(composeEditorColorIdForDocument(root)).toBe('black');
+    root.dataset.mode = 'mono';
+    expect(composeEditorColorIdForDocument(root)).toBe('black');
+    delete root.dataset.mode;
     root.dataset.theme = 'light';
     expect(composeEditorColorIdForDocument(root)).toBe('gray');
     root.dataset.mode = 'pink';
@@ -82,7 +93,13 @@ describe('Notes-style publication composer', () => {
     expect(composer).toContain("setPostType('audio')");
     expect(composer).toContain('notes-compose-check');
     expect(composer).toContain('MoreHorizontal');
-    expect(composer).toContain('ArrowUpFromLine');
+    expect(composer).not.toContain('ArrowUpFromLine');
+    expect(composer).toContain('notes-compose-color');
+    expect(composer).toContain('showColorMenu');
+    expect(composer).toContain('showPagesMenu');
+    expect(composer).toContain('notes-compose-menu--pages');
+    expect(composer).toContain('openDeckPage');
+    expect(composer).toContain('addDeckSlide');
     expect(composer).toContain('finishWriting');
     expect(composer).toContain('showCoverPicker');
 
@@ -91,6 +108,9 @@ describe('Notes-style publication composer', () => {
     expect(css).toContain('inset: 0');
     expect(css).toContain('.notes-compose-pill');
     expect(css).toContain('.notes-compose-check');
+    expect(css).toContain('.notes-compose-color-dot');
+    expect(css).toContain('.notes-compose-menu--pages');
+    expect(css).toContain('.notes-compose-page');
     expect(css).toContain('.notes-compose-swatch');
     expect(css).toContain('.notes-compose-font');
     expect(css).toContain('--notes-font');
@@ -107,13 +127,17 @@ describe('Notes-style publication composer', () => {
     expect(composer).toContain('notes-compose-field');
     expect(composer).toContain('notes-compose-slides');
     expect(composer).toContain('variant="notes"');
+    expect(composer).toContain('externalNav');
     expect(readSource('src/components/PostSlidesEditor.tsx')).toContain("variant === 'notes'");
+    expect(readSource('src/components/PostSlidesEditor.tsx')).toContain('externalNav');
     expect(readSource('src/components/PostSlidesEditor.tsx')).toContain('notes-slides-add');
     expect(readSource('src/components/PostCoverEditor.tsx')).toContain('post-cover-empty');
     expect(css).toContain('caret-color: #ffd60a');
     expect(css).toContain('.notes-compose-body .ui-card');
     expect(css).toContain('--notes-kb');
     expect(composer).toContain('composeEditorColorIdForDocument');
+    expect(composer).toContain('composeEditorColorForDocument');
+    expect(composer).not.toContain("composeEditorColorIdForDocument() : 'blue'");
     expect(composer).toContain('visualViewport');
     expect(composer).toContain('keyboardInset');
     expect(composer).toContain('IOS_ACCESSORY_PX');
@@ -149,9 +173,10 @@ describe('Notes-style publication composer', () => {
     // Full page, not modal
     expect(app).toMatch(/path="\/compose"/);
     expect(composer).not.toContain('createPortal');
-    // Floating circular back + share+⋯ capsule + yellow ✓
+    // Floating circular back + colour-circle+⋯ capsule + yellow ✓
     expect(css).toContain('.notes-compose-circle');
     expect(css).toContain('.notes-compose-pill');
+    expect(css).toContain('.notes-compose-color');
     expect(css).toContain('.notes-compose-check');
     expect(css).toMatch(/\.notes-compose-check[\s\S]*?#ffd60a/);
     // Full canvas body + floating bottom formatting capsule + glass
@@ -159,15 +184,17 @@ describe('Notes-style publication composer', () => {
     expect(css).toContain('.notes-compose-tools');
     expect(css).toContain('backdrop-filter');
     expect(css).toMatch(/\.notes-compose-body[\s\S]*?padding:\s*64px 18px 72px/);
-    // Cover only after writing; Canva optional
+    // Cover after writing or via ⋯ → Capa; Canva optional
     expect(composer).toContain("setStep('cover')");
     expect(composer).toContain('composeCanvaCover');
     expect(composer).toContain('composeSkipCover');
     expect(composer).toContain('optionalLabel');
-    // Background colours from ⋯ on the whole editor
-    expect(composer).toContain('showMoreMenu');
+    // Background colours from the colour circle; pages from ⋯
+    expect(composer).toContain('showColorMenu');
+    expect(composer).toContain('showPagesMenu');
     expect(composer).toContain('COMPOSE_EDITOR_COLORS');
     expect(composer).toContain('--notes-bg');
     expect(css).toContain('.notes-compose-swatch');
+    expect(css).toContain('.notes-compose-menu--pages');
   });
 });
