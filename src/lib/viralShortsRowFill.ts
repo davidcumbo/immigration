@@ -39,11 +39,13 @@ export const THIN_VIRAL_SEED_MAX = 3;
 /**
  * Aggregator seed must not wipe a fuller strip already on screen (10 → 2).
  * Only refuse clearly thin incoming lists; otherwise take the page seed.
+ * Previous may be ShortFeedItem[] (strip fetch) while incoming is HomeShortRow[]
+ * (aggregator seed) — both only need `id` for the length guard.
  */
 export function preferFullerViralShortsSeed<T extends { id: string }>(
-  previous: readonly T[] | undefined | null,
+  previous: readonly { id: string }[] | undefined | null,
   incoming: readonly T[],
-): readonly T[] {
+): readonly T[] | readonly { id: string }[] {
   const held = Array.isArray(previous) ? previous : [];
   const next = Array.isArray(incoming) ? incoming : [];
   if (next.length === 0 && held.length > 0) return held;
