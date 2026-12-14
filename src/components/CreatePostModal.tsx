@@ -178,7 +178,7 @@ export function CreatePostModal({ session, avatarUrl: _avatarUrl, onClose, editP
   // Collapsed by default — picking a group is optional and the list can run
   // long, so it stays out of the way until the author opens it.
   const [showGroupsPanel, setShowGroupsPanel] = useState(false);
-  /** Instagram-style leave sheet — Discard / Keep editing (never Save draft). */
+  /** Leave sheet — Discard / Keep editing (never a draft option). */
   const [showLeaveConfirm, setShowLeaveConfirm] = useState(false);
 
   // Switching tabs unmounts whichever RichTextEditor was active, but the Tiptap

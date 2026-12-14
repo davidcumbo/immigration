@@ -974,7 +974,7 @@
   }
 }
 
-/* Leave confirm — Instagram-style sheet, Discard + Keep editing only (no draft). */
+/* Leave confirm — Discard + Keep editing only (no draft). */
 :is(#root, body) .notes-compose-leave {
   position: absolute;
   inset: 0;
