@@ -635,6 +635,9 @@ const POST_API_PATHS = new Set([
   "/api/social/ad-events",
   "/api/social/ad-report",
   "/api/ai/conversation/delete",
+  "/api/ai/conversation/archive",
+  "/api/ai/conversation/new",
+  "/api/ai/conversation/activate",
   "/api/ai/data/delete",
   "/api/ai/turn",
   "/api/panfilo/case/message",
@@ -4051,8 +4054,10 @@ async function handleAiConversations(request: Request, url: URL, env: Env): Prom
   const params: Record<string, string> = {};
   const limit = url.searchParams.get("limit");
   const before = url.searchParams.get("before");
+  const kind = url.searchParams.get("kind");
   if (limit) params.limit = limit.slice(0, 4);
   if (before) params.before = before.slice(0, 16);
+  if (kind) params.kind = kind.slice(0, 32);
   return relayAssistant(await callAssistant(env, access.userId, "/conversations", params));
 }
 
@@ -4105,6 +4110,60 @@ async function handleAiConversationDelete(request: Request, env: Env): Promise<R
   }
   if (!isUuid(body?.id)) return json({ error: "Invalid conversation id." }, 400);
   return relayAssistant(await callAssistant(env, access.userId, "/conversation/delete", { id: body.id }, "POST"));
+}
+
+async function handleAiConversationArchive(request: Request, env: Env): Promise<Response> {
+  const access = await aiAssistantAccess(request, env);
+  if (access instanceof Response) return access;
+  if (!(await allowRateLimit(access.userId, "ai-delete", 3600, 120, env))) return aiTooManyRequests(3600);
+
+  let body: { id?: unknown };
+  try {
+    body = await readBoundedJson<typeof body>(request, 1024);
+  } catch (error) {
+    if (error instanceof RangeError) return json({ error: "Request body too large." }, 413);
+    return json({ error: "Invalid request body." }, 400);
+  }
+  if (!isUuid(body?.id)) return json({ error: "Invalid conversation id." }, 400);
+  return relayAssistant(await callAssistant(env, access.userId, "/conversation/archive", {}, "POST", { id: body.id }));
+}
+
+async function handleAiConversationNew(request: Request, env: Env): Promise<Response> {
+  const access = await aiAssistantAccess(request, env);
+  if (access instanceof Response) return access;
+  if (!(await allowRateLimit(access.userId, "ai-delete", 3600, 60, env))) return aiTooManyRequests(3600);
+
+  let body: { kind?: unknown; opening?: unknown };
+  try {
+    body = await readBoundedJson<typeof body>(request, 8_192);
+  } catch (error) {
+    if (error instanceof RangeError) return json({ error: "Request body too large." }, 413);
+    return json({ error: "Invalid request body." }, 400);
+  }
+  if (typeof body?.kind !== "string" || !/^[a-z0-9_]{1,32}$/.test(body.kind)) {
+    return json({ error: "Invalid conversation kind." }, 400);
+  }
+  const opening = typeof body.opening === "string" ? body.opening.slice(0, 4_000) : undefined;
+  return relayAssistant(await callAssistant(env, access.userId, "/conversation/new", {}, "POST", {
+    kind: body.kind,
+    ...(opening !== undefined ? { opening } : {}),
+  }));
+}
+
+async function handleAiConversationActivate(request: Request, env: Env): Promise<Response> {
+  const access = await aiAssistantAccess(request, env);
+  if (access instanceof Response) return access;
+  if (!(await allowRateLimit(access.userId, "ai-delete", 3600, 120, env))) return aiTooManyRequests(3600);
+
+  let body: { id?: unknown };
+  try {
+    body = await readBoundedJson<typeof body>(request, 1024);
+  } catch (error) {
+    if (error instanceof RangeError) return json({ error: "Request body too large." }, 413);
+    return json({ error: "Invalid request body." }, 400);
+  }
+  if (!isUuid(body?.id)) return json({ error: "Invalid conversation id." }, 400);
+  return relayAssistant(await callAssistant(env, access.userId, "/conversation/activate", {}, "POST", { id: body.id }));
 }
 
 /** The user's copy of their conversations and of their Modo PANFILO.ai requests (GDPR art. 20), as a file download. */
@@ -8344,6 +8403,15 @@ const handlers = {
       }
       if (pathname === "/api/ai/conversation/delete" && request.method === "POST") {
         return await handleAiConversationDelete(request, env);
+      }
+      if (pathname === "/api/ai/conversation/archive" && request.method === "POST") {
+        return await handleAiConversationArchive(request, env);
+      }
+      if (pathname === "/api/ai/conversation/new" && request.method === "POST") {
+        return await handleAiConversationNew(request, env);
+      }
+      if (pathname === "/api/ai/conversation/activate" && request.method === "POST") {
+        return await handleAiConversationActivate(request, env);
       }
       if (pathname === "/api/ai/export" && request.method === "GET") {
         return await handleAiExport(request, env);

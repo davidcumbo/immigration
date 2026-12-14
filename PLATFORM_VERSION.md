@@ -2,10 +2,17 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.427** |
-| **Name** | **Primary Supabase HTTP endpoint** |
-| **Declared** | 2026-12-11
+| **Version** | **1.0.428** |
+| **Name** | **Muse-style Painel de Viagem shell** |
+| **Declared** | 2026-12-14
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
+
+## 1.0.428 — Muse-style Painel de Viagem shell
+
+- `/my-journey` opens chat-first with collapsible sidebar (Nova conversa, history, Explorar) and bottom nav (Chat, Documents, Ideas, Goals, Library)
+- Conversation history via Durable Object archive/new/activate — previous threads kept; no Supabase schema change
+- Explore shortcuts keep existing routes (turismo, accommodations, jobs, specialists, services, events, groups, community, education, market, reservations)
+- Attach documents opens the existing Documents tab (Paperclip; Panfilo composer still has no media "+")
 
 ## 1.0.427 — Primary Supabase HTTP endpoint
 

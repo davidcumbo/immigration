@@ -80,6 +80,9 @@ const SCHEMA: readonly string[] = [
 
 const MUTATING_PATHS = new Set([
   "/conversation/delete",
+  "/conversation/archive",
+  "/conversation/new",
+  "/conversation/activate",
   "/conversation/import",
   "/erase",
   "/turn/begin",
@@ -96,6 +99,8 @@ export interface ConversationSummary {
   createdAt: number;
   updatedAt: number;
   messageCount: number;
+  /** Soft-hidden from "latest" selection; still listed for Muse history. */
+  archived: boolean;
 }
 
 export interface StoredMessage {
@@ -291,7 +296,7 @@ export class AiAssistant implements DurableObject {
 
     switch (url.pathname) {
       case "/conversations":
-        return reply(this.listConversations(params.get("limit"), params.get("before")));
+        return reply(this.listConversations(params.get("limit"), params.get("before"), params.get("kind")));
       case "/conversation": {
         const id = params.get("id");
         if (!isUuid(id)) return reply({ error: "invalid_id" }, 400);
@@ -307,6 +312,25 @@ export class AiAssistant implements DurableObject {
         const id = params.get("id");
         if (!isUuid(id)) return reply({ error: "invalid_id" }, 400);
         return reply({ deleted: this.deleteConversation(id) });
+      }
+      case "/conversation/archive": {
+        const body = await readObjectBody(request);
+        const id = body && typeof body.id === "string" ? body.id : null;
+        if (!isUuid(id)) return reply({ error: "invalid_id" }, 400);
+        return reply({ archived: this.archiveConversation(id) });
+      }
+      case "/conversation/new": {
+        const body = await readObjectBody(request);
+        if (!body || !isConversationKind(body.kind)) return reply({ error: "invalid_body" }, 400);
+        const opening = typeof body.opening === "string" ? body.opening : null;
+        return reply(this.startNewConversation(body.kind, opening));
+      }
+      case "/conversation/activate": {
+        const body = await readObjectBody(request);
+        const id = body && typeof body.id === "string" ? body.id : null;
+        if (!isUuid(id)) return reply({ error: "invalid_id" }, 400);
+        const activated = this.activateConversation(id);
+        return activated ? reply(activated) : reply({ error: "not_found" }, 404);
       }
       case "/conversation/import": {
         const body = await readObjectBody(request);
@@ -373,10 +397,10 @@ export class AiAssistant implements DurableObject {
     const safeKind = normalizeUserText(kind, 32).replace(/[^a-z0-9_]/gi, "") || "general";
     const safeTitle = normalizeTitle(title);
     this.sql(
-      `INSERT INTO conversations (id, kind, title, created_at, updated_at) VALUES (?, ?, ?, ?, ?)`,
+      `INSERT INTO conversations (id, kind, title, created_at, updated_at, archived) VALUES (?, ?, ?, ?, ?, 0)`,
       id, safeKind, safeTitle, ts, ts,
     );
-    return { id, kind: safeKind, title: safeTitle, createdAt: ts, updatedAt: ts, messageCount: 0 };
+    return { id, kind: safeKind, title: safeTitle, createdAt: ts, updatedAt: ts, messageCount: 0, archived: false };
   }
 
   /** Appends one message; a conversation without a title takes it from its first user message. */
@@ -400,36 +424,93 @@ export class AiAssistant implements DurableObject {
     };
   }
 
-  listConversations(limitRaw?: unknown, beforeRaw?: unknown): { conversations: ConversationSummary[]; nextBefore: number | null } {
+  listConversations(
+    limitRaw?: unknown,
+    beforeRaw?: unknown,
+    kindRaw?: unknown,
+  ): { conversations: ConversationSummary[]; nextBefore: number | null } {
     this.ensureSchema();
     const limit = clampPageSize(limitRaw, AI_LIMITS.conversationPageMax, 20);
     const before = parseCursor(beforeRaw);
+    const kind = typeof kindRaw === "string" && isConversationKind(kindRaw) ? kindRaw : null;
+    // History lists archived rows too — "Nova conversa" archives the previous thread instead of deleting it.
     const rows = this.sql(
-      `SELECT c.id, c.kind, c.title, c.created_at, c.updated_at,
+      `SELECT c.id, c.kind, c.title, c.created_at, c.updated_at, c.archived,
               (SELECT COUNT(*) FROM messages m WHERE m.conversation_id = c.id) AS message_count
          FROM conversations c
-        WHERE c.archived = 0 AND (? IS NULL OR c.updated_at < ?)
+        WHERE (? IS NULL OR c.kind = ?)
+          AND (? IS NULL OR c.updated_at < ?)
         ORDER BY c.updated_at DESC, c.id DESC
         LIMIT ?`,
-      before, before, limit,
+      kind, kind, before, before, limit,
     );
-    const conversations = rows.map((row) => ({
-      id: String(row.id),
-      kind: String(row.kind),
-      title: String(row.title ?? ""),
-      createdAt: Number(row.created_at),
-      updatedAt: Number(row.updated_at),
-      messageCount: Number(row.message_count),
-    }));
+    const conversations = rows.map((row) => this.toSummary(row));
     const nextBefore = conversations.length === limit ? conversations[conversations.length - 1].updatedAt : null;
     return { conversations, nextBefore };
+  }
+
+  /** Soft-hides a conversation from by-kind / beginTurn "latest" selection. */
+  archiveConversation(id: string): boolean {
+    this.ensureSchema();
+    if (!isUuid(id)) return false;
+    const row = this.sql(`SELECT 1 AS found FROM conversations WHERE id = ?`, id)[0];
+    if (!row) return false;
+    this.sql(`UPDATE conversations SET archived = 1 WHERE id = ?`, id);
+    return true;
+  }
+
+  /**
+   * Muse "Nova conversa": archive the active thread of `kind` (keep history), open a blank one
+   * with optional greeting. Does not delete messages.
+   */
+  startNewConversation(kind: string, opening: string | null = null): ConversationSummary {
+    this.ensureSchema();
+    const safeKind = isConversationKind(kind) ? kind : "general";
+    const latest = this.latestConversationId(safeKind);
+    if (latest) this.archiveConversation(latest);
+    const created = this.createConversation(safeKind);
+    if (opening && opening.trim()) {
+      this.appendMessage(created.id, { role: "assistant", content: opening });
+    }
+    const full = this.getConversation(created.id, 1);
+    return full
+      ? {
+          id: full.id,
+          kind: full.kind,
+          title: full.title,
+          createdAt: full.createdAt,
+          updatedAt: full.updatedAt,
+          messageCount: full.messageCount,
+          archived: false,
+        }
+      : created;
+  }
+
+  /** Makes one conversation the active "latest" of its kind for beginTurn / by-kind. */
+  activateConversation(id: string): ConversationSummary | null {
+    this.ensureSchema();
+    if (!isUuid(id)) return null;
+    const row = this.sql(
+      `SELECT id, kind, title, created_at, updated_at, archived,
+              (SELECT COUNT(*) FROM messages m WHERE m.conversation_id = conversations.id) AS message_count
+         FROM conversations WHERE id = ?`,
+      id,
+    )[0];
+    if (!row) return null;
+    const kind = String(row.kind);
+    const ts = this.now();
+    this.state.storage.transactionSync(() => {
+      this.sql(`UPDATE conversations SET archived = 1 WHERE kind = ? AND id != ? AND archived = 0`, kind, id);
+      this.sql(`UPDATE conversations SET archived = 0, updated_at = ? WHERE id = ?`, ts, id);
+    });
+    return this.toSummary({ ...row, archived: 0, updated_at: ts });
   }
 
   getConversation(id: string, limitRaw?: unknown): (ConversationSummary & { messages: StoredMessage[]; truncated: boolean }) | null {
     this.ensureSchema();
     if (!isUuid(id)) return null;
     const row = this.sql(
-      `SELECT c.id, c.kind, c.title, c.created_at, c.updated_at,
+      `SELECT c.id, c.kind, c.title, c.created_at, c.updated_at, c.archived,
               (SELECT COUNT(*) FROM messages m WHERE m.conversation_id = c.id) AS message_count
          FROM conversations c WHERE c.id = ?`,
       id,
@@ -446,16 +527,23 @@ export class AiAssistant implements DurableObject {
       id, limit,
     ).reverse().map((m) => this.toMessage(m));
 
-    const messageCount = Number(row.message_count);
+    const summary = this.toSummary(row);
+    return {
+      ...summary,
+      messages,
+      truncated: summary.messageCount > messages.length,
+    };
+  }
+
+  private toSummary(row: Record<string, unknown>): ConversationSummary {
     return {
       id: String(row.id),
       kind: String(row.kind),
       title: String(row.title ?? ""),
       createdAt: Number(row.created_at),
       updatedAt: Number(row.updated_at),
-      messageCount,
-      messages,
-      truncated: messageCount > messages.length,
+      messageCount: Number(row.message_count ?? 0),
+      archived: Number(row.archived ?? 0) === 1,
     };
   }
 
@@ -527,7 +615,7 @@ export class AiAssistant implements DurableObject {
   exportAll(): { exportedAt: string; schemaVersion: number; conversations: Array<ConversationSummary & { messages: Array<StoredMessage & { toolNotes?: string }> }> } {
     this.ensureSchema();
     const conversations = this.sql(
-      `SELECT id, kind, title, created_at, updated_at FROM conversations ORDER BY created_at ASC LIMIT ?`,
+      `SELECT id, kind, title, created_at, updated_at, archived FROM conversations ORDER BY created_at ASC LIMIT ?`,
       AI_LIMITS.exportConversationsMax,
     ).map((row) => {
       // The member's copy of everything kept: an answer's tool notes are in it too (never in what the page reads).
@@ -537,12 +625,7 @@ export class AiAssistant implements DurableObject {
         String(row.id),
       ).map((m) => ({ ...this.toMessage(m), ...(typeof m.tool_notes === "string" && m.tool_notes ? { toolNotes: m.tool_notes } : {}) }));
       return {
-        id: String(row.id),
-        kind: String(row.kind),
-        title: String(row.title ?? ""),
-        createdAt: Number(row.created_at),
-        updatedAt: Number(row.updated_at),
-        messageCount: messages.length,
+        ...this.toSummary({ ...row, message_count: messages.length }),
         messages,
       };
     });
