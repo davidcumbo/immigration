@@ -222,6 +222,10 @@ describe('Notes-style publication composer', () => {
     expect(css).toContain('.notes-compose--writing .notes-compose-dock');
     expect(css).toMatch(/\.notes-compose-dock[\s\S]*?bottom:\s*env\(safe-area-inset-bottom/);
     expect(css).not.toMatch(/\.notes-compose-dock[\s\S]*?var\(--notes-kb/);
+    // Slide title must not inherit the form glass border / focus ring.
+    expect(readSource('src/components/PostSlidesEditor.tsx')).toContain('notes-slides-title');
+    expect(css).toContain(".notes-slides-canvas input:not([type='checkbox']):not([type='radio'])");
+    expect(css).toMatch(/\.notes-slides-canvas input[\s\S]*?border:\s*0\s*!important/);
   });
 
   it('routes create/edit entry points to /compose instead of mounting a modal', () => {

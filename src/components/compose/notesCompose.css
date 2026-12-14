@@ -718,18 +718,25 @@
   font-size: var(--notes-font-size, 1.1875rem);
 }
 
-:is(#root, body) .notes-compose-body--cover .notes-slides-canvas input,
-:is(#root, body) .notes-compose-body--cover .notes-slides-canvas input:focus,
-:is(#root, body) .notes-compose-body--cover .notes-slides-canvas input:-webkit-autofill {
+/* Slide title sits inside `.notes-compose-form`, whose inputs get a glass border.
+   Match that rule's :not() specificity so the title stays flush — no outline. */
+:is(#root, body) .notes-compose .notes-slides-canvas input:not([type='checkbox']):not([type='radio']),
+:is(#root, body) .notes-compose .notes-slides-canvas input:not([type='checkbox']):not([type='radio']):focus,
+:is(#root, body) .notes-compose .notes-slides-canvas input:not([type='checkbox']):not([type='radio']):focus-visible,
+:is(#root, body) .notes-compose .notes-slides-canvas input:not([type='checkbox']):not([type='radio']):-webkit-autofill {
   background-color: transparent !important;
   background: transparent !important;
-  box-shadow: 0 0 0 1000px transparent inset !important;
-  -webkit-box-shadow: 0 0 0 1000px transparent inset !important;
+  box-shadow: none !important;
+  -webkit-box-shadow: none !important;
   -webkit-text-fill-color: inherit;
   -webkit-appearance: none;
   appearance: none;
   border: 0 !important;
   border-radius: 0 !important;
+  outline: none !important;
+  outline-offset: 0 !important;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
 }
 
 :is(#root, body) .notes-slides-stage {

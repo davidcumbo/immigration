@@ -392,7 +392,7 @@ export const PostSlidesEditor: React.FC<PostSlidesEditorProps> = ({
                     lineHeight: 1.2,
                     backgroundColor: 'transparent',
                   }}
-                  className="w-full bg-transparent border-0 font-bold tracking-tight pb-2 outline-none placeholder:opacity-50"
+                  className="notes-slides-title w-full bg-transparent border-0 font-bold tracking-tight pb-2 outline-none shadow-none ring-0 focus:outline-none focus:ring-0 focus:border-0 placeholder:opacity-50"
                 />
                 <RichTextEditor
                   key={activeSlide.key}
