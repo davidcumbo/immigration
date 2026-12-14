@@ -177,12 +177,45 @@
   opacity: 0.95;
 }
 
+/* Canvas chrome (labels, counters, hints) — stronger than theme muted so
+   navy / pink / black fills never leave maroon-on-blue leftovers. */
 :is(#root, body) .notes-compose-form .text-muted-foreground,
 :is(#root, body) .notes-compose-form .opacity-80,
 :is(#root, body) .notes-compose-form .opacity-70,
 :is(#root, body) .notes-compose-form .opacity-60 {
-  color: var(--notes-muted, rgba(255, 255, 255, 0.55)) !important;
+  color: color-mix(in srgb, var(--notes-fg, #fff) 78%, transparent) !important;
   opacity: 1 !important;
+}
+
+/* Slide rail sits on the Notes page — glass chips, not theme surface paper. */
+:is(#root, body) .notes-compose-slides > div:first-child .bg-surface,
+:is(#root, body) .notes-compose-slides > div:first-child .md\:bg-surface-2 {
+  background: color-mix(in srgb, var(--notes-fg, #fff) 12%, transparent) !important;
+}
+
+:is(#root, body) .notes-compose-slides > div:first-child .border-border,
+:is(#root, body) .notes-compose-slides > div:first-child .border-dashed {
+  border-color: color-mix(in srgb, var(--notes-fg, #fff) 28%, transparent) !important;
+}
+
+:is(#root, body) .notes-compose-slides > div:first-child .hover\:text-foreground:hover {
+  color: var(--notes-fg, #fff) !important;
+}
+
+/* Empty cover plate is a light card — keep dark letters on it. */
+:is(#root, body) .notes-compose-form .post-cover-empty {
+  color: #3b1028 !important;
+  background: color-mix(in srgb, #ffffff 90%, var(--notes-bg, #0B2F6B)) !important;
+  border-color: color-mix(in srgb, #3b1028 28%, transparent) !important;
+}
+
+:is(#root, body) .notes-compose-form .post-cover-empty .text-accent {
+  color: #8B2048 !important;
+}
+
+:is(#root, body) .notes-compose-form .post-cover-empty .bg-accent\/10 {
+  background: color-mix(in srgb, #8B2048 12%, transparent) !important;
+  border-color: color-mix(in srgb, #8B2048 22%, transparent) !important;
 }
 
 /* Required asterisk — Notes yellow, never theme danger maroon. */
@@ -496,9 +529,10 @@
 :is(#root, body) .notes-compose-cover-hint {
   margin: 0;
   text-align: center;
-  font-size: 0.8125rem;
-  font-weight: 600;
-  color: var(--notes-muted, rgba(255, 255, 255, 0.45));
+  font-size: 0.875rem;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+  color: color-mix(in srgb, var(--notes-fg, #fff) 82%, transparent);
 }
 
 @media (width >= 48rem) {

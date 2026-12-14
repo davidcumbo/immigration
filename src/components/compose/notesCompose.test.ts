@@ -96,10 +96,15 @@ describe('Notes-style publication composer', () => {
     expect(css).toContain('--notes-font');
     expect(css).toContain('.notes-compose-form');
     expect(css).toMatch(/\.notes-compose-form[\s\S]*?\.ui-field-label[\s\S]*?var\(--notes-fg/);
-    expect(css).toMatch(/\.notes-compose-form[\s\S]*?\.text-muted-foreground[\s\S]*?var\(--notes-muted/);
+    expect(css).toMatch(/\.notes-compose-form[\s\S]*?\.text-muted-foreground[\s\S]*?--notes-fg/);
     expect(css).toMatch(/\.notes-compose-form[\s\S]*?\.text-danger[\s\S]*?#ffd60a/);
+    expect(css).toContain('.notes-compose-slides');
+    expect(css).toContain('.post-cover-empty');
+    expect(css).toMatch(/\.notes-compose-cover-hint[\s\S]*?--notes-fg/);
     expect(composer).toContain('notes-compose-form');
     expect(composer).toContain('notes-compose-field');
+    expect(composer).toContain('notes-compose-slides');
+    expect(readSource('src/components/PostCoverEditor.tsx')).toContain('post-cover-empty');
     expect(css).toContain('caret-color: #ffd60a');
     expect(css).toContain('.notes-compose-body .ui-card');
     expect(css).toContain('--notes-kb');
