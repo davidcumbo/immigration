@@ -2,7 +2,8 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { matchesPaymentSearch } from '../lib/paymentReferences';
 import { openSafeExternalUrl } from '../lib/openSafeExternalUrl';
 import { safeExternalHref } from '../lib/safeUrl';
-import { Shield, Users, FileText, Menu, MessageSquare, BarChart3, CheckCircle2, XCircle, Eye, Plus, Globe, User, Loader2, Send, X, Trash2, Building2, Home, DollarSign, Clock, AlertTriangle, ShieldCheck, Ban, ExternalLink, Zap, Edit, BookOpen, LogOut, Sparkles, TrendingUp, ThumbsDown, Briefcase, Crown, Landmark, Wallet, CreditCard, Package, ShoppingCart, Users2, Clapperboard, Compass, Brain, RefreshCw, BadgeCheck, UserCog, CalendarCheck } from 'lucide-react';
+import { Shield, Users, FileText, Menu, MessageSquare, BarChart3, CheckCircle2, XCircle, Eye, Plus, Globe, User, Loader2, Send, X, Trash2, Building2, Home, DollarSign, Clock, AlertTriangle, ShieldCheck, Ban, ExternalLink, Zap, Edit, BookOpen, LogOut, Sparkles, TrendingUp, ThumbsDown, Briefcase, Crown, Landmark, Wallet, CreditCard, Package, ShoppingCart, Users2, Clapperboard, Compass, Brain, RefreshCw, BadgeCheck, UserCog, CalendarCheck, HardDrive } from 'lucide-react';
+import AdminBackups from '../components/console/AdminBackups';
 import { AdminDashboardSkeleton } from '../components/ui/Skeleton';
 import { Modal } from '../components/ui/Modal';
 import { Avatar } from '../components/Avatar';
@@ -286,6 +287,7 @@ const CONSOLE_TABS: readonly ConsoleTab[] = [
   { id: 'service_payment', group: 'platform', icon: CalendarCheck, label: 'adminServicePaymentTab', fallback: 'Service Payment', title: 'Service Payment', desc: 'adminServicePaymentDesc', descFallback: 'Pedidos, confirmados, concluídos e não concluídos de mentorias e serviços.' },
   { id: 'himmih_business', group: 'platform', icon: Briefcase, label: 'tabHimmihBusiness', fallback: 'HIMMIH Business', desc: 'himmihBusinessTabDesc' },
   { id: 'paths', group: 'platform', icon: Compass, label: 'pathsTab', fallback: 'Paths', desc: 'pathsTabDesc', descFallback: 'Saúde do motor de intenção, calibração de limiares e cobertura de conteúdo.' },
+  { id: 'backups', group: 'platform', icon: HardDrive, label: 'backupsTab', fallback: 'Backups', desc: 'backupsTabDesc', descFallback: 'Cópias encriptadas no R2 privado, runs e restore test. Só administradores.' },
   { id: 'financial', group: 'platform', icon: Landmark, label: 'finTab', fallback: 'Financeiro', desc: 'finTabDesc', descFallback: 'Preços, receita, contas bancárias, colaboradores e definições financeiras.' },
 ];
 
@@ -316,7 +318,7 @@ export function AdminPage() {
   const { worker, session } = useAuth();
   const queryClient = useQueryClient();
   const [searchParams, setSearchParams] = useSearchParams();
-  const activeTab = (searchParams.get('tab') || 'geral') as 'home' | 'geral' | 'users' | 'businesses' | 'employees' | 'leadership' | 'activations' | 'publicity' | 'deactivated' | 'messages' | 'reports' | 'postapprovals' | 'scholarships' | 'panfiloai' | 'blog' | 'credits' | 'service_payment' | 'badreviews' | 'financial' | 'shorts' | 'paths' | 'verifications' | 'himmih_business';
+  const activeTab = (searchParams.get('tab') || 'geral') as 'home' | 'geral' | 'users' | 'businesses' | 'employees' | 'leadership' | 'activations' | 'publicity' | 'deactivated' | 'messages' | 'reports' | 'postapprovals' | 'scholarships' | 'panfiloai' | 'blog' | 'credits' | 'service_payment' | 'badreviews' | 'financial' | 'shorts' | 'paths' | 'backups' | 'verifications' | 'himmih_business';
   // Memoised deliberately: queryKeys.admin.page() builds a fresh array on every
   // call, and this key is a dependency of both the warm-restore effect and the
   // snapshot-write effect below. Unmemoised, its identity changed on every
@@ -3189,6 +3191,7 @@ export function AdminPage() {
             </div>
           )}
 
+          {activeTab === 'backups' && access === 'admin' && <AdminBackups />}
           {activeTab === 'financial' && <AdminFinancialDashboard />}
 
           {activeTab === 'postapprovals' && (

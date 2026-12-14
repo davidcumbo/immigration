@@ -36,6 +36,8 @@ const FETCH_ALLOWED: Readonly<Record<string, readonly string[]>> = {
   // The Ads and Business cookie handoffs are the web's; the native app opens those sites in the browser.
   'src/pages/AdsHandoffPage.tsx': ["'/api/ads/sso/start'"],
   'src/pages/BusinessHandoffPage.tsx': ["'/api/biz/sso/start'"],
+  // Staff console: Worker-minted absolute download URL (HMAC, ~10 min), already resolved.
+  'src/components/console/AdminBackups.tsx': ['signed.url as string'],
 };
 
 /** window.location.origin where it genuinely means the page this code runs on. */

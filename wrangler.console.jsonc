@@ -40,7 +40,8 @@
   // project uses (wrangler.jsonc).
   "services": [
     { "binding": "API", "service": "immigration" },
-    { "binding": "REALTIME", "service": "immigration-realtime" }
+    { "binding": "REALTIME", "service": "immigration-realtime" },
+    { "binding": "BACKUP", "service": "himmih-backup" }
   ],
 
   "vars": {

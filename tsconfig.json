@@ -37,6 +37,7 @@
     "worker-panfilo",
     "worker-soak",
     "worker-social",
+    "worker-backup",
     "scripts",
     "functions",
     "worker_full.ts",

@@ -17,11 +17,12 @@ beforeAll(async () => {
 interface Captured {
   api: Request[];
   realtime: Request[];
+  backup: Request[];
   assets: Request[];
 }
 
 function setup(overrides: Partial<ConsoleEnv> = {}) {
-  const captured: Captured = { api: [], realtime: [], assets: [] };
+  const captured: Captured = { api: [], realtime: [], backup: [], assets: [] };
   const files: Record<string, { body: string; type: string }> = {
     '/console': { body: '<!doctype html><title>console</title>', type: 'text/html' },
     '/assets/app-abc123.js': { body: 'console.log(1)', type: 'text/javascript' },
@@ -37,6 +38,7 @@ function setup(overrides: Partial<ConsoleEnv> = {}) {
     } as unknown as Fetcher,
     API: { fetch: async (request: Request) => { captured.api.push(request); return Response.json({ ok: true }); } } as unknown as Fetcher,
     REALTIME: { fetch: async (request: Request) => { captured.realtime.push(request); return new Response(null, { status: 200 }); } } as unknown as Fetcher,
+    BACKUP: { fetch: async (request: Request) => { captured.backup.push(request); return Response.json({ ok: true, service: 'backup' }); } } as unknown as Fetcher,
     SUPABASE_URL: 'https://himmih.supabase.co',
     CONSOLE_HOST: HOST,
     ACCESS_TEAM_DOMAIN: TEST_TEAM_DOMAIN,
@@ -207,6 +209,18 @@ describe('staff console Worker — forwarding to the platform API', () => {
     expect(other.status).toBe(403);
     const garbage = await handleConsoleRequest(await signed('/api/social/x', { headers: { Authorization: 'Bearer nonsense' } }), env, deps);
     expect(garbage.status).toBe(401);
+    expect(captured.api).toHaveLength(0);
+  });
+
+  it('sends backup API calls to the dedicated backup Worker, not the main API', async () => {
+    const { env, deps, captured } = setup();
+    await handleConsoleRequest(
+      await signed('/api/backup/runs', { headers: { Authorization: supabaseToken('ana@example.com') } }),
+      env,
+      deps,
+    );
+    expect(captured.backup).toHaveLength(1);
+    expect(captured.backup[0].url).toBe(`${PUBLIC_ORIGIN}/api/backup/runs`);
     expect(captured.api).toHaveLength(0);
   });
 
