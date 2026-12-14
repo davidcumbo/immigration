@@ -266,6 +266,9 @@ describe('Notes-style publication composer', () => {
     expect(composer).toContain('keyboardInset');
     expect(composer).toContain('keyboardOpen');
     expect(composer).toContain('notes-compose--writing');
+    expect(composer).toContain('hideDockForTyping');
+    expect(composer).toContain('hasTextSelection');
+    expect(composer).toContain('selectionUpdate');
     expect(composer).toContain('IOS_ACCESSORY_PX');
     expect(composer).toContain('focusin');
     expect(composer).toContain("focus('end')");
@@ -275,7 +278,9 @@ describe('Notes-style publication composer', () => {
     expect(composer).toContain('html.style.backgroundColor');
     expect(app).toContain('isBareRoute ? \'bg-transparent\' : \'bg-background\'');
     // Dock glued to shell bottom; layout viewport pinned (no mid-canvas float).
+    // Writing hides dock; a text range clears --writing so format tools return.
     expect(css).toContain('.notes-compose--writing .notes-compose-dock');
+    expect(composer).toContain('hideDockForTyping && \'notes-compose--writing\'');
     expect(css).toMatch(/\.notes-compose-dock[\s\S]*?bottom:\s*0/);
     expect(css).not.toMatch(/\.notes-compose-dock[\s\S]*?var\(--notes-kb/);
     expect(css).toContain('touch-action: manipulation');
