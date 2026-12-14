@@ -86,6 +86,7 @@
   backdrop-filter: none;
 }
 
+:is(#root, body) .notes-compose-circle:disabled,
 :is(#root, body) .notes-compose-check:disabled {
   opacity: 0.4;
   cursor: default;

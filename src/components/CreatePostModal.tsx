@@ -25,7 +25,15 @@ import {
   MAX_SLIDES_PER_POST,
 } from '../lib/postSlides';
 import { PollComposer } from './PollComposer';
-import { PollDraft, createEmptyPollDraft, isPollDraftValid, toCreatePollParams, mapPollRow, POLL_SELECT } from '../lib/pollDraft';
+import {
+  PollDraft,
+  createEmptyPollDraft,
+  isPollDraftValid,
+  toCreatePollParams,
+  mapPollRow,
+  POLL_SELECT,
+  MAX_POLL_OPTIONS,
+} from '../lib/pollDraft';
 import { ReferencedArticle, POST_REFERENCE_SELECT, mapReferencedArticle, useArticleReferenceSearch } from '../lib/postReference';
 import { CanvasPicker } from './canvas/CanvasPicker';
 import { PostCoverEditor } from './PostCoverEditor';
@@ -921,49 +929,68 @@ export function CreatePostModal({ session, avatarUrl: _avatarUrl, onClose, editP
           <ChevronLeft size={22} strokeWidth={2.25} />
         </button>
         <div className="notes-compose-top-right">
-          <div className="notes-compose-pill">
-            {postType === 'image' ? (
-              <button
-                type="button"
-                className="notes-compose-color"
-                aria-label={t('composeBgColors') || 'Fundos de cor'}
-                aria-expanded={showColorMenu}
-                title={t('composeBgColors') || 'Fundos de cor'}
-                onClick={() => {
-                  setShowColorMenu((o) => !o);
-                  setShowPagesMenu(false);
-                  setShowFormatBar(false);
-                  setShowTypeMenu(false);
-                }}
-              >
-                <span className="notes-compose-color-dot" style={{ background: colorDotBg }} aria-hidden="true" />
-              </button>
-            ) : (
-              <span
-                className="notes-compose-color notes-compose-color--locked"
-                title={t('composeBgColors') || 'Fundo do modo'}
-                aria-hidden="true"
-              >
-                <span className="notes-compose-color-dot" style={{ background: modeFill }} />
-              </span>
-            )}
-            {postType === 'image' && (
-              <button
-                type="button"
-                aria-label={t('slidesPlural') || 'Slides'}
-                aria-expanded={showPagesMenu}
-                title={t('slidesPlural') || 'Slides'}
-                onClick={() => {
-                  setShowPagesMenu((o) => !o);
-                  setShowColorMenu(false);
-                  setShowFormatBar(false);
-                  setShowTypeMenu(false);
-                }}
-              >
-                <MoreHorizontal size={18} strokeWidth={2} />
-              </button>
-            )}
-          </div>
+          {postType === 'poll' ? (
+            <button
+              type="button"
+              className="notes-compose-circle"
+              aria-label={t('pollAddOption') || 'Adicionar opção'}
+              title={t('pollAddOption') || 'Adicionar opção'}
+              disabled={busy || pollDraft.options.length >= MAX_POLL_OPTIONS}
+              onClick={() => {
+                setPollDraft((draft) => (
+                  draft.options.length >= MAX_POLL_OPTIONS
+                    ? draft
+                    : { ...draft, options: [...draft.options, ''] }
+                ));
+              }}
+            >
+              <Plus size={20} strokeWidth={2.25} />
+            </button>
+          ) : (
+            <div className="notes-compose-pill">
+              {postType === 'image' ? (
+                <button
+                  type="button"
+                  className="notes-compose-color"
+                  aria-label={t('composeBgColors') || 'Fundos de cor'}
+                  aria-expanded={showColorMenu}
+                  title={t('composeBgColors') || 'Fundos de cor'}
+                  onClick={() => {
+                    setShowColorMenu((o) => !o);
+                    setShowPagesMenu(false);
+                    setShowFormatBar(false);
+                    setShowTypeMenu(false);
+                  }}
+                >
+                  <span className="notes-compose-color-dot" style={{ background: colorDotBg }} aria-hidden="true" />
+                </button>
+              ) : (
+                <span
+                  className="notes-compose-color notes-compose-color--locked"
+                  title={t('composeBgColors') || 'Fundo do modo'}
+                  aria-hidden="true"
+                >
+                  <span className="notes-compose-color-dot" style={{ background: modeFill }} />
+                </span>
+              )}
+              {postType === 'image' && (
+                <button
+                  type="button"
+                  aria-label={t('slidesPlural') || 'Slides'}
+                  aria-expanded={showPagesMenu}
+                  title={t('slidesPlural') || 'Slides'}
+                  onClick={() => {
+                    setShowPagesMenu((o) => !o);
+                    setShowColorMenu(false);
+                    setShowFormatBar(false);
+                    setShowTypeMenu(false);
+                  }}
+                >
+                  <MoreHorizontal size={18} strokeWidth={2} />
+                </button>
+              )}
+            </div>
+          )}
           {step === 'write' && (keyboardInset > 0 || canFinishWrite) && (
             <button
               type="button"
@@ -1188,6 +1215,7 @@ export function CreatePostModal({ session, avatarUrl: _avatarUrl, onClose, editP
                   draft={pollDraft}
                   onDraftChange={setPollDraft}
                   disabled={createPollPostMutation.isPending}
+                  hideInlineAddOption
                 />
               </div>
             ) : (

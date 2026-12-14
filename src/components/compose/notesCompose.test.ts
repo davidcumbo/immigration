@@ -126,6 +126,12 @@ describe('Notes-style publication composer', () => {
     expect(composer).toContain('modeLockedType');
     expect(composer).toContain("postType === 'video' || postType === 'poll' || postType === 'audio'");
     expect(composer).toContain('notes-compose-color--locked');
+    // Poll: circular header + adds options; colours control is gone on Poll.
+    expect(composer).toContain("postType === 'poll'");
+    expect(composer).toContain('pollAddOption');
+    expect(composer).toContain('MAX_POLL_OPTIONS');
+    expect(composer).toContain('hideInlineAddOption');
+    expect(readSource('src/components/PollComposer.tsx')).toContain('hideInlineAddOption');
     expect(composer).toContain("postType === 'image' && showColorMenu");
     expect(composer).toContain('notes-compose-check');
     expect(composer).toContain('MoreHorizontal');
