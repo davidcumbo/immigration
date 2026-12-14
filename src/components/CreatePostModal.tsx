@@ -1,14 +1,28 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Check, Send, Image as ImageIcon, X, Search, BarChart3, ChevronDown, BookOpen, Link2, Loader2, Mic,
-  ChevronLeft, ArrowUpFromLine, MoreHorizontal, ListChecks, Paperclip, ALargeSmall, SquarePen, Type, Table as TableIcon,
-  Youtube,
+  ChevronLeft, MoreHorizontal, ListChecks, Paperclip, ALargeSmall, SquarePen, Type, Table as TableIcon,
+  Youtube, Plus,
 } from 'lucide-react';
 import { Session } from '@supabase/supabase-js';
 import type { Editor } from '@tiptap/react';
 import { RichTextEditor, RichTextToolbar } from './RichTextEditor';
 import { PostSlidesEditor, COVER_KEY } from './PostSlidesEditor';
-import { SlideDraft, TextAlign, VerticalAlign, DEFAULT_TEXT_ALIGN, DEFAULT_VERTICAL_ALIGN, toSlidePayload, mapSlideRows, slidesToDrafts, POST_SLIDES_SELECT, isBlankHtml } from '../lib/postSlides';
+import {
+  SlideDraft,
+  TextAlign,
+  VerticalAlign,
+  DEFAULT_TEXT_ALIGN,
+  DEFAULT_VERTICAL_ALIGN,
+  toSlidePayload,
+  mapSlideRows,
+  slidesToDrafts,
+  POST_SLIDES_SELECT,
+  isBlankHtml,
+  createSlideDraft,
+  MAX_SLIDES_PER_POST,
+} from '../lib/postSlides';
+import { SLIDE_THEMES, DEFAULT_SLIDE_COLOR } from '../lib/slideThemes';
 import { PollComposer } from './PollComposer';
 import { PollDraft, createEmptyPollDraft, isPollDraftValid, toCreatePollParams, mapPollRow, POLL_SELECT } from '../lib/pollDraft';
 import { ReferencedArticle, POST_REFERENCE_SELECT, mapReferencedArticle, useArticleReferenceSearch } from '../lib/postReference';
@@ -85,7 +99,10 @@ export function CreatePostModal({ session, avatarUrl: _avatarUrl, onClose, editP
   );
   const [editorFontId, setEditorFontId] = useState<ComposeEditorFontId>(DEFAULT_COMPOSE_EDITOR_FONT_ID);
   const editorFont = useMemo(() => composeEditorFont(editorFontId), [editorFontId]);
-  const [showMoreMenu, setShowMoreMenu] = useState(false);
+  /** Colour swatches — opened from the current-colour circle (share slot). */
+  const [showColorMenu, setShowColorMenu] = useState(false);
+  /** Vertical Capa / Slide 1… / + rail — opened from ⋯. */
+  const [showPagesMenu, setShowPagesMenu] = useState(false);
   const [showFormatBar, setShowFormatBar] = useState(false);
   const [showTypeMenu, setShowTypeMenu] = useState(false);
   const [keyboardInset, setKeyboardInset] = useState(0);
@@ -227,9 +244,9 @@ export function CreatePostModal({ session, avatarUrl: _avatarUrl, onClose, editP
     return () => cancelAnimationFrame(frame);
   }, [editor, step, postType]);
 
-  // Dismiss colour / type sheets on an outside tap (Notes menus behave the same).
+  // Dismiss colour / pages / type sheets on an outside tap (Notes menus behave the same).
   useEffect(() => {
-    if (!showMoreMenu && !showTypeMenu) return;
+    if (!showColorMenu && !showPagesMenu && !showTypeMenu) return;
     const onPointer = (event: PointerEvent) => {
       const target = event.target as Element | null;
       if (!target) return;
@@ -241,12 +258,13 @@ export function CreatePostModal({ session, avatarUrl: _avatarUrl, onClose, editP
       ) {
         return;
       }
-      setShowMoreMenu(false);
+      setShowColorMenu(false);
+      setShowPagesMenu(false);
       setShowTypeMenu(false);
     };
     document.addEventListener('pointerdown', onPointer);
     return () => document.removeEventListener('pointerdown', onPointer);
-  }, [showMoreMenu, showTypeMenu]);
+  }, [showColorMenu, showPagesMenu, showTypeMenu]);
 
   useEffect(() => {
     const fetchGroups = async () => {
@@ -519,24 +537,32 @@ export function CreatePostModal({ session, avatarUrl: _avatarUrl, onClose, editP
     ['--tw-prose-td-borders' as string]: editorColor.muted,
   } as React.CSSProperties;
 
-  const shareDraft = async () => {
-    const plain = newPostContent.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
-    const text = [newPostTitle.trim(), plain].filter(Boolean).join('\n\n');
-    if (!text) return;
-    try {
-      if (navigator.share) await navigator.share({ text });
-      else await navigator.clipboard.writeText(text);
-    } catch {
-      /* user cancelled share sheet */
-    }
+  const openDeckPage = (key: string) => {
+    setPostType('image');
+    setStep('cover');
+    setActiveSlideKey(key);
+    setShowPagesMenu(false);
+    setShowColorMenu(false);
+    setShowFormatBar(false);
+    setShowTypeMenu(false);
+  };
+
+  const addDeckSlide = () => {
+    if (newPostSlides.length >= MAX_SLIDES_PER_POST) return;
+    const nextColor = SLIDE_THEMES[newPostSlides.length % SLIDE_THEMES.length]?.hex || DEFAULT_SLIDE_COLOR;
+    const draft = createSlideDraft(nextColor);
+    setNewPostSlides((prev) => [...prev, draft]);
+    openDeckPage(draft.key);
   };
 
   const finishWriting = () => {
-    setShowMoreMenu(false);
+    setShowColorMenu(false);
+    setShowPagesMenu(false);
     setShowFormatBar(false);
     setShowTypeMenu(false);
     if (postType === 'image') {
       if (!hasWritableImageBody) return;
+      setActiveSlideKey(COVER_KEY);
       setStep('cover');
       return;
     }
@@ -709,14 +735,32 @@ export function CreatePostModal({ session, avatarUrl: _avatarUrl, onClose, editP
         </button>
         <div className="notes-compose-top-right">
           <div className="notes-compose-pill">
-            <button type="button" aria-label={t('share') || 'Partilhar'} onClick={() => { void shareDraft(); }}>
-              <ArrowUpFromLine size={18} strokeWidth={2} />
+            <button
+              type="button"
+              className="notes-compose-color"
+              aria-label={t('composeBgColors') || 'Fundos de cor'}
+              aria-expanded={showColorMenu}
+              title={t('composeBgColors') || 'Fundos de cor'}
+              onClick={() => {
+                setShowColorMenu((o) => !o);
+                setShowPagesMenu(false);
+                setShowFormatBar(false);
+                setShowTypeMenu(false);
+              }}
+            >
+              <span className="notes-compose-color-dot" style={{ background: editorColor.bg }} aria-hidden="true" />
             </button>
             <button
               type="button"
-              aria-label={t('composeBgColors') || 'Fundos de cor'}
-              aria-expanded={showMoreMenu}
-              onClick={() => { setShowMoreMenu((o) => !o); setShowFormatBar(false); setShowTypeMenu(false); }}
+              aria-label={t('slidesPlural') || 'Slides'}
+              aria-expanded={showPagesMenu}
+              title={t('slidesPlural') || 'Slides'}
+              onClick={() => {
+                setShowPagesMenu((o) => !o);
+                setShowColorMenu(false);
+                setShowFormatBar(false);
+                setShowTypeMenu(false);
+              }}
             >
               <MoreHorizontal size={18} strokeWidth={2} />
             </button>
@@ -746,7 +790,7 @@ export function CreatePostModal({ session, avatarUrl: _avatarUrl, onClose, editP
         </div>
       </header>
 
-      {showMoreMenu && (
+      {showColorMenu && (
         <div className="notes-compose-menu notes-compose-menu--colors" role="menu" aria-label={t('composeBgColors') || 'Fundos de cor'}>
           <p className="notes-compose-menu-title">{t('composeBgColors') || 'Fundos de cor'}</p>
           <div className="notes-compose-swatches">
@@ -759,10 +803,56 @@ export function CreatePostModal({ session, avatarUrl: _avatarUrl, onClose, editP
                 aria-label={c.id}
                 className="notes-compose-swatch"
                 style={{ background: c.swatch }}
-                onClick={() => { setEditorColorId(c.id); setShowMoreMenu(false); }}
+                onClick={() => { setEditorColorId(c.id); setShowColorMenu(false); }}
               />
             ))}
           </div>
+        </div>
+      )}
+
+      {showPagesMenu && (
+        <div
+          className="notes-compose-menu notes-compose-menu--pages"
+          role="menu"
+          aria-label={t('slidesPlural') || 'Slides'}
+        >
+          <button
+            type="button"
+            role="menuitemradio"
+            aria-pressed={step === 'cover' && activeSlideKey === COVER_KEY}
+            className={cn(
+              'notes-compose-page',
+              step === 'cover' && activeSlideKey === COVER_KEY && 'notes-compose-page--on',
+            )}
+            onClick={() => openDeckPage(COVER_KEY)}
+          >
+            {t('slideCover') || 'Capa'}
+          </button>
+          {newPostSlides.map((slide, index) => (
+            <button
+              key={slide.key}
+              type="button"
+              role="menuitemradio"
+              aria-pressed={step === 'cover' && activeSlideKey === slide.key}
+              className={cn(
+                'notes-compose-page',
+                step === 'cover' && activeSlideKey === slide.key && 'notes-compose-page--on',
+              )}
+              onClick={() => openDeckPage(slide.key)}
+            >
+              {slide.title.trim() || `${t('slideSingular') || 'Slide'} ${index + 1}`}
+            </button>
+          ))}
+          <button
+            type="button"
+            role="menuitem"
+            className="notes-compose-page notes-compose-page--add"
+            disabled={newPostSlides.length >= MAX_SLIDES_PER_POST}
+            aria-label={t('newSlide') || 'Novo slide'}
+            onClick={addDeckSlide}
+          >
+            <Plus size={16} strokeWidth={2.5} />
+          </button>
         </div>
       )}
 
@@ -975,6 +1065,7 @@ export function CreatePostModal({ session, avatarUrl: _avatarUrl, onClose, editP
           <div className="notes-compose-form notes-compose-cover-stage space-y-3">
             <PostSlidesEditor
               variant="notes"
+              externalNav
               className="notes-compose-slides"
               slides={newPostSlides}
               onSlidesChange={setNewPostSlides}
@@ -1063,7 +1154,7 @@ export function CreatePostModal({ session, avatarUrl: _avatarUrl, onClose, editP
                 aria-pressed={showFormatBar}
                 title={t('editorText') || 'Aa'}
                 aria-label={t('editorText') || 'Aa'}
-                onClick={() => { setShowFormatBar((o) => !o); setShowMoreMenu(false); setShowTypeMenu(false); }}
+                onClick={() => { setShowFormatBar((o) => !o); setShowColorMenu(false); setShowPagesMenu(false); setShowTypeMenu(false); }}
               >
                 <Type size={18} />
               </button>
@@ -1093,7 +1184,7 @@ export function CreatePostModal({ session, avatarUrl: _avatarUrl, onClose, editP
               title={t('postReferenceLabel') || 'Anexar'}
               aria-label={t('postReferenceLabel') || 'Anexar'}
               aria-pressed={showArticlePicker}
-              onClick={() => { setShowArticlePicker((o) => !o); setShowMoreMenu(false); setShowFormatBar(false); }}
+              onClick={() => { setShowArticlePicker((o) => !o); setShowColorMenu(false); setShowPagesMenu(false); setShowFormatBar(false); }}
             >
               <Paperclip size={18} />
             </button>
@@ -1102,7 +1193,7 @@ export function CreatePostModal({ session, avatarUrl: _avatarUrl, onClose, editP
               title="Aa"
               aria-label={t('composeFonts') || 'Aa'}
               aria-pressed={showFormatBar}
-              onClick={() => { setShowFormatBar((o) => !o); setShowMoreMenu(false); setShowTypeMenu(false); }}
+              onClick={() => { setShowFormatBar((o) => !o); setShowColorMenu(false); setShowPagesMenu(false); setShowTypeMenu(false); }}
             >
               <ALargeSmall size={18} />
             </button>
@@ -1114,7 +1205,7 @@ export function CreatePostModal({ session, avatarUrl: _avatarUrl, onClose, editP
                   title={t('composePostTypeNote') || t('photo') || 'Nota'}
                   aria-label={t('composePostTypeNote') || t('photo') || 'Nota'}
                   aria-pressed={postType === 'image'}
-                  onClick={() => { setPostType('image'); setShowTypeMenu(false); setShowMoreMenu(false); }}
+                  onClick={() => { setPostType('image'); setShowTypeMenu(false); setShowColorMenu(false); setShowPagesMenu(false); }}
                 >
                   <ImageIcon size={18} />
                 </button>
@@ -1123,7 +1214,7 @@ export function CreatePostModal({ session, avatarUrl: _avatarUrl, onClose, editP
                   title={t('video') || 'Vídeo'}
                   aria-label={t('video') || 'Vídeo'}
                   aria-pressed={postType === 'video'}
-                  onClick={() => { setPostType('video'); setShowTypeMenu(false); setShowMoreMenu(false); setShowFormatBar(false); }}
+                  onClick={() => { setPostType('video'); setShowTypeMenu(false); setShowColorMenu(false); setShowPagesMenu(false); setShowFormatBar(false); }}
                 >
                   <Youtube size={18} />
                 </button>
@@ -1132,7 +1223,7 @@ export function CreatePostModal({ session, avatarUrl: _avatarUrl, onClose, editP
                   title={t('poll') || 'Sondagem'}
                   aria-label={t('poll') || 'Sondagem'}
                   aria-pressed={postType === 'poll'}
-                  onClick={() => { setPostType('poll'); setShowTypeMenu(false); setShowMoreMenu(false); setShowFormatBar(false); }}
+                  onClick={() => { setPostType('poll'); setShowTypeMenu(false); setShowColorMenu(false); setShowPagesMenu(false); setShowFormatBar(false); }}
                 >
                   <BarChart3 size={18} />
                 </button>
@@ -1141,7 +1232,7 @@ export function CreatePostModal({ session, avatarUrl: _avatarUrl, onClose, editP
                   title={t('catAudio') || 'Áudio'}
                   aria-label={t('catAudio') || 'Áudio'}
                   aria-pressed={postType === 'audio'}
-                  onClick={() => { setPostType('audio'); setShowTypeMenu(false); setShowMoreMenu(false); setShowFormatBar(false); }}
+                  onClick={() => { setPostType('audio'); setShowTypeMenu(false); setShowColorMenu(false); setShowPagesMenu(false); setShowFormatBar(false); }}
                 >
                   <Mic size={18} />
                 </button>
@@ -1155,7 +1246,7 @@ export function CreatePostModal({ session, avatarUrl: _avatarUrl, onClose, editP
                 className="notes-compose-fab"
                 aria-label={t('createPost') || 'Tipo'}
                 aria-expanded={showTypeMenu}
-                onClick={() => { setShowTypeMenu((o) => !o); setShowMoreMenu(false); setShowFormatBar(false); }}
+                onClick={() => { setShowTypeMenu((o) => !o); setShowColorMenu(false); setShowPagesMenu(false); setShowFormatBar(false); }}
               >
                 <SquarePen size={18} />
               </button>
