@@ -6,10 +6,7 @@ import {
   LayoutGrid,
   Lightbulb,
   LogOut,
-  Menu,
   MessageSquare,
-  MoreHorizontal,
-  Paperclip,
   Settings,
   SquarePen,
   X,
@@ -25,23 +22,27 @@ import './journeyMuse.css';
 
 const SIDEBAR_KEY = 'journey-muse-sidebar-open';
 
+export type JourneyMuseHeaderApi = {
+  openMenu: () => void;
+  closeDrawer: () => void;
+};
+
 export interface JourneyMuseShellProps {
   userId: string | undefined;
   userName: string;
   avatar: ReactNode;
   planLabel?: string;
-  conversationTitle: string;
-  processSubtitle: string;
   conversations: GroupableConversation[];
   activeConversationId: string | null;
   surface: JourneyMuseSurface;
   showEmptyHome: boolean;
+  /** Platform PageHeader (or tool header) — never a second Muse chrome bar. */
+  header?: ReactNode | ((api: JourneyMuseHeaderApi) => ReactNode);
   children: ReactNode;
   onSurfaceChange: (surface: JourneyMuseSurface) => void;
   onNewChat: () => void;
   onOpenConversation: (id: string) => void;
   onQuickStart: (prompt: string) => void;
-  onAttachDocuments: () => void;
   onSignOut: () => void;
   /** Opens the existing journey profile wizard — keeps the overview profile entry reachable from the shell. */
   onOpenProfile?: () => void;
@@ -65,18 +66,16 @@ export function JourneyMuseShell({
   userName,
   avatar,
   planLabel,
-  conversationTitle,
-  processSubtitle,
   conversations,
   activeConversationId,
   surface,
   showEmptyHome,
+  header,
   children,
   onSurfaceChange,
   onNewChat,
   onOpenConversation,
   onQuickStart,
-  onAttachDocuments,
   onSignOut,
   onOpenProfile,
   search,
@@ -136,6 +135,12 @@ export function JourneyMuseShell({
   ].filter(Boolean).join(' ');
 
   const closeDrawer = () => setDrawerOpen(false);
+  const openMenu = () => {
+    if (typeof window !== 'undefined' && window.innerWidth <= 900) setDrawerOpen(true);
+    else setSidebarOpen(true);
+  };
+  const headerApi: JourneyMuseHeaderApi = { openMenu, closeDrawer };
+  const headerNode = typeof header === 'function' ? header(headerApi) : header;
 
   return (
     <div className={shellClass}>
@@ -147,6 +152,16 @@ export function JourneyMuseShell({
         <div className="journey-muse__brand">
           <span className="journey-muse__brand-mark" aria-hidden="true">H</span>
           <span>HIMMIH TRIP</span>
+          {drawerOpen ? (
+            <button
+              type="button"
+              className="journey-muse__icon-btn ml-auto"
+              aria-label={t('journeyMuseCloseMenu') || 'Close menu'}
+              onClick={closeDrawer}
+            >
+              <X size={18} />
+            </button>
+          ) : null}
         </div>
 
         <button type="button" className="journey-muse__new" onClick={() => { onNewChat(); closeDrawer(); }}>
@@ -224,39 +239,7 @@ export function JourneyMuseShell({
       </aside>
 
       <div className="journey-muse__main">
-        <header className="journey-muse__top">
-          <button
-            type="button"
-            className="journey-muse__icon-btn"
-            aria-label={drawerOpen || sidebarOpen ? (t('journeyMuseCollapseSidebar') || 'Collapse sidebar') : (t('journeyMuseExpandSidebar') || 'Open menu')}
-            onClick={() => {
-              if (window.innerWidth <= 900) setDrawerOpen((open) => !open);
-              else setSidebarOpen((open) => !open);
-            }}
-          >
-            {drawerOpen ? <X size={18} /> : <Menu size={18} />}
-          </button>
-          <div className="journey-muse__title-wrap">
-            <h1 className="journey-muse__title">{conversationTitle}</h1>
-            {processSubtitle ? <p className="journey-muse__subtitle">{processSubtitle}</p> : null}
-          </div>
-          <button
-            type="button"
-            className="journey-muse__icon-btn"
-            aria-label={t('journeyMuseAttachDocs') || 'Attach documents'}
-            onClick={onAttachDocuments}
-          >
-            <Paperclip size={18} />
-          </button>
-          <button
-            type="button"
-            className="journey-muse__icon-btn"
-            aria-label={t('moreOptions') || 'More'}
-            onClick={() => onSurfaceChange('library')}
-          >
-            <MoreHorizontal size={18} />
-          </button>
-        </header>
+        {headerNode}
 
         <div className="journey-muse__body">
           {/* Quick chips are additive only — never replace children (entry flow, chat, hub). */}
