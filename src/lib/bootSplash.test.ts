@@ -30,14 +30,17 @@ describe('index.html launch screen', () => {
     expect(script).toBeLessThan(html.search(/^\s*<body>/m));
     expect(headers).toMatch(/\/boot-splash\.js\n\s+Cache-Control: public, max-age=0, must-revalidate/);
   });
-  it('shows the header mark, the name HIMMIH TRIP, and four bouncing dots while waiting', () => {
+  it('shows the header mark and four bouncing dots while waiting — no bottom brand strip', () => {
     expect(html).toContain('boot-splash-mark');
     expect(html).toContain('src="/src/assets/images/himmih-icon-hd.png"');
-    expect(html).toContain('<p>HIMMIH TRIP</p>');
     expect(html).toContain('boot-splash-dots');
     expect(html).toContain('#boot-splash[data-boot-waiting] .boot-splash-dots');
     expect(html).toContain('@keyframes boot-splash-dot');
     expect(html).toMatch(/boot-splash-dots[\s\S]*?<span><\/span><span><\/span><span><\/span><span><\/span>/);
+    // Full-bleed like /compose: no foot brand strip, no progress bar leftovers.
+    expect(html).not.toContain('<p>HIMMIH TRIP</p>');
+    expect(html).not.toMatch(/#boot-splash p\s*\{/);
+    expect(html).toMatch(/html\[data-standalone-boot\] #boot-splash[\s\S]*?min-height:\s*100dvh/);
     expect(html).not.toContain('boot-splash-progress');
     expect(html).not.toContain('boot-splash-passport');
     expect(html).not.toContain('boot-splash-passport-fan.js');
@@ -107,6 +110,15 @@ describe('public/boot-splash.js', () => {
     expect(switchScript).toContain(`'${BOOT_SPLASH_SUPPRESS_ONCE_KEY}'`);
     expect(switchScript).toContain(`'${BOOT_SPLASH_SESSION_VALUE}'`);
     expect(switchScript).not.toMatch(/localStorage\.getItem\('bootSplash/);
+  });
+  it('paints html/body with the splash canvas (compose safe-area pattern)', () => {
+    expect(switchScript).toContain('paintSplashCanvas');
+    expect(switchScript).toContain("pink: '#FDE7F0'");
+    expect(switchScript).toContain('root.style.backgroundColor = splashBg');
+    expect(switchScript).toContain('document.body.style.backgroundColor = splashBg');
+    localStorage.setItem('theme', 'pink');
+    run(true);
+    expect(document.documentElement.style.backgroundColor).toBe('rgb(253, 231, 240)');
   });
 });
 

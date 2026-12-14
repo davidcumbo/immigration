@@ -28,10 +28,10 @@ describe('splash once on cold start — locks', () => {
     expect(js).not.toMatch(/localStorage\.setItem\('bootSplash/);
   });
 
-  it('does not redesign the splash markup or pink canvas', () => {
+  it('keeps the airplane mark and pink canvas, without a bottom brand strip', () => {
     const html = read('index.html');
     expect(html).toContain('src="/src/assets/images/himmih-icon-hd.png"');
-    expect(html).toContain('<p>HIMMIH TRIP</p>');
+    expect(html).not.toContain('<p>HIMMIH TRIP</p>');
     expect(html).toMatch(/boot-splash-dots[\s\S]*?<span><\/span><span><\/span><span><\/span><span><\/span>/);
     expect(html).toContain('background: #FDE7F0');
   });
