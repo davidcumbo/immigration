@@ -73,7 +73,7 @@ describe('CaseJourneyDashboard render — content parity smoke', () => {
     expect(container!.textContent).toContain('Recent activity');
   });
 
-  it('embedded layout omits the page title and name row', async () => {
+  it('embedded layout omits the page title, name row and route repeat', async () => {
     const { CaseJourneyDashboard } = await import('./CaseJourneyDashboard');
     container = document.createElement('div');
     document.body.appendChild(container);
@@ -89,7 +89,11 @@ describe('CaseJourneyDashboard render — content parity smoke', () => {
     expect(rootEl!.getAttribute('data-layout')).toBe('embedded');
     expect(container!.querySelector('.biz-journey-page-title')).toBeNull();
     expect(container!.querySelector('.biz-journey-name')).toBeNull();
-    expect(container!.textContent).toContain('Open planning');
+    expect(container!.querySelector('.biz-journey-avatar')).toBeNull();
+    // Planning CTA lives once in the planning-stage block, not as a second identity row.
+    expect(container!.querySelector('[data-testid="case-panel-has-plans"]')).not.toBeNull();
+    expect(container!.textContent).toContain('Profile readiness for AI');
+    expect(container!.textContent).toContain('Process — start to arrival');
     expect(container!.textContent).toContain('Tools');
   });
 

@@ -2116,7 +2116,7 @@ const fr: Record<string, string> = {
   'relocation.panel.readiness': 'Préparation du profil pour l’IA',
   'relocation.panel.readinessMore': 'Plus de champs au profil améliorent l\'analyse IA.',
   'relocation.panel.readinessDone': 'Profil prêt pour une analyse IA complète.',
-  'relocation.panel.processHeading': 'Ton parcours, guidé du départ à l’arrivée',
+  'relocation.panel.processHeading': 'Parcours — du départ à l’arrivée',
   'relocation.panel.stepOf': 'Étape {n}/{total} · {label}',
   'relocation.panel.overall': 'Progression globale',
   'relocation.panel.continue': 'Ouvrir',

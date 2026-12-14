@@ -18,12 +18,14 @@ describe('RelocationCase — org dossier first, live mirror under it', () => {
     expect(CASE).toMatch(/!linked \? \([\s\S]*RelocationEmployeeLinkCard/);
   });
 
-  it('keeps the organization dossier always open (not folded under details)', () => {
+  it('keeps the organization dossier always open with shared-access under it', () => {
     expect(CASE).toContain('testId="case-office-file"');
     expect(CASE).toContain('data-testid="case-office-body"');
     expect(CASE).toContain('OrganizationDossier');
     expect(CASE).not.toContain('biz-journey-office');
     expect(CASE).not.toMatch(/<details[\s\S]*OrganizationDossier/);
+    // Unlink / shared access belongs with the org file, before the live mirror.
+    expect(CASE).toMatch(/OrganizationDossier[\s\S]*compact[\s\S]*case-journey-mirror/);
   });
 
   it('uses a single case eyebrow — Painel title only on the mirror section', () => {

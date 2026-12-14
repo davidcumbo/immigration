@@ -344,6 +344,17 @@ export function RelocationCase() {
         testId="case-office-file"
       >
         <OrganizationDossier {...dossierProps} />
+        {linked ? (
+          <RelocationEmployeeLinkCard
+            row={row}
+            manage={manage}
+            closed={closed}
+            busy={busy}
+            onInvite={async () => undefined}
+            onUnlink={unlink}
+            compact
+          />
+        ) : null}
       </SectionShell>
 
       {linked && dashboard ? (
@@ -358,18 +369,6 @@ export function RelocationCase() {
             layout="embedded"
           />
         </SectionShell>
-      ) : null}
-
-      {linked ? (
-        <RelocationEmployeeLinkCard
-          row={row}
-          manage={manage}
-          closed={closed}
-          busy={busy}
-          onInvite={async () => undefined}
-          onUnlink={unlink}
-          compact
-        />
       ) : null}
 
       {editing && (

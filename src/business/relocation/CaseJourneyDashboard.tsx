@@ -313,14 +313,8 @@ export function CaseJourneyDashboard({
 
       <div className="biz-journey-list">
         <CardShell flush>
-          {embedded ? (
-            <Row
-              icon={User}
-              title={t('relocation.panel.openPlanning')}
-              desc={routeLine}
-              onOpen={() => openTool('planning')}
-            />
-          ) : (
+          {/* Standalone keeps identity; embedded already has name/route in the case header. */}
+          {!embedded ? (
             <button type="button" className="biz-journey-row" onClick={() => openTool('planning')}>
               <span className="biz-journey-avatar">
                 <Avatar name={displayName} url={employee?.avatar_url} size={48} />
@@ -331,7 +325,7 @@ export function CaseJourneyDashboard({
               </span>
               <ChevronRight className="biz-journey-chevron" aria-hidden="true" />
             </button>
-          )}
+          ) : null}
           <div className="biz-journey-row">
             <span className="biz-journey-main">
               <span className="biz-journey-title">{t('relocation.panel.readiness')}</span>
