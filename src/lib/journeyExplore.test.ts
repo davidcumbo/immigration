@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { JOURNEY_EXPLORE_LINKS, journeyTabForSurface } from './journeyExplore';
+import { JOURNEY_EXPLORE_LINKS, JOURNEY_LIBRARY_TOOL_TABS, journeyTabForSurface } from './journeyExplore';
+import { JOURNEY_TABS } from './journeyTabs';
 
 describe('journeyExplore', () => {
   it('points every explore shortcut at an existing App path', () => {
@@ -24,5 +25,10 @@ describe('journeyExplore', () => {
     expect(journeyTabForSurface('ideas')).toBe('planning');
     expect(journeyTabForSurface('goals')).toBe('relocation');
     expect(journeyTabForSurface('library')).toBeNull();
+  });
+
+  it('keeps every non-overview journey tab reachable from Library / bottom nav', () => {
+    const nonOverview = JOURNEY_TABS.filter((tab) => tab !== 'overview');
+    expect([...JOURNEY_LIBRARY_TOOL_TABS].sort()).toEqual([...nonOverview].sort());
   });
 });

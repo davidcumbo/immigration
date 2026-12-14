@@ -58,4 +58,34 @@ describe('JourneyMuseShell', () => {
     expect(host.textContent).toContain('jobs');
     expect(host.querySelector('[data-testid="chat-body"]')?.textContent).toBe('chat body');
   });
+
+  it('keeps children visible when empty-home chips are shown (no feature loss)', () => {
+    render(
+      <JourneyMuseShell
+        userId="11111111-1111-4111-8111-111111111111"
+        userName="Ana"
+        avatar={<span>A</span>}
+        conversationTitle="Panfilo.ai"
+        processSubtitle=""
+        conversations={[]}
+        activeConversationId={null}
+        surface="chat"
+        showEmptyHome
+        onSurfaceChange={() => undefined}
+        onNewChat={() => undefined}
+        onOpenConversation={() => undefined}
+        onQuickStart={() => undefined}
+        onAttachDocuments={() => undefined}
+        onSignOut={() => undefined}
+        onOpenProfile={() => undefined}
+        search=""
+        onSearchChange={() => undefined}
+      >
+        <div data-testid="entry-flow">entry flow</div>
+      </JourneyMuseShell>,
+    );
+
+    expect(host.textContent).toContain('journeyMuseEmptyTitle');
+    expect(host.querySelector('[data-testid="entry-flow"]')?.textContent).toBe('entry flow');
+  });
 });

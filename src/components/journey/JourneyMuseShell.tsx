@@ -43,6 +43,8 @@ export interface JourneyMuseShellProps {
   onQuickStart: (prompt: string) => void;
   onAttachDocuments: () => void;
   onSignOut: () => void;
+  /** Opens the existing journey profile wizard — keeps the overview profile entry reachable from the shell. */
+  onOpenProfile?: () => void;
   search: string;
   onSearchChange: (value: string) => void;
 }
@@ -76,6 +78,7 @@ export function JourneyMuseShell({
   onQuickStart,
   onAttachDocuments,
   onSignOut,
+  onOpenProfile,
   search,
   onSearchChange,
 }: JourneyMuseShellProps) {
@@ -194,13 +197,21 @@ export function JourneyMuseShell({
         </nav>
 
         <div className="journey-muse__footer">
-          <div className="journey-muse__footer-row">
+          <button
+            type="button"
+            className="journey-muse__footer-link"
+            onClick={() => {
+              onOpenProfile?.();
+              closeDrawer();
+            }}
+            aria-label={t('editProfile') || userName}
+          >
             <span className="settings-avatar shrink-0">{avatar}</span>
-            <div className="min-w-0 flex-1">
-              <div className="ui-list-title truncate">{userName}</div>
-              {planLabel ? <div className="ui-list-desc truncate">{planLabel}</div> : null}
-            </div>
-          </div>
+            <span className="min-w-0 flex-1 text-left">
+              <span className="ui-list-title truncate block">{userName}</span>
+              {planLabel ? <span className="ui-list-desc truncate block">{planLabel}</span> : null}
+            </span>
+          </button>
           <Link to="/settings" className="journey-muse__footer-link" onClick={closeDrawer}>
             <Settings size={16} aria-hidden="true" />
             {t('settings') || 'Settings'}
@@ -248,6 +259,7 @@ export function JourneyMuseShell({
         </header>
 
         <div className="journey-muse__body">
+          {/* Quick chips are additive only — never replace children (entry flow, chat, hub). */}
           {surface === 'chat' && showEmptyHome ? (
             <div className="journey-muse__empty">
               <h2>{t('journeyMuseEmptyTitle') || 'Panfilo.ai'}</h2>
@@ -265,7 +277,8 @@ export function JourneyMuseShell({
                 ))}
               </div>
             </div>
-          ) : children}
+          ) : null}
+          {children}
         </div>
 
         <div className="journey-muse__bottom">

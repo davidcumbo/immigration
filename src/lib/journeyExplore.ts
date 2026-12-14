@@ -27,6 +27,21 @@ export const JOURNEY_EXPLORE_LINKS: readonly JourneyExploreLink[] = [
 /** Bottom-nav surfaces mapped onto existing journey tabs / chat. */
 export type JourneyMuseSurface = 'chat' | 'documents' | 'ideas' | 'goals' | 'library';
 
+/**
+ * Every journey tool tab that must stay reachable after the Muse shell.
+ * Bottom nav covers documents / planning / relocation; the rest live in Library.
+ */
+export const JOURNEY_LIBRARY_TOOL_TABS = [
+  'relocation',
+  'planning',
+  'documents',
+  'financial',
+  'prep',
+  'logistics',
+  'programs',
+  'extra',
+] as const;
+
 export function journeyTabForSurface(surface: JourneyMuseSurface): string | null {
   switch (surface) {
     case 'documents':

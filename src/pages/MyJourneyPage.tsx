@@ -1143,12 +1143,13 @@ export function MyJourneyPage() {
     void refreshMuseConversations();
   }, [user?.id, refreshMuseConversations, discoveryMessages.length]);
 
+  // Sync bottom-nav highlight from deep tool tabs. Never force overview → chat:
+  // Library also uses overview, and Chat vs Library is chosen by the shell handlers.
   useEffect(() => {
     if (activeTab === 'documents') setMuseSurface('documents');
     else if (activeTab === 'planning') setMuseSurface('ideas');
     else if (activeTab === 'relocation') setMuseSurface('goals');
-    else if (activeTab === 'overview') setMuseSurface('chat');
-    else setMuseSurface('library');
+    else if (activeTab !== 'overview') setMuseSurface('library');
   }, [activeTab]);
 
   // Chat-first: once the member has a path, open the discovery chat as the main surface.
@@ -2931,8 +2932,13 @@ export function MyJourneyPage() {
   // A tool's inner screen was a step of its own (openScreen pushes): Back is that step. A tool's list replaced
   // the overview (setActiveTab replaces), so its Back is the overview, the view the member came from.
   const goBack = () => {
-    if (!screen) setActiveTab('overview');
-    else screenBack(() => openScreen(screen === 'document' ? documentListScreen : null));
+    if (!screen) {
+      // Return to the Library hub so every tool stays one tap away (never a blank chat-only overview).
+      setMuseSurface('library');
+      setActiveTab('overview');
+    } else {
+      screenBack(() => openScreen(screen === 'document' ? documentListScreen : null));
+    }
   };
   // Each tool that has a guide shows it from its bar; the overview's is a row of its profile group.
   const guideTabs: readonly JourneyTab[] = ['documents', 'financial', 'prep', 'logistics', 'extra'];
@@ -2998,6 +3004,7 @@ export function MyJourneyPage() {
       onQuickStart={handleMuseQuickStart}
       onAttachDocuments={() => handleMuseSurfaceChange('documents')}
       onSignOut={() => { void signOut(); }}
+      onOpenProfile={handleOpenProfileWizard}
       search={museSearch}
       onSearchChange={setMuseSearch}
     >
@@ -3526,6 +3533,10 @@ export function MyJourneyPage() {
                 </motion.div>
               )}
 
+              {/* Hub completo (perfil já acima): processo, ferramentas, alertas — Biblioteca / não-Chat.
+                  No Chat ficam só a conversa e o fluxo de entrada, sem perder caminhos: Library + nav inferior. */}
+              {museSurface !== 'chat' ? (
+                <>
               {/* A member with a plan: Panfilo.ai in the panel — the one general chat. It reads the plan, finds jobs,
                   community groups and specialists, and proposes changes the member confirms. (A member who is
                   still exploring has the groups above; one who has not answered the entry question yet answers it
@@ -3569,8 +3580,7 @@ export function MyJourneyPage() {
                 </div>
               </section>
 
-              {/* The panel's tools — Muse Library surface + legacy list. */}
-              {museSurface !== 'chat' ? (
+              {/* The panel's tools — Muse Library surface + legacy list (all tabs preserved). */}
               <section ref={tabStripRef} className="scroll-mt-20">
                 <h2 className="ui-list-heading">{t('hubYourTools')}</h2>
                 <nav ref={measureToolsCard} className="ui-card" aria-label={t('myJourney')}>
@@ -3584,13 +3594,19 @@ export function MyJourneyPage() {
                         : tool.id === 'financial' && profile?.initial_budget
                           ? formatJourneyMoney(currentBalance, profile?.budget_currency)
                           : undefined}
-                      onOpen={() => setActiveTab(tool.id)}
+                      onOpen={() => {
+                        // Keep bottom-nav in sync for the three mapped tools; other tools stay under Library.
+                        if (tool.id === 'documents') setMuseSurface('documents');
+                        else if (tool.id === 'planning') setMuseSurface('ideas');
+                        else if (tool.id === 'relocation') setMuseSurface('goals');
+                        else setMuseSurface('library');
+                        setActiveTab(tool.id);
+                      }}
                       guide={`journey-tool-${tool.id}`}
                     />
                   ))}
                 </nav>
               </section>
-              ) : null}
 
               {journeyNextAction.kind !== 'financial' && currentBalance < (profile?.initial_budget || 0) * 0.2 && (
                 <section>
@@ -3611,6 +3627,8 @@ export function MyJourneyPage() {
                   </div>
                 </section>
               )}
+                </>
+              ) : null}
 
             {/* Reset confirmation — this wipes every journey table for the user, so it is
                 deliberately explicit about what is about to be lost. */}
