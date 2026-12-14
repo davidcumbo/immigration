@@ -126,7 +126,7 @@ Exact live counts (2026-12-14):
 | `chat_history` | 38 | 112 kB | **Separate** — event Q&A (`event_id`, `question`, `answer`). Not messaging. |
 | `admin_user_messages` | 33 | 184 kB | **Staff ↔ member** console messages. |
 | `posts` | 14 232 | 116 MB | **Primary social feed posts**. |
-| `video_posts` | 0 | 56 kB | **Legacy/admin YouTube-style rows** (`youtube_url`). Only `AdminBusinessDetail` `.from('video_posts')`. Empty. Candidate for later archive **after** backup — not same as Shorts. |
+| `video_posts` | 0 | 56 kB | **Legacy/admin external video link rows**. Only `AdminBusinessDetail` `.from('video_posts')`. Empty. Candidate for later archive **after** backup — not same as Shorts. |
 | `turismo_posts` | 0 | 2 088 kB | **Stories strip** (24h media). Live code path; empty in prod right now. |
 | `blog_posts` | 58 | 536 kB | **Institutional/blog** (`BlogPage`). Separate product surface. |
 | `shorts` | 41 | 416 kB | Vertical video product (not `video_posts`). |
