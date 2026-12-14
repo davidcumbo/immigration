@@ -20,6 +20,7 @@ const IMAGE_HOSTS = [
   'https://*.supabase.co',
   'https://images.unsplash.com',
   'https://picsum.photos',
+  'https://fastly.picsum.photos',
   'https://flagcdn.com',
   'https://img.youtube.com',
   'https://i.ytimg.com',
