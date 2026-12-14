@@ -883,7 +883,9 @@ async function hasExpectedFileSignature(file: File, contentType: string): Promis
 // receive the image with HTTP 200 and still refuse to paint it because of CSP.
 //
 // picsum.photos is an external placeholder-avatar seed source used the same way
-// as Unsplash.
+// as Unsplash. picsum.photos redirects to fastly.picsum.photos, and a redirect is
+// re-checked against the policy, so both hosts are named (same pattern as
+// img.youtube.com → i.ytimg.com).
 //
 // UI Inter is self-hosted at /fonts/inter/ (font-src 'self'). fonts.googleapis.com
 // / fonts.gstatic.com remain listed for any legacy third-party embed; product CSS
@@ -919,7 +921,7 @@ const CONTENT_SECURITY_POLICY = [
   "script-src 'self' https://challenges.cloudflare.com https://js.stripe.com",
   "worker-src 'self' blob:",
   "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
-  "img-src 'self' data: blob: https://images.unsplash.com https://*.supabase.co https://immi7.pages.dev https://immitrip.com https://www.immitrip.com https://picsum.photos https://img.youtube.com https://i.ytimg.com https://api.maptiler.com https://upload.wikimedia.org https://thumb.wikimedia.org https://flagcdn.com https://rtk-assets.realtime.cloudflare.com https://*.stripe.com",
+  "img-src 'self' data: blob: https://images.unsplash.com https://*.supabase.co https://immi7.pages.dev https://immitrip.com https://www.immitrip.com https://picsum.photos https://fastly.picsum.photos https://img.youtube.com https://i.ytimg.com https://api.maptiler.com https://upload.wikimedia.org https://thumb.wikimedia.org https://flagcdn.com https://rtk-assets.realtime.cloudflare.com https://*.stripe.com",
   "font-src 'self' data: https://fonts.gstatic.com",
   "media-src 'self' blob: https://*.supabase.co https://immi7.pages.dev https://immitrip.com https://www.immitrip.com https://rtk-assets.realtime.cloudflare.com",
   // The chat hub's WebSocket is same-site, but not every browser extends 'self' to wss:, so the
