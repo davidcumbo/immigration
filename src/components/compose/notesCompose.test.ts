@@ -16,6 +16,12 @@ import {
   composeEditorFont,
   isComposeEditorFontId,
 } from '../../lib/composeEditorFonts';
+import {
+  COMPOSE_EDITOR_SIZES,
+  DEFAULT_COMPOSE_EDITOR_SIZE_ID,
+  composeEditorSize,
+  isComposeEditorSizeId,
+} from '../../lib/composeEditorSizes';
 
 /**
  * Owner lock (2026-12-09): publication editor is a Notes-style `/compose` page —
@@ -72,6 +78,19 @@ describe('Notes-style publication composer', () => {
     expect(composeEditorFont('mono').family.toLowerCase()).toContain('monospace');
   });
 
+  it('exposes Aa size steps without a typeface picker on /compose', () => {
+    expect(DEFAULT_COMPOSE_EDITOR_SIZE_ID).toBe('md');
+    expect(COMPOSE_EDITOR_SIZES.map((s) => s.id)).toEqual(['sm', 'md', 'lg', 'xl']);
+    expect(isComposeEditorSizeId('lg')).toBe(true);
+    expect(isComposeEditorSizeId('nope')).toBe(false);
+    expect(composeEditorSize('xl').rem).toBe('1.875rem');
+    const composer = readSource('src/components/CreatePostModal.tsx');
+    expect(composer).toContain('COMPOSE_EDITOR_SIZES');
+    expect(composer).toContain('notes-compose-size');
+    expect(composer).not.toContain('COMPOSE_EDITOR_FONTS.map');
+    expect(composer).toContain('--notes-font-size');
+  });
+
   it('is a full /compose page with Notes chrome, not a portal modal', () => {
     const page = readSource('src/pages/CreatePostPage.tsx');
     const app = readSource('src/App.tsx');
@@ -93,7 +112,8 @@ describe('Notes-style publication composer', () => {
     expect(composer).toContain('composeCanvaCover');
     expect(composer).toContain('composeSkipCover');
     expect(composer).toContain('COMPOSE_EDITOR_COLORS');
-    expect(composer).toContain('COMPOSE_EDITOR_FONTS');
+    expect(composer).toContain('COMPOSE_EDITOR_SIZES');
+    expect(composer).not.toContain('COMPOSE_EDITOR_FONTS.map');
     expect(composer).toContain('Youtube');
     // Nota/Vídeo/Sondagem/Áudio only via FAB menu — not repeated as dock icons.
     expect(composer).toContain('notes-compose-fab');
@@ -128,8 +148,9 @@ describe('Notes-style publication composer', () => {
     expect(css).toContain('.notes-compose-menu--pages');
     expect(css).toContain('.notes-compose-page');
     expect(css).toContain('.notes-compose-swatch');
-    expect(css).toContain('.notes-compose-font');
+    expect(css).toContain('.notes-compose-size');
     expect(css).toContain('--notes-font');
+    expect(css).toContain('--notes-font-size');
     expect(css).toContain('.notes-compose-form');
     expect(css).toMatch(/\.notes-compose-form[\s\S]*?\.ui-field-label[\s\S]*?var\(--notes-fg/);
     expect(css).toMatch(/\.notes-compose-form[\s\S]*?\.text-muted-foreground[\s\S]*?--notes-fg/);

@@ -59,11 +59,15 @@ import {
 } from '../lib/composeEditorColors';
 import { getSlidePalette } from '../lib/slideThemes';
 import {
-  COMPOSE_EDITOR_FONTS,
   composeEditorFont,
   DEFAULT_COMPOSE_EDITOR_FONT_ID,
-  type ComposeEditorFontId,
 } from '../lib/composeEditorFonts';
+import {
+  COMPOSE_EDITOR_SIZES,
+  composeEditorSize,
+  DEFAULT_COMPOSE_EDITOR_SIZE_ID,
+  type ComposeEditorSizeId,
+} from '../lib/composeEditorSizes';
 import './compose/notesCompose.css';
 
 interface CreatePostModalProps {
@@ -112,8 +116,10 @@ export function CreatePostModal({ session, avatarUrl: _avatarUrl, onClose, editP
       : composeEditorColor(editorColorId)),
     [editorColorId],
   );
-  const [editorFontId, setEditorFontId] = useState<ComposeEditorFontId>(DEFAULT_COMPOSE_EDITOR_FONT_ID);
-  const editorFont = useMemo(() => composeEditorFont(editorFontId), [editorFontId]);
+  // Typeface stays system; Aa panel only picks size.
+  const editorFont = useMemo(() => composeEditorFont(DEFAULT_COMPOSE_EDITOR_FONT_ID), []);
+  const [editorSizeId, setEditorSizeId] = useState<ComposeEditorSizeId>(DEFAULT_COMPOSE_EDITOR_SIZE_ID);
+  const editorSize = useMemo(() => composeEditorSize(editorSizeId), [editorSizeId]);
   /** Colour swatches — opened from the current-colour circle (share slot). */
   const [showColorMenu, setShowColorMenu] = useState(false);
   /** Vertical Capa / Slide 1… / + rail — opened from ⋯. */
@@ -801,6 +807,7 @@ export function CreatePostModal({ session, avatarUrl: _avatarUrl, onClose, editP
         ['--notes-fg' as string]: pageInk.fg,
         ['--notes-muted' as string]: pageInk.muted,
         ['--notes-font' as string]: editorFont.family,
+        ['--notes-font-size' as string]: editorSize.rem,
         ['--notes-kb' as string]: `${keyboardInset}px`,
         background: pageFill,
         color: pageInk.fg,
@@ -1225,20 +1232,20 @@ export function CreatePostModal({ session, avatarUrl: _avatarUrl, onClose, editP
       </div>
 
       {showNotesDock && showFormatBar && (
-        <div className="notes-compose-format" role="dialog" aria-label={t('composeFonts') || 'Tipos de letra'}>
-          <p className="notes-compose-menu-title">{t('composeFonts') || 'Tipos de letra'}</p>
-          <div className="notes-compose-fonts" role="listbox" aria-label={t('composeFonts') || 'Tipos de letra'}>
-            {COMPOSE_EDITOR_FONTS.map((font) => (
+        <div className="notes-compose-format" role="dialog" aria-label="Tamanho da letra">
+          <p className="notes-compose-menu-title">Tamanho</p>
+          <div className="notes-compose-sizes" role="listbox" aria-label="Tamanho da letra">
+            {COMPOSE_EDITOR_SIZES.map((size) => (
               <button
-                key={font.id}
+                key={size.id}
                 type="button"
                 role="option"
-                aria-selected={editorFontId === font.id}
-                className={cn('notes-compose-font', editorFontId === font.id && 'notes-compose-font--active')}
-                style={{ fontFamily: font.family }}
-                onClick={() => setEditorFontId(font.id)}
+                aria-selected={editorSizeId === size.id}
+                className={cn('notes-compose-size', editorSizeId === size.id && 'notes-compose-size--active')}
+                style={{ fontSize: size.rem }}
+                onClick={() => setEditorSizeId(size.id)}
               >
-                {t(font.labelKey) || font.labelFallback}
+                {size.label}
               </button>
             ))}
           </div>
