@@ -35,7 +35,7 @@
   align-items: center;
   gap: 10px;
   padding: 4px 6px;
-  font-weight: 800;
+  font-weight: 700;
   letter-spacing: 0.02em;
   font-size: calc(14px * var(--a11y-text, 1));
 }
@@ -49,7 +49,7 @@
   display: grid;
   place-items: center;
   font-size: 12px;
-  font-weight: 900;
+  font-weight: 700;
 }
 
 .journey-muse__new {
@@ -235,7 +235,7 @@
 .journey-muse__title {
   margin: 0;
   font-size: calc(15px * var(--a11y-text, 1));
-  font-weight: 800;
+  font-weight: 700;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -291,7 +291,7 @@
 .journey-muse__empty h2 {
   margin: 0;
   font-size: calc(22px * var(--a11y-text, 1));
-  font-weight: 900;
+  font-weight: 700;
 }
 
 .journey-muse__empty p {
