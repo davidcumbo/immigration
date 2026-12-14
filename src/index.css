@@ -712,6 +712,25 @@
     -webkit-text-fill-color: #ffffff !important;
   }
 
+  /* Notes /compose slide title must sit on the slide fill — the --color-input plate
+     above paints a black bar over light slides if left uncleared in this layer. */
+  :is(#root, body) input.notes-slides-title,
+  :is(#root, body) input.notes-slides-title:hover,
+  :is(#root, body) input.notes-slides-title:focus,
+  :is(#root, body) input.notes-slides-title:active,
+  :is(#root, body) input.notes-slides-title:-webkit-autofill,
+  :is(#root, body) input.notes-slides-title:-webkit-autofill:hover,
+  :is(#root, body) input.notes-slides-title:-webkit-autofill:focus,
+  :is(#root, body) input.notes-slides-title:-webkit-autofill:active {
+    background: transparent !important;
+    background-color: transparent !important;
+    -webkit-box-shadow: 0 0 0 1000px transparent inset !important;
+    box-shadow: 0 0 0 1000px transparent inset !important;
+    -webkit-text-fill-color: inherit !important;
+    border: 0 !important;
+    outline: none !important;
+  }
+
   /* List items */
   li {
     @apply text-base;

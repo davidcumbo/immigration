@@ -28,6 +28,8 @@
   padding-top: env(safe-area-inset-top, 0px);
   padding-bottom: env(safe-area-inset-bottom, 0px);
   overflow: hidden;
+  overscroll-behavior: none;
+  touch-action: manipulation;
   /* Notes yellow caret on the writing surface. */
   caret-color: #ffd60a;
 }
@@ -152,9 +154,10 @@
   overflow-x: hidden;
   overflow-y: auto;
   -webkit-overflow-scrolling: touch;
-  /* Bottom padding only clears the last line above the glass dock a little —
-     longer notes still scroll under the translucent tools, as in Notes. */
-  padding: 64px 18px 72px;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  /* Clear the stacked dock (align + tools). Canvas still scrolls under glass. */
+  padding: 64px 18px 120px;
   box-sizing: border-box;
 }
 
@@ -273,7 +276,7 @@
 }
 
 :is(#root, body) .notes-compose-form .notes-compose-field,
-:is(#root, body) .notes-compose-form input:not([type='checkbox']):not([type='radio']),
+:is(#root, body) .notes-compose-form input:not([type='checkbox']):not([type='radio']):not(.notes-slides-title),
 :is(#root, body) .notes-compose-form textarea {
   color: var(--notes-fg, #fff) !important;
   caret-color: #ffd60a;
@@ -285,14 +288,14 @@
 }
 
 :is(#root, body) .notes-compose-form .notes-compose-field::placeholder,
-:is(#root, body) .notes-compose-form input::placeholder,
+:is(#root, body) .notes-compose-form input:not(.notes-slides-title)::placeholder,
 :is(#root, body) .notes-compose-form textarea::placeholder {
   color: var(--notes-muted, rgba(255, 255, 255, 0.45)) !important;
   opacity: 1;
 }
 
 :is(#root, body) .notes-compose-form .notes-compose-field:focus,
-:is(#root, body) .notes-compose-form input:not([type='checkbox']):not([type='radio']):focus,
+:is(#root, body) .notes-compose-form input:not([type='checkbox']):not([type='radio']):not(.notes-slides-title):focus,
 :is(#root, body) .notes-compose-form textarea:focus {
   outline: none;
   border-color: color-mix(in srgb, #ffd60a 70%, transparent) !important;
@@ -324,19 +327,46 @@
   position: absolute;
   left: 0;
   right: 0;
-  /* Fixed to the page bottom — never rides the soft keyboard. */
-  bottom: env(safe-area-inset-bottom, 0px);
+  /* Always glued to the shell bottom — never mid-canvas. */
+  bottom: 0;
   z-index: 30;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  padding: 0 14px max(12px, env(safe-area-inset-bottom, 0px));
+  pointer-events: none;
+}
+
+:is(#root, body) .notes-compose-dock-stack {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+  pointer-events: auto;
+  width: 100%;
+}
+
+:is(#root, body) .notes-compose-dock-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  padding: 0 14px 12px;
-  pointer-events: none;
+  width: 100%;
 }
 
-:is(#root, body) .notes-compose-dock > * {
-  pointer-events: auto;
+:is(#root, body) .notes-compose-align-bar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  align-self: center;
+  gap: 2px;
+  height: 44px;
+  padding: 0 10px;
+  border-radius: 999px;
+  background: rgba(58, 58, 60, 0.55);
+  -webkit-backdrop-filter: blur(28px) saturate(1.8);
+  backdrop-filter: blur(28px) saturate(1.8);
+  box-shadow: inset 0 0.5px 0 rgba(255, 255, 255, 0.18);
 }
 
 :is(#root, body) .notes-compose-tools {
@@ -353,6 +383,8 @@
   max-width: calc(100% - 58px);
   overflow-x: auto;
   scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-x: contain;
 }
 
 :is(#root, body) .notes-compose-tools::-webkit-scrollbar {
@@ -375,10 +407,7 @@
   flex-shrink: 0;
 }
 
-:is(#root, body) .notes-compose-align + .notes-compose-align {
-  margin-left: 2px;
-}
-
+:is(#root, body) .notes-compose-align-bar button,
 :is(#root, body) .notes-compose-tools button {
   display: inline-flex;
   align-items: center;
@@ -393,10 +422,11 @@
   flex-shrink: 0;
 }
 
-:is(#root, body) .notes-compose-align button {
+:is(#root, body) .notes-compose-align-bar button {
   width: 32px;
 }
 
+:is(#root, body) .notes-compose-align-bar button[aria-pressed='true'],
 :is(#root, body) .notes-compose-tools button[aria-pressed='true'] {
   background: rgba(255, 255, 255, 0.16);
 }
@@ -718,25 +748,38 @@
   font-size: var(--notes-font-size, 1.1875rem);
 }
 
-/* Slide title sits inside `.notes-compose-form`, whose inputs get a glass border.
-   Match that rule's :not() specificity so the title stays flush — no outline. */
+/*
+ * Slide title must sit on the slide fill like the body — never the platform
+ * `--color-input` plate or the form glass field (that painted the black bar).
+ */
+:is(#root, body) .notes-compose input.notes-slides-title,
+:is(#root, body) .notes-compose input.notes-slides-title:hover,
+:is(#root, body) .notes-compose input.notes-slides-title:focus,
+:is(#root, body) .notes-compose input.notes-slides-title:focus-visible,
+:is(#root, body) .notes-compose input.notes-slides-title:active,
+:is(#root, body) .notes-compose input.notes-slides-title:-webkit-autofill,
+:is(#root, body) .notes-compose input.notes-slides-title:-webkit-autofill:hover,
+:is(#root, body) .notes-compose input.notes-slides-title:-webkit-autofill:focus,
 :is(#root, body) .notes-compose .notes-slides-canvas input:not([type='checkbox']):not([type='radio']),
 :is(#root, body) .notes-compose .notes-slides-canvas input:not([type='checkbox']):not([type='radio']):focus,
 :is(#root, body) .notes-compose .notes-slides-canvas input:not([type='checkbox']):not([type='radio']):focus-visible,
 :is(#root, body) .notes-compose .notes-slides-canvas input:not([type='checkbox']):not([type='radio']):-webkit-autofill {
-  background-color: transparent !important;
+  -webkit-appearance: none !important;
+  appearance: none !important;
   background: transparent !important;
-  box-shadow: none !important;
-  -webkit-box-shadow: none !important;
-  -webkit-text-fill-color: inherit;
-  -webkit-appearance: none;
-  appearance: none;
+  background-color: transparent !important;
+  background-image: none !important;
+  /* Kill iOS/WebKit autofill plate that re-paints --color-input as a black bar. */
+  box-shadow: 0 0 0 1000px transparent inset !important;
+  -webkit-box-shadow: 0 0 0 1000px transparent inset !important;
+  -webkit-text-fill-color: inherit !important;
+  caret-color: #ffd60a;
   border: 0 !important;
   border-radius: 0 !important;
   outline: none !important;
   outline-offset: 0 !important;
-  -webkit-backdrop-filter: none;
-  backdrop-filter: none;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
 }
 
 :is(#root, body) .notes-slides-stage {

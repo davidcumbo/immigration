@@ -200,9 +200,13 @@ describe('Notes-style publication composer', () => {
     expect(notesBlock).not.toContain('SLIDE_THEMES.map');
     expect(notesBlock).not.toContain('<Palette');
     expect(composer).toContain('notes-compose-align');
+    expect(composer).toContain('notes-compose-align-bar');
+    expect(composer).toContain('notes-compose-dock-stack');
     expect(composer).toContain('AlignLeft');
     expect(composer).toContain('AlignVerticalJustifyStart');
     expect(css).toContain('.notes-compose-align');
+    expect(css).toContain('.notes-compose-align-bar');
+    expect(css).toContain('.notes-compose-dock-stack');
     expect(css).not.toContain('.notes-compose-dock--over-slide');
     expect(css).toContain('caret-color: #ffd60a');
     expect(css).toContain('.notes-compose-body .ui-card');
@@ -216,12 +220,16 @@ describe('Notes-style publication composer', () => {
     expect(composer).toContain('IOS_ACCESSORY_PX');
     expect(composer).toContain('focusin');
     expect(composer).toContain("focus('end')");
+    expect(composer).toContain('overscrollBehavior');
+    expect(composer).toContain("Never scrollIntoView");
+    expect(readSource('src/index.css')).toContain('input.notes-slides-title');
     expect(composer).toContain('html.style.backgroundColor');
     expect(app).toContain('isBareRoute ? \'bg-transparent\' : \'bg-background\'');
-    // Dock stays pinned to the page bottom — never rides the soft keyboard.
+    // Dock glued to shell bottom; layout viewport pinned (no mid-canvas float).
     expect(css).toContain('.notes-compose--writing .notes-compose-dock');
-    expect(css).toMatch(/\.notes-compose-dock[\s\S]*?bottom:\s*env\(safe-area-inset-bottom/);
+    expect(css).toMatch(/\.notes-compose-dock[\s\S]*?bottom:\s*0/);
     expect(css).not.toMatch(/\.notes-compose-dock[\s\S]*?var\(--notes-kb/);
+    expect(css).toContain('touch-action: manipulation');
     // Slide title must not inherit the form glass border / focus ring.
     expect(readSource('src/components/PostSlidesEditor.tsx')).toContain('notes-slides-title');
     expect(css).toContain(".notes-slides-canvas input:not([type='checkbox']):not([type='radio'])");
@@ -262,7 +270,7 @@ describe('Notes-style publication composer', () => {
     expect(css).toContain('.notes-compose-body');
     expect(css).toContain('.notes-compose-tools');
     expect(css).toContain('backdrop-filter');
-    expect(css).toMatch(/\.notes-compose-body[\s\S]*?padding:\s*64px 18px 72px/);
+    expect(css).toMatch(/\.notes-compose-body[\s\S]*?padding:\s*64px 18px 120px/);
     // Cover after writing or via ⋯ → Capa; Canva optional
     expect(composer).toContain("setStep('cover')");
     expect(composer).toContain('composeCanvaCover');
