@@ -26,6 +26,8 @@ export function VoiceNoteComposer({
   onSend,
   /** When true, show only recording/preview (no idle mic — host has its own). */
   activeOnly = false,
+  /** Hide the inline play control (host already exposes play elsewhere). */
+  hidePlay = false,
   onIdleMic,
   className,
 }: {
@@ -34,6 +36,7 @@ export function VoiceNoteComposer({
   isUploading?: boolean;
   onSend?: () => void;
   activeOnly?: boolean;
+  hidePlay?: boolean;
   onIdleMic?: () => void;
   className?: string;
 }) {
@@ -61,7 +64,7 @@ export function VoiceNoteComposer({
           <Trash2 size={18} />
         </button>
         <div className="flex-1 flex items-center gap-2 min-w-0">
-          <VoiceNotePlayer src={audioUrl} />
+          <VoiceNotePlayer src={audioUrl} isOwn hidePlay={hidePlay} />
         </div>
         {onSend && (
           <button

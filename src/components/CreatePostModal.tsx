@@ -1150,7 +1150,7 @@ export function CreatePostModal({ session, avatarUrl: _avatarUrl, onClose, editP
                   recorder={voice}
                   isUploading={audioSubmitting}
                   onIdleMic={() => { void voice.startRecording(); }}
-                  onSend={voice.audioBlob ? () => { void handleCreatePost(); } : undefined}
+                  hidePlay
                   labels={{
                     deleteRecording: t('deleteRecording') || 'Eliminar',
                     sendAudio: t('publish') || t('post') || 'Publicar',

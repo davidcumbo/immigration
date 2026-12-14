@@ -32,6 +32,8 @@ export function VoiceNotePlayer({
   onListenCount,
   /** Own message / recording — attach media immediately. */
   isOwn = false,
+  /** Hide the play control when the host already exposes play elsewhere. */
+  hidePlay = false,
   'aria-label': ariaLabel,
 }: {
   src: string;
@@ -41,6 +43,7 @@ export function VoiceNotePlayer({
   postId?: string;
   onListenCount?: (listens: number) => void;
   isOwn?: boolean;
+  hidePlay?: boolean;
   'aria-label'?: string;
 }) {
   return (
@@ -53,6 +56,7 @@ export function VoiceNotePlayer({
       aria-label={ariaLabel}
       isOwn={isOwn}
       compact={variant === 'inline'}
+      hidePlay={hidePlay}
     />
   );
 }
@@ -69,6 +73,7 @@ function CardVoiceNotePlayer({
   className,
   isOwn = false,
   compact = false,
+  hidePlay = false,
   'aria-label': ariaLabel,
 }: {
   src: string;
@@ -78,6 +83,7 @@ function CardVoiceNotePlayer({
   className?: string;
   isOwn?: boolean;
   compact?: boolean;
+  hidePlay?: boolean;
   'aria-label'?: string;
 }) {
   const audioRef = useRef<HTMLAudioElement>(null);
@@ -218,23 +224,25 @@ function CardVoiceNotePlayer({
       {/* Lead column: play on top, waves under it — frees the scrub row width.
           Audio lives here so feed-audio-face `display: contents` does not
           drop an extra grid item from the sr-only element. */}
-      <div className="vnp-lead">
+      <div className={cn('vnp-lead', hidePlay && 'vnp-lead--no-play')}>
         <audio
           ref={audioRef}
           preload={armed ? 'metadata' : 'none'}
           className="sr-only"
         />
-        <button
-          type="button"
-          className="vnp-play"
-          onClick={(event) => {
-            event.stopPropagation();
-            togglePlay();
-          }}
-          aria-label={playing ? 'Pause' : 'Play'}
-        >
-          {playing ? <Pause size={18} fill="currentColor" /> : <Play size={18} fill="currentColor" className="ml-0.5" />}
-        </button>
+        {!hidePlay && (
+          <button
+            type="button"
+            className="vnp-play"
+            onClick={(event) => {
+              event.stopPropagation();
+              togglePlay();
+            }}
+            aria-label={playing ? 'Pause' : 'Play'}
+          >
+            {playing ? <Pause size={18} fill="currentColor" /> : <Play size={18} fill="currentColor" className="ml-0.5" />}
+          </button>
+        )}
         <div className="vnp-wave" aria-hidden="true">
           <span /><span /><span /><span /><span /><span /><span />
         </div>

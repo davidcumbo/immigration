@@ -147,6 +147,11 @@ describe('Notes-style publication composer', () => {
     expect(composer).toContain('toggleAudioPreview');
     expect(composer).toContain('<Play');
     expect(composer).toContain('<Pause');
+    // Compose strip: no duplicate play/send — header play + ✓ publish own those.
+    expect(composer).toContain('hidePlay');
+    expect(composer).not.toMatch(/VoiceNoteComposer[\s\S]{0,400}onSend=/);
+    expect(readSource('src/components/voice/VoiceNoteComposer.tsx')).toContain('hidePlay');
+    expect(readSource('src/components/voice/VoiceNotePlayer.tsx')).toContain('hidePlay');
     // Poll: circular header + adds options; colours control is gone on Poll.
     expect(composer).toContain("postType === 'poll'");
     expect(composer).toContain('pollAddOption');
