@@ -249,59 +249,60 @@ export const PostSlidesEditor: React.FC<PostSlidesEditorProps> = ({
         </div>
       </div>
 
-      <div className={cn('flex items-center gap-2', variant === 'notes' ? 'pt-1' : 'pt-2 border-t border-border')}>
-        <Palette size={14} className={cn('shrink-0', variant === 'notes' ? 'text-white/70' : 'text-muted-foreground')} />
-        <div className="flex-1 min-w-0 flex items-center gap-1.5 overflow-x-auto scrollbar-hide py-0.5">
-          {SLIDE_THEMES.map((theme) => {
-            const selected = normalizeHex(activeSlide.backgroundColor) === normalizeHex(theme.hex);
-            return (
-              <button
-                key={theme.key}
-                type="button"
-                onClick={() => updateSlide(activeSlide.key, { backgroundColor: theme.hex })}
-                title={t(theme.key) || theme.label}
-                aria-label={t(theme.key) || theme.label}
-                className={cn(
-                  'w-7 h-7 rounded-sm border transition-all flex items-center justify-center shrink-0',
-                  selected
-                    ? (variant === 'notes' ? 'border-white ring-1 ring-white/80' : 'border-accent ring-1 ring-accent')
-                    : (variant === 'notes' ? 'border-white/25 hover:scale-105' : 'border-border hover:scale-105'),
-                )}
-                style={{ backgroundColor: theme.hex }}
-              >
-                {selected && <Check size={12} style={{ color: getSlidePalette(theme.hex).text }} />}
-              </button>
-            );
-          })}
-          <label
-            title={t('customColor') || 'Personalizada'}
+      {/* Notes: fill colour is the header colour circle (same surface as the page).
+          Classic modal keeps the in-pane palette. */}
+      {variant !== 'notes' && (
+        <div className="flex items-center gap-2 pt-2 border-t border-border">
+          <Palette size={14} className="shrink-0 text-muted-foreground" />
+          <div className="flex-1 min-w-0 flex items-center gap-1.5 overflow-x-auto scrollbar-hide py-0.5">
+            {SLIDE_THEMES.map((theme) => {
+              const selected = normalizeHex(activeSlide.backgroundColor) === normalizeHex(theme.hex);
+              return (
+                <button
+                  key={theme.key}
+                  type="button"
+                  onClick={() => updateSlide(activeSlide.key, { backgroundColor: theme.hex })}
+                  title={t(theme.key) || theme.label}
+                  aria-label={t(theme.key) || theme.label}
+                  className={cn(
+                    'w-7 h-7 rounded-sm border transition-all flex items-center justify-center shrink-0',
+                    selected
+                      ? 'border-accent ring-1 ring-accent'
+                      : 'border-border hover:scale-105',
+                  )}
+                  style={{ backgroundColor: theme.hex }}
+                >
+                  {selected && <Check size={12} style={{ color: getSlidePalette(theme.hex).text }} />}
+                </button>
+              );
+            })}
+            <label
+              title={t('customColor') || 'Personalizada'}
+              className="w-7 h-7 rounded-sm border border-dashed border-border flex items-center justify-center transition-all cursor-pointer shrink-0 relative overflow-hidden text-muted-foreground hover:text-foreground"
+            >
+              <Plus size={12} />
+              <input
+                type="color"
+                value={normalizeHex(activeSlide.backgroundColor)}
+                onChange={(e) => updateSlide(activeSlide.key, { backgroundColor: e.target.value })}
+                className="absolute inset-0 opacity-0 cursor-pointer"
+                aria-label={t('customColor') || 'Personalizada'}
+              />
+            </label>
+          </div>
+          <span
             className={cn(
-              'w-7 h-7 rounded-sm border border-dashed flex items-center justify-center transition-all cursor-pointer shrink-0 relative overflow-hidden',
-              variant === 'notes' ? 'border-white/40 text-white/80' : 'border-border text-muted-foreground hover:text-foreground',
+              'text-xs font-bold px-2 py-1 rounded-sm border shrink-0',
+              grade === 'AAA'
+                ? 'bg-accent/10 text-accent border-accent/20'
+                : 'bg-surface-2 text-muted-foreground border-border',
             )}
+            title={`${t('slideContrastHint') || 'Contraste entre o texto e o fundo'} — ${palette.contrast.toFixed(1)}:1`}
           >
-            <Plus size={12} />
-            <input
-              type="color"
-              value={normalizeHex(activeSlide.backgroundColor)}
-              onChange={(e) => updateSlide(activeSlide.key, { backgroundColor: e.target.value })}
-              className="absolute inset-0 opacity-0 cursor-pointer"
-              aria-label={t('customColor') || 'Personalizada'}
-            />
-          </label>
+            {grade}
+          </span>
         </div>
-        <span
-          className={cn(
-            'text-xs font-bold px-2 py-1 rounded-sm border shrink-0',
-            grade === 'AAA'
-              ? (variant === 'notes' ? 'bg-white/15 text-white border-white/25' : 'bg-accent/10 text-accent border-accent/20')
-              : (variant === 'notes' ? 'bg-black/25 text-white/80 border-white/20' : 'bg-surface-2 text-muted-foreground border-border'),
-          )}
-          title={`${t('slideContrastHint') || 'Contraste entre o texto e o fundo'} — ${palette.contrast.toFixed(1)}:1`}
-        >
-          {grade}
-        </span>
-      </div>
+      )}
     </div>
   ) : null;
 

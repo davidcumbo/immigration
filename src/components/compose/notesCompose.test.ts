@@ -157,6 +157,11 @@ describe('Notes-style publication composer', () => {
     // Notes cover has no overlay alignment / Choose-cover chrome (bottom actions own that).
     expect(readSource('src/components/PostCoverEditor.tsx')).toContain('{!notes && (');
     expect(css).toContain('.notes-compose-body--cover .notes-slides-tools');
+    expect(css).toContain('.notes-compose-body--cover .notes-slides-canvas');
+    expect(composer).toContain('pageFill');
+    expect(composer).toContain('applyEditorColor');
+    // Notes slide fill comes from the header colour circle, not a second inset palette.
+    expect(readSource('src/components/PostSlidesEditor.tsx')).toContain("variant !== 'notes'");
     expect(css).toContain('caret-color: #ffd60a');
     expect(css).toContain('.notes-compose-body .ui-card');
     expect(css).toContain('--notes-kb');

@@ -55,6 +55,7 @@ import {
   composeModeBackgroundHex,
   type ComposeEditorColorId,
 } from '../lib/composeEditorColors';
+import { getSlidePalette } from '../lib/slideThemes';
 import {
   COMPOSE_EDITOR_FONTS,
   composeEditorFont,
@@ -227,24 +228,33 @@ export function CreatePostModal({ session, avatarUrl: _avatarUrl, onClose, editP
     };
   }, []);
 
-  // Paint html/body/#root with the editor canvas colour so iOS overscroll /
-  // safe-area never flashes the theme paper background under the fixed surface.
+  // Paint html/body/#root with the active slide / editor fill so iOS overscroll
+  // never flashes a second colour behind the full-bleed slide.
+  const paintFillRef = useRef(editorColor.bg);
+  paintFillRef.current = (() => {
+    if (step === 'cover') {
+      const slide = newPostSlides.find((s) => s.key === activeSlideKey);
+      if (slide) return slide.backgroundColor;
+    }
+    return editorColor.bg;
+  })();
   useEffect(() => {
+    const fill = paintFillRef.current;
     const html = document.documentElement;
     const body = document.body;
     const root = document.getElementById('root');
     const prevHtml = html.style.backgroundColor;
     const prevBody = body.style.backgroundColor;
     const prevRoot = root?.style.backgroundColor ?? '';
-    html.style.backgroundColor = editorColor.bg;
-    body.style.backgroundColor = editorColor.bg;
-    if (root) root.style.backgroundColor = editorColor.bg;
+    html.style.backgroundColor = fill;
+    body.style.backgroundColor = fill;
+    if (root) root.style.backgroundColor = fill;
     return () => {
       html.style.backgroundColor = prevHtml;
       body.style.backgroundColor = prevBody;
       if (root) root.style.backgroundColor = prevRoot;
     };
-  }, [editorColor.bg]);
+  }, [editorColor.bg, step, activeSlideKey, newPostSlides]);
 
   // Notes opens ready to type — focus the canvas as soon as TipTap is ready.
   useEffect(() => {
@@ -542,25 +552,31 @@ export function CreatePostModal({ session, avatarUrl: _avatarUrl, onClose, editP
   const activeDeckSlide = step === 'cover'
     ? newPostSlides.find((slide) => slide.key === activeSlideKey) ?? null
     : null;
-  const colorDotBg = activeDeckSlide?.backgroundColor || editorColor.bg;
+  // Colour circle / page fill ARE the slide — one surface, no inset card behind another.
+  const pageFill = activeDeckSlide?.backgroundColor || editorColor.bg;
+  const activeSlidePalette = activeDeckSlide ? getSlidePalette(activeDeckSlide.backgroundColor) : null;
+  const pageInk = activeSlidePalette
+    ? { fg: activeSlidePalette.text, muted: activeSlidePalette.muted }
+    : { fg: editorColor.fg, muted: editorColor.muted };
+  const colorDotBg = pageFill;
   const showNotesDock = step === 'write'
     || (step === 'cover' && postType === 'image' && activeSlideKey !== COVER_KEY);
   const proseSurfaceStyle = {
     backgroundColor: 'transparent',
     borderColor: 'transparent',
-    color: editorColor.fg,
-    ['--tw-prose-body' as string]: editorColor.fg,
-    ['--tw-prose-headings' as string]: editorColor.fg,
-    ['--tw-prose-bold' as string]: editorColor.fg,
-    ['--tw-prose-links' as string]: editorColor.fg,
-    ['--tw-prose-counters' as string]: editorColor.muted,
-    ['--tw-prose-bullets' as string]: editorColor.muted,
-    ['--tw-prose-quotes' as string]: editorColor.fg,
-    ['--tw-prose-quote-borders' as string]: editorColor.muted,
-    ['--tw-prose-hr' as string]: editorColor.muted,
-    ['--tw-prose-code' as string]: editorColor.fg,
-    ['--tw-prose-th-borders' as string]: editorColor.muted,
-    ['--tw-prose-td-borders' as string]: editorColor.muted,
+    color: pageInk.fg,
+    ['--tw-prose-body' as string]: pageInk.fg,
+    ['--tw-prose-headings' as string]: pageInk.fg,
+    ['--tw-prose-bold' as string]: pageInk.fg,
+    ['--tw-prose-links' as string]: pageInk.fg,
+    ['--tw-prose-counters' as string]: pageInk.muted,
+    ['--tw-prose-bullets' as string]: pageInk.muted,
+    ['--tw-prose-quotes' as string]: pageInk.fg,
+    ['--tw-prose-quote-borders' as string]: pageInk.muted,
+    ['--tw-prose-hr' as string]: pageInk.muted,
+    ['--tw-prose-code' as string]: pageInk.fg,
+    ['--tw-prose-th-borders' as string]: pageInk.muted,
+    ['--tw-prose-td-borders' as string]: pageInk.muted,
   } as React.CSSProperties;
 
   const openDeckPage = (key: string) => {
@@ -757,13 +773,13 @@ export function CreatePostModal({ session, avatarUrl: _avatarUrl, onClose, editP
     <div
       className="notes-compose"
       style={{
-        ['--notes-bg' as string]: editorColor.bg,
-        ['--notes-fg' as string]: editorColor.fg,
-        ['--notes-muted' as string]: editorColor.muted,
+        ['--notes-bg' as string]: pageFill,
+        ['--notes-fg' as string]: pageInk.fg,
+        ['--notes-muted' as string]: pageInk.muted,
         ['--notes-font' as string]: editorFont.family,
         ['--notes-kb' as string]: `${keyboardInset}px`,
-        background: editorColor.bg,
-        color: editorColor.fg,
+        background: pageFill,
+        color: pageInk.fg,
         fontFamily: editorFont.family,
       }}
       role="main"
