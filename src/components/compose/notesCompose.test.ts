@@ -234,6 +234,16 @@ describe('Notes-style publication composer', () => {
     expect(readSource('src/components/PostSlidesEditor.tsx')).toContain('notes-slides-title');
     expect(css).toContain(".notes-slides-canvas input:not([type='checkbox']):not([type='radio'])");
     expect(css).toMatch(/\.notes-slides-canvas input[\s\S]*?border:\s*0\s*!important/);
+    // Leave sheet: Discard + Keep editing only — never Save draft.
+    expect(composer).toContain('showLeaveConfirm');
+    expect(composer).toContain('requestLeave');
+    expect(composer).toContain('composeDiscardPost');
+    expect(composer).toContain('composeKeepEditing');
+    expect(composer).toContain('never a draft option');
+    expect(composer).not.toContain('composeSaveDraft');
+    expect(composer).not.toContain('"Save draft"');
+    expect(css).toContain('.notes-compose-leave');
+    expect(css).toContain('.notes-compose-leave-btn--danger');
   });
 
   it('routes create/edit entry points to /compose instead of mounting a modal', () => {

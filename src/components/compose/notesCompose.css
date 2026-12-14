@@ -973,3 +973,74 @@
     padding-right: max(18px, calc(50% - 22rem));
   }
 }
+
+/* Leave confirm — Instagram-style sheet, Discard + Keep editing only (no draft). */
+:is(#root, body) .notes-compose-leave {
+  position: absolute;
+  inset: 0;
+  z-index: 80;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px 18px;
+  box-sizing: border-box;
+  background: rgba(0, 0, 0, 0.55);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+}
+
+:is(#root, body) .notes-compose-leave-card {
+  width: 100%;
+  max-width: 320px;
+  padding: 22px 18px 16px;
+  border-radius: 22px;
+  background: rgba(44, 44, 46, 0.96);
+  box-shadow:
+    0 18px 48px rgba(0, 0, 0, 0.45),
+    inset 0 0.5px 0 rgba(255, 255, 255, 0.12);
+  text-align: center;
+  color: #fff;
+}
+
+:is(#root, body) .notes-compose-leave-title {
+  margin: 0;
+  font-size: 1.0625rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  line-height: 1.25;
+}
+
+:is(#root, body) .notes-compose-leave-body {
+  margin: 8px 0 0;
+  font-size: 0.875rem;
+  font-weight: 500;
+  line-height: 1.35;
+  color: rgba(255, 255, 255, 0.72);
+}
+
+:is(#root, body) .notes-compose-leave-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 18px;
+}
+
+:is(#root, body) .notes-compose-leave-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 16px;
+  border: 0;
+  border-radius: 999px;
+  background: rgba(72, 72, 74, 0.95);
+  color: #fff;
+  font-size: 0.9375rem;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+:is(#root, body) .notes-compose-leave-btn--danger {
+  color: #ff453a;
+}

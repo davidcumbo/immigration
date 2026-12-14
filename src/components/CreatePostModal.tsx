@@ -178,6 +178,8 @@ export function CreatePostModal({ session, avatarUrl: _avatarUrl, onClose, editP
   // Collapsed by default — picking a group is optional and the list can run
   // long, so it stays out of the way until the author opens it.
   const [showGroupsPanel, setShowGroupsPanel] = useState(false);
+  /** Instagram-style leave sheet — Discard / Keep editing (never Save draft). */
+  const [showLeaveConfirm, setShowLeaveConfirm] = useState(false);
 
   // Switching tabs unmounts whichever RichTextEditor was active, but the Tiptap
   // instance it handed up via onEditorReady stays in this state until something
@@ -471,6 +473,7 @@ export function CreatePostModal({ session, avatarUrl: _avatarUrl, onClose, editP
   // Shared by both the success path and the modal's own close button, so
   // reopening "create" after an edit never carries over stale post state.
   const resetComposer = () => {
+    setShowLeaveConfirm(false);
     setNewPostContent('');
     setNewPostTitle('');
     setNewPostImage(null);
@@ -497,6 +500,55 @@ export function CreatePostModal({ session, avatarUrl: _avatarUrl, onClose, editP
     setShowArticlePicker(false);
     setEditingPostId(null);
     onClose();
+  };
+
+  const isComposerDirty = useMemo(() => {
+    if (editingPostId) return true;
+    if (newPostTitle.trim() || !isBlankHtml(newPostContent)) return true;
+    if (newPostImage || newPostBackgroundId) return true;
+    if (referencedArticle) return true;
+    if (selectedGroupIds.length > 0) return true;
+    if (newPostSlides.some((slide) => slide.title.trim().length > 0 || !isBlankHtml(slide.content))) {
+      return true;
+    }
+    if (postType === 'video' && (newPostVideoUrl.trim() || videoHashtags.trim() || videoRoute.trim())) {
+      return true;
+    }
+    if (postType === 'poll' && (
+      pollDraft.question.trim()
+      || pollDraft.options.some((option) => option.trim())
+    )) {
+      return true;
+    }
+    if (postType === 'audio' && voice.audioBlob) return true;
+    return false;
+  }, [
+    editingPostId,
+    newPostTitle,
+    newPostContent,
+    newPostImage,
+    newPostBackgroundId,
+    referencedArticle,
+    selectedGroupIds,
+    newPostSlides,
+    postType,
+    newPostVideoUrl,
+    videoHashtags,
+    videoRoute,
+    pollDraft,
+    voice.audioBlob,
+  ]);
+
+  const requestLeave = () => {
+    if (!isComposerDirty) {
+      resetComposer();
+      return;
+    }
+    setShowColorMenu(false);
+    setShowPagesMenu(false);
+    setShowFormatBar(false);
+    setShowTypeMenu(false);
+    setShowLeaveConfirm(true);
   };
 
   const createPostMutation = useMutation({
@@ -863,7 +915,8 @@ export function CreatePostModal({ session, avatarUrl: _avatarUrl, onClose, editP
           type="button"
           className="notes-compose-circle"
           aria-label={t('back') || 'Voltar'}
-          onClick={() => { resetComposer(); }}
+          disabled={busy}
+          onClick={requestLeave}
         >
           <ChevronLeft size={22} strokeWidth={2.25} />
         </button>
@@ -1464,6 +1517,47 @@ export function CreatePostModal({ session, avatarUrl: _avatarUrl, onClose, editP
         onClose={() => setShowCoverPicker(false)}
         frame="post"
       />
+
+      {showLeaveConfirm && (
+        <div
+          className="notes-compose-leave"
+          onPointerDown={(event) => {
+            if (event.target === event.currentTarget) setShowLeaveConfirm(false);
+          }}
+        >
+          <div
+            role="alertdialog"
+            aria-modal="true"
+            aria-labelledby="notes-compose-leave-title"
+            aria-describedby="notes-compose-leave-body"
+            className="notes-compose-leave-card"
+          >
+            <h3 id="notes-compose-leave-title" className="notes-compose-leave-title">
+              {t('composeLeaveTitle') || 'Descartar esta publicação?'}
+            </h3>
+            <p id="notes-compose-leave-body" className="notes-compose-leave-body">
+              {t('composeLeaveBody') || 'Se descartar agora, perde esta publicação.'}
+            </p>
+            {/* Owner: discard or keep editing only — never a draft option. */}
+            <div className="notes-compose-leave-actions">
+              <button
+                type="button"
+                className="notes-compose-leave-btn notes-compose-leave-btn--danger"
+                onClick={resetComposer}
+              >
+                {t('composeDiscardPost') || 'Descartar publicação'}
+              </button>
+              <button
+                type="button"
+                className="notes-compose-leave-btn"
+                onClick={() => setShowLeaveConfirm(false)}
+              >
+                {t('composeKeepEditing') || 'Continuar a editar'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
