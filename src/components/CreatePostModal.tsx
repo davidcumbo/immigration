@@ -22,7 +22,6 @@ import {
   createSlideDraft,
   MAX_SLIDES_PER_POST,
 } from '../lib/postSlides';
-import { SLIDE_THEMES, DEFAULT_SLIDE_COLOR } from '../lib/slideThemes';
 import { PollComposer } from './PollComposer';
 import { PollDraft, createEmptyPollDraft, isPollDraftValid, toCreatePollParams, mapPollRow, POLL_SELECT } from '../lib/pollDraft';
 import { ReferencedArticle, POST_REFERENCE_SELECT, mapReferencedArticle, useArticleReferenceSearch } from '../lib/postReference';
@@ -53,6 +52,7 @@ import {
   composeEditorColor,
   composeEditorColorForDocument,
   composeEditorColorIdForDocument,
+  composeModeBackgroundHex,
   type ComposeEditorColorId,
 } from '../lib/composeEditorColors';
 import {
@@ -549,8 +549,10 @@ export function CreatePostModal({ session, avatarUrl: _avatarUrl, onClose, editP
 
   const addDeckSlide = () => {
     if (newPostSlides.length >= MAX_SLIDES_PER_POST) return;
-    const nextColor = SLIDE_THEMES[newPostSlides.length % SLIDE_THEMES.length]?.hex || DEFAULT_SLIDE_COLOR;
-    const draft = createSlideDraft(nextColor);
+    // New slides open on the active mode canvas; author can recolour afterwards.
+    const draft = createSlideDraft(
+      typeof document !== 'undefined' ? composeModeBackgroundHex() : '#000000',
+    );
     setNewPostSlides((prev) => [...prev, draft]);
     openDeckPage(draft.key);
   };
@@ -1069,6 +1071,9 @@ export function CreatePostModal({ session, avatarUrl: _avatarUrl, onClose, editP
             <PostSlidesEditor
               variant="notes"
               externalNav
+              defaultBackgroundColor={
+                typeof document !== 'undefined' ? composeModeBackgroundHex() : '#000000'
+              }
               className="notes-compose-slides"
               slides={newPostSlides}
               onSlidesChange={setNewPostSlides}
@@ -1092,32 +1097,34 @@ export function CreatePostModal({ session, avatarUrl: _avatarUrl, onClose, editP
               />
             </PostSlidesEditor>
 
-            <div className="notes-compose-cover-actions">
-              <p className="notes-compose-cover-hint">
-                {t('composeCanvaCover') || 'Capa Canva'} — {t('optionalLabel') || 'opcional'}
-              </p>
-              <button
-                type="button"
-                className="notes-compose-cover-btn"
-                onClick={() => setShowCoverPicker(true)}
-              >
-                <ImageIcon size={16} />
-                {t('composeCanvaCover') || t('chooseCover') || 'Capa Canva'}
-              </button>
-              <button
-                type="button"
-                className={cn('notes-compose-cover-btn', coverImage && 'notes-compose-cover-btn--accent')}
-                disabled={busy || !hasWritableImageBody}
-                onClick={() => { void handleCreatePost(); }}
-              >
-                {busy
-                  ? t('posting')
-                  : coverImage
-                    ? (editingPostId ? (t('saveChanges') || 'Guardar Alterações') : t('postNow'))
-                    : (editingPostId ? (t('saveChanges') || 'Guardar Alterações') : (t('composeSkipCover') || 'Publicar sem capa'))}
-                <Send size={16} />
-              </button>
-            </div>
+            {activeSlideKey === COVER_KEY && (
+              <div className="notes-compose-cover-actions">
+                <p className="notes-compose-cover-hint">
+                  {t('composeCanvaCover') || 'Capa Canva'} — {t('optionalLabel') || 'opcional'}
+                </p>
+                <button
+                  type="button"
+                  className="notes-compose-cover-btn"
+                  onClick={() => setShowCoverPicker(true)}
+                >
+                  <ImageIcon size={16} />
+                  {t('composeCanvaCover') || t('chooseCover') || 'Capa Canva'}
+                </button>
+                <button
+                  type="button"
+                  className={cn('notes-compose-cover-btn', coverImage && 'notes-compose-cover-btn--accent')}
+                  disabled={busy || !hasWritableImageBody}
+                  onClick={() => { void handleCreatePost(); }}
+                >
+                  {busy
+                    ? t('posting')
+                    : coverImage
+                      ? (editingPostId ? (t('saveChanges') || 'Guardar Alterações') : t('postNow'))
+                      : (editingPostId ? (t('saveChanges') || 'Guardar Alterações') : (t('composeSkipCover') || 'Publicar sem capa'))}
+                  <Send size={16} />
+                </button>
+              </div>
+            )}
           </div>
         )}
       </div>

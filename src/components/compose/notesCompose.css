@@ -638,6 +638,36 @@
   gap: 0;
 }
 
+/* Slide fill is the page itself — tools float over it, not below a card. */
+:is(#root, body) .notes-compose-body--cover .notes-slides-tools {
+  position: absolute;
+  left: 14px;
+  right: 14px;
+  bottom: calc(max(env(safe-area-inset-bottom, 0px), var(--notes-kb, 0px)) + 14px);
+  z-index: 20;
+  margin: 0;
+}
+
+:is(#root, body) .notes-compose-body--cover .notes-slides-hints {
+  position: absolute;
+  left: 14px;
+  right: 14px;
+  bottom: calc(max(env(safe-area-inset-bottom, 0px), var(--notes-kb, 0px)) + 118px);
+  z-index: 19;
+  margin: 0;
+}
+
+:is(#root, body) .notes-compose-body--cover .notes-slides-canvas-inner {
+  padding: 72px 18px 140px;
+}
+
+:is(#root, body) .notes-compose-body--cover .notes-slides-canvas input {
+  background: transparent !important;
+  box-shadow: none !important;
+  -webkit-appearance: none;
+  appearance: none;
+}
+
 :is(#root, body) .notes-slides-stage {
   position: relative;
   display: flex;

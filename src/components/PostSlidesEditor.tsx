@@ -69,6 +69,11 @@ interface PostSlidesEditorProps {
    * `/compose` navigates Capa/slides from the header ⋯ vertical rail instead.
    */
   externalNav?: boolean;
+  /**
+   * Opening fill for newly added Notes slides (mode `--theme-background`).
+   * Author can still recolour from the bottom palette. Ignored for `default`.
+   */
+  defaultBackgroundColor?: string;
 }
 
 /**
@@ -87,6 +92,7 @@ export const PostSlidesEditor: React.FC<PostSlidesEditorProps> = ({
   className,
   variant = 'default',
   externalNav = false,
+  defaultBackgroundColor,
 }) => {
   const { t } = useLanguage();
   const [renamingKey, setRenamingKey] = useState<string | null>(null);
@@ -104,8 +110,10 @@ export const PostSlidesEditor: React.FC<PostSlidesEditorProps> = ({
 
   const addSlide = () => {
     if (atLimit) return;
-    // Cycle the palette so consecutive slides don't all look the same.
-    const nextColor = SLIDE_THEMES[slides.length % SLIDE_THEMES.length]?.hex || DEFAULT_SLIDE_COLOR;
+    // Notes: open on the mode page colour; classic editor still cycles the palette.
+    const nextColor = variant === 'notes'
+      ? (defaultBackgroundColor || DEFAULT_SLIDE_COLOR)
+      : (SLIDE_THEMES[slides.length % SLIDE_THEMES.length]?.hex || DEFAULT_SLIDE_COLOR);
     const draft = createSlideDraft(nextColor);
     onSlidesChange([...slides, draft]);
     onActiveKeyChange(draft.key);
