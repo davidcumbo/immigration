@@ -139,7 +139,7 @@ describe('discovery block planner', () => {
   it('keeps people rails in the mix while still rotating leftover kinds', () => {
     const placed = place(createBlockPlanner(maxBudget(), 2), 120);
     expect(placed.some(([, kind]) => kind === 'people')).toBe(true);
-    expect(placed.filter(([, kind]) => kind === 'shorts').length).toBeLessThanOrEqual(2);
+    expect(placed.filter(([, kind]) => kind === 'shorts').length).toBeLessThanOrEqual(1);
     expect(new Set(placed.map((entry) => entry[1])).size).toBeGreaterThan(1);
   });
 

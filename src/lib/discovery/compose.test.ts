@@ -284,4 +284,26 @@ describe('composing the feed with the discovery mix', () => {
     expect(withSecondPage.findIndex((item) => item.type === 'viral_shorts')).toBe(shortsAt);
     expect(withSecondPage.filter((item) => item.type === 'viral_shorts')).toHaveLength(1);
   });
+
+  it('does not stack a second identical Shorts strip when pin and planner both fire', () => {
+    // First compose: planner places shorts and locks the pin. Later recomposes re-insert
+    // via the pin AND still see the remembered planner decision — without a strips guard
+    // that stacked two ViralShortsRow copies of the same posters (2026-12-14).
+    const pin = createShortsPin();
+    const one = feed(wide(), 3);
+    const first = Array.from({ length: 40 }, (_, index) => post(`p${index}`));
+    const drawn = one.run(first, true, { shortsPin: pin });
+    expect(drawn.filter((item) => item.type === 'viral_shorts')).toHaveLength(1);
+    expect(pin.get()).not.toBeNull();
+    const again = one.run(
+      [...first, ...Array.from({ length: 20 }, (_, index) => post(`q${index}`))],
+      true,
+      { shortsPin: pin },
+    );
+    const indexes = again
+      .map((item, index) => (item.type === 'viral_shorts' ? index : -1))
+      .filter((index) => index >= 0);
+    expect(indexes).toHaveLength(1);
+  });
 });
+
