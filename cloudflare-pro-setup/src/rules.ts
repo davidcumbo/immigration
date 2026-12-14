@@ -67,6 +67,8 @@ export const CUSTOM = {
   nativeAppApi: `${MARKER} 1e Native app WebView Origin: skip Super Bot Fight Mode on /api/`,
   /** Curl/soak and Worker probes: SBFM must not Managed-Challenge /api/* (JSON clients cannot solve it). */
   apiSkipChallenge: `${MARKER} 1f API paths: skip Super Bot Fight Mode on /api/*`,
+  /** Binary Worker routes: <img>/video/fetch cannot solve a Managed Challenge (SBFM static protection). */
+  mediaSkipChallenge: `${MARKER} 1g Media paths: skip Super Bot Fight Mode on /media and gated media`,
   previews: `${MARKER} 2 Link previews: skip Super Bot Fight Mode on pages and images (never /api/)`,
   countries: `${MARKER} 3 Block unwanted countries (verified crawlers exempt)`,
   admin: `${MARKER} 4 Challenge direct loads of the admin area`,
@@ -193,6 +195,31 @@ export function apiSkipChallengeRule(): Rule {
 }
 
 /**
+ * Avatars, post images, posters and signed media are loaded by <img>, <video> and Range
+ * fetches — none of which can solve a Managed Challenge. With
+ * sbfm_static_resource_protection on, Super Bot Fight Mode would return "Just a moment..."
+ * HTML for those bytes and every face/photo on the feed goes blank. Same trade as /api/*:
+ * only SBFM is skipped; [immi-bot] block rules, Worker gates and signatures still run.
+ * GET/HEAD only; upload stays under /api/upload.
+ */
+export function mediaSkipChallengeRule(): Rule {
+  return {
+    description: CUSTOM.mediaSkipChallenge,
+    action: 'skip',
+    action_parameters: { phases: ['http_request_sbfm'] },
+    expression:
+      '(http.request.method in {"GET" "HEAD"} and (' +
+      'starts_with(http.request.uri.path, "/media/") or ' +
+      'starts_with(http.request.uri.path, "/private/") or ' +
+      'starts_with(http.request.uri.path, "/shorts-media/") or ' +
+      'starts_with(http.request.uri.path, "/story-media/")' +
+      '))',
+    enabled: true,
+    logging: { enabled: true },
+  };
+}
+
+/**
  * Several chat apps' preview fetchers (one runs on the sender's phone) are not verified
  * bots, so SBFM would challenge them and a shared link would preview as "Just a moment...".
  * Only SBFM is skipped, only for GET/HEAD, never under /api/ — the User-Agent can be spoofed, so
@@ -272,6 +299,7 @@ export function desiredCustomRules(live: Rule[]): { rules: Rule[]; coveredBy?: R
     wellKnownAssociationRule(),
     nativeAppApiRule(),
     apiSkipChallengeRule(),
+    mediaSkipChallengeRule(),
     linkPreviewRule(),
     countryRule(),
     adminRule(),

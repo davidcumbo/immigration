@@ -42,6 +42,7 @@ vi.mock('../lib/openSafeExternalUrl', () => ({ openSafeExternalUrl: vi.fn() }));
 vi.mock('./Avatar', () => ({ Avatar: () => <span data-avatar /> }));
 vi.mock('./ui/Skeleton', () => ({ CommentSkeleton: () => <div data-skeleton /> }));
 vi.mock('../lib/LanguageContext', () => ({ useLanguage: () => ({ t: (key: string) => key, language: 'pt' }) }));
+vi.mock('../lib/AuthContext', () => ({ useAuth: () => ({ profile: { avatar_url: '/media/avatars/viewer.webp' } }) }));
 vi.mock('../lib/ToastContext', () => ({ useToast: () => ({ addToast: vi.fn() }) }));
 
 import { MemoryRouter } from 'react-router-dom';
