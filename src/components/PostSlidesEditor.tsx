@@ -244,15 +244,6 @@ export const PostSlidesEditor: React.FC<PostSlidesEditorProps> = ({
     </>
   ) : null;
 
-  /** Notes: alignment only — fill colour lives in the header colour circle. */
-  const notesAlignTools = activeSlide ? (
-    <div className="notes-slides-tools" aria-label={t('editorAlignment') || 'Alinhamento'}>
-      <div className="flex items-center gap-2 flex-wrap">
-        {alignButtons}
-      </div>
-    </div>
-  ) : null;
-
   const slideAlignTools = activeSlide ? (
     <div className="mt-3 p-2.5 bg-surface-2 rounded-[14px] space-y-2">
       <div className="flex items-center gap-2 flex-wrap">
@@ -401,7 +392,7 @@ export const PostSlidesEditor: React.FC<PostSlidesEditorProps> = ({
                     lineHeight: 1.2,
                     backgroundColor: 'transparent',
                   }}
-                  className="w-full bg-transparent border-0 font-bold tracking-tight pb-2 outline-none placeholder:opacity-50"
+                  className="notes-slides-title w-full bg-transparent border-0 font-bold tracking-tight pb-2 outline-none shadow-none ring-0 focus:outline-none focus:ring-0 focus:border-0 placeholder:opacity-50"
                 />
                 <RichTextEditor
                   key={activeSlide.key}
@@ -418,7 +409,7 @@ export const PostSlidesEditor: React.FC<PostSlidesEditorProps> = ({
                 {textLength}/{SLIDE_LENGTH_HINT}
               </span>
             </div>
-            {notesAlignTools}
+            {/* Alignment lives in the shared Notes dock — no second tools bar. */}
             {(garish || tooLong) && (
               <div className="notes-slides-hints">
                 {garish && (

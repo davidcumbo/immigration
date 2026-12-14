@@ -23,14 +23,22 @@
   box-sizing: border-box;
   color: var(--notes-fg, #fff);
   background: var(--notes-bg, #000);
-  /* Immersive: own safe-area padding; platform chrome is hidden on this route. */
+  /* Immersive: own safe-area padding; platform chrome is hidden on this route.
+     Soft keyboard must NOT lift the page or dock — writing stays centred. */
   padding-top: env(safe-area-inset-top, 0px);
-  /* --notes-kb already includes iOS accessory clearance when the keyboard is up;
-     use max() so we do not stack safe-area on top of the keyboard height. */
-  padding-bottom: max(env(safe-area-inset-bottom, 0px), var(--notes-kb, 0px));
+  padding-bottom: env(safe-area-inset-bottom, 0px);
   overflow: hidden;
+  overscroll-behavior: none;
+  touch-action: manipulation;
   /* Notes yellow caret on the writing surface. */
   caret-color: #ffd60a;
+}
+
+/* While typing: hide the glass dock so it does not jump above the keyboard. */
+:is(#root, body) .notes-compose--writing .notes-compose-dock,
+:is(#root, body) .notes-compose--writing .notes-compose-format {
+  visibility: hidden;
+  pointer-events: none;
 }
 
 :is(#root, body) .notes-compose-top {
@@ -114,6 +122,15 @@
   padding: 0;
 }
 
+:is(#root, body) .notes-compose-color--locked {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 32px;
+  pointer-events: none;
+}
+
 :is(#root, body) .notes-compose-color-dot {
   display: block;
   width: 18px;
@@ -137,9 +154,10 @@
   overflow-x: hidden;
   overflow-y: auto;
   -webkit-overflow-scrolling: touch;
-  /* Bottom padding only clears the last line above the glass dock a little —
-     longer notes still scroll under the translucent tools, as in Notes. */
-  padding: 64px 18px 72px;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  /* Clear the stacked dock (align + tools). Canvas still scrolls under glass. */
+  padding: 64px 18px 120px;
   box-sizing: border-box;
 }
 
@@ -159,7 +177,7 @@
   caret-color: #ffd60a;
   /* Notes body: large, bold, flush with the canvas (no card padding). */
   font-family: var(--notes-font, var(--font-sans), system-ui, sans-serif);
-  font-size: 1.1875rem;
+  font-size: var(--notes-font-size, 1.1875rem);
   line-height: 1.4;
   font-weight: 700;
   letter-spacing: -0.01em;
@@ -258,7 +276,7 @@
 }
 
 :is(#root, body) .notes-compose-form .notes-compose-field,
-:is(#root, body) .notes-compose-form input:not([type='checkbox']):not([type='radio']),
+:is(#root, body) .notes-compose-form input:not([type='checkbox']):not([type='radio']):not(.notes-slides-title),
 :is(#root, body) .notes-compose-form textarea {
   color: var(--notes-fg, #fff) !important;
   caret-color: #ffd60a;
@@ -270,14 +288,14 @@
 }
 
 :is(#root, body) .notes-compose-form .notes-compose-field::placeholder,
-:is(#root, body) .notes-compose-form input::placeholder,
+:is(#root, body) .notes-compose-form input:not(.notes-slides-title)::placeholder,
 :is(#root, body) .notes-compose-form textarea::placeholder {
   color: var(--notes-muted, rgba(255, 255, 255, 0.45)) !important;
   opacity: 1;
 }
 
 :is(#root, body) .notes-compose-form .notes-compose-field:focus,
-:is(#root, body) .notes-compose-form input:not([type='checkbox']):not([type='radio']):focus,
+:is(#root, body) .notes-compose-form input:not([type='checkbox']):not([type='radio']):not(.notes-slides-title):focus,
 :is(#root, body) .notes-compose-form textarea:focus {
   outline: none;
   border-color: color-mix(in srgb, #ffd60a 70%, transparent) !important;
@@ -309,24 +327,46 @@
   position: absolute;
   left: 0;
   right: 0;
-  /* Sit above the soft keyboard + iOS accessory (folded into --notes-kb). */
-  bottom: max(env(safe-area-inset-bottom, 0px), var(--notes-kb, 0px));
+  /* Always glued to the shell bottom — never mid-canvas. */
+  bottom: 0;
   z-index: 30;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  padding: 0 14px max(12px, env(safe-area-inset-bottom, 0px));
+  pointer-events: none;
+}
+
+:is(#root, body) .notes-compose-dock-stack {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+  pointer-events: auto;
+  width: 100%;
+}
+
+:is(#root, body) .notes-compose-dock-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  padding: 0 14px 12px;
-  pointer-events: none;
+  width: 100%;
 }
 
-/* Over a full-bleed slide: sit above the slide alignment / palette strip. */
-:is(#root, body) .notes-compose-dock--over-slide {
-  bottom: calc(max(env(safe-area-inset-bottom, 0px), var(--notes-kb, 0px)) + 96px);
-}
-
-:is(#root, body) .notes-compose-dock > * {
-  pointer-events: auto;
+:is(#root, body) .notes-compose-align-bar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  align-self: center;
+  gap: 2px;
+  height: 44px;
+  padding: 0 10px;
+  border-radius: 999px;
+  background: rgba(58, 58, 60, 0.55);
+  -webkit-backdrop-filter: blur(28px) saturate(1.8);
+  backdrop-filter: blur(28px) saturate(1.8);
+  box-shadow: inset 0 0.5px 0 rgba(255, 255, 255, 0.18);
 }
 
 :is(#root, body) .notes-compose-tools {
@@ -343,13 +383,16 @@
   max-width: calc(100% - 58px);
   overflow-x: auto;
   scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-x: contain;
 }
 
 :is(#root, body) .notes-compose-tools::-webkit-scrollbar {
   display: none;
 }
 
-:is(#root, body) .notes-compose-tools-sep {
+:is(#root, body) .notes-compose-tools-sep,
+:is(#root, body) .notes-compose-align-sep {
   width: 1px;
   height: 22px;
   margin: 0 4px;
@@ -357,6 +400,14 @@
   flex-shrink: 0;
 }
 
+:is(#root, body) .notes-compose-align {
+  display: inline-flex;
+  align-items: center;
+  gap: 0;
+  flex-shrink: 0;
+}
+
+:is(#root, body) .notes-compose-align-bar button,
 :is(#root, body) .notes-compose-tools button {
   display: inline-flex;
   align-items: center;
@@ -371,6 +422,11 @@
   flex-shrink: 0;
 }
 
+:is(#root, body) .notes-compose-align-bar button {
+  width: 32px;
+}
+
+:is(#root, body) .notes-compose-align-bar button[aria-pressed='true'],
 :is(#root, body) .notes-compose-tools button[aria-pressed='true'] {
   background: rgba(255, 255, 255, 0.16);
 }
@@ -505,7 +561,7 @@
   position: absolute;
   left: 14px;
   right: 14px;
-  bottom: calc(max(env(safe-area-inset-bottom, 0px), var(--notes-kb, 0px)) + 64px);
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 64px);
   z-index: 35;
   border-radius: 16px;
   overflow: hidden;
@@ -525,6 +581,34 @@
   flex-direction: column;
   gap: 4px;
   margin-bottom: 8px;
+}
+
+:is(#root, body) .notes-compose-sizes {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+:is(#root, body) .notes-compose-size {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 48px;
+  border: 0;
+  border-radius: 12px;
+  padding: 8px;
+  font-weight: 700;
+  line-height: 1;
+  color: #fff;
+  background: rgba(255, 255, 255, 0.08);
+  cursor: pointer;
+}
+
+:is(#root, body) .notes-compose-size--active,
+:is(#root, body) .notes-compose-size[aria-selected='true'] {
+  background: rgba(255, 255, 255, 0.16);
+  box-shadow: inset 0 0 0 1px rgba(255, 214, 10, 0.7);
 }
 
 :is(#root, body) .notes-compose-font {
@@ -572,7 +656,7 @@
   position: absolute;
   left: 14px;
   right: 14px;
-  bottom: calc(max(env(safe-area-inset-bottom, 0px), var(--notes-kb, 0px)) + 14px);
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 14px);
   z-index: 25;
   display: flex;
   flex-direction: column;
@@ -646,41 +730,56 @@
   gap: 0;
 }
 
-/* Slide fill is the page itself — tools float over it, not below a card. */
-:is(#root, body) .notes-compose-body--cover .notes-slides-tools {
-  position: absolute;
-  left: 14px;
-  right: 14px;
-  bottom: calc(max(env(safe-area-inset-bottom, 0px), var(--notes-kb, 0px)) + 14px);
-  z-index: 20;
-  margin: 0;
-}
-
+/* Hints float above the single shared Notes dock. */
 :is(#root, body) .notes-compose-body--cover .notes-slides-hints {
   position: absolute;
   left: 14px;
   right: 14px;
-  bottom: calc(max(env(safe-area-inset-bottom, 0px), var(--notes-kb, 0px)) + 118px);
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 64px);
   z-index: 19;
   margin: 0;
 }
 
 :is(#root, body) .notes-compose-body--cover .notes-slides-canvas-inner {
-  padding: 72px 18px 140px;
+  padding: 72px 18px 100px;
 }
 
-:is(#root, body) .notes-compose-body--cover .notes-slides-canvas input,
-:is(#root, body) .notes-compose-body--cover .notes-slides-canvas input:focus,
-:is(#root, body) .notes-compose-body--cover .notes-slides-canvas input:-webkit-autofill {
-  background-color: transparent !important;
+:is(#root, body) .notes-compose-body--cover .notes-slides-canvas .ProseMirror {
+  font-size: var(--notes-font-size, 1.1875rem);
+}
+
+/*
+ * Slide title must sit on the slide fill like the body — never the platform
+ * `--color-input` plate or the form glass field (that painted the black bar).
+ */
+:is(#root, body) .notes-compose input.notes-slides-title,
+:is(#root, body) .notes-compose input.notes-slides-title:hover,
+:is(#root, body) .notes-compose input.notes-slides-title:focus,
+:is(#root, body) .notes-compose input.notes-slides-title:focus-visible,
+:is(#root, body) .notes-compose input.notes-slides-title:active,
+:is(#root, body) .notes-compose input.notes-slides-title:-webkit-autofill,
+:is(#root, body) .notes-compose input.notes-slides-title:-webkit-autofill:hover,
+:is(#root, body) .notes-compose input.notes-slides-title:-webkit-autofill:focus,
+:is(#root, body) .notes-compose .notes-slides-canvas input:not([type='checkbox']):not([type='radio']),
+:is(#root, body) .notes-compose .notes-slides-canvas input:not([type='checkbox']):not([type='radio']):focus,
+:is(#root, body) .notes-compose .notes-slides-canvas input:not([type='checkbox']):not([type='radio']):focus-visible,
+:is(#root, body) .notes-compose .notes-slides-canvas input:not([type='checkbox']):not([type='radio']):-webkit-autofill {
+  -webkit-appearance: none !important;
+  appearance: none !important;
   background: transparent !important;
+  background-color: transparent !important;
+  background-image: none !important;
+  /* Kill iOS/WebKit autofill plate that re-paints --color-input as a black bar. */
   box-shadow: 0 0 0 1000px transparent inset !important;
   -webkit-box-shadow: 0 0 0 1000px transparent inset !important;
-  -webkit-text-fill-color: inherit;
-  -webkit-appearance: none;
-  appearance: none;
+  -webkit-text-fill-color: inherit !important;
+  caret-color: #ffd60a;
   border: 0 !important;
   border-radius: 0 !important;
+  outline: none !important;
+  outline-offset: 0 !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
 }
 
 :is(#root, body) .notes-slides-stage {
@@ -873,4 +972,75 @@
     padding-left: max(18px, calc(50% - 22rem));
     padding-right: max(18px, calc(50% - 22rem));
   }
+}
+
+/* Leave confirm — Discard + Keep editing only (no draft). */
+:is(#root, body) .notes-compose-leave {
+  position: absolute;
+  inset: 0;
+  z-index: 80;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px 18px;
+  box-sizing: border-box;
+  background: rgba(0, 0, 0, 0.55);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+}
+
+:is(#root, body) .notes-compose-leave-card {
+  width: 100%;
+  max-width: 320px;
+  padding: 22px 18px 16px;
+  border-radius: 22px;
+  background: rgba(44, 44, 46, 0.96);
+  box-shadow:
+    0 18px 48px rgba(0, 0, 0, 0.45),
+    inset 0 0.5px 0 rgba(255, 255, 255, 0.12);
+  text-align: center;
+  color: #fff;
+}
+
+:is(#root, body) .notes-compose-leave-title {
+  margin: 0;
+  font-size: 1.0625rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  line-height: 1.25;
+}
+
+:is(#root, body) .notes-compose-leave-body {
+  margin: 8px 0 0;
+  font-size: 0.875rem;
+  font-weight: 500;
+  line-height: 1.35;
+  color: rgba(255, 255, 255, 0.72);
+}
+
+:is(#root, body) .notes-compose-leave-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 18px;
+}
+
+:is(#root, body) .notes-compose-leave-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 16px;
+  border: 0;
+  border-radius: 999px;
+  background: rgba(72, 72, 74, 0.95);
+  color: #fff;
+  font-size: 0.9375rem;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+:is(#root, body) .notes-compose-leave-btn--danger {
+  color: #ff453a;
 }

@@ -3,6 +3,8 @@ import {
   Check, Send, Image as ImageIcon, X, Search, BarChart3, ChevronDown, BookOpen, Link2, Loader2, Mic,
   ChevronLeft, MoreHorizontal, ListChecks, Paperclip, ALargeSmall, SquarePen, Type, Table as TableIcon,
   Youtube, Plus,
+  AlignLeft, AlignCenter, AlignRight,
+  AlignVerticalJustifyStart, AlignVerticalJustifyCenter, AlignVerticalJustifyEnd,
 } from 'lucide-react';
 import { Session } from '@supabase/supabase-js';
 import type { Editor } from '@tiptap/react';
@@ -57,11 +59,15 @@ import {
 } from '../lib/composeEditorColors';
 import { getSlidePalette } from '../lib/slideThemes';
 import {
-  COMPOSE_EDITOR_FONTS,
   composeEditorFont,
   DEFAULT_COMPOSE_EDITOR_FONT_ID,
-  type ComposeEditorFontId,
 } from '../lib/composeEditorFonts';
+import {
+  COMPOSE_EDITOR_SIZES,
+  composeEditorSize,
+  DEFAULT_COMPOSE_EDITOR_SIZE_ID,
+  type ComposeEditorSizeId,
+} from '../lib/composeEditorSizes';
 import './compose/notesCompose.css';
 
 interface CreatePostModalProps {
@@ -110,8 +116,10 @@ export function CreatePostModal({ session, avatarUrl: _avatarUrl, onClose, editP
       : composeEditorColor(editorColorId)),
     [editorColorId],
   );
-  const [editorFontId, setEditorFontId] = useState<ComposeEditorFontId>(DEFAULT_COMPOSE_EDITOR_FONT_ID);
-  const editorFont = useMemo(() => composeEditorFont(editorFontId), [editorFontId]);
+  // Typeface stays system; Aa panel only picks size.
+  const editorFont = useMemo(() => composeEditorFont(DEFAULT_COMPOSE_EDITOR_FONT_ID), []);
+  const [editorSizeId, setEditorSizeId] = useState<ComposeEditorSizeId>(DEFAULT_COMPOSE_EDITOR_SIZE_ID);
+  const editorSize = useMemo(() => composeEditorSize(editorSizeId), [editorSizeId]);
   /** Colour swatches — opened from the current-colour circle (share slot). */
   const [showColorMenu, setShowColorMenu] = useState(false);
   /** Vertical Capa / Slide 1… / + rail — opened from ⋯. */
@@ -170,6 +178,8 @@ export function CreatePostModal({ session, avatarUrl: _avatarUrl, onClose, editP
   // Collapsed by default — picking a group is optional and the list can run
   // long, so it stays out of the way until the author opens it.
   const [showGroupsPanel, setShowGroupsPanel] = useState(false);
+  /** Leave sheet — Discard / Keep editing (never a draft option). */
+  const [showLeaveConfirm, setShowLeaveConfirm] = useState(false);
 
   // Switching tabs unmounts whichever RichTextEditor was active, but the Tiptap
   // instance it handed up via onEditorReady stays in this state until something
@@ -180,16 +190,14 @@ export function CreatePostModal({ session, avatarUrl: _avatarUrl, onClose, editP
     setEditor(null);
   }, [postType]);
 
-  // Soft-keyboard inset so the floating dock sits above the keys (Notes).
-  // iOS also draws a form accessory (prev/next + Done) over the webview that
-  // visualViewport does not always exclude — without this extra clearance the
-  // glass tools sit under that native bar.
+  // Detect soft keyboard / field focus so we can hide the glass dock while
+  // typing — the bar must not rise with the keyboard; the writing surface stays
+  // centred in the visible viewport.
   useEffect(() => {
     const vv = window.visualViewport;
     const appleTouch =
       /iP(hone|ad|od)/i.test(navigator.userAgent)
       || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-    /** Approx. height of the iOS input accessory over contenteditable. */
     const IOS_ACCESSORY_PX = 52;
 
     const editingInCompose = () => {
@@ -210,8 +218,6 @@ export function CreatePostModal({ session, avatarUrl: _avatarUrl, onClose, editP
         : 0;
       const open = raw > 40 || editingInCompose();
       const accessory = open && appleTouch ? IOS_ACCESSORY_PX : 0;
-      // Native Capacitor resize already lifts the layout (raw ≈ 0); still need
-      // accessory clearance while the field is focused. Safari needs raw + accessory.
       setKeyboardInset(raw > 40 ? raw + accessory : (open ? accessory : 0));
     };
 
@@ -228,10 +234,70 @@ export function CreatePostModal({ session, avatarUrl: _avatarUrl, onClose, editP
     };
   }, []);
 
+  const keyboardOpen = keyboardInset > 40;
+
+  // Close Aa / menus when the keyboard opens. Never scrollIntoView — that shifts
+  // the fixed Notes shell on iOS and leaves the dock floating mid-canvas.
+  useEffect(() => {
+    if (!keyboardOpen) return;
+    setShowFormatBar(false);
+    setShowColorMenu(false);
+    setShowPagesMenu(false);
+    setShowTypeMenu(false);
+  }, [keyboardOpen]);
+
+  // Pin the layout viewport while /compose is open so Safari cannot rubber-band
+  // or scroll the fixed shell (the “distorted editor” look).
+  useEffect(() => {
+    const html = document.documentElement;
+    const body = document.body;
+    const prevHtmlOverflow = html.style.overflow;
+    const prevBodyOverflow = body.style.overflow;
+    const prevHtmlOverscroll = html.style.overscrollBehavior;
+    const prevBodyOverscroll = body.style.overscrollBehavior;
+    html.style.overflow = 'hidden';
+    body.style.overflow = 'hidden';
+    html.style.overscrollBehavior = 'none';
+    body.style.overscrollBehavior = 'none';
+
+    const pin = () => {
+      if (window.scrollX !== 0 || window.scrollY !== 0) window.scrollTo(0, 0);
+      if (html.scrollTop) html.scrollTop = 0;
+      if (body.scrollTop) body.scrollTop = 0;
+    };
+    pin();
+    const vv = window.visualViewport;
+    vv?.addEventListener('scroll', pin);
+    vv?.addEventListener('resize', pin);
+    window.addEventListener('scroll', pin, { passive: true });
+    return () => {
+      vv?.removeEventListener('scroll', pin);
+      vv?.removeEventListener('resize', pin);
+      window.removeEventListener('scroll', pin);
+      html.style.overflow = prevHtmlOverflow;
+      body.style.overflow = prevBodyOverflow;
+      html.style.overscrollBehavior = prevHtmlOverscroll;
+      body.style.overscrollBehavior = prevBodyOverscroll;
+    };
+  }, []);
+
+  // Vídeo / sondagem / áudio stay on the mode canvas — no custom colour picker.
+  useEffect(() => {
+    if (postType === 'image') return;
+    setShowColorMenu(false);
+    setShowPagesMenu(false);
+    setEditorColorId(
+      typeof document !== 'undefined' ? composeEditorColorIdForDocument() : 'black',
+    );
+  }, [postType]);
+
   // Paint html/body/#root with the active slide / editor fill so iOS overscroll
   // never flashes a second colour behind the full-bleed slide.
   const paintFillRef = useRef(editorColor.bg);
   paintFillRef.current = (() => {
+    if (postType !== 'image') {
+      return typeof document !== 'undefined' ? composeModeBackgroundHex() : '#000000';
+    }
     if (step === 'cover') {
       const slide = newPostSlides.find((s) => s.key === activeSlideKey);
       if (slide) return slide.backgroundColor;
@@ -254,7 +320,7 @@ export function CreatePostModal({ session, avatarUrl: _avatarUrl, onClose, editP
       body.style.backgroundColor = prevBody;
       if (root) root.style.backgroundColor = prevRoot;
     };
-  }, [editorColor.bg, step, activeSlideKey, newPostSlides]);
+  }, [editorColor.bg, step, activeSlideKey, newPostSlides, postType]);
 
   // Notes opens ready to type — focus the canvas as soon as TipTap is ready.
   useEffect(() => {
@@ -407,6 +473,7 @@ export function CreatePostModal({ session, avatarUrl: _avatarUrl, onClose, editP
   // Shared by both the success path and the modal's own close button, so
   // reopening "create" after an edit never carries over stale post state.
   const resetComposer = () => {
+    setShowLeaveConfirm(false);
     setNewPostContent('');
     setNewPostTitle('');
     setNewPostImage(null);
@@ -433,6 +500,55 @@ export function CreatePostModal({ session, avatarUrl: _avatarUrl, onClose, editP
     setShowArticlePicker(false);
     setEditingPostId(null);
     onClose();
+  };
+
+  const isComposerDirty = useMemo(() => {
+    if (editingPostId) return true;
+    if (newPostTitle.trim() || !isBlankHtml(newPostContent)) return true;
+    if (newPostImage || newPostBackgroundId) return true;
+    if (referencedArticle) return true;
+    if (selectedGroupIds.length > 0) return true;
+    if (newPostSlides.some((slide) => slide.title.trim().length > 0 || !isBlankHtml(slide.content))) {
+      return true;
+    }
+    if (postType === 'video' && (newPostVideoUrl.trim() || videoHashtags.trim() || videoRoute.trim())) {
+      return true;
+    }
+    if (postType === 'poll' && (
+      pollDraft.question.trim()
+      || pollDraft.options.some((option) => option.trim())
+    )) {
+      return true;
+    }
+    if (postType === 'audio' && voice.audioBlob) return true;
+    return false;
+  }, [
+    editingPostId,
+    newPostTitle,
+    newPostContent,
+    newPostImage,
+    newPostBackgroundId,
+    referencedArticle,
+    selectedGroupIds,
+    newPostSlides,
+    postType,
+    newPostVideoUrl,
+    videoHashtags,
+    videoRoute,
+    pollDraft,
+    voice.audioBlob,
+  ]);
+
+  const requestLeave = () => {
+    if (!isComposerDirty) {
+      resetComposer();
+      return;
+    }
+    setShowColorMenu(false);
+    setShowPagesMenu(false);
+    setShowFormatBar(false);
+    setShowTypeMenu(false);
+    setShowLeaveConfirm(true);
   };
 
   const createPostMutation = useMutation({
@@ -552,12 +668,21 @@ export function CreatePostModal({ session, avatarUrl: _avatarUrl, onClose, editP
   const activeDeckSlide = step === 'cover'
     ? newPostSlides.find((slide) => slide.key === activeSlideKey) ?? null
     : null;
-  // Colour circle / page fill ARE the slide — one surface, no inset card behind another.
-  const pageFill = activeDeckSlide?.backgroundColor || editorColor.bg;
-  const activeSlidePalette = activeDeckSlide ? getSlidePalette(activeDeckSlide.backgroundColor) : null;
-  const pageInk = activeSlidePalette
-    ? { fg: activeSlidePalette.text, muted: activeSlidePalette.muted }
-    : { fg: editorColor.fg, muted: editorColor.muted };
+  // Vídeo / sondagem / áudio: mode canvas only. Nota: colour circle paints the slide.
+  const modeLockedType = postType === 'video' || postType === 'poll' || postType === 'audio';
+  const modeFill = typeof document !== 'undefined' ? composeModeBackgroundHex() : '#000000';
+  const modeInk = getSlidePalette(modeFill);
+  const pageFill = modeLockedType
+    ? modeFill
+    : (activeDeckSlide?.backgroundColor || editorColor.bg);
+  const activeSlidePalette = !modeLockedType && activeDeckSlide
+    ? getSlidePalette(activeDeckSlide.backgroundColor)
+    : null;
+  const pageInk = modeLockedType
+    ? { fg: modeInk.text, muted: modeInk.muted }
+    : activeSlidePalette
+      ? { fg: activeSlidePalette.text, muted: activeSlidePalette.muted }
+      : { fg: editorColor.fg, muted: editorColor.muted };
   const colorDotBg = pageFill;
   const showNotesDock = step === 'write'
     || (step === 'cover' && postType === 'image' && activeSlideKey !== COVER_KEY);
@@ -771,13 +896,13 @@ export function CreatePostModal({ session, avatarUrl: _avatarUrl, onClose, editP
 
   return (
     <div
-      className="notes-compose"
+      className={cn('notes-compose', keyboardOpen && 'notes-compose--writing')}
       style={{
         ['--notes-bg' as string]: pageFill,
         ['--notes-fg' as string]: pageInk.fg,
         ['--notes-muted' as string]: pageInk.muted,
         ['--notes-font' as string]: editorFont.family,
-        ['--notes-kb' as string]: `${keyboardInset}px`,
+        ['--notes-font-size' as string]: editorSize.rem,
         background: pageFill,
         color: pageInk.fg,
         fontFamily: editorFont.family,
@@ -790,41 +915,54 @@ export function CreatePostModal({ session, avatarUrl: _avatarUrl, onClose, editP
           type="button"
           className="notes-compose-circle"
           aria-label={t('back') || 'Voltar'}
-          onClick={() => { resetComposer(); }}
+          disabled={busy}
+          onClick={requestLeave}
         >
           <ChevronLeft size={22} strokeWidth={2.25} />
         </button>
         <div className="notes-compose-top-right">
           <div className="notes-compose-pill">
-            <button
-              type="button"
-              className="notes-compose-color"
-              aria-label={t('composeBgColors') || 'Fundos de cor'}
-              aria-expanded={showColorMenu}
-              title={t('composeBgColors') || 'Fundos de cor'}
-              onClick={() => {
-                setShowColorMenu((o) => !o);
-                setShowPagesMenu(false);
-                setShowFormatBar(false);
-                setShowTypeMenu(false);
-              }}
-            >
-              <span className="notes-compose-color-dot" style={{ background: colorDotBg }} aria-hidden="true" />
-            </button>
-            <button
-              type="button"
-              aria-label={t('slidesPlural') || 'Slides'}
-              aria-expanded={showPagesMenu}
-              title={t('slidesPlural') || 'Slides'}
-              onClick={() => {
-                setShowPagesMenu((o) => !o);
-                setShowColorMenu(false);
-                setShowFormatBar(false);
-                setShowTypeMenu(false);
-              }}
-            >
-              <MoreHorizontal size={18} strokeWidth={2} />
-            </button>
+            {postType === 'image' ? (
+              <button
+                type="button"
+                className="notes-compose-color"
+                aria-label={t('composeBgColors') || 'Fundos de cor'}
+                aria-expanded={showColorMenu}
+                title={t('composeBgColors') || 'Fundos de cor'}
+                onClick={() => {
+                  setShowColorMenu((o) => !o);
+                  setShowPagesMenu(false);
+                  setShowFormatBar(false);
+                  setShowTypeMenu(false);
+                }}
+              >
+                <span className="notes-compose-color-dot" style={{ background: colorDotBg }} aria-hidden="true" />
+              </button>
+            ) : (
+              <span
+                className="notes-compose-color notes-compose-color--locked"
+                title={t('composeBgColors') || 'Fundo do modo'}
+                aria-hidden="true"
+              >
+                <span className="notes-compose-color-dot" style={{ background: modeFill }} />
+              </span>
+            )}
+            {postType === 'image' && (
+              <button
+                type="button"
+                aria-label={t('slidesPlural') || 'Slides'}
+                aria-expanded={showPagesMenu}
+                title={t('slidesPlural') || 'Slides'}
+                onClick={() => {
+                  setShowPagesMenu((o) => !o);
+                  setShowColorMenu(false);
+                  setShowFormatBar(false);
+                  setShowTypeMenu(false);
+                }}
+              >
+                <MoreHorizontal size={18} strokeWidth={2} />
+              </button>
+            )}
           </div>
           {step === 'write' && (keyboardInset > 0 || canFinishWrite) && (
             <button
@@ -851,7 +989,7 @@ export function CreatePostModal({ session, avatarUrl: _avatarUrl, onClose, editP
         </div>
       </header>
 
-      {showColorMenu && (
+      {postType === 'image' && showColorMenu && (
         <div className="notes-compose-menu notes-compose-menu--colors" role="menu" aria-label={t('composeBgColors') || 'Fundos de cor'}>
           <p className="notes-compose-menu-title">{t('composeBgColors') || 'Fundos de cor'}</p>
           <div className="notes-compose-swatches">
@@ -871,7 +1009,7 @@ export function CreatePostModal({ session, avatarUrl: _avatarUrl, onClose, editP
         </div>
       )}
 
-      {showPagesMenu && (
+      {postType === 'image' && showPagesMenu && (
         <div
           className="notes-compose-menu notes-compose-menu--pages"
           role="menu"
@@ -1189,20 +1327,23 @@ export function CreatePostModal({ session, avatarUrl: _avatarUrl, onClose, editP
       </div>
 
       {showNotesDock && showFormatBar && (
-        <div className="notes-compose-format" role="dialog" aria-label={t('composeFonts') || 'Tipos de letra'}>
-          <p className="notes-compose-menu-title">{t('composeFonts') || 'Tipos de letra'}</p>
-          <div className="notes-compose-fonts" role="listbox" aria-label={t('composeFonts') || 'Tipos de letra'}>
-            {COMPOSE_EDITOR_FONTS.map((font) => (
+        <div className="notes-compose-format" role="dialog" aria-label="Tamanho da letra">
+          <p className="notes-compose-menu-title">Tamanho</p>
+          <div className="notes-compose-sizes" role="listbox" aria-label="Tamanho da letra">
+            {COMPOSE_EDITOR_SIZES.map((size) => (
               <button
-                key={font.id}
+                key={size.id}
                 type="button"
                 role="option"
-                aria-selected={editorFontId === font.id}
-                className={cn('notes-compose-font', editorFontId === font.id && 'notes-compose-font--active')}
-                style={{ fontFamily: font.family }}
-                onClick={() => setEditorFontId(font.id)}
+                aria-selected={editorSizeId === size.id}
+                className={cn('notes-compose-size', editorSizeId === size.id && 'notes-compose-size--active')}
+                style={{ fontSize: size.rem }}
+                onClick={() => {
+                  setEditorSizeId(size.id);
+                  setShowFormatBar(false);
+                }}
               >
-                {t(font.labelKey) || font.labelFallback}
+                {size.label}
               </button>
             ))}
           </div>
@@ -1215,167 +1356,157 @@ export function CreatePostModal({ session, avatarUrl: _avatarUrl, onClose, editP
       )}
 
       {showNotesDock && (
-        <footer className={cn('notes-compose-dock', step === 'cover' && 'notes-compose-dock--over-slide')}>
-          {/* Notes dock: markup + post types (vídeo / sondagem / áudio) adapted to this editor. */}
-          <div className="notes-compose-tools" role="toolbar" aria-label={t('editorText') || 'Formatação'}>
-            {(showFormatBar || keyboardInset > 0) && (
-              <button
-                type="button"
-                aria-pressed={showFormatBar}
-                title={t('editorText') || 'Aa'}
-                aria-label={t('editorText') || 'Aa'}
-                onClick={() => { setShowFormatBar((o) => !o); setShowColorMenu(false); setShowPagesMenu(false); setShowTypeMenu(false); }}
-              >
-                <Type size={18} />
-              </button>
-            )}
-            <button
-              type="button"
-              title={t('bulletList') || 'Lista'}
-              aria-label={t('bulletList') || 'Lista'}
-              disabled={!editor && postType === 'image'}
-              onClick={() => editor?.chain().focus().toggleBulletList().run()}
-            >
-              <ListChecks size={18} />
-            </button>
-            {(showFormatBar || keyboardInset > 0) && (
-              <button
-                type="button"
-                title={t('insertTable') || 'Tabela'}
-                aria-label={t('insertTable') || 'Tabela'}
-                disabled={!editor}
-                onClick={() => editor?.chain().focus().insertTable({ rows: 2, cols: 2, withHeaderRow: true }).run()}
-              >
-                <TableIcon size={18} />
-              </button>
-            )}
-            <button
-              type="button"
-              title={t('postReferenceLabel') || 'Anexar'}
-              aria-label={t('postReferenceLabel') || 'Anexar'}
-              aria-pressed={showArticlePicker}
-              onClick={() => { setShowArticlePicker((o) => !o); setShowColorMenu(false); setShowPagesMenu(false); setShowFormatBar(false); }}
-            >
-              <Paperclip size={18} />
-            </button>
-            <button
-              type="button"
-              title="Aa"
-              aria-label={t('composeFonts') || 'Aa'}
-              aria-pressed={showFormatBar}
-              onClick={() => { setShowFormatBar((o) => !o); setShowColorMenu(false); setShowPagesMenu(false); setShowTypeMenu(false); }}
-            >
-              <ALargeSmall size={18} />
-            </button>
-            {!editingPostId && (
-              <>
-                <span className="notes-compose-tools-sep" aria-hidden="true" />
-                <button
-                  type="button"
-                  title={t('composePostTypeNote') || t('photo') || 'Nota'}
-                  aria-label={t('composePostTypeNote') || t('photo') || 'Nota'}
-                  aria-pressed={postType === 'image'}
-                  onClick={() => {
-                    setPostType('image');
-                    ensureOpeningSlide();
-                    setShowTypeMenu(false);
-                    setShowColorMenu(false);
-                    setShowPagesMenu(false);
-                  }}
-                >
-                  <ImageIcon size={18} />
-                </button>
-                <button
-                  type="button"
-                  title={t('video') || 'Vídeo'}
-                  aria-label={t('video') || 'Vídeo'}
-                  aria-pressed={postType === 'video'}
-                  onClick={() => {
-                    setPostType('video');
-                    setStep('write');
-                    setShowTypeMenu(false);
-                    setShowColorMenu(false);
-                    setShowPagesMenu(false);
-                    setShowFormatBar(false);
-                  }}
-                >
-                  <Youtube size={18} />
-                </button>
-                <button
-                  type="button"
-                  title={t('poll') || 'Sondagem'}
-                  aria-label={t('poll') || 'Sondagem'}
-                  aria-pressed={postType === 'poll'}
-                  onClick={() => {
-                    setPostType('poll');
-                    setStep('write');
-                    setShowTypeMenu(false);
-                    setShowColorMenu(false);
-                    setShowPagesMenu(false);
-                    setShowFormatBar(false);
-                  }}
-                >
-                  <BarChart3 size={18} />
-                </button>
-                <button
-                  type="button"
-                  title={t('catAudio') || 'Áudio'}
-                  aria-label={t('catAudio') || 'Áudio'}
-                  aria-pressed={postType === 'audio'}
-                  onClick={() => {
-                    setPostType('audio');
-                    setStep('write');
-                    setShowTypeMenu(false);
-                    setShowColorMenu(false);
-                    setShowPagesMenu(false);
-                    setShowFormatBar(false);
-                  }}
-                >
-                  <Mic size={18} />
-                </button>
-              </>
-            )}
-          </div>
-          {!editingPostId && (
-            <div className="relative">
-              <button
-                type="button"
-                className="notes-compose-fab"
-                aria-label={t('createPost') || 'Tipo'}
-                aria-expanded={showTypeMenu}
-                onClick={() => { setShowTypeMenu((o) => !o); setShowColorMenu(false); setShowPagesMenu(false); setShowFormatBar(false); }}
-              >
-                <SquarePen size={18} />
-              </button>
-              {showTypeMenu && (
-                <div className="notes-compose-menu" style={{ top: 'auto', bottom: '52px', right: 0, left: 'auto' }} role="menu">
+        <footer className="notes-compose-dock">
+          {/* One bottom stack: align row (slides) + tools row — never mid-canvas. */}
+          <div className="notes-compose-dock-stack">
+            {activeDeckSlide && (
+              <div className="notes-compose-align-bar" role="toolbar" aria-label={t('editorAlignment') || 'Alinhamento'}>
+                <div className="notes-compose-align" role="group" aria-label={t('editorAlignment') || 'Alinhamento'}>
                   {([
-                    ['image', ImageIcon, t('composePostTypeNote') || t('photo') || 'Nota'],
-                    ['video', Youtube, t('video') || 'Vídeo'],
-                    ['poll', BarChart3, t('poll') || 'Sondagem'],
-                    ['audio', Mic, t('catAudio') || 'Áudio'],
-                  ] as const).map(([id, Icon, label]) => (
+                    ['left', AlignLeft] as [TextAlign, typeof AlignLeft],
+                    ['center', AlignCenter] as [TextAlign, typeof AlignCenter],
+                    ['right', AlignRight] as [TextAlign, typeof AlignRight],
+                  ]).map(([value, Icon]) => (
                     <button
-                      key={id}
+                      key={`h-${value}`}
                       type="button"
-                      role="menuitemradio"
-                      aria-pressed={postType === id}
-                      className="w-full flex items-center gap-2 rounded-sm px-2 py-2 text-left text-sm font-semibold"
+                      title={t(`textAlign_${value}`) || value}
+                      aria-label={t(`textAlign_${value}`) || value}
+                      aria-pressed={activeDeckSlide.textAlign === value}
                       onClick={() => {
-                        setPostType(id);
-                        if (id === 'image') ensureOpeningSlide();
-                        else setStep('write');
-                        setShowTypeMenu(false);
+                        setNewPostSlides((prev) => prev.map((slide) => (
+                          slide.key === activeDeckSlide.key
+                            ? { ...slide, textAlign: value }
+                            : slide
+                        )));
                       }}
                     >
                       <Icon size={16} />
-                      {label}
                     </button>
                   ))}
                 </div>
+                <span className="notes-compose-align-sep" aria-hidden="true" />
+                <div className="notes-compose-align" role="group" aria-label={t('editorAlignment') || 'Alinhamento'}>
+                  {([
+                    ['top', AlignVerticalJustifyStart] as [VerticalAlign, typeof AlignVerticalJustifyStart],
+                    ['center', AlignVerticalJustifyCenter] as [VerticalAlign, typeof AlignVerticalJustifyCenter],
+                    ['bottom', AlignVerticalJustifyEnd] as [VerticalAlign, typeof AlignVerticalJustifyEnd],
+                  ]).map(([value, Icon]) => (
+                    <button
+                      key={`v-${value}`}
+                      type="button"
+                      title={t(`verticalAlign_${value}`) || value}
+                      aria-label={t(`verticalAlign_${value}`) || value}
+                      aria-pressed={activeDeckSlide.verticalAlign === value}
+                      onClick={() => {
+                        setNewPostSlides((prev) => prev.map((slide) => (
+                          slide.key === activeDeckSlide.key
+                            ? { ...slide, verticalAlign: value }
+                            : slide
+                        )));
+                      }}
+                    >
+                      <Icon size={16} />
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+            <div className="notes-compose-dock-row">
+              <div className="notes-compose-tools" role="toolbar" aria-label={t('editorText') || 'Formatação'}>
+                {(showFormatBar || keyboardInset > 0) && (
+                  <button
+                    type="button"
+                    aria-pressed={showFormatBar}
+                    title={t('editorText') || 'Aa'}
+                    aria-label={t('editorText') || 'Aa'}
+                    onClick={() => { setShowFormatBar((o) => !o); setShowColorMenu(false); setShowPagesMenu(false); setShowTypeMenu(false); }}
+                  >
+                    <Type size={18} />
+                  </button>
+                )}
+                <button
+                  type="button"
+                  title={t('bulletList') || 'Lista'}
+                  aria-label={t('bulletList') || 'Lista'}
+                  disabled={!editor && postType === 'image'}
+                  onClick={() => editor?.chain().focus().toggleBulletList().run()}
+                >
+                  <ListChecks size={18} />
+                </button>
+                {(showFormatBar || keyboardInset > 0) && (
+                  <button
+                    type="button"
+                    title={t('insertTable') || 'Tabela'}
+                    aria-label={t('insertTable') || 'Tabela'}
+                    disabled={!editor}
+                    onClick={() => editor?.chain().focus().insertTable({ rows: 2, cols: 2, withHeaderRow: true }).run()}
+                  >
+                    <TableIcon size={18} />
+                  </button>
+                )}
+                <button
+                  type="button"
+                  title={t('postReferenceLabel') || 'Anexar'}
+                  aria-label={t('postReferenceLabel') || 'Anexar'}
+                  aria-pressed={showArticlePicker}
+                  onClick={() => { setShowArticlePicker((o) => !o); setShowColorMenu(false); setShowPagesMenu(false); setShowFormatBar(false); }}
+                >
+                  <Paperclip size={18} />
+                </button>
+                <button
+                  type="button"
+                  title="Aa"
+                  aria-label={t('composeFonts') || 'Aa'}
+                  aria-pressed={showFormatBar}
+                  onClick={() => { setShowFormatBar((o) => !o); setShowColorMenu(false); setShowPagesMenu(false); setShowTypeMenu(false); }}
+                >
+                  <ALargeSmall size={18} />
+                </button>
+              </div>
+              {/* Type switch lives only on the FAB menu — not repeated as dock icons. */}
+              {!editingPostId && (
+                <div className="relative">
+                  <button
+                    type="button"
+                    className="notes-compose-fab"
+                    aria-label={t('createPost') || 'Tipo'}
+                    aria-expanded={showTypeMenu}
+                    onClick={() => { setShowTypeMenu((o) => !o); setShowColorMenu(false); setShowPagesMenu(false); setShowFormatBar(false); }}
+                  >
+                    <SquarePen size={18} />
+                  </button>
+                  {showTypeMenu && (
+                    <div className="notes-compose-menu" style={{ top: 'auto', bottom: '52px', right: 0, left: 'auto' }} role="menu">
+                      {([
+                        ['image', ImageIcon, t('composePostTypeNote') || 'Texto'],
+                        ['video', Youtube, t('video') || 'Vídeo'],
+                        ['poll', BarChart3, t('poll') || 'Sondagem'],
+                        ['audio', Mic, (t('catAudio') || 'Áudio').replace(/^\u{1F3A4}\s*/u, '')],
+                      ] as const).map(([id, Icon, label]) => (
+                        <button
+                          key={id}
+                          type="button"
+                          role="menuitemradio"
+                          aria-pressed={postType === id}
+                          className="w-full flex items-center gap-2 rounded-sm px-2 py-2 text-left text-sm font-semibold"
+                          onClick={() => {
+                            setPostType(id);
+                            if (id === 'image') ensureOpeningSlide();
+                            else setStep('write');
+                            setShowTypeMenu(false);
+                          }}
+                        >
+                          <Icon size={16} />
+                          {label}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
               )}
             </div>
-          )}
+          </div>
         </footer>
       )}
 
@@ -1386,6 +1517,47 @@ export function CreatePostModal({ session, avatarUrl: _avatarUrl, onClose, editP
         onClose={() => setShowCoverPicker(false)}
         frame="post"
       />
+
+      {showLeaveConfirm && (
+        <div
+          className="notes-compose-leave"
+          onPointerDown={(event) => {
+            if (event.target === event.currentTarget) setShowLeaveConfirm(false);
+          }}
+        >
+          <div
+            role="alertdialog"
+            aria-modal="true"
+            aria-labelledby="notes-compose-leave-title"
+            aria-describedby="notes-compose-leave-body"
+            className="notes-compose-leave-card"
+          >
+            <h3 id="notes-compose-leave-title" className="notes-compose-leave-title">
+              {t('composeLeaveTitle') || 'Descartar esta publicação?'}
+            </h3>
+            <p id="notes-compose-leave-body" className="notes-compose-leave-body">
+              {t('composeLeaveBody') || 'Se descartar agora, perde esta publicação.'}
+            </p>
+            {/* Owner: discard or keep editing only — never a draft option. */}
+            <div className="notes-compose-leave-actions">
+              <button
+                type="button"
+                className="notes-compose-leave-btn notes-compose-leave-btn--danger"
+                onClick={resetComposer}
+              >
+                {t('composeDiscardPost') || 'Descartar publicação'}
+              </button>
+              <button
+                type="button"
+                className="notes-compose-leave-btn"
+                onClick={() => setShowLeaveConfirm(false)}
+              >
+                {t('composeKeepEditing') || 'Continuar a editar'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

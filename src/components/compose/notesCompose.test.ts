@@ -16,6 +16,12 @@ import {
   composeEditorFont,
   isComposeEditorFontId,
 } from '../../lib/composeEditorFonts';
+import {
+  COMPOSE_EDITOR_SIZES,
+  DEFAULT_COMPOSE_EDITOR_SIZE_ID,
+  composeEditorSize,
+  isComposeEditorSizeId,
+} from '../../lib/composeEditorSizes';
 
 /**
  * Owner lock (2026-12-09): publication editor is a Notes-style `/compose` page —
@@ -72,6 +78,19 @@ describe('Notes-style publication composer', () => {
     expect(composeEditorFont('mono').family.toLowerCase()).toContain('monospace');
   });
 
+  it('exposes Aa size steps without a typeface picker on /compose', () => {
+    expect(DEFAULT_COMPOSE_EDITOR_SIZE_ID).toBe('md');
+    expect(COMPOSE_EDITOR_SIZES.map((s) => s.id)).toEqual(['sm', 'md', 'lg', 'xl']);
+    expect(isComposeEditorSizeId('lg')).toBe(true);
+    expect(isComposeEditorSizeId('nope')).toBe(false);
+    expect(composeEditorSize('xl').rem).toBe('1.875rem');
+    const composer = readSource('src/components/CreatePostModal.tsx');
+    expect(composer).toContain('COMPOSE_EDITOR_SIZES');
+    expect(composer).toContain('notes-compose-size');
+    expect(composer).not.toContain('COMPOSE_EDITOR_FONTS.map');
+    expect(composer).toContain('--notes-font-size');
+  });
+
   it('is a full /compose page with Notes chrome, not a portal modal', () => {
     const page = readSource('src/pages/CreatePostPage.tsx');
     const app = readSource('src/App.tsx');
@@ -93,11 +112,21 @@ describe('Notes-style publication composer', () => {
     expect(composer).toContain('composeCanvaCover');
     expect(composer).toContain('composeSkipCover');
     expect(composer).toContain('COMPOSE_EDITOR_COLORS');
-    expect(composer).toContain('COMPOSE_EDITOR_FONTS');
+    expect(composer).toContain('COMPOSE_EDITOR_SIZES');
+    expect(composer).not.toContain('COMPOSE_EDITOR_FONTS.map');
     expect(composer).toContain('Youtube');
-    expect(composer).toContain("setPostType('video')");
-    expect(composer).toContain("setPostType('poll')");
-    expect(composer).toContain("setPostType('audio')");
+    // Nota/Vídeo/Sondagem/Áudio only via FAB menu — not repeated as dock icons.
+    expect(composer).toContain('notes-compose-fab');
+    expect(composer).toContain("['video', Youtube");
+    expect(composer).toContain("['poll', BarChart3");
+    expect(composer).toContain("['audio', Mic");
+    expect(composer).toContain('setPostType(id)');
+    expect(composer).not.toContain('notes-compose-tools-sep');
+    // Vídeo / sondagem / áudio: mode canvas only — no colour picker.
+    expect(composer).toContain('modeLockedType');
+    expect(composer).toContain("postType === 'video' || postType === 'poll' || postType === 'audio'");
+    expect(composer).toContain('notes-compose-color--locked');
+    expect(composer).toContain("postType === 'image' && showColorMenu");
     expect(composer).toContain('notes-compose-check');
     expect(composer).toContain('MoreHorizontal');
     expect(composer).not.toContain('ArrowUpFromLine');
@@ -119,8 +148,9 @@ describe('Notes-style publication composer', () => {
     expect(css).toContain('.notes-compose-menu--pages');
     expect(css).toContain('.notes-compose-page');
     expect(css).toContain('.notes-compose-swatch');
-    expect(css).toContain('.notes-compose-font');
+    expect(css).toContain('.notes-compose-size');
     expect(css).toContain('--notes-font');
+    expect(css).toContain('--notes-font-size');
     expect(css).toContain('.notes-compose-form');
     expect(css).toMatch(/\.notes-compose-form[\s\S]*?\.ui-field-label[\s\S]*?var\(--notes-fg/);
     expect(css).toMatch(/\.notes-compose-form[\s\S]*?\.text-muted-foreground[\s\S]*?--notes-fg/);
@@ -156,35 +186,64 @@ describe('Notes-style publication composer', () => {
     expect(readSource('src/components/PostCoverEditor.tsx')).toContain('post-cover-editor--notes');
     // Notes cover has no overlay alignment / Choose-cover chrome (bottom actions own that).
     expect(readSource('src/components/PostCoverEditor.tsx')).toContain('{!notes && (');
-    expect(css).toContain('.notes-compose-body--cover .notes-slides-tools');
     expect(css).toContain('.notes-compose-body--cover .notes-slides-canvas');
     expect(composer).toContain('pageFill');
     expect(composer).toContain('applyEditorColor');
-    // Notes slide fill comes from the header colour circle — bottom tools are alignment only.
+    // Alignment lives in the shared Notes dock — no second slides tools bar.
     const slidesEditor = readSource('src/components/PostSlidesEditor.tsx');
-    expect(slidesEditor).toContain('notesAlignTools');
     const notesStart = slidesEditor.indexOf("if (variant === 'notes')");
     const defaultReturn = slidesEditor.indexOf('\n  return (', notesStart);
     const notesBlock = slidesEditor.slice(notesStart, defaultReturn > notesStart ? defaultReturn : undefined);
-    expect(notesBlock).toContain('{notesAlignTools}');
+    expect(notesBlock).not.toContain('{notesAlignTools}');
     expect(notesBlock).not.toContain('{slideAlignTools}');
+    expect(notesBlock).not.toContain('notes-slides-tools');
     expect(notesBlock).not.toContain('SLIDE_THEMES.map');
     expect(notesBlock).not.toContain('<Palette');
+    expect(composer).toContain('notes-compose-align');
+    expect(composer).toContain('notes-compose-align-bar');
+    expect(composer).toContain('notes-compose-dock-stack');
+    expect(composer).toContain('AlignLeft');
+    expect(composer).toContain('AlignVerticalJustifyStart');
+    expect(css).toContain('.notes-compose-align');
+    expect(css).toContain('.notes-compose-align-bar');
+    expect(css).toContain('.notes-compose-dock-stack');
+    expect(css).not.toContain('.notes-compose-dock--over-slide');
     expect(css).toContain('caret-color: #ffd60a');
     expect(css).toContain('.notes-compose-body .ui-card');
-    expect(css).toContain('--notes-kb');
     expect(composer).toContain('composeEditorColorIdForDocument');
     expect(composer).toContain('composeEditorColorForDocument');
     expect(composer).not.toContain("composeEditorColorIdForDocument() : 'blue'");
     expect(composer).toContain('visualViewport');
     expect(composer).toContain('keyboardInset');
+    expect(composer).toContain('keyboardOpen');
+    expect(composer).toContain('notes-compose--writing');
     expect(composer).toContain('IOS_ACCESSORY_PX');
     expect(composer).toContain('focusin');
     expect(composer).toContain("focus('end')");
+    expect(composer).toContain('overscrollBehavior');
+    expect(composer).toContain("Never scrollIntoView");
+    expect(readSource('src/index.css')).toContain('input.notes-slides-title');
     expect(composer).toContain('html.style.backgroundColor');
     expect(app).toContain('isBareRoute ? \'bg-transparent\' : \'bg-background\'');
-    // Dock clears keyboard without stacking safe-area on top of --notes-kb.
-    expect(css).toMatch(/\.notes-compose-dock[\s\S]*?bottom:\s*max\(env\(safe-area-inset-bottom/);
+    // Dock glued to shell bottom; layout viewport pinned (no mid-canvas float).
+    expect(css).toContain('.notes-compose--writing .notes-compose-dock');
+    expect(css).toMatch(/\.notes-compose-dock[\s\S]*?bottom:\s*0/);
+    expect(css).not.toMatch(/\.notes-compose-dock[\s\S]*?var\(--notes-kb/);
+    expect(css).toContain('touch-action: manipulation');
+    // Slide title must not inherit the form glass border / focus ring.
+    expect(readSource('src/components/PostSlidesEditor.tsx')).toContain('notes-slides-title');
+    expect(css).toContain(".notes-slides-canvas input:not([type='checkbox']):not([type='radio'])");
+    expect(css).toMatch(/\.notes-slides-canvas input[\s\S]*?border:\s*0\s*!important/);
+    // Leave sheet: Discard + Keep editing only — never Save draft.
+    expect(composer).toContain('showLeaveConfirm');
+    expect(composer).toContain('requestLeave');
+    expect(composer).toContain('composeDiscardPost');
+    expect(composer).toContain('composeKeepEditing');
+    expect(composer).toContain('never a draft option');
+    expect(composer).not.toContain('composeSaveDraft');
+    expect(composer).not.toContain('"Save draft"');
+    expect(css).toContain('.notes-compose-leave');
+    expect(css).toContain('.notes-compose-leave-btn--danger');
   });
 
   it('routes create/edit entry points to /compose instead of mounting a modal', () => {
@@ -221,7 +280,7 @@ describe('Notes-style publication composer', () => {
     expect(css).toContain('.notes-compose-body');
     expect(css).toContain('.notes-compose-tools');
     expect(css).toContain('backdrop-filter');
-    expect(css).toMatch(/\.notes-compose-body[\s\S]*?padding:\s*64px 18px 72px/);
+    expect(css).toMatch(/\.notes-compose-body[\s\S]*?padding:\s*64px 18px 120px/);
     // Cover after writing or via ⋯ → Capa; Canva optional
     expect(composer).toContain("setStep('cover')");
     expect(composer).toContain('composeCanvaCover');
