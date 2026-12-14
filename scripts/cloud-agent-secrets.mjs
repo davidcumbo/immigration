@@ -22,6 +22,7 @@ const ENV_PATH = path.join(ROOT, '.env');
 
 const REQUIRED_SQL = 'SUPABASE_ACCESS_TOKEN';
 const REQUIRED_WEB = ['VITE_SUPABASE_URL', 'VITE_SUPABASE_ANON_KEY'];
+const OPTIONAL_WEB = ['VITE_TURNSTILE_SITE_KEY'];
 const OPTIONAL = ['CLOUDFLARE_API_TOKEN', 'CLOUDFLARE_API_TOKEN_ALT'];
 
 function present(name) {
@@ -48,22 +49,29 @@ function materialize() {
 
   const url = process.env.VITE_SUPABASE_URL?.trim();
   const anon = process.env.VITE_SUPABASE_ANON_KEY?.trim();
+  const turnstile = process.env.VITE_TURNSTILE_SITE_KEY?.trim();
   if (url && anon) {
     let existing = '';
     try { existing = fs.readFileSync(ENV_PATH, 'utf8'); } catch { /* new */ }
+    const drop = new Set([...REQUIRED_WEB, ...OPTIONAL_WEB]);
     const lines = existing.split(/\r?\n/).filter((line) => {
       const t = line.trim();
       if (!t || t.startsWith('#')) return true;
       const key = t.split('=', 1)[0];
-      return key !== 'VITE_SUPABASE_URL' && key !== 'VITE_SUPABASE_ANON_KEY';
+      return !drop.has(key);
     });
     while (lines.length && lines[lines.length - 1] === '') lines.pop();
     lines.push(`VITE_SUPABASE_URL=${url}`);
     lines.push(`VITE_SUPABASE_ANON_KEY=${anon}`);
+    if (turnstile) lines.push(`VITE_TURNSTILE_SITE_KEY=${turnstile}`);
     lines.push('');
     fs.writeFileSync(ENV_PATH, lines.join('\n'), { mode: 0o600 });
     try { fs.chmodSync(ENV_PATH, 0o600); } catch { /* best effort */ }
-    console.log('cloud-agent-secrets: wrote .env Vite Supabase keys from environment');
+    console.log(
+      turnstile
+        ? 'cloud-agent-secrets: wrote .env Vite Supabase + Turnstile keys from environment'
+        : 'cloud-agent-secrets: wrote .env Vite Supabase keys from environment (Turnstile missing in process)',
+    );
   } else {
     console.log('cloud-agent-secrets: skip .env Vite keys (VITE_SUPABASE_* missing in this process)');
   }
@@ -72,6 +80,7 @@ function materialize() {
 function check({ requireSql }) {
   const rows = [
     ...REQUIRED_WEB.map((name) => [name, present(name), 'web']),
+    ...OPTIONAL_WEB.map((name) => [name, present(name), 'web-optional']),
     [REQUIRED_SQL, present(REQUIRED_SQL), 'sql'],
     ...OPTIONAL.map((name) => [name, present(name), 'optional']),
   ];
