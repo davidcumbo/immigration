@@ -14,7 +14,8 @@ Works with `version-sync-three-sites.mdc` (always deploy after GitHub) and `no-e
 1. Working tree is a real checkout of `davidcumbo/immigration` (or a worktree of it).
 2. **`.env` must exist in that worktree root** with at least:
    - `VITE_SUPABASE_URL`
-   - `VITE_SUPABASE_ANON_KEY`  
+   - `VITE_SUPABASE_ANON_KEY`
+   - `VITE_TURNSTILE_SITE_KEY` (run `node scripts/cloud-agent-secrets.mjs --materialize` — fills from env or Cloudflare Turnstile widgets)  
    Copy from a checkout that already builds (e.g. `Immigration-admin-rpc-port` or `Immigration project`). **Never commit `.env`.**
 3. Cloudflare auth: `CLOUDFLARE_API_TOKEN` or legacy `CF_API_TOKEN` in the environment.
 4. Before deploy: `git fetch origin main` and **HEAD must equal `origin/main`** (the Pages gate refuses anything else).
@@ -35,6 +36,7 @@ If behind: `git reset --hard origin/main` only when this worktree has **no** unp
 3. Deploy **Pages** project **`immi7`** (not `immitrip` — that name does not exist).
 4. If **admin console** UI changed (`AdminPage`, `Admin*.tsx`, console build): **`npm run console:deploy`** — see `admin-console-deploy-path.mdc`. Pages does **not** update the Painel de Administração.
 5. Confirm live behaviour / healthz.
+6. **Prove Turnstile is in the published web build:** `node scripts/verify-turnstile-published.mjs` (add `--live` when checking immitrip.com). See `turnstile-deploy-verify.mdc`.
 
 ### Workers (from repo root)
 
@@ -91,9 +93,10 @@ npm run pages:deploy -- --project-name=immi7 --branch=main
 | Step | Command / check |
 |---|---|
 | Tip | `git rev-parse HEAD` == `git rev-parse origin/main` |
-| Env | `.env` has `VITE_SUPABASE_URL` + `VITE_SUPABASE_ANON_KEY` |
+| Env | `.env` has `VITE_SUPABASE_URL` + `VITE_SUPABASE_ANON_KEY` + `VITE_TURNSTILE_SITE_KEY` |
 | Memory | `NODE_OPTIONS=--max-old-space-size=8192` on Windows if Vite OOM |
 | Pages | `--project-name=immi7 --branch=main` |
 | Admin console | `npm run console:deploy` (+ `.env.console-secrets`) when admin UI changed |
 | Workers | `wrangler.worker.jsonc` (+ ai/panfilo if touched) |
-| Done | Live site / Worker / console version matches the git tip |
+| Turnstile | `node scripts/verify-turnstile-published.mjs` (+ `--live` for production Auth) |
+| Done | Live site / Worker / console version matches the git tip **and** Turnstile verify PASS |

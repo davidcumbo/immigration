@@ -11,8 +11,11 @@ tree and production (Cloudflare Workers/Pages) must stay aligned with that tip.
   the git SHA and the site mounts (not a black empty `#root`). Never deploy uncommitted or
   unpushed code; never stop at “pushed” without deploy.
 - **Web deploy smoke is mandatory:** `scripts/web-build-smoke.mjs` (wired into `pages:deploy`,
-  `cf:deploy`, `build:web`) refuses a build without `VITE_SUPABASE_URL` / anon key in `.env`
-  and refuses a `dist/` that does not embed them. A worktree without `.env` must not publish.
+  `cf:deploy`, `build:web`) refuses a build without `VITE_SUPABASE_URL` / anon key /
+  `VITE_TURNSTILE_SITE_KEY` in `.env` and refuses a `dist/` that does not embed them. A worktree
+  without `.env` must not publish. After every web publish, run
+  `node scripts/verify-turnstile-published.mjs` (and `--live` when checking production) — rule:
+  `.cursor/rules/turnstile-deploy-verify.mdc` (alwaysApply).
 - Do not leave shippable Worker/soak/capacity code only on disk or only on Cloudflare.
 - Do not force-push `main` to overwrite remote history. If the three sites diverge, put the
   missing code on GitHub first, then redeploy from that tip.
@@ -40,6 +43,7 @@ Owner locks in `.cursor/rules/` (`alwaysApply`). Do not undo them in later commi
 - **Home feed never blanks on empty degraded aggregator** — `.cursor/rules/home-feed-empty-never-blank.mdc` (1.0.148): `X-Home-Degraded: empty` → unavailable → fall through; empty ready feed shows retry
 - **Deploy in parts when the batch is large** — `.cursor/rules/deploy-in-parts-when-large.mdc` (2026-12-04): one PR → merge → deploy → next; never parallel CI/deploy storms
 - **Cloud Agent secrets at boot only** — `.cursor/rules/cloud-agent-secrets.mdc` (2026-12-05): missing `SUPABASE_ACCESS_TOKEN` in-process → fresh `new_cloud_vm`, never chat paste
+- **Turnstile on every web publish** — `.cursor/rules/turnstile-deploy-verify.mdc` (2026-12-14): always materialize + `web-build-smoke`, then `verify-turnstile-published` after deploy; never ship Auth without the sitekey
 - **No new direct database call** — `.cursor/rules/no-direct-database.mdc` (2026-11-25): the browser's `supabase.from` / `supabase.rpc` count is frozen at 711. Do not add one and do not raise `BASELINE`. A new read or write goes through the Worker. Lower the ceiling only when a direct call is removed.
 
 # Styling and Branding Guidelines
