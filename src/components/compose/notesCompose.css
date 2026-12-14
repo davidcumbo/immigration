@@ -320,11 +320,6 @@
   pointer-events: none;
 }
 
-/* Over a full-bleed slide: sit above the slide alignment / palette strip. */
-:is(#root, body) .notes-compose-dock--over-slide {
-  bottom: calc(max(env(safe-area-inset-bottom, 0px), var(--notes-kb, 0px)) + 96px);
-}
-
 :is(#root, body) .notes-compose-dock > * {
   pointer-events: auto;
 }
@@ -349,12 +344,24 @@
   display: none;
 }
 
-:is(#root, body) .notes-compose-tools-sep {
+:is(#root, body) .notes-compose-tools-sep,
+:is(#root, body) .notes-compose-align-sep {
   width: 1px;
   height: 22px;
   margin: 0 4px;
   background: rgba(255, 255, 255, 0.22);
   flex-shrink: 0;
+}
+
+:is(#root, body) .notes-compose-align {
+  display: inline-flex;
+  align-items: center;
+  gap: 0;
+  flex-shrink: 0;
+}
+
+:is(#root, body) .notes-compose-align + .notes-compose-align {
+  margin-left: 2px;
 }
 
 :is(#root, body) .notes-compose-tools button {
@@ -369,6 +376,10 @@
   color: #fff;
   cursor: pointer;
   flex-shrink: 0;
+}
+
+:is(#root, body) .notes-compose-align button {
+  width: 32px;
 }
 
 :is(#root, body) .notes-compose-tools button[aria-pressed='true'] {
@@ -646,27 +657,18 @@
   gap: 0;
 }
 
-/* Slide fill is the page itself — tools float over it, not below a card. */
-:is(#root, body) .notes-compose-body--cover .notes-slides-tools {
-  position: absolute;
-  left: 14px;
-  right: 14px;
-  bottom: calc(max(env(safe-area-inset-bottom, 0px), var(--notes-kb, 0px)) + 14px);
-  z-index: 20;
-  margin: 0;
-}
-
+/* Hints float above the single shared Notes dock. */
 :is(#root, body) .notes-compose-body--cover .notes-slides-hints {
   position: absolute;
   left: 14px;
   right: 14px;
-  bottom: calc(max(env(safe-area-inset-bottom, 0px), var(--notes-kb, 0px)) + 118px);
+  bottom: calc(max(env(safe-area-inset-bottom, 0px), var(--notes-kb, 0px)) + 64px);
   z-index: 19;
   margin: 0;
 }
 
 :is(#root, body) .notes-compose-body--cover .notes-slides-canvas-inner {
-  padding: 72px 18px 140px;
+  padding: 72px 18px 100px;
 }
 
 :is(#root, body) .notes-compose-body--cover .notes-slides-canvas input,

@@ -244,15 +244,6 @@ export const PostSlidesEditor: React.FC<PostSlidesEditorProps> = ({
     </>
   ) : null;
 
-  /** Notes: alignment only — fill colour lives in the header colour circle. */
-  const notesAlignTools = activeSlide ? (
-    <div className="notes-slides-tools" aria-label={t('editorAlignment') || 'Alinhamento'}>
-      <div className="flex items-center gap-2 flex-wrap">
-        {alignButtons}
-      </div>
-    </div>
-  ) : null;
-
   const slideAlignTools = activeSlide ? (
     <div className="mt-3 p-2.5 bg-surface-2 rounded-[14px] space-y-2">
       <div className="flex items-center gap-2 flex-wrap">
@@ -418,7 +409,7 @@ export const PostSlidesEditor: React.FC<PostSlidesEditorProps> = ({
                 {textLength}/{SLIDE_LENGTH_HINT}
               </span>
             </div>
-            {notesAlignTools}
+            {/* Alignment lives in the shared Notes dock — no second tools bar. */}
             {(garish || tooLong) && (
               <div className="notes-slides-hints">
                 {garish && (

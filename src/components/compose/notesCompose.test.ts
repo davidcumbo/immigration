@@ -160,20 +160,24 @@ describe('Notes-style publication composer', () => {
     expect(readSource('src/components/PostCoverEditor.tsx')).toContain('post-cover-editor--notes');
     // Notes cover has no overlay alignment / Choose-cover chrome (bottom actions own that).
     expect(readSource('src/components/PostCoverEditor.tsx')).toContain('{!notes && (');
-    expect(css).toContain('.notes-compose-body--cover .notes-slides-tools');
     expect(css).toContain('.notes-compose-body--cover .notes-slides-canvas');
     expect(composer).toContain('pageFill');
     expect(composer).toContain('applyEditorColor');
-    // Notes slide fill comes from the header colour circle — bottom tools are alignment only.
+    // Alignment lives in the shared Notes dock — no second slides tools bar.
     const slidesEditor = readSource('src/components/PostSlidesEditor.tsx');
-    expect(slidesEditor).toContain('notesAlignTools');
     const notesStart = slidesEditor.indexOf("if (variant === 'notes')");
     const defaultReturn = slidesEditor.indexOf('\n  return (', notesStart);
     const notesBlock = slidesEditor.slice(notesStart, defaultReturn > notesStart ? defaultReturn : undefined);
-    expect(notesBlock).toContain('{notesAlignTools}');
+    expect(notesBlock).not.toContain('{notesAlignTools}');
     expect(notesBlock).not.toContain('{slideAlignTools}');
+    expect(notesBlock).not.toContain('notes-slides-tools');
     expect(notesBlock).not.toContain('SLIDE_THEMES.map');
     expect(notesBlock).not.toContain('<Palette');
+    expect(composer).toContain('notes-compose-align');
+    expect(composer).toContain('AlignLeft');
+    expect(composer).toContain('AlignVerticalJustifyStart');
+    expect(css).toContain('.notes-compose-align');
+    expect(css).not.toContain('.notes-compose-dock--over-slide');
     expect(css).toContain('caret-color: #ffd60a');
     expect(css).toContain('.notes-compose-body .ui-card');
     expect(css).toContain('--notes-kb');

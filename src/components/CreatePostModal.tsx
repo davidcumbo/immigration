@@ -3,6 +3,8 @@ import {
   Check, Send, Image as ImageIcon, X, Search, BarChart3, ChevronDown, BookOpen, Link2, Loader2, Mic,
   ChevronLeft, MoreHorizontal, ListChecks, Paperclip, ALargeSmall, SquarePen, Type, Table as TableIcon,
   Youtube, Plus,
+  AlignLeft, AlignCenter, AlignRight,
+  AlignVerticalJustifyStart, AlignVerticalJustifyCenter, AlignVerticalJustifyEnd,
 } from 'lucide-react';
 import { Session } from '@supabase/supabase-js';
 import type { Editor } from '@tiptap/react';
@@ -1215,8 +1217,8 @@ export function CreatePostModal({ session, avatarUrl: _avatarUrl, onClose, editP
       )}
 
       {showNotesDock && (
-        <footer className={cn('notes-compose-dock', step === 'cover' && 'notes-compose-dock--over-slide')}>
-          {/* Notes dock: markup + post types (vídeo / sondagem / áudio) adapted to this editor. */}
+        <footer className="notes-compose-dock">
+          {/* Notes dock: formatting + slide alignment (no second tools bar). */}
           <div className="notes-compose-tools" role="toolbar" aria-label={t('editorText') || 'Formatação'}>
             {(showFormatBar || keyboardInset > 0) && (
               <button
@@ -1267,6 +1269,59 @@ export function CreatePostModal({ session, avatarUrl: _avatarUrl, onClose, editP
             >
               <ALargeSmall size={18} />
             </button>
+            {activeDeckSlide && (
+              <>
+                <span className="notes-compose-align-sep" aria-hidden="true" />
+                <div className="notes-compose-align" role="group" aria-label={t('editorAlignment') || 'Alinhamento'}>
+                  {([
+                    ['left', AlignLeft] as [TextAlign, typeof AlignLeft],
+                    ['center', AlignCenter] as [TextAlign, typeof AlignCenter],
+                    ['right', AlignRight] as [TextAlign, typeof AlignRight],
+                  ]).map(([value, Icon]) => (
+                    <button
+                      key={`h-${value}`}
+                      type="button"
+                      title={t(`textAlign_${value}`) || value}
+                      aria-label={t(`textAlign_${value}`) || value}
+                      aria-pressed={activeDeckSlide.textAlign === value}
+                      onClick={() => {
+                        setNewPostSlides((prev) => prev.map((slide) => (
+                          slide.key === activeDeckSlide.key
+                            ? { ...slide, textAlign: value }
+                            : slide
+                        )));
+                      }}
+                    >
+                      <Icon size={16} />
+                    </button>
+                  ))}
+                </div>
+                <div className="notes-compose-align" role="group" aria-label={t('editorAlignment') || 'Alinhamento'}>
+                  {([
+                    ['top', AlignVerticalJustifyStart] as [VerticalAlign, typeof AlignVerticalJustifyStart],
+                    ['center', AlignVerticalJustifyCenter] as [VerticalAlign, typeof AlignVerticalJustifyCenter],
+                    ['bottom', AlignVerticalJustifyEnd] as [VerticalAlign, typeof AlignVerticalJustifyEnd],
+                  ]).map(([value, Icon]) => (
+                    <button
+                      key={`v-${value}`}
+                      type="button"
+                      title={t(`verticalAlign_${value}`) || value}
+                      aria-label={t(`verticalAlign_${value}`) || value}
+                      aria-pressed={activeDeckSlide.verticalAlign === value}
+                      onClick={() => {
+                        setNewPostSlides((prev) => prev.map((slide) => (
+                          slide.key === activeDeckSlide.key
+                            ? { ...slide, verticalAlign: value }
+                            : slide
+                        )));
+                      }}
+                    >
+                      <Icon size={16} />
+                    </button>
+                  ))}
+                </div>
+              </>
+            )}
           </div>
           {/* Type switch lives only on the FAB menu — not repeated as dock icons. */}
           {!editingPostId && (
