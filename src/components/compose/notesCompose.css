@@ -92,6 +92,19 @@
   cursor: default;
 }
 
+/* Poll header: only the + glyph — no Lucide icon, no label on phone. */
+:is(#root, body) .notes-compose-poll-add {
+  font-size: 1.375rem;
+  font-weight: 500;
+  line-height: 1;
+  letter-spacing: 0;
+}
+
+:is(#root, body) .notes-compose-poll-add > span {
+  display: block;
+  transform: translateY(-0.5px);
+}
+
 :is(#root, body) .notes-compose-pill {
   display: inline-flex;
   align-items: center;

@@ -129,8 +129,11 @@ describe('Notes-style publication composer', () => {
     // Poll: circular header + adds options; colours control is gone on Poll.
     expect(composer).toContain("postType === 'poll'");
     expect(composer).toContain('pollAddOption');
+    expect(composer).toContain('notes-compose-poll-add');
+    expect(composer).toContain('<span aria-hidden="true">+</span>');
     expect(composer).toContain('MAX_POLL_OPTIONS');
     expect(composer).toContain('hideInlineAddOption');
+    expect(css).toContain('.notes-compose-poll-add');
     expect(readSource('src/components/PollComposer.tsx')).toContain('hideInlineAddOption');
     expect(composer).toContain("postType === 'image' && showColorMenu");
     expect(composer).toContain('notes-compose-check');

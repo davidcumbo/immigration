@@ -932,7 +932,7 @@ export function CreatePostModal({ session, avatarUrl: _avatarUrl, onClose, editP
           {postType === 'poll' ? (
             <button
               type="button"
-              className="notes-compose-circle"
+              className="notes-compose-circle notes-compose-poll-add"
               aria-label={t('pollAddOption') || 'Adicionar opção'}
               title={t('pollAddOption') || 'Adicionar opção'}
               disabled={busy || pollDraft.options.length >= MAX_POLL_OPTIONS}
@@ -944,7 +944,7 @@ export function CreatePostModal({ session, avatarUrl: _avatarUrl, onClose, editP
                 ));
               }}
             >
-              <Plus size={20} strokeWidth={2.25} />
+              <span aria-hidden="true">+</span>
             </button>
           ) : (
             <div className="notes-compose-pill">
