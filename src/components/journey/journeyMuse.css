@@ -40,6 +40,10 @@
   font-size: calc(14px * var(--a11y-text, 1));
 }
 
+.journey-muse__brand .journey-muse__icon-btn {
+  margin-left: auto;
+}
+
 .journey-muse__brand-mark {
   width: 28px;
   height: 28px;

@@ -55,6 +55,9 @@ import {
   RotateCcw,
   Maximize2,
   Minimize2,
+  Menu,
+  Paperclip,
+  MoreHorizontal,
   Star
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
@@ -2968,21 +2971,17 @@ export function MyJourneyPage() {
   const panelChatAvailable = discoveryEngineRef.current !== 'legacy';
 
   const museConversationTitle = (() => {
-    // One chrome bar only: Library uses the Muse top title (no second PageHeader).
-    if (museSurface === 'library') return t('myJourney');
     const active = museConversations.find((c) => c.id === activeMuseConversationId);
     if (active?.title?.trim()) return active.title.trim();
     const firstUser = discoveryMessages.find((m) => m.role === 'user' && !isPanfiloUpdateMessage(m.content));
     if (firstUser?.content?.trim()) return firstUser.content.trim().slice(0, 80);
     return t('journeyMuseMainChat') || 'Panfilo.ai';
   })();
-  const museProcessSubtitle = museSurface === 'library'
-    ? ''
-    : [
-      profile?.destination_country,
-      profile?.purpose || profile?.goal_type,
-      profile?.visa_type,
-    ].filter(Boolean).join(' · ');
+  const museProcessSubtitle = [
+    profile?.destination_country,
+    profile?.purpose || profile?.goal_type,
+    profile?.visa_type,
+  ].filter(Boolean).join(' · ');
   const museShowEmptyHome = museSurface === 'chat'
     && !profile?.planning_stage
     && discoveryMessages.length === 0
@@ -2996,8 +2995,6 @@ export function MyJourneyPage() {
       userName={user?.user_metadata?.full_name || account?.full_name || t('mockUserName')}
       avatar={<Avatar src={account?.avatar_url ?? ''} userId={account?.id} className="w-full h-full" />}
       planLabel={discoveryAiUsage?.plan?.name || undefined}
-      conversationTitle={museConversationTitle}
-      processSubtitle={museProcessSubtitle}
       conversations={museConversations}
       activeConversationId={activeMuseConversationId}
       surface={museSurface}
@@ -3006,35 +3003,96 @@ export function MyJourneyPage() {
       onNewChat={() => { void handleMuseNewChat(); }}
       onOpenConversation={(id) => { void handleMuseOpenConversation(id); }}
       onQuickStart={handleMuseQuickStart}
-      onAttachDocuments={() => handleMuseSurfaceChange('documents')}
       onSignOut={() => { void signOut(); }}
       onOpenProfile={handleOpenProfileWizard}
-      onRestartProcess={() => setIsResetConfirmOpen(true)}
-      showTopBar={activeTab === 'overview'}
       search={museSearch}
       onSearchChange={setMuseSearch}
+      header={({ openMenu }) => {
+        const menuBtn = (
+          <button
+            type="button"
+            className="ui-control"
+            onClick={openMenu}
+            aria-label={t('journeyMuseExpandSidebar') || 'Open menu'}
+            title={t('journeyMuseExpandSidebar') || 'Open menu'}
+          >
+            <Menu size={18} />
+          </button>
+        );
+        if (activeTab !== 'overview') {
+          return (
+            <PageHeader
+              onBack={goBack}
+              left={menuBtn}
+              title={screenTitle}
+              right={guideTabs.includes(activeTab) && !screen ? (
+                <button
+                  type="button"
+                  onClick={() => setActiveGuide(activeTab)}
+                  className="ui-control"
+                  aria-label={t('viewGuide')}
+                  title={t('viewGuide')}
+                >
+                  <CircleHelp size={18} />
+                </button>
+              ) : undefined}
+            />
+          );
+        }
+        if (museSurface === 'library') {
+          return (
+            <PageHeader
+              backTo="/"
+              left={menuBtn}
+              title={t('myJourney')}
+              right={(
+                <button
+                  type="button"
+                  onClick={() => setIsResetConfirmOpen(true)}
+                  className="ui-control"
+                  aria-label={t('restartProcess')}
+                  title={t('restartProcess')}
+                >
+                  <RotateCcw size={18} />
+                </button>
+              )}
+            />
+          );
+        }
+        return (
+          <PageHeader
+            backTo="/"
+            left={menuBtn}
+            title={museConversationTitle}
+            subtitle={museProcessSubtitle || undefined}
+            right={(
+              <>
+                <button
+                  type="button"
+                  className="ui-control"
+                  aria-label={t('journeyMuseAttachDocs') || 'Attach documents'}
+                  title={t('journeyMuseAttachDocs') || 'Attach documents'}
+                  onClick={() => handleMuseSurfaceChange('documents')}
+                >
+                  <Paperclip size={18} />
+                </button>
+                <button
+                  type="button"
+                  className="ui-control"
+                  aria-label={t('moreOptions') || 'More'}
+                  title={t('moreOptions') || 'More'}
+                  onClick={() => handleMuseSurfaceChange('library')}
+                >
+                  <MoreHorizontal size={18} />
+                </button>
+              </>
+            )}
+          />
+        );
+      }}
     >
     <div className="ui-page min-h-screen bg-background text-foreground relative overflow-x-clip font-sans" data-loading={loading}>
       <main className="ui-shell ui-shell--column">
-        {/* Tool tabs keep a single in-content back row; Library/Chat use only the Muse top bar. */}
-        {activeTab !== 'overview' ? (
-          <PageHeader
-            onBack={goBack}
-            title={screenTitle}
-            right={guideTabs.includes(activeTab) && !screen ? (
-              <button
-                type="button"
-                onClick={() => setActiveGuide(activeTab)}
-                className="ui-control"
-                aria-label={t('viewGuide')}
-                title={t('viewGuide')}
-              >
-                <CircleHelp size={18} />
-              </button>
-            ) : undefined}
-          />
-        ) : null}
-
         <AnimatePresence mode="wait">
           {activeTab === 'overview' && (
             <motion.div 

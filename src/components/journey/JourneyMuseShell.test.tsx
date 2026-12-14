@@ -33,8 +33,6 @@ describe('JourneyMuseShell', () => {
         userId="11111111-1111-4111-8111-111111111111"
         userName="Ana"
         avatar={<span>A</span>}
-        conversationTitle="Casa em Toronto"
-        processSubtitle="Canada · work"
         conversations={[{ id: 'c1', title: 'Casa em Toronto', updatedAt: Date.now() }]}
         activeConversationId="c1"
         surface="chat"
@@ -43,10 +41,10 @@ describe('JourneyMuseShell', () => {
         onNewChat={() => undefined}
         onOpenConversation={() => undefined}
         onQuickStart={() => undefined}
-        onAttachDocuments={() => undefined}
         onSignOut={() => undefined}
         search=""
         onSearchChange={() => undefined}
+        header={<div data-testid="platform-header">platform header</div>}
       >
         <div data-testid="chat-body">chat body</div>
       </JourneyMuseShell>,
@@ -56,6 +54,8 @@ describe('JourneyMuseShell', () => {
     expect(host.textContent).toContain('Casa em Toronto');
     expect(host.textContent).toContain('turismo');
     expect(host.textContent).toContain('jobs');
+    expect(host.querySelector('[data-testid="platform-header"]')?.textContent).toBe('platform header');
+    expect(host.querySelector('.journey-muse__top')).toBeNull();
     expect(host.querySelector('[data-testid="chat-body"]')?.textContent).toBe('chat body');
   });
 
@@ -65,8 +65,6 @@ describe('JourneyMuseShell', () => {
         userId="11111111-1111-4111-8111-111111111111"
         userName="Ana"
         avatar={<span>A</span>}
-        conversationTitle="Panfilo.ai"
-        processSubtitle=""
         conversations={[]}
         activeConversationId={null}
         surface="chat"
@@ -75,7 +73,6 @@ describe('JourneyMuseShell', () => {
         onNewChat={() => undefined}
         onOpenConversation={() => undefined}
         onQuickStart={() => undefined}
-        onAttachDocuments={() => undefined}
         onSignOut={() => undefined}
         onOpenProfile={() => undefined}
         search=""
@@ -89,15 +86,13 @@ describe('JourneyMuseShell', () => {
     expect(host.querySelector('[data-testid="entry-flow"]')?.textContent).toBe('entry flow');
   });
 
-  it('uses a single Muse top bar on Library with restart (no second PageHeader title)', () => {
-    const onRestart = vi.fn();
+  it('hosts the platform PageHeader slot without drawing a Muse top bar', () => {
+    const openMenuSpy = vi.fn();
     render(
       <JourneyMuseShell
         userId="11111111-1111-4111-8111-111111111111"
         userName="Ana"
         avatar={<span>A</span>}
-        conversationTitle="myJourney"
-        processSubtitle=""
         conversations={[]}
         activeConversationId={null}
         surface="library"
@@ -106,21 +101,25 @@ describe('JourneyMuseShell', () => {
         onNewChat={() => undefined}
         onOpenConversation={() => undefined}
         onQuickStart={() => undefined}
-        onAttachDocuments={() => undefined}
         onSignOut={() => undefined}
-        onRestartProcess={onRestart}
         search=""
         onSearchChange={() => undefined}
+        header={({ openMenu }) => (
+          <div data-testid="platform-header">
+            <button type="button" aria-label="open-menu" onClick={() => { openMenuSpy(); openMenu(); }}>menu</button>
+            <span>myJourney</span>
+          </div>
+        )}
       >
         <div data-testid="library-hub">hub</div>
       </JourneyMuseShell>,
     );
 
-    expect(host.querySelectorAll('.journey-muse__top')).toHaveLength(1);
-    expect(host.textContent).toContain('myJourney');
-    const restart = host.querySelector('button[aria-label="restartProcess"]');
-    expect(restart).toBeTruthy();
-    act(() => { restart?.dispatchEvent(new MouseEvent('click', { bubbles: true })); });
-    expect(onRestart).toHaveBeenCalledTimes(1);
+    expect(host.querySelector('.journey-muse__top')).toBeNull();
+    expect(host.querySelector('[data-testid="platform-header"]')?.textContent).toContain('myJourney');
+    const menu = host.querySelector('button[aria-label="open-menu"]');
+    expect(menu).toBeTruthy();
+    act(() => { menu?.dispatchEvent(new MouseEvent('click', { bubbles: true })); });
+    expect(openMenuSpy).toHaveBeenCalledTimes(1);
   });
 });
