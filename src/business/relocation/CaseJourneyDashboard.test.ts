@@ -117,12 +117,14 @@ describe('CaseJourneyDashboard — Painel de Viagem parity in the case profile',
     expect(CASE).toContain('layout="embedded"');
   });
 
-  it('embedded layout drops repeated title, name row and office stage chrome', () => {
+  it('embedded layout drops repeated title, name/route row and office stage chrome', () => {
     expect(SOURCE).toContain("layout === 'embedded'");
     expect(SOURCE).toContain('data-layout={layout}');
-    expect(SOURCE).toContain("!embedded ? (");
-    expect(SOURCE).toContain('relocation.panel.openPlanning');
+    expect(SOURCE).toContain('{!embedded ? (');
+    expect(SOURCE).toContain('biz-journey-name');
     expect(SOURCE).toContain('!embedded && officeStage');
     expect(SOURCE).toContain('!embedded && officeStatus');
+    // Identity/route stay on the case header — not a second row above readiness.
+    expect(SOURCE).toMatch(/\/\* Standalone keeps identity; embedded already has name\/route/);
   });
 });

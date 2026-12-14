@@ -2122,7 +2122,7 @@ const en: Record<string, string> = {
   'relocation.panel.readiness': 'Profile readiness for AI',
   'relocation.panel.readinessMore': 'More profile fields will sharpen the AI analysis.',
   'relocation.panel.readinessDone': 'Profile ready for a full AI analysis.',
-  'relocation.panel.processHeading': 'Your process, guided from start to arrival',
+  'relocation.panel.processHeading': 'Process — start to arrival',
   'relocation.panel.stepOf': 'Step {n}/{total} · {label}',
   'relocation.panel.overall': 'Overall progress',
   'relocation.panel.continue': 'Open',

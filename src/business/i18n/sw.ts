@@ -2124,7 +2124,7 @@ const sw: Record<string, string> = {
   'relocation.panel.readiness': 'Utayari wa wasifu kwa AI',
   'relocation.panel.readinessMore': 'Sehemu zaidi katika wasifu zinaboresha uchambuzi wa AI.',
   'relocation.panel.readinessDone': 'Wasifu uko tayari kwa uchambuzi kamili wa AI.',
-  'relocation.panel.processHeading': 'Mchakato wako, ukiongozwa kutoka mwanzo hadi kuwasili',
+  'relocation.panel.processHeading': 'Mchakato — kutoka mwanzo hadi kuwasili',
   'relocation.panel.stepOf': 'Hatua {n}/{total} · {label}',
   'relocation.panel.overall': 'Maendeleo ya jumla',
   'relocation.panel.continue': 'Fungua',
