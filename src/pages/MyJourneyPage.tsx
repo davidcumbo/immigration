@@ -91,7 +91,15 @@ import { PANFILO_UPDATE_MARKER, isPanfiloUpdateMessage, panfiloUpdateFacts, panf
 import { PanfiloRequestTracker } from '../components/panfilo/PanfiloRequestTracker';
 import { CompactAdCard } from '../components/ads/CompactAdCard';
 import { buildDocumentReviewPrompt } from '../lib/panfiloDocumentReview';
-import { AssistantError, isAssistantOff, reviewJourneyDocument } from '../lib/aiAssistantClient';
+import {
+  AssistantError,
+  activateAiConversation,
+  isAssistantOff,
+  listAiConversations,
+  reviewJourneyDocument,
+  startAiConversation,
+  type AiConversationSummary,
+} from '../lib/aiAssistantClient';
 import { CONVERSATION_LOAD_FAILURE, assistantErrorText } from '../lib/assistantTurnRetry';
 import type { ChatBubble } from '../hooks/useAssistantTurn';
 import { getMyUsageStatus, mergeUsageStatus, type AiUsageStatus } from '../lib/aiUsageClient';
@@ -108,6 +116,8 @@ import { VISA_PROCESS_STAGES } from '../lib/visaProcessStages';
 import { JourneyLogisticsTab } from '../components/journey/JourneyLogisticsTab';
 import { JourneyExtraTab } from '../components/journey/JourneyExtraTab';
 import { JourneyProgramsTab } from '../components/journey/JourneyProgramsTab';
+import { JourneyMuseShell } from '../components/journey/JourneyMuseShell';
+import { journeyTabForSurface, type JourneyMuseSurface } from '../lib/journeyExplore';
 import { PanfiloAvatar } from '../components/PanfiloAvatar';
 import { Avatar } from '../components/Avatar';
 import { JourneyMeter } from '../components/journey/JourneyMeter';
@@ -335,7 +345,7 @@ const USAGE_RETRY_DELAYS_MS = [2500, 8000];
 export function MyJourneyPage() {
   const { t, language } = useLanguage();
   const { addToast } = useToast();
-  const { session, profile: account } = useAuth();
+  const { session, profile: account, signOut } = useAuth();
   const warmJourney =
     session?.user?.id &&
     JOURNEY_CACHE.userId === session.user.id &&
@@ -454,6 +464,17 @@ export function MyJourneyPage() {
   const launchRequested = launchMessage !== null || readPanfiloOpen(location.state);
   const [isDiscoveryChatOpen, setIsDiscoveryChatOpen] = useState(launchRequested);
   const isDiscoveryExpanded = panfiloJourneyShowsStage(location.pathname);
+  // Muse shell: chat is the primary surface; other journey tabs open from bottom nav / library.
+  const [museSurface, setMuseSurface] = useState<JourneyMuseSurface>(() =>
+    activeTab === 'documents' ? 'documents'
+      : activeTab === 'planning' ? 'ideas'
+        : activeTab === 'relocation' ? 'goals'
+          : activeTab === 'overview' ? 'chat'
+            : 'library',
+  );
+  const [museConversations, setMuseConversations] = useState<AiConversationSummary[]>([]);
+  const [museSearch, setMuseSearch] = useState('');
+  const [activeMuseConversationId, setActiveMuseConversationId] = useState<string | null>(null);
   // A hand-over that never completes (the page's data or the history cannot be read) is not waited for forever.
   const [launchGaveUp, setLaunchGaveUp] = useState(false);
   useEffect(() => {
@@ -1099,7 +1120,47 @@ export function MyJourneyPage() {
       await clearStarredMessages(clearedMessageIds);
     }
     persistDiscoveryMessage('assistant', opening);
+    void refreshMuseConversations();
   };
+
+  const refreshMuseConversations = useCallback(async () => {
+    try {
+      const listed = await listAiConversations({ kind: 'discovery', limit: 40 });
+      if (!listed.available) {
+        setMuseConversations([]);
+        return;
+      }
+      setMuseConversations(listed.conversations);
+      const active = listed.conversations.find((c) => !c.archived) ?? listed.conversations[0] ?? null;
+      setActiveMuseConversationId((prev) => prev && listed.conversations.some((c) => c.id === prev) ? prev : active?.id ?? null);
+    } catch (error) {
+      console.warn('Panfilo.ai: conversation history could not be listed:', error);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!user?.id) return;
+    void refreshMuseConversations();
+  }, [user?.id, refreshMuseConversations, discoveryMessages.length]);
+
+  useEffect(() => {
+    if (activeTab === 'documents') setMuseSurface('documents');
+    else if (activeTab === 'planning') setMuseSurface('ideas');
+    else if (activeTab === 'relocation') setMuseSurface('goals');
+    else if (activeTab === 'overview') setMuseSurface('chat');
+    else setMuseSurface('library');
+  }, [activeTab]);
+
+  // Chat-first: once the member has a path, open the discovery chat as the main surface.
+  useEffect(() => {
+    if (!profile?.planning_stage || loading) return;
+    if (activeTab !== 'overview') return;
+    if (!isDiscoveryChatOpen) {
+      setIsDiscoveryChatOpen(true);
+      if (user?.id) openPanfiloJourneyChat(user.id);
+      expandPanfiloJourneyChat();
+    }
+  }, [profile?.planning_stage, loading, activeTab, isDiscoveryChatOpen, user?.id]);
 
   // Converts a field's raw draft text into its typed profile value. Returns undefined
   // when the draft isn't a valid/complete answer yet (blocks submission).
@@ -1214,6 +1275,71 @@ export function MyJourneyPage() {
     setScrollToChat(true);
     if (prompt) setPendingAssistantPrompt(prompt);
   };
+
+  const handleMuseSurfaceChange = useCallback((surface: JourneyMuseSurface) => {
+    setMuseSurface(surface);
+    const tab = journeyTabForSurface(surface);
+    if (surface === 'chat') {
+      setActiveTab('overview');
+      setIsDiscoveryChatOpen(true);
+      if (user?.id) openPanfiloJourneyChat(user.id);
+      expandPanfiloJourneyChat();
+      return;
+    }
+    if (surface === 'library') {
+      setActiveTab('overview');
+      return;
+    }
+    if (tab) setActiveTab(tab as JourneyTab);
+  }, [setActiveTab, user?.id]);
+
+  const handleMuseNewChat = useCallback(async () => {
+    const opening = getDiscoveryOpening();
+    assistantProposals.clear();
+    setFieldRequestDrafts({});
+    setFieldGatesPassed({});
+    setMuseSurface('chat');
+    setActiveTab('overview');
+    setIsDiscoveryChatOpen(true);
+    if (user?.id) openPanfiloJourneyChat(user.id);
+    expandPanfiloJourneyChat();
+    try {
+      const created = await startAiConversation('discovery', opening);
+      setActiveMuseConversationId(created.id);
+      setDiscoveryMessages([{ id: crypto.randomUUID(), role: 'assistant', content: opening }]);
+      await discoveryTurn.load();
+      void refreshMuseConversations();
+    } catch (error) {
+      console.warn('Panfilo.ai: could not archive+start a new chat; falling back to reset:', error);
+      await handleResetDiscoveryChat();
+    }
+  }, [assistantProposals, discoveryTurn, refreshMuseConversations, setActiveTab, user?.id]);
+
+  const handleMuseOpenConversation = useCallback(async (id: string) => {
+    setMuseSurface('chat');
+    setActiveTab('overview');
+    setIsDiscoveryChatOpen(true);
+    if (user?.id) openPanfiloJourneyChat(user.id);
+    expandPanfiloJourneyChat();
+    try {
+      await activateAiConversation(id);
+      setActiveMuseConversationId(id);
+      const loaded = await discoveryTurn.load();
+      if (loaded && 'messages' in loaded) setDiscoveryMessages(loaded.messages);
+      void refreshMuseConversations();
+    } catch (error) {
+      console.warn('Panfilo.ai: could not open conversation from history:', error);
+      addToast(t('error') || 'Error', 'error');
+    }
+  }, [addToast, discoveryTurn, refreshMuseConversations, setActiveTab, t, user?.id]);
+
+  const handleMuseQuickStart = useCallback((prompt: string) => {
+    if (!profile?.planning_stage) {
+      void handleUpdateProfile({ planning_stage: 'exploring' });
+    }
+    setMuseSurface('chat');
+    openAssistant(prompt);
+  }, [profile?.planning_stage]);
 
   useEffect(() => {
     if (isDiscoveryChatOpen && user?.id) openPanfiloJourneyChat(user.id);
@@ -2835,10 +2961,47 @@ export function MyJourneyPage() {
   // account the server keeps on the old /api/chat path keeps the discovery chat it had and no more.
   const panelChatAvailable = discoveryEngineRef.current !== 'legacy';
 
+  const museConversationTitle = (() => {
+    const active = museConversations.find((c) => c.id === activeMuseConversationId);
+    if (active?.title?.trim()) return active.title.trim();
+    const firstUser = discoveryMessages.find((m) => m.role === 'user' && !isPanfiloUpdateMessage(m.content));
+    if (firstUser?.content?.trim()) return firstUser.content.trim().slice(0, 80);
+    return t('journeyMuseMainChat') || 'Panfilo.ai';
+  })();
+  const museProcessSubtitle = [
+    profile?.destination_country,
+    profile?.purpose || profile?.goal_type,
+    profile?.visa_type,
+  ].filter(Boolean).join(' · ');
+  const museShowEmptyHome = museSurface === 'chat'
+    && !profile?.planning_stage
+    && discoveryMessages.length === 0
+    && !isDiscoveryChatOpen;
+
   // `overflow-x: clip` on the root — never `overflow-hidden` / `overflow-y-auto`: that made
   // the page a scroll box and killed sticky PageHeader (same lesson as contact-profile).
   return (
-    <div className="ui-page min-h-screen bg-background text-foreground pb-20 relative overflow-x-clip font-sans" data-loading={loading}>
+    <JourneyMuseShell
+      userId={user?.id}
+      userName={user?.user_metadata?.full_name || account?.full_name || t('mockUserName')}
+      avatar={<Avatar src={account?.avatar_url ?? ''} userId={account?.id} className="w-full h-full" />}
+      planLabel={discoveryAiUsage?.plan?.name || undefined}
+      conversationTitle={museConversationTitle}
+      processSubtitle={museProcessSubtitle}
+      conversations={museConversations}
+      activeConversationId={activeMuseConversationId}
+      surface={museSurface}
+      showEmptyHome={museShowEmptyHome}
+      onSurfaceChange={handleMuseSurfaceChange}
+      onNewChat={() => { void handleMuseNewChat(); }}
+      onOpenConversation={(id) => { void handleMuseOpenConversation(id); }}
+      onQuickStart={handleMuseQuickStart}
+      onAttachDocuments={() => handleMuseSurfaceChange('documents')}
+      onSignOut={() => { void signOut(); }}
+      search={museSearch}
+      onSearchChange={setMuseSearch}
+    >
+    <div className="ui-page min-h-screen bg-background text-foreground pb-28 relative overflow-x-clip font-sans" data-loading={loading}>
       <main className="ui-shell ui-shell--column">
         {/* The bar carries the title between two controls, as the reference does. The
             route and the restart action belong to the page, not to the header. */}
@@ -2858,7 +3021,7 @@ export function MyJourneyPage() {
               </button>
             ) : undefined}
           />
-        ) : (
+        ) : museSurface === 'library' ? (
         <PageHeader
           backTo="/"
           title={t('myJourney')}
@@ -2874,7 +3037,7 @@ export function MyJourneyPage() {
             </button>
           }
         />
-        )}
+        ) : null}
 
         <AnimatePresence mode="wait">
           {activeTab === 'overview' && (
@@ -2885,8 +3048,9 @@ export function MyJourneyPage() {
               initial={isDiscoveryExpanded ? false : { opacity: 0, y: 20 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -20 }}
-              className="ui-list-page"
+              className={museSurface === 'chat' ? 'ui-list-page flex flex-col flex-1 min-h-0' : 'ui-list-page'}
             >
+              {museSurface !== 'chat' ? (
               <section className="ui-card">
                 <button type="button" className="ui-list-row" onClick={handleOpenProfileWizard}>
                   <span className="settings-avatar"><Avatar src={account?.avatar_url ?? ''} userId={account?.id} className="w-full h-full" /></span>
@@ -2906,6 +3070,7 @@ export function MyJourneyPage() {
                 </div>
                 <TopicRow icon={CircleHelp} label={t('viewGuide')} onOpen={() => setActiveGuide('overview')} />
               </section>
+              ) : null}
 
               {/* Entry flow: which path is this user on? Asked once, stored on the profile. */}
               {!profile?.planning_stage && (
@@ -2973,9 +3138,11 @@ export function MyJourneyPage() {
                   // Full screen there is no page to fade in over — handed over from the Home it takes the shell's place at once.
                   initial={isDiscoveryExpanded ? false : { opacity: 0, y: 20 }}
                   animate={{ opacity: 1, y: 0 }}
-                  className={isDiscoveryExpanded
-                    ? "pf-fullscreen"
-                    : "scroll-mt-20 journey-panel flex flex-col"
+                  className={museSurface === 'chat'
+                    ? "journey-muse-chat flex flex-col flex-1 min-h-0"
+                    : isDiscoveryExpanded
+                      ? "pf-fullscreen"
+                      : "scroll-mt-20 journey-panel flex flex-col"
                   }
                   style={!isDiscoveryExpanded && toolsCardHeight !== null ? { height: toolsCardHeight } : undefined}
                 >
@@ -3402,8 +3569,8 @@ export function MyJourneyPage() {
                 </div>
               </section>
 
-              {/* The panel's tools, one list like a phone's settings (the owner, 2026-10-24): each
-                  opens as its own screen whose bar goes back here. */}
+              {/* The panel's tools — Muse Library surface + legacy list. */}
+              {museSurface !== 'chat' ? (
               <section ref={tabStripRef} className="scroll-mt-20">
                 <h2 className="ui-list-heading">{t('hubYourTools')}</h2>
                 <nav ref={measureToolsCard} className="ui-card" aria-label={t('myJourney')}>
@@ -3423,6 +3590,7 @@ export function MyJourneyPage() {
                   ))}
                 </nav>
               </section>
+              ) : null}
 
               {journeyNextAction.kind !== 'financial' && currentBalance < (profile?.initial_budget || 0) * 0.2 && (
                 <section>
@@ -4577,5 +4745,6 @@ export function MyJourneyPage() {
       </AnimatePresence>
       {cropper}
     </div>
+    </JourneyMuseShell>
   );
 }
