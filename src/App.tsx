@@ -758,11 +758,8 @@ export default function App() {
     <QueryProvider>
       <ThemeProvider>
         <LanguageProvider>
-          {/* The one global connectivity banner — see OfflineIndicator.tsx.
-              Mounted above auth/routing so it shows on every screen.
-              UpdateAvailableBanner shares the same fixed-top slot and
-              defers to OfflineIndicator whenever the device isn't cleanly
-              online — see that component for why. */}
+          {/* Connectivity + deploy banners — below the site navbar (not over it).
+              UpdateAvailableBanner defers to OfflineIndicator when not online. */}
           <OfflineIndicator />
           <UpdateAvailableBanner />
           {/* The native app only (folded away on the web): the paths the OS asks it to open, and

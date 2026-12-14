@@ -23,7 +23,8 @@ export function OfflineIndicator() {
       role="status"
       aria-live="polite"
       className={cn(
-        'fixed inset-x-0 top-0 z-[100] flex items-center justify-center gap-2 px-4 py-2 text-center text-xs font-bold tracking-wide text-white',
+        // Same slot as UpdateAvailableBanner — below the site navbar, not over it.
+        'fixed inset-x-0 top-[calc(2rem+env(safe-area-inset-top,0px))] z-40 flex items-center justify-center gap-2 px-4 py-2 text-center text-xs font-bold tracking-wide text-white',
         isOffline ? 'bg-[#272729]' : 'bg-cta text-cta-foreground'
       )}
     >
