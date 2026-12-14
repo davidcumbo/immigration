@@ -126,6 +126,13 @@ describe('Notes-style publication composer', () => {
     expect(composer).toContain('modeLockedType');
     expect(composer).toContain("postType === 'video' || postType === 'poll' || postType === 'audio'");
     expect(composer).toContain('notes-compose-color--locked');
+    // YouTube video compose: no community-group picker / insert.
+    expect(composer).not.toContain('selectGroups');
+    expect(composer).not.toContain('selectedGroupIds');
+    expect(composer).not.toContain('post_community_groups');
+    expect(composer).not.toContain('showGroupsPanel');
+    expect(readSource('supabase/migrations/20261214210000_video_posts_no_community_groups.sql'))
+      .toContain('reject_video_post_community_groups');
     // Poll: circular header + adds options; colours control is gone on Poll.
     expect(composer).toContain("postType === 'poll'");
     expect(composer).toContain('pollAddOption');

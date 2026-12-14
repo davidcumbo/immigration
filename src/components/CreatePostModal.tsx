@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  Check, Send, Image as ImageIcon, X, Search, BarChart3, ChevronDown, BookOpen, Link2, Loader2, Mic,
+  Check, Send, Image as ImageIcon, X, Search, BarChart3, BookOpen, Link2, Loader2, Mic,
   ChevronLeft, MoreHorizontal, ListChecks, Paperclip, ALargeSmall, SquarePen, Type, Table as TableIcon,
   Youtube, Plus,
   AlignLeft, AlignCenter, AlignRight,
@@ -41,7 +41,6 @@ import { useCanvasEntry } from '../hooks/useCanvasCatalog';
 import { resolveCanvasUrl } from '../lib/canvas/catalog';
 import { cn, extractExternalVideoUrl } from '../lib/utils';
 import { useLanguage } from '../lib/LanguageContext';
-import { communityGroupDisplayName } from '../lib/communityGroupLabel';
 import { useToast } from '../lib/ToastContext';
 import { supabase } from '../lib/supabase';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
@@ -104,7 +103,7 @@ function openingSlideDraft(): SlideDraft {
  */
 export function CreatePostModal({ session, avatarUrl: _avatarUrl, onClose, editPostId, initialReferencedArticleId }: CreatePostModalProps) {
   const sessionUser = session?.user;
-  const { t, language } = useLanguage();
+  const { t } = useLanguage();
   const { addToast } = useToast();
   const queryClient = useQueryClient();
 
@@ -180,12 +179,6 @@ export function CreatePostModal({ session, avatarUrl: _avatarUrl, onClose, editP
     showArticlePicker && !referencedArticle
   );
   const [editor, setEditor] = useState<Editor | null>(null);
-  const [selectedGroupIds, setSelectedGroupIds] = useState<string[]>([]);
-  const [allCommunityGroups, setAllCommunityGroups] = useState<any[]>([]);
-  const [groupSearchQuery, setGroupSearchQuery] = useState('');
-  // Collapsed by default — picking a group is optional and the list can run
-  // long, so it stays out of the way until the author opens it.
-  const [showGroupsPanel, setShowGroupsPanel] = useState(false);
   /** Leave sheet — Discard / Keep editing (never a draft option). */
   const [showLeaveConfirm, setShowLeaveConfirm] = useState(false);
 
@@ -367,21 +360,6 @@ export function CreatePostModal({ session, avatarUrl: _avatarUrl, onClose, editP
   }, [showColorMenu, showPagesMenu, showTypeMenu]);
 
   useEffect(() => {
-    const fetchGroups = async () => {
-      const { data } = await supabase
-        .from('community_groups')
-        .select('id, name, system_key, country_code, host_country_code, category')
-        .order('name');
-      if (data) {
-        setAllCommunityGroups(
-          data.filter((group: { system_key?: string | null }) => !group.system_key),
-        );
-      }
-    };
-    fetchGroups();
-  }, []);
-
-  useEffect(() => {
     const videoUrl = extractExternalVideoUrl(newPostContent);
     if (videoUrl && postType !== 'video') {
       setPostType('video');
@@ -500,9 +478,6 @@ export function CreatePostModal({ session, avatarUrl: _avatarUrl, onClose, editP
     }
     setPostType('image');
     setPollDraft(createEmptyPollDraft());
-    setSelectedGroupIds([]);
-    setGroupSearchQuery('');
-    setShowGroupsPanel(false);
     setReferencedArticle(null);
     setArticleQuery('');
     setShowArticlePicker(false);
@@ -515,7 +490,6 @@ export function CreatePostModal({ session, avatarUrl: _avatarUrl, onClose, editP
     if (newPostTitle.trim() || !isBlankHtml(newPostContent)) return true;
     if (newPostImage || newPostBackgroundId) return true;
     if (referencedArticle) return true;
-    if (selectedGroupIds.length > 0) return true;
     if (newPostSlides.some((slide) => slide.title.trim().length > 0 || !isBlankHtml(slide.content))) {
       return true;
     }
@@ -537,7 +511,6 @@ export function CreatePostModal({ session, avatarUrl: _avatarUrl, onClose, editP
     newPostImage,
     newPostBackgroundId,
     referencedArticle,
-    selectedGroupIds,
     newPostSlides,
     postType,
     newPostVideoUrl,
@@ -852,18 +825,10 @@ export function CreatePostModal({ session, avatarUrl: _avatarUrl, onClose, editP
           .select('id')
           .single();
 
-        if (postError) throw postError;
-
-        if (selectedGroupIds.length > 0) {
-          const groupLinks = selectedGroupIds.map(groupId => ({
-            post_id: postData.id,
-            group_id: groupId
-          }));
-          await supabase.from('post_community_groups').insert(groupLinks);
-        }
+        if (postError || !postData?.id) throw postError ?? new Error('video post insert failed');
+        // External video posts never attach community groups (UI + DB guard).
 
         addToast(t('postSentForApproval') || 'Pedido enviado para aprovação da equipa.', 'success');
-        setSelectedGroupIds([]);
         resetComposer();
         queryClient.invalidateQueries({ queryKey: ['feed'] });
         queryClient.invalidateQueries({ queryKey: queryKeys.profiles.posts(sessionUser.id) });
@@ -1114,70 +1079,6 @@ export function CreatePostModal({ session, avatarUrl: _avatarUrl, onClose, editP
                   disabled={videoSubmitting}
                   inputClassName="notes-compose-field w-full rounded-[14px] px-3 sm:px-4 py-2.5 fs-14 font-medium outline-none transition-all"
                 />
-                <div className="notes-compose-panel">
-                  <button
-                    type="button"
-                    onClick={() => setShowGroupsPanel((open) => !open)}
-                    aria-expanded={showGroupsPanel}
-                    className="w-full flex items-center justify-between gap-3 p-2.5 sm:p-4 text-left"
-                  >
-                    <span className="flex items-center gap-2 min-w-0 text-sm font-semibold">
-                      {t('selectGroups')}
-                      {selectedGroupIds.length > 0 && (
-                        <span className="ui-chip ui-chip--sm ui-chip--accent shrink-0">{selectedGroupIds.length}</span>
-                      )}
-                    </span>
-                    <ChevronDown size={16} className={cn('shrink-0 transition-transform', showGroupsPanel && 'rotate-180')} />
-                  </button>
-                  {showGroupsPanel && (
-                    <div className="px-2.5 sm:px-4 pb-2.5 sm:pb-4">
-                      <div className="notes-compose-field mb-3 flex items-center gap-2 rounded-[14px] px-3 py-1">
-                        <Search size={14} className="shrink-0" style={{ color: 'var(--notes-muted)' }} />
-                        <input
-                          type="text"
-                          placeholder={t('filterGroupsPlaceholder')}
-                          value={groupSearchQuery}
-                          onChange={(e) => setGroupSearchQuery(e.target.value)}
-                          className="w-full bg-transparent border-none text-sm focus:outline-none"
-                          style={{ color: 'var(--notes-fg)' }}
-                        />
-                      </div>
-                      <div className="flex flex-wrap gap-1.5 max-h-[160px] overflow-y-auto p-1 scrollbar-hide">
-                        {allCommunityGroups
-                          .filter((group) => {
-                            const searchTerms = groupSearchQuery.toLowerCase().split(' ').filter((term) => term.trim() !== '');
-                            if (searchTerms.length === 0) return true;
-                            const title = communityGroupDisplayName(group, language, t).toLowerCase();
-                            const groupName = group.name.toLowerCase();
-                            return searchTerms.every((term) => title.includes(term) || groupName.includes(term));
-                          })
-                          .map((group) => {
-                            const groupTitle = communityGroupDisplayName(group, language, t);
-                            return (
-                              <button
-                                key={group.id}
-                                type="button"
-                                onClick={() => {
-                                  if (selectedGroupIds.includes(group.id)) {
-                                    setSelectedGroupIds((prev) => prev.filter((id) => id !== group.id));
-                                  } else {
-                                    setSelectedGroupIds((prev) => [...prev, group.id]);
-                                  }
-                                }}
-                                className={cn(
-                                  'notes-compose-chip px-2.5 py-1 rounded-sm text-xs font-bold transition-all border flex items-center gap-1.5',
-                                  selectedGroupIds.includes(group.id) && 'notes-compose-chip--on',
-                                )}
-                              >
-                                {selectedGroupIds.includes(group.id) && <Check size={12} />}
-                                {groupTitle}
-                              </button>
-                            );
-                          })}
-                      </div>
-                    </div>
-                  )}
-                </div>
               </div>
             )}
 
