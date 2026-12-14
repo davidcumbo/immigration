@@ -6,6 +6,7 @@ import {
   DEFAULT_COMPOSE_EDITOR_COLOR_ID,
   composeEditorColor,
   composeEditorColorIdForDocument,
+  composeModeBackgroundHex,
   composeEditorContrastRatio,
   isComposeEditorColorId,
 } from '../../lib/composeEditorColors';
@@ -54,6 +55,12 @@ describe('Notes-style publication composer', () => {
     expect(composeEditorColorIdForDocument(root)).toBe('gray');
     root.dataset.mode = 'pink';
     expect(composeEditorColorIdForDocument(root)).toBe('pink');
+    expect(composeModeBackgroundHex(root)).toBe(COMPOSE_MODE_COLORS.pink);
+    delete root.dataset.mode;
+    root.dataset.theme = 'light';
+    expect(composeModeBackgroundHex(root)).toBe(COMPOSE_MODE_COLORS.gray);
+    root.dataset.theme = 'dark';
+    expect(composeModeBackgroundHex(root)).toBe(COMPOSE_MODE_COLORS.black);
   });
 
   it('exposes readable system font stacks for the writing canvas', () => {
@@ -122,16 +129,47 @@ describe('Notes-style publication composer', () => {
     expect(css).toContain('.notes-slides-stage');
     expect(css).toContain('.notes-slides-add');
     expect(css).toContain('.post-cover-empty');
+    expect(css).toContain('.notes-compose-body--cover');
     expect(css).toMatch(/\.notes-compose-cover-hint[\s\S]*?--notes-fg/);
     expect(composer).toContain('notes-compose-form');
     expect(composer).toContain('notes-compose-field');
     expect(composer).toContain('notes-compose-slides');
+    expect(composer).toContain('notes-compose-body--cover');
     expect(composer).toContain('variant="notes"');
     expect(composer).toContain('externalNav');
+    expect(composer).toContain('composeModeBackgroundHex');
+    expect(composer).toContain('defaultBackgroundColor');
+    expect(composer).toContain('openingSlideDraft');
+    expect(composer).toContain('openingDeck');
+    expect(composer).toContain('ensureOpeningSlide');
+    expect(composer).toContain('applyEditorColor');
+    // New note opens on slide 1 (mode fill), not an empty write canvas.
+    expect(composer).toContain("editPostId ? 'write' : 'cover'");
+    expect(composer).toContain('editPostId ? [] : openingDeck.slides');
     expect(readSource('src/components/PostSlidesEditor.tsx')).toContain("variant === 'notes'");
     expect(readSource('src/components/PostSlidesEditor.tsx')).toContain('externalNav');
+    expect(readSource('src/components/PostSlidesEditor.tsx')).toContain('defaultBackgroundColor');
     expect(readSource('src/components/PostSlidesEditor.tsx')).toContain('notes-slides-add');
+    expect(readSource('src/lib/composeEditorColors.ts')).toContain('composeModeBackgroundHex');
     expect(readSource('src/components/PostCoverEditor.tsx')).toContain('post-cover-empty');
+    expect(readSource('src/components/PostCoverEditor.tsx')).toContain("variant === 'notes'");
+    expect(readSource('src/components/PostCoverEditor.tsx')).toContain('post-cover-editor--notes');
+    // Notes cover has no overlay alignment / Choose-cover chrome (bottom actions own that).
+    expect(readSource('src/components/PostCoverEditor.tsx')).toContain('{!notes && (');
+    expect(css).toContain('.notes-compose-body--cover .notes-slides-tools');
+    expect(css).toContain('.notes-compose-body--cover .notes-slides-canvas');
+    expect(composer).toContain('pageFill');
+    expect(composer).toContain('applyEditorColor');
+    // Notes slide fill comes from the header colour circle — bottom tools are alignment only.
+    const slidesEditor = readSource('src/components/PostSlidesEditor.tsx');
+    expect(slidesEditor).toContain('notesAlignTools');
+    const notesStart = slidesEditor.indexOf("if (variant === 'notes')");
+    const defaultReturn = slidesEditor.indexOf('\n  return (', notesStart);
+    const notesBlock = slidesEditor.slice(notesStart, defaultReturn > notesStart ? defaultReturn : undefined);
+    expect(notesBlock).toContain('{notesAlignTools}');
+    expect(notesBlock).not.toContain('{slideAlignTools}');
+    expect(notesBlock).not.toContain('SLIDE_THEMES.map');
+    expect(notesBlock).not.toContain('<Palette');
     expect(css).toContain('caret-color: #ffd60a');
     expect(css).toContain('.notes-compose-body .ui-card');
     expect(css).toContain('--notes-kb');

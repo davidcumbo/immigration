@@ -114,6 +114,14 @@ export function composeEditorColorIdForDocument(root: HTMLElement = document.doc
   return 'black';
 }
 
+/** Solid hex of the active mode page canvas — new Notes slides open on this fill. */
+export function composeModeBackgroundHex(root: HTMLElement = document.documentElement): string {
+  const id = composeEditorColorIdForDocument(root);
+  if (id === 'pink') return COMPOSE_MODE_COLORS.pink;
+  if (id === 'gray') return COMPOSE_MODE_COLORS.gray;
+  return COMPOSE_MODE_COLORS.black;
+}
+
 /** Live `--theme-background` when the selected id is still the mode default. */
 export function composeEditorColorForDocument(
   root: HTMLElement = document.documentElement,
