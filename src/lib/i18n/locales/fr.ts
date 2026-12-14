@@ -1810,7 +1810,7 @@ const fr: Record<string, string> = {
   "composeFontHumanist": "Humaniste",
   "composeFontSlab": "Dalle",
   "composeFontMono": "Monospace",
-  "composePostTypeNote": "Note",
+  "composePostTypeNote": "Texte",
   "chooseCover": "Choisir une couverture",
   "canvasPickerTitle": "Arrière-plans",
   "canvasPickerHint": "Choisissez une photographie pour l'arrière-plan.",

@@ -1797,7 +1797,7 @@ const fon: Record<string, string> = {
   "composeFontHumanist": "Humanist",
   "composeFontSlab": "Slab",
   "composeFontMono": "Monospace",
-  "composePostTypeNote": "Note",
+  "composePostTypeNote": "Text",
   "chooseCover": "Choisir une couverture",
   "canvasPickerTitle": "Lɛ́kɔ́grounds",
   "canvasPickerHint": "Choose a photograph nú the background.",

@@ -1797,7 +1797,7 @@ const zgh: Record<string, string> = {
   "composeFontHumanist": "Humanist",
   "composeFontSlab": "Slab",
   "composeFontMono": "Monospace",
-  "composePostTypeNote": "Note",
+  "composePostTypeNote": "Text",
   "chooseCover": "ⵜⴰⵙⵏⵜⵉⵜ ⵏ ⵜⵡⵍⴰⴼⵜ ⵜⴰⴷⵙⵍⴰⵏⵜ",
   "canvasPickerTitle": "ⵉⴷⵖⵉⵙⵏ",
   "canvasPickerHint": "ⵜⵜⴰⵡⵙ ⴽⵔⴰ ⵏ ⵜⵡⵍⴰⴼⵜ ⵉ ⵓⵙⴰⵜⵉ.",

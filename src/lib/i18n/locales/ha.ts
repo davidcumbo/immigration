@@ -1797,7 +1797,7 @@ const ha: Record<string, string> = {
   "composeFontHumanist": "Humanist",
   "composeFontSlab": "Slab",
   "composeFontMono": "Monospace",
-  "composePostTypeNote": "Note",
+  "composePostTypeNote": "Text",
   "chooseCover": "Zaɓi murfin",
   "canvasPickerTitle": "Bayanan baya",
   "canvasPickerHint": "Zaɓi hoto don bango.",

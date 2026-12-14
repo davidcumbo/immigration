@@ -1797,7 +1797,7 @@ const om: Record<string, string> = {
   "composeFontHumanist": "Humanist",
   "composeFontSlab": "Slab",
   "composeFontMono": "Monospace",
-  "composePostTypeNote": "Note",
+  "composePostTypeNote": "Text",
   "chooseCover": "Haguugduu filadhu",
   "canvasPickerTitle": "Duubbee",
   "canvasPickerHint": "Duubbeedhaaf suuraa filadhu.",

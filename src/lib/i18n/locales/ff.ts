@@ -1797,7 +1797,7 @@ const ff: Record<string, string> = {
   "composeFontHumanist": "Humanist",
   "composeFontSlab": "Slab",
   "composeFontMono": "Monospace",
-  "composePostTypeNote": "Note",
+  "composePostTypeNote": "Text",
   "chooseCover": "Suɓo cover",
   "canvasPickerTitle": "Baɗte",
   "canvasPickerHint": "Suɓo foto ngam waɗde heen mbaydi.",

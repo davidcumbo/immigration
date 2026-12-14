@@ -1797,7 +1797,7 @@ const so: Record<string, string> = {
   "composeFontHumanist": "Humanist",
   "composeFontSlab": "Slab",
   "composeFontMono": "Monospace",
-  "composePostTypeNote": "Note",
+  "composePostTypeNote": "Text",
   "chooseCover": "Dooro daboolka",
   "canvasPickerTitle": "Asalkii hore",
   "canvasPickerHint": "U dooro sawir gadaasha.",

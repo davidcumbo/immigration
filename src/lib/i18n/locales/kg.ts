@@ -1797,7 +1797,7 @@ const kg: Record<string, string> = {
   "composeFontHumanist": "Humanist",
   "composeFontSlab": "Slab",
   "composeFontMono": "Monospace",
-  "composePostTypeNote": "Note",
+  "composePostTypeNote": "Text",
   "chooseCover": "Choisir une couverture",
   "canvasPickerTitle": "Vutukagrounds",
   "canvasPickerHint": "Choose a photograph sambu na the background.",

@@ -1797,7 +1797,7 @@ const ibinda: Record<string, string> = {
   "composeFontHumanist": "Humanist",
   "composeFontSlab": "Slab",
   "composeFontMono": "Monospace",
-  "composePostTypeNote": "Note",
+  "composePostTypeNote": "Texto",
   "chooseCover": "Pona capa",
   "canvasPickerTitle": "Fundos",
   "canvasPickerHint": "Escolha mosi fotografia sambu na o fundo.",

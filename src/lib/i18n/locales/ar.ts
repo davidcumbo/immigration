@@ -1797,7 +1797,7 @@ const ar: Record<string, string> = {
   "composeFontHumanist": "Humanist",
   "composeFontSlab": "Slab",
   "composeFontMono": "Monospace",
-  "composePostTypeNote": "Note",
+  "composePostTypeNote": "Text",
   "chooseCover": "اختر الغلاف",
   "canvasPickerTitle": "الخلفيات",
   "canvasPickerHint": "اختر صورة للخلفية.",

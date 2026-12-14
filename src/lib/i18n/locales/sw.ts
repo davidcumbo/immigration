@@ -1804,7 +1804,7 @@ const sw: Record<string, string> = {
   "composeFontHumanist": "Humanist",
   "composeFontSlab": "Slab",
   "composeFontMono": "Monospace",
-  "composePostTypeNote": "Note",
+  "composePostTypeNote": "Text",
   "chooseCover": "Chagua jalada",
   "canvasPickerTitle": "Mandharinyuma",
   "canvasPickerHint": "Chagua picha kwa ajili ya mandharinyuma.",

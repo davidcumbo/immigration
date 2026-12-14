@@ -1797,7 +1797,7 @@ const wo: Record<string, string> = {
   "composeFontHumanist": "Humanist",
   "composeFontSlab": "Slab",
   "composeFontMono": "Monospace",
-  "composePostTypeNote": "Note",
+  "composePostTypeNote": "Text",
   "chooseCover": "Choisir une couverture",
   "canvasPickerTitle": "Dellugrounds",
   "canvasPickerHint": "Choose a photograph ngir the background.",

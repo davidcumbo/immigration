@@ -1797,7 +1797,7 @@ const ln: Record<string, string> = {
   "composeFontHumanist": "Humanist",
   "composeFontSlab": "Slab",
   "composeFontMono": "Monospace",
-  "composePostTypeNote": "Note",
+  "composePostTypeNote": "Text",
   "chooseCover": "Pona ezipeli",
   "canvasPickerTitle": "Makambo oyo esalemaki na nsima",
   "canvasPickerHint": "Pona fɔtɔ́ mpo na nsima.",

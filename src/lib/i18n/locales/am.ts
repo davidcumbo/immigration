@@ -1811,7 +1811,7 @@ const am: Record<string, string> = {
   "composeFontHumanist": "Humanist",
   "composeFontSlab": "Slab",
   "composeFontMono": "Monospace",
-  "composePostTypeNote": "Note",
+  "composePostTypeNote": "Text",
   "chooseCover": "ሽፋን ይምረጡ",
   "canvasPickerTitle": "ዳራዎች",
   "canvasPickerHint": "ለዳራ ፎቶ ይምረጡ።",

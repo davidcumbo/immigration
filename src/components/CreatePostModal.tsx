@@ -1479,10 +1479,10 @@ export function CreatePostModal({ session, avatarUrl: _avatarUrl, onClose, editP
                   {showTypeMenu && (
                     <div className="notes-compose-menu" style={{ top: 'auto', bottom: '52px', right: 0, left: 'auto' }} role="menu">
                       {([
-                        ['image', ImageIcon, t('composePostTypeNote') || t('photo') || 'Nota'],
+                        ['image', ImageIcon, t('composePostTypeNote') || 'Texto'],
                         ['video', Youtube, t('video') || 'Vídeo'],
                         ['poll', BarChart3, t('poll') || 'Sondagem'],
-                        ['audio', Mic, t('catAudio') || 'Áudio'],
+                        ['audio', Mic, (t('catAudio') || 'Áudio').replace(/^\u{1F3A4}\s*/u, '')],
                       ] as const).map(([id, Icon, label]) => (
                         <button
                           key={id}

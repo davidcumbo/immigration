@@ -1797,7 +1797,7 @@ const zu: Record<string, string> = {
   "composeFontHumanist": "Humanist",
   "composeFontSlab": "Slab",
   "composeFontMono": "Monospace",
-  "composePostTypeNote": "Note",
+  "composePostTypeNote": "Text",
   "chooseCover": "Khetha ikhava",
   "canvasPickerTitle": "Ingemuva",
   "canvasPickerHint": "Khetha isithombe sangemuva.",

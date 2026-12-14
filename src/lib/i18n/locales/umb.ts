@@ -1797,7 +1797,7 @@ const umb: Record<string, string> = {
   "composeFontHumanist": "Humanist",
   "composeFontSlab": "Slab",
   "composeFontMono": "Monospace",
-  "composePostTypeNote": "Note",
+  "composePostTypeNote": "Text",
   "chooseCover": "Okusola ocisanango",
   "canvasPickerTitle": "Fundos",
   "canvasPickerHint": "Escolha cimoxi Ofotografia ku fundo.",
