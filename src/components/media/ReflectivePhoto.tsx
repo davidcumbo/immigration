@@ -1,12 +1,5 @@
 import { useEffect, useState, type CSSProperties } from 'react';
 import { mediaSrc } from '../../lib/platform';
-import {
-  isVariantCapableMedia,
-  mediaMediumAvifUrl,
-  mediaMediumWebpUrl,
-  mediaThumbAvifUrl,
-  mediaThumbWebpUrl,
-} from '../../lib/mediaVariants';
 import { cn } from '../../lib/utils';
 import { BlurhashPlaceholder } from './BlurhashPlaceholder';
 import { useDataSaver } from './HeldPhoto';
@@ -16,8 +9,9 @@ import { useDataSaver } from './HeldPhoto';
  * (`object-contain`), and any leftover band is a frosted glass wash of the same
  * photo — never a black letterbox and never a crop of a short landscape.
  *
- * Delivery: BlurHash underpaint → medium AVIF/WebP (same on-screen size / crop /
- * radius) → canonical full file as ultimate fallback. Design unchanged.
+ * Delivery: BlurHash underpaint → canonical `/media/…` (or cover) file. Speculative
+ * AVIF/WebP sibling `<source>` tags are not used: a missing sibling 404 makes Chromium
+ * error the whole `<picture>` without falling back to `<img src>` (2026-12-14).
  */
 export function ReflectivePhoto({
   src,
@@ -41,10 +35,8 @@ export function ReflectivePhoto({
   const saver = useDataSaver();
   const safe = mediaSrc(typeof src === 'string' ? src : null);
   const [opened, setOpened] = useState(false);
-  const [mediumFailed, setMediumFailed] = useState(false);
   useEffect(() => {
     setOpened(false);
-    setMediumFailed(false);
   }, [safe]);
 
   if (!safe) return null;
@@ -68,19 +60,12 @@ export function ReflectivePhoto({
 
   const load = eager && !saver ? 'eager' as const : 'lazy' as const;
   const priority = eager && !saver ? 'high' as const : 'auto' as const;
-  const capable = isVariantCapableMedia(safe);
-  const mediumAvif = !mediumFailed && capable ? mediaMediumAvifUrl(safe) : null;
-  const mediumWebp = !mediumFailed && capable ? mediaMediumWebpUrl(safe) : null;
-  const thumbAvif = capable ? mediaThumbAvifUrl(safe) : null;
-  const thumbWebp = capable ? mediaThumbWebpUrl(safe) : null;
-  const washSrc = mediaSrc(thumbWebp || thumbAvif || mediumWebp || mediumAvif || safe);
-  const sharpSrc = mediaSrc(mediumFailed || !capable ? safe : (mediumWebp || mediumAvif || safe));
 
   return (
     <div className={cn('relative overflow-hidden bg-black', className)} style={transitionStyle}>
       <BlurhashPlaceholder src={safe} hash={blurhash} />
       <img
-        src={washSrc}
+        src={safe}
         alt=""
         aria-hidden
         referrerPolicy="no-referrer"
@@ -93,32 +78,15 @@ export function ReflectivePhoto({
         aria-hidden
       />
       {/* Width-first contain — same Safari-safe recipe as Shorts / mentoring TrackVideo. */}
-      {mediumAvif || mediumWebp ? (
-        <picture className="pointer-events-none absolute inset-x-0 top-1/2 z-[1] h-auto max-h-full w-full -translate-y-1/2">
-          {mediumAvif ? <source srcSet={mediumAvif} type="image/avif" /> : null}
-          {mediumWebp ? <source srcSet={mediumWebp} type="image/webp" /> : null}
-          <img
-            src={sharpSrc}
-            alt={alt}
-            referrerPolicy="no-referrer"
-            loading={load}
-            fetchPriority={priority}
-            decoding="async"
-            onError={() => setMediumFailed(true)}
-            className="pointer-events-none h-auto max-h-full w-full object-contain"
-          />
-        </picture>
-      ) : (
-        <img
-          src={safe}
-          alt={alt}
-          referrerPolicy="no-referrer"
-          loading={load}
-          fetchPriority={priority}
-          decoding="async"
-          className="pointer-events-none absolute inset-x-0 top-1/2 z-[1] h-auto max-h-full w-full -translate-y-1/2 object-contain"
-        />
-      )}
+      <img
+        src={safe}
+        alt={alt}
+        referrerPolicy="no-referrer"
+        loading={load}
+        fetchPriority={priority}
+        decoding="async"
+        className="pointer-events-none absolute inset-x-0 top-1/2 z-[1] h-auto max-h-full w-full -translate-y-1/2 object-contain"
+      />
     </div>
   );
 }

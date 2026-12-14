@@ -27,6 +27,7 @@ import {
   stripeWebhookRule,
   nativeAppApiRule,
   apiSkipChallengeRule,
+  mediaSkipChallengeRule,
   wellKnownAssociationRule,
   type Rule,
 } from './rules.ts';
@@ -123,6 +124,19 @@ describe('custom rules', () => {
     assert.equal(rule.expression, 'starts_with(http.request.uri.path, "/api/")');
     const merged = mergeOursFirst(BOT_RULES, desiredCustomRules(BOT_RULES).rules);
     assert.equal(merged[5]?.description, CUSTOM.apiSkipChallenge);
+  });
+
+  test('Worker media paths skip Super Bot Fight Mode so <img> never gets challenge HTML', () => {
+    const rule = mediaSkipChallengeRule();
+    assert.equal(rule.action, 'skip');
+    assert.deepEqual(rule.action_parameters, { phases: ['http_request_sbfm'] });
+    assert.match(rule.expression, /http\.request\.method in \{"GET" "HEAD"\}/);
+    for (const prefix of ['/media/', '/private/', '/shorts-media/', '/story-media/']) {
+      assert.ok(rule.expression.includes(`starts_with(http.request.uri.path, "${prefix}")`), prefix);
+    }
+    const merged = mergeOursFirst(BOT_RULES, desiredCustomRules(BOT_RULES).rules);
+    assert.equal(merged[6]?.description, CUSTOM.mediaSkipChallenge);
+    assert.equal(merged[7]?.description, CUSTOM.previews);
   });
 
   test('merge keeps every rule it does not own, in order, and drops stale rules of ours', () => {
@@ -309,8 +323,12 @@ describe('comparing with live', () => {
     const ours = desiredCustomRules(BOT_RULES).rules;
     const current = [live({ ...ours[0]!, expression: 'true' }, 1), live({ description: `${MARKER} 9 retired`, action: 'block', expression: 'true' }, 2), ...BOT_RULES];
     const marks = describeChanges(mergeOursFirst(current, ours), current).map((l) => l.mark);
-    // ours = Stripe (changed), feed, edge-db, well-known, native-app api, previews, countries, admin → 1 change + 7 adds.
-    assert.deepEqual(marks, ['change', 'add', 'add', 'add', 'add', 'add', 'add', 'add', 'keep', 'keep', 'keep', 'keep', 'keep', 'remove']);
+    // ours = Stripe (changed), feed, edge-db, well-known, native-app api, api skip, media skip,
+    // previews, countries, admin → 1 change + 9 adds.
+    assert.deepEqual(marks, [
+      'change', 'add', 'add', 'add', 'add', 'add', 'add', 'add', 'add', 'add',
+      'keep', 'keep', 'keep', 'keep', 'keep', 'remove',
+    ]);
   });
 });
 

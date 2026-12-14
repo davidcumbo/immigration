@@ -5,7 +5,10 @@
  *   uuid.ext → uuid.w150.avif (or .webp), uuid.w800.avif (or .webp), uuid.blurhash
  *
  * Clients never invent a second DB column: they rewrite the path. Missing siblings
- * 404 and the UI falls back to the canonical URL.
+ * 404 — do **not** put speculative URLs in `<picture><source>`: Chromium picks the
+ * first supported type, and a 404 there errors the element without trying `<img src>`
+ * (avatars/feed photos went blank, 2026-12-14). Prefer the canonical URL in `<img>`,
+ * or only emit a `<source>` when that sibling is known to exist.
  */
 import { mediaSrc } from './platform';
 

@@ -13,6 +13,7 @@ import { MentionSuggest, type MentionSuggestItem } from './MentionSuggest';
 import { RichTextBody } from './RichTextBody';
 import { CommentSkeleton } from './ui/Skeleton';
 import { useLanguage } from '../lib/LanguageContext';
+import { useAuth } from '../lib/AuthContext';
 import { useToast } from '../lib/ToastContext';
 import { cn, formatRelativeTime } from '../lib/utils';
 import { formatCount } from '../lib/formatCount';
@@ -482,6 +483,7 @@ export const CommentSection: React.FC<CommentSectionProps> = ({ postId, session,
   const focusDoneRef = useRef<string | null>(null);
   const focusInFlightRef = useRef(false);
   const { t, language } = useLanguage();
+  const { profile } = useAuth();
   const { addToast } = useToast();
   const voice = useVoiceNoteRecorder({
     onMicrophoneError: () => addToast(t('toastErrMicrophone'), 'error'),
@@ -987,7 +989,7 @@ export const CommentSection: React.FC<CommentSectionProps> = ({ postId, session,
       blogMentions: optimisticBlogMentions,
       author: {
         full_name: session.user.user_metadata?.full_name || t('userSingular') || '',
-        avatar_url: session.user.user_metadata?.avatar_url || '',
+        avatar_url: profile?.avatar_url || '',
       },
       replies: [],
       pending: true,
@@ -1352,7 +1354,7 @@ export const CommentSection: React.FC<CommentSectionProps> = ({ postId, session,
               />
               <div className="flex items-center gap-2">
                 <div className="h-8 w-8 shrink-0 overflow-hidden rounded-full border border-border bg-surface-2">
-                  <Avatar src={session?.user.user_metadata.avatar_url} userId={session?.user.id} className="w-full h-full" />
+                  <Avatar src={profile?.avatar_url} userId={session?.user.id} className="w-full h-full" />
                 </div>
                 <input
                   type="text"
