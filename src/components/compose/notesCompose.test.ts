@@ -282,6 +282,12 @@ describe('Notes-style publication composer', () => {
     expect(readSource('src/lib/postSlides.ts')).toContain('SLIDE_VISIBLE_LINES');
     expect(readSource('src/lib/i18n/locales/en.ts')).toContain('slideSplit');
     expect(readSource('src/lib/i18n/locales/pt.ts')).toContain('"slideSplit": "Dividir"');
+    // Table size popover opens above the bottom format bar (not below / clipped).
+    const richToolbar = readSource('src/components/RichTextEditor.tsx');
+    expect(richToolbar).toContain('placeTablePopover');
+    expect(richToolbar).toContain('rect.top - height - gap');
+    expect(richToolbar).toContain('data-table-size-popover');
+    expect(richToolbar).not.toContain('rect.bottom + 8');
     // Leave sheet: Discard + Keep editing only — never Save draft.
     expect(composer).toContain('showLeaveConfirm');
     expect(composer).toContain('requestLeave');
