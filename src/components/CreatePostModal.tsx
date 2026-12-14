@@ -1267,75 +1267,8 @@ export function CreatePostModal({ session, avatarUrl: _avatarUrl, onClose, editP
             >
               <ALargeSmall size={18} />
             </button>
-            {!editingPostId && (
-              <>
-                <span className="notes-compose-tools-sep" aria-hidden="true" />
-                <button
-                  type="button"
-                  title={t('composePostTypeNote') || t('photo') || 'Nota'}
-                  aria-label={t('composePostTypeNote') || t('photo') || 'Nota'}
-                  aria-pressed={postType === 'image'}
-                  onClick={() => {
-                    setPostType('image');
-                    ensureOpeningSlide();
-                    setShowTypeMenu(false);
-                    setShowColorMenu(false);
-                    setShowPagesMenu(false);
-                  }}
-                >
-                  <ImageIcon size={18} />
-                </button>
-                <button
-                  type="button"
-                  title={t('video') || 'Vídeo'}
-                  aria-label={t('video') || 'Vídeo'}
-                  aria-pressed={postType === 'video'}
-                  onClick={() => {
-                    setPostType('video');
-                    setStep('write');
-                    setShowTypeMenu(false);
-                    setShowColorMenu(false);
-                    setShowPagesMenu(false);
-                    setShowFormatBar(false);
-                  }}
-                >
-                  <Youtube size={18} />
-                </button>
-                <button
-                  type="button"
-                  title={t('poll') || 'Sondagem'}
-                  aria-label={t('poll') || 'Sondagem'}
-                  aria-pressed={postType === 'poll'}
-                  onClick={() => {
-                    setPostType('poll');
-                    setStep('write');
-                    setShowTypeMenu(false);
-                    setShowColorMenu(false);
-                    setShowPagesMenu(false);
-                    setShowFormatBar(false);
-                  }}
-                >
-                  <BarChart3 size={18} />
-                </button>
-                <button
-                  type="button"
-                  title={t('catAudio') || 'Áudio'}
-                  aria-label={t('catAudio') || 'Áudio'}
-                  aria-pressed={postType === 'audio'}
-                  onClick={() => {
-                    setPostType('audio');
-                    setStep('write');
-                    setShowTypeMenu(false);
-                    setShowColorMenu(false);
-                    setShowPagesMenu(false);
-                    setShowFormatBar(false);
-                  }}
-                >
-                  <Mic size={18} />
-                </button>
-              </>
-            )}
           </div>
+          {/* Type switch lives only on the FAB menu — not repeated as dock icons. */}
           {!editingPostId && (
             <div className="relative">
               <button
