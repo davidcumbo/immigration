@@ -1,0 +1,42 @@
+{
+  // himmih-backup — dedicated encrypted backup Worker (R2 private bucket).
+  // Deploy: npx wrangler deploy --config wrangler.backup.jsonc
+  // Never fold these routes into the main immigration Worker.
+  "name": "himmih-backup",
+  "main": "worker-backup/index.ts",
+  "compatibility_date": "2026-08-31",
+  "compatibility_flags": ["nodejs_compat"],
+  "account_id": "17c5b1e08e1e88ce1d6490ab28ddc4a3",
+  "workers_dev": true,
+  "preview_urls": false,
+  "keep_vars": true,
+
+  "secrets": {
+    "required": [
+      "SUPABASE_SERVICE_ROLE_KEY",
+      "SUPABASE_ACCESS_TOKEN",
+      "BACKUP_ENCRYPTION_KEY",
+      "SIGNING_SECRET"
+    ]
+  },
+
+  "vars": {
+    "SUPABASE_URL": "https://aqntoiismiwfjnknjhyk.supabase.co",
+    "PROJECT_REF": "aqntoiismiwfjnknjhyk"
+  },
+
+  "r2_buckets": [
+    { "binding": "BACKUPS", "bucket_name": "immitrip-backups-private" }
+  ],
+
+  // Daily 02:00 UTC · weekly Sunday 03:00 UTC · retention 04:00 UTC
+  "triggers": {
+    "crons": ["0 2 * * *", "0 3 * * sun", "0 4 * * *"]
+  },
+
+  "observability": {
+    "enabled": true,
+    "logs": { "enabled": true, "head_sampling_rate": 1, "invocation_logs": false, "persist": true },
+    "traces": { "enabled": false }
+  }
+}

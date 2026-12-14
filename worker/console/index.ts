@@ -10,6 +10,7 @@
  *                │                                 (a page navigation only, never a picture or fetch)
  *                ├─ POST /api/auth/console-signin  → main Worker, with a signed console link (link.ts)
  *                ├─      /api/realtime/connect     → immigration-realtime (the chat socket)
+ *                ├─      /api/backup/*             → himmih-backup (dedicated encrypted backups)
  *                ├─      /api/*, /media/*, …       → main Worker, re-addressed to the public origin
  *                └─ GET  anything else             → the console's own build (dist-console)
  *
@@ -34,6 +35,8 @@ export interface ConsoleEnv {
   API: Fetcher;
   /** Service binding to the chat hub Worker; optional, as in the Pages project. */
   REALTIME?: Fetcher;
+  /** Dedicated backup Worker (`himmih-backup`) — never folded into the main API. */
+  BACKUP?: Fetcher;
   SUPABASE_URL: string;
   /** Secrets (never in the repository): */
   CONSOLE_HOST?: string;
@@ -122,7 +125,10 @@ async function forwardToApi(request: Request, url: URL, env: ConsoleEnv, identit
   const bearer = bearerEmail(request.headers.get('Authorization'));
   if (!bearer.readable) return json(401, { error: 'Invalid authorization' });
   if (bearer.email && bearer.email !== identity.email) return json(403, { error: 'Session does not belong to this person' });
-  const target = url.pathname === REALTIME_CONNECT_PATH ? env.REALTIME : env.API;
+  const target =
+    url.pathname.startsWith('/api/backup') ? env.BACKUP
+    : url.pathname === REALTIME_CONNECT_PATH ? env.REALTIME
+    : env.API;
   if (!target) return plain(404, 'Not found');
   return target.fetch(forwarded(request, url, withoutAccessCredentials(request.headers)));
 }

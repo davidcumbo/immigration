@@ -1,7 +1,7 @@
 {
   "name": "immigration",
   "private": true,
-  "version": "1.0.427",
+  "version": "1.0.428",
   "type": "module",
   "scripts": {
     "dev": "tsx server.ts",
@@ -33,6 +33,7 @@
     "cf:deploy:panfilo": "wrangler deploy --config wrangler.panfilo.jsonc",
     "cf:deploy:ai": "wrangler deploy --config wrangler.ai.jsonc --containers-rollout=immediate",
     "cf:deploy:social": "wrangler deploy --config wrangler.social.jsonc",
+    "cf:deploy:backup": "wrangler deploy --config wrangler.backup.jsonc",
     "pages:deploy": "node scripts/pages-deploy.mjs",
     "pages:dev": "wrangler pages dev",
     "console:build": "vite build --config vite.console.config.ts --mode console",

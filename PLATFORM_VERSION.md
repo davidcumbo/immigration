@@ -2,10 +2,16 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.427** |
-| **Name** | **Primary Supabase HTTP endpoint** |
-| **Declared** | 2026-12-11
+| **Version** | **1.0.428** |
+| **Name** | **Encrypted backup Worker + restore test** |
+| **Declared** | 2026-12-14
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
+
+## 1.0.428 — Encrypted backup Worker + restore test
+
+- Dedicated `himmih-backup` Worker + private R2 `immitrip-backups-private` (AES-256-GCM, SHA-256, admin signed downloads)
+- Daily/weekly/retention crons; `ops_backup_runs` + console **Backups** tab; restore-test marks failures `untrusted`
+- Docs: `BACKUP_RESTORE.md`, Fase 0 audit; **no** fake-backup DROP / schema domain moves yet
 
 ## 1.0.427 — Primary Supabase HTTP endpoint
 

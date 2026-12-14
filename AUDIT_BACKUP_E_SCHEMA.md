@@ -1,6 +1,6 @@
 # AUDIT — Backup & Schema (Fase 0)
 
-**Status: AWAITING OWNER APPROVAL — STOP HERE**  
+**Status: FASE 0 DONE · FASE 1+2 APPROVED (2026-12-14) — implement on branch; STOP before Fase 3**  
 **Date:** 2026-12-14 (Europe/Lisbon)  
 **Platform tip audited:** `17d7ee9027ce75c6d08e313f81cf61bd238a2fb3` (`origin/main`)  
 **Project:** Supabase `aqntoiismiwfjnknjhyk` (EDX IMMIGRATION, `eu-west-1`)  
