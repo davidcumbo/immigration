@@ -763,21 +763,21 @@ export function CreatePostModal({ session, avatarUrl: _avatarUrl, onClose, editP
         {step === 'write' ? (
           <>
             {postType === 'video' && (
-              <div className="space-y-4 mb-4">
+              <div className="notes-compose-form space-y-5 mb-4">
                 <ExternalVideoLinkField
                   value={newPostVideoUrl}
                   onChange={setNewPostVideoUrl}
                   showError={videoAttempted}
                   disabled={videoSubmitting}
                   previewTitle={newPostTitle}
-                  inputClassName="w-full bg-white/10 rounded-[14px] px-3 sm:px-4 py-2.5 fs-14 focus:border-accent outline-none transition-all placeholder:opacity-50"
+                  inputClassName="notes-compose-field w-full rounded-[14px] px-3 sm:px-4 py-2.5 fs-14 font-medium outline-none transition-all"
                 />
                 <VideoTitleField
                   value={newPostTitle}
                   onChange={setNewPostTitle}
                   showError={videoAttempted}
                   disabled={videoSubmitting}
-                  inputClassName="w-full bg-white/10 rounded-[14px] px-3 sm:px-4 py-2.5 fs-14 font-medium focus:border-accent outline-none transition-all placeholder:font-normal placeholder:opacity-50"
+                  inputClassName="notes-compose-field w-full rounded-[14px] px-3 sm:px-4 py-2.5 fs-14 font-medium outline-none transition-all"
                 />
                 <ContentTagFields
                   hashtags={videoHashtags}
@@ -786,34 +786,34 @@ export function CreatePostModal({ session, avatarUrl: _avatarUrl, onClose, editP
                   onRouteChange={setVideoRoute}
                   showErrors={videoAttempted}
                   disabled={videoSubmitting}
-                  inputClassName="w-full bg-white/10 rounded-[14px] px-3 sm:px-4 py-2.5 fs-14 font-medium focus:border-accent outline-none transition-all placeholder:font-normal placeholder:opacity-50"
+                  inputClassName="notes-compose-field w-full rounded-[14px] px-3 sm:px-4 py-2.5 fs-14 font-medium outline-none transition-all"
                 />
-                <div className="rounded-[14px] bg-white/8">
+                <div className="notes-compose-panel">
                   <button
                     type="button"
                     onClick={() => setShowGroupsPanel((open) => !open)}
                     aria-expanded={showGroupsPanel}
                     className="w-full flex items-center justify-between gap-3 p-2.5 sm:p-4 text-left"
                   >
-                    <span className="flex items-center gap-2 min-w-0 text-sm font-semibold opacity-80">
+                    <span className="flex items-center gap-2 min-w-0 text-sm font-semibold">
                       {t('selectGroups')}
                       {selectedGroupIds.length > 0 && (
                         <span className="ui-chip ui-chip--sm ui-chip--accent shrink-0">{selectedGroupIds.length}</span>
                       )}
                     </span>
-                    <ChevronDown size={16} className={cn('shrink-0 opacity-70 transition-transform', showGroupsPanel && 'rotate-180')} />
+                    <ChevronDown size={16} className={cn('shrink-0 transition-transform', showGroupsPanel && 'rotate-180')} />
                   </button>
                   {showGroupsPanel && (
                     <div className="px-2.5 sm:px-4 pb-2.5 sm:pb-4">
-                      <div className="flex items-center gap-2 rounded-[14px] bg-black/20 px-3 py-1 mb-3">
-                        <Search size={14} className="opacity-60 shrink-0" />
+                      <div className="notes-compose-field mb-3 flex items-center gap-2 rounded-[14px] px-3 py-1">
+                        <Search size={14} className="shrink-0" style={{ color: 'var(--notes-muted)' }} />
                         <input
                           type="text"
                           placeholder={t('filterGroupsPlaceholder')}
                           value={groupSearchQuery}
                           onChange={(e) => setGroupSearchQuery(e.target.value)}
                           className="w-full bg-transparent border-none text-sm focus:outline-none"
-                          style={{ color: editorColor.fg }}
+                          style={{ color: 'var(--notes-fg)' }}
                         />
                       </div>
                       <div className="flex flex-wrap gap-1.5 max-h-[160px] overflow-y-auto p-1 scrollbar-hide">
@@ -839,10 +839,8 @@ export function CreatePostModal({ session, avatarUrl: _avatarUrl, onClose, editP
                                   }
                                 }}
                                 className={cn(
-                                  'px-2.5 py-1 rounded-sm text-xs font-bold transition-all border flex items-center gap-1.5',
-                                  selectedGroupIds.includes(group.id)
-                                    ? 'bg-cta text-cta-foreground border-cta'
-                                    : 'bg-black/20 border-white/20',
+                                  'notes-compose-chip px-2.5 py-1 rounded-sm text-xs font-bold transition-all border flex items-center gap-1.5',
+                                  selectedGroupIds.includes(group.id) && 'notes-compose-chip--on',
                                 )}
                               >
                                 {selectedGroupIds.includes(group.id) && <Check size={12} />}
@@ -858,8 +856,8 @@ export function CreatePostModal({ session, avatarUrl: _avatarUrl, onClose, editP
             )}
 
             {postType === 'audio' ? (
-              <div className="space-y-3">
-                <p className="text-sm opacity-80">
+              <div className="notes-compose-form space-y-3">
+                <p className="text-sm font-semibold" style={{ color: 'var(--notes-muted)' }}>
                   {t('voiceNotePostHint') || 'Grava uma nota de voz (até 2 minutos), o mesmo limite do chat do grupo.'}
                 </p>
                 <VoiceNoteComposer
@@ -882,16 +880,17 @@ export function CreatePostModal({ session, avatarUrl: _avatarUrl, onClose, editP
                   onChange={(e) => setNewPostContent(e.target.value)}
                   placeholder={t('optionalCaption') || 'Legenda opcional…'}
                   rows={3}
-                  className="w-full resize-none rounded-[14px] bg-white/10 px-3 py-2 outline-none"
-                  style={{ color: editorColor.fg }}
+                  className="notes-compose-field w-full resize-none rounded-[14px] px-3 py-2 outline-none"
                 />
               </div>
             ) : postType === 'poll' ? (
-              <PollComposer
-                draft={pollDraft}
-                onDraftChange={setPollDraft}
-                disabled={createPollPostMutation.isPending}
-              />
+              <div className="notes-compose-form">
+                <PollComposer
+                  draft={pollDraft}
+                  onDraftChange={setPollDraft}
+                  disabled={createPollPostMutation.isPending}
+                />
+              </div>
             ) : (
               <RichTextEditor
                 content={newPostContent}
@@ -906,14 +905,14 @@ export function CreatePostModal({ session, avatarUrl: _avatarUrl, onClose, editP
 
             {/* Article attach stays behind the paperclip — keeps the writing canvas Notes-clean. */}
             {showArticlePicker && (
-              <div className="mt-6 rounded-[14px] bg-white/8 p-2.5 sm:p-4 space-y-2">
+              <div className="notes-compose-form notes-compose-panel mt-6 p-2.5 sm:p-4 space-y-2">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="flex items-center gap-2 text-sm font-semibold opacity-80">
+                  <span className="flex items-center gap-2 text-sm font-semibold">
                     <Link2 size={14} />
                     {t('postReferenceLabel') || 'Referenciar um artigo'}
                   </span>
                   <button type="button" aria-label={t('close') || 'Fechar'} onClick={() => setShowArticlePicker(false)}>
-                    <X size={14} className="opacity-70" />
+                    <X size={14} />
                   </button>
                 </div>
                 {referencedArticle ? (
