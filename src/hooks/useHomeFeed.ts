@@ -29,7 +29,8 @@ import {
   settleHomeFirstPage,
   type HomePagePayload,
 } from '../lib/homeAggregatorClient';
-import { primePlaybackTokens } from '../lib/shortsClient';
+import { primePlaybackTokens, type ShortFeedItem } from '../lib/shortsClient';
+import { preferFullerViralShortsSeed } from '../lib/viralShortsRowFill';
 import { datedAnswer, knownBlockedAt, knownBlocks, noteBlocked, sessionBlocks } from '../lib/recommendations/blocking';
 import { HOME_STRIP_LIMIT, homeStripAuthorIds } from '../lib/homeStrips';
 import {
@@ -208,8 +209,11 @@ function seedHomeStrips(
   // A Short whose author cannot be named is one no block answer can cover: left out (fail closed).
   const shorts = payload.shorts.rows.filter((row) =>
     typeof row.author_user_id === 'string' && row.author_user_id.length > 0 && !blocked.has(row.author_user_id));
-  queryClient.setQueryData(['shorts-viral-row'], datedAnswer(shorts, askedAt));
-  const seededShorts = new Set(shorts.map((row) => row.id));
+  // A thin aggregator seed must not wipe a fuller strip already painted (10 → 2).
+  const previousShorts = queryClient.getQueryData<ShortFeedItem[]>(['shorts-viral-row']);
+  const seededShortsRows = preferFullerViralShortsSeed(previousShorts, shorts);
+  queryClient.setQueryData(['shorts-viral-row'], datedAnswer([...seededShortsRows], askedAt));
+  const seededShorts = new Set(seededShortsRows.map((row) => row.id));
   // Stamped now, with the payload's own lifetimes: this runs inside the page loader, so "now"
   // is when the answer arrived — the only clock a token's usability may be judged by.
   primePlaybackTokens(

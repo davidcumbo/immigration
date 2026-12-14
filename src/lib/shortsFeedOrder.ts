@@ -62,20 +62,36 @@ export function orderViralShortsRail<T extends { id: string }>(
 export const SHORTS_FEED_ORDER_BUCKET_MS = BUCKET_MS;
 
 /**
- * Once the Home Shorts strip has painted posters, never collapse to an empty
- * rail because a late block/mute filter emptied the live list (BUG A).
- * Returns the rail to draw and the freeze snapshot to keep.
+ * How thin a live list must be before we refuse to replace a fuller painted
+ * rail (same ceiling as preferFullerViralShortsSeed / browse backfill).
+ */
+const THIN_RAIL_MAX = 3;
+
+/**
+ * Once the Home Shorts strip has painted posters, never collapse to a thin
+ * stub because a late seed / refetch delivered a couple of posters (owner
+ * 2026-12-14: 10 → 2 is not professional). Empty live lists keep the freeze
+ * (BUG A). A near-full replacement (e.g. page seed after one author is
+ * blocked) still updates the freeze so Home stays one coherent catalogue.
  */
 export function freezeViralShortsRail<T>(
   ordered: readonly T[],
   previousFrozen: readonly T[] | null,
 ): { rail: T[]; nextFrozen: T[] | null } {
-  if (ordered.length > 0) {
+  if (ordered.length === 0) {
+    if (previousFrozen && previousFrozen.length > 0) {
+      return { rail: previousFrozen.slice(), nextFrozen: previousFrozen.slice() };
+    }
+    return { rail: [], nextFrozen: previousFrozen ? previousFrozen.slice() : null };
+  }
+  if (!previousFrozen || previousFrozen.length === 0) {
     const snapshot = ordered.slice();
     return { rail: snapshot, nextFrozen: snapshot };
   }
-  if (previousFrozen && previousFrozen.length > 0) {
+  if (ordered.length <= THIN_RAIL_MAX && previousFrozen.length > ordered.length) {
+    // Thin shrink attempted — keep the longer painted rail.
     return { rail: previousFrozen.slice(), nextFrozen: previousFrozen.slice() };
   }
-  return { rail: [], nextFrozen: previousFrozen ? previousFrozen.slice() : null };
+  const snapshot = ordered.slice();
+  return { rail: snapshot, nextFrozen: snapshot };
 }
