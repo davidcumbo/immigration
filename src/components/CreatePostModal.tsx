@@ -965,8 +965,9 @@ export function CreatePostModal({ session, avatarUrl: _avatarUrl, onClose, editP
             )}
           </>
         ) : (
-          <div className="notes-compose-form space-y-4">
+          <div className="notes-compose-form notes-compose-cover-stage space-y-3">
             <PostSlidesEditor
+              variant="notes"
               className="notes-compose-slides"
               slides={newPostSlides}
               onSlidesChange={setNewPostSlides}

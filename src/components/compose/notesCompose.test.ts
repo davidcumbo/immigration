@@ -99,11 +99,16 @@ describe('Notes-style publication composer', () => {
     expect(css).toMatch(/\.notes-compose-form[\s\S]*?\.text-muted-foreground[\s\S]*?--notes-fg/);
     expect(css).toMatch(/\.notes-compose-form[\s\S]*?\.text-danger[\s\S]*?#ffd60a/);
     expect(css).toContain('.notes-compose-slides');
+    expect(css).toContain('.notes-slides-stage');
+    expect(css).toContain('.notes-slides-add');
     expect(css).toContain('.post-cover-empty');
     expect(css).toMatch(/\.notes-compose-cover-hint[\s\S]*?--notes-fg/);
     expect(composer).toContain('notes-compose-form');
     expect(composer).toContain('notes-compose-field');
     expect(composer).toContain('notes-compose-slides');
+    expect(composer).toContain('variant="notes"');
+    expect(readSource('src/components/PostSlidesEditor.tsx')).toContain("variant === 'notes'");
+    expect(readSource('src/components/PostSlidesEditor.tsx')).toContain('notes-slides-add');
     expect(readSource('src/components/PostCoverEditor.tsx')).toContain('post-cover-empty');
     expect(css).toContain('caret-color: #ffd60a');
     expect(css).toContain('.notes-compose-body .ui-card');
