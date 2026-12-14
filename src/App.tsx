@@ -394,10 +394,10 @@ function Layout({ children, chrome = true }: { children: React.ReactNode; chrome
   return (
     <div className={cn(
       'min-h-screen relative overflow-x-clip',
-      // Compose / Shorts paint their own full-bleed canvas (fixed inset). Keep the
-      // shell transparent so pink-mode `bg-background` (#FDE7F0) cannot show as a
-      // pale strip under the home indicator.
-      (isBareRoute || isShortsRoute) ? 'bg-transparent' : 'bg-background',
+      // Compose / Shorts / open conversation chat paint their own full-bleed canvas
+      // (fixed inset + topic/imsg colour). Keep the shell transparent so pink-mode
+      // `bg-background` (#FDE7F0) cannot show as a pale strip under the home indicator.
+      (isBareRoute || isShortsRoute || isConversationChat) ? 'bg-transparent' : 'bg-background',
     )}>
       <div className="relative z-10 flex flex-col min-h-screen">
         {chrome && !hideNavbar && (
