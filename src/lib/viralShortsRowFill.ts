@@ -27,3 +27,28 @@ export async function loadViralShortsRow(
   }
   return out;
 }
+
+/**
+ * How thin an aggregator seed must be before we refuse to overwrite a fuller
+ * strip already painted (matches ViralShortsRow's browse backfill gate).
+ * A near-full page seed (e.g. 9 after one author is blocked) still replaces
+ * the strip's own viral fetch so Home stays one coherent catalogue.
+ */
+export const THIN_VIRAL_SEED_MAX = 3;
+
+/**
+ * Aggregator seed must not wipe a fuller strip already on screen (10 → 2).
+ * Only refuse clearly thin incoming lists; otherwise take the page seed.
+ */
+export function preferFullerViralShortsSeed<T extends { id: string }>(
+  previous: readonly T[] | undefined | null,
+  incoming: readonly T[],
+): readonly T[] {
+  const held = Array.isArray(previous) ? previous : [];
+  const next = Array.isArray(incoming) ? incoming : [];
+  if (next.length === 0 && held.length > 0) return held;
+  if (held.length === 0) return next;
+  if (next.length <= THIN_VIRAL_SEED_MAX && held.length > next.length) return held;
+  return next;
+}
+

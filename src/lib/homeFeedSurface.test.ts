@@ -19,11 +19,20 @@ describe('the Shorts strip in the feed (owner, 2026-12-06)', () => {
 
   it('backfills a thin viral seed so the rail can still reach ten', () => {
     expect(VIRAL_ROW).toContain("from '../../lib/viralShortsRowFill'");
-    expect(VIRAL_ROW).toContain('THIN_SEED_MAX = 3');
-    expect(VIRAL_ROW).toContain('held.length > THIN_SEED_MAX');
+    expect(VIRAL_ROW).toContain('THIN_VIRAL_SEED_MAX');
+    expect(VIRAL_ROW).toContain('held.length > THIN_VIRAL_SEED_MAX');
     expect(readSource('src/lib/viralShortsRowFill.ts')).toContain('fetchBrowseFeed');
     expect(readSource('src/lib/viralShortsRowFill.ts')).toContain('fetchViralShorts');
+    expect(readSource('src/lib/viralShortsRowFill.ts')).toContain('preferFullerViralShortsSeed');
+    expect(readSource('src/lib/viralShortsRowFill.ts')).toContain('THIN_VIRAL_SEED_MAX = 3');
+    expect(HOME_FEED).toContain('preferFullerViralShortsSeed');
   });
+
+  it('keeps a fuller Shorts strip when a thin aggregator seed arrives', () => {
+    expect(HOME_FEED).toContain('preferFullerViralShortsSeed');
+    expect(readSource('src/lib/shortsFeedOrder.ts')).toContain('never collapse to a thin');
+  });
+
 
   it('ends with a dashed "Ver mais" card that opens the Shorts page', () => {
     expect(VIRAL_ROW).toMatch(/<Link\s+to="\/shorts"/);
