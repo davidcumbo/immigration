@@ -10,6 +10,7 @@ import {
   MessageSquare,
   MoreHorizontal,
   Paperclip,
+  RotateCcw,
   Settings,
   SquarePen,
   X,
@@ -45,6 +46,10 @@ export interface JourneyMuseShellProps {
   onSignOut: () => void;
   /** Opens the existing journey profile wizard — keeps the overview profile entry reachable from the shell. */
   onOpenProfile?: () => void;
+  /** Restart the whole journey process (Library chrome — replaces the old PageHeader control). */
+  onRestartProcess?: () => void;
+  /** When false, only the in-page tool PageHeader is shown (avoids a stacked double header). */
+  showTopBar?: boolean;
   search: string;
   onSearchChange: (value: string) => void;
 }
@@ -79,6 +84,8 @@ export function JourneyMuseShell({
   onAttachDocuments,
   onSignOut,
   onOpenProfile,
+  onRestartProcess,
+  showTopBar = true,
   search,
   onSearchChange,
 }: JourneyMuseShellProps) {
@@ -224,6 +231,7 @@ export function JourneyMuseShell({
       </aside>
 
       <div className="journey-muse__main">
+        {showTopBar ? (
         <header className="journey-muse__top">
           <button
             type="button"
@@ -248,15 +256,28 @@ export function JourneyMuseShell({
           >
             <Paperclip size={18} />
           </button>
-          <button
-            type="button"
-            className="journey-muse__icon-btn"
-            aria-label={t('moreOptions') || 'More'}
-            onClick={() => onSurfaceChange('library')}
-          >
-            <MoreHorizontal size={18} />
-          </button>
+          {surface === 'library' && onRestartProcess ? (
+            <button
+              type="button"
+              className="journey-muse__icon-btn"
+              aria-label={t('restartProcess') || 'Restart'}
+              title={t('restartProcess') || 'Restart'}
+              onClick={onRestartProcess}
+            >
+              <RotateCcw size={18} />
+            </button>
+          ) : (
+            <button
+              type="button"
+              className="journey-muse__icon-btn"
+              aria-label={t('moreOptions') || 'More'}
+              onClick={() => onSurfaceChange('library')}
+            >
+              <MoreHorizontal size={18} />
+            </button>
+          )}
         </header>
+        ) : null}
 
         <div className="journey-muse__body">
           {/* Quick chips are additive only — never replace children (entry flow, chat, hub). */}

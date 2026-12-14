@@ -2968,17 +2968,21 @@ export function MyJourneyPage() {
   const panelChatAvailable = discoveryEngineRef.current !== 'legacy';
 
   const museConversationTitle = (() => {
+    // One chrome bar only: Library uses the Muse top title (no second PageHeader).
+    if (museSurface === 'library') return t('myJourney');
     const active = museConversations.find((c) => c.id === activeMuseConversationId);
     if (active?.title?.trim()) return active.title.trim();
     const firstUser = discoveryMessages.find((m) => m.role === 'user' && !isPanfiloUpdateMessage(m.content));
     if (firstUser?.content?.trim()) return firstUser.content.trim().slice(0, 80);
     return t('journeyMuseMainChat') || 'Panfilo.ai';
   })();
-  const museProcessSubtitle = [
-    profile?.destination_country,
-    profile?.purpose || profile?.goal_type,
-    profile?.visa_type,
-  ].filter(Boolean).join(' · ');
+  const museProcessSubtitle = museSurface === 'library'
+    ? ''
+    : [
+      profile?.destination_country,
+      profile?.purpose || profile?.goal_type,
+      profile?.visa_type,
+    ].filter(Boolean).join(' · ');
   const museShowEmptyHome = museSurface === 'chat'
     && !profile?.planning_stage
     && discoveryMessages.length === 0
@@ -3005,13 +3009,14 @@ export function MyJourneyPage() {
       onAttachDocuments={() => handleMuseSurfaceChange('documents')}
       onSignOut={() => { void signOut(); }}
       onOpenProfile={handleOpenProfileWizard}
+      onRestartProcess={() => setIsResetConfirmOpen(true)}
+      showTopBar={activeTab === 'overview'}
       search={museSearch}
       onSearchChange={setMuseSearch}
     >
-    <div className="ui-page min-h-screen bg-background text-foreground pb-28 relative overflow-x-clip font-sans" data-loading={loading}>
+    <div className="ui-page min-h-screen bg-background text-foreground relative overflow-x-clip font-sans" data-loading={loading}>
       <main className="ui-shell ui-shell--column">
-        {/* The bar carries the title between two controls, as the reference does. The
-            route and the restart action belong to the page, not to the header. */}
+        {/* Tool tabs keep a single in-content back row; Library/Chat use only the Muse top bar. */}
         {activeTab !== 'overview' ? (
           <PageHeader
             onBack={goBack}
@@ -3028,22 +3033,6 @@ export function MyJourneyPage() {
               </button>
             ) : undefined}
           />
-        ) : museSurface === 'library' ? (
-        <PageHeader
-          backTo="/"
-          title={t('myJourney')}
-          right={
-            <button
-              type="button"
-              onClick={() => setIsResetConfirmOpen(true)}
-              className="ui-control"
-              aria-label={t('restartProcess')}
-              title={t('restartProcess')}
-            >
-              <RotateCcw size={18} />
-            </button>
-          }
-        />
         ) : null}
 
         <AnimatePresence mode="wait">

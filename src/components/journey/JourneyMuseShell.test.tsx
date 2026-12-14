@@ -88,4 +88,39 @@ describe('JourneyMuseShell', () => {
     expect(host.textContent).toContain('journeyMuseEmptyTitle');
     expect(host.querySelector('[data-testid="entry-flow"]')?.textContent).toBe('entry flow');
   });
+
+  it('uses a single Muse top bar on Library with restart (no second PageHeader title)', () => {
+    const onRestart = vi.fn();
+    render(
+      <JourneyMuseShell
+        userId="11111111-1111-4111-8111-111111111111"
+        userName="Ana"
+        avatar={<span>A</span>}
+        conversationTitle="myJourney"
+        processSubtitle=""
+        conversations={[]}
+        activeConversationId={null}
+        surface="library"
+        showEmptyHome={false}
+        onSurfaceChange={() => undefined}
+        onNewChat={() => undefined}
+        onOpenConversation={() => undefined}
+        onQuickStart={() => undefined}
+        onAttachDocuments={() => undefined}
+        onSignOut={() => undefined}
+        onRestartProcess={onRestart}
+        search=""
+        onSearchChange={() => undefined}
+      >
+        <div data-testid="library-hub">hub</div>
+      </JourneyMuseShell>,
+    );
+
+    expect(host.querySelectorAll('.journey-muse__top')).toHaveLength(1);
+    expect(host.textContent).toContain('myJourney');
+    const restart = host.querySelector('button[aria-label="restartProcess"]');
+    expect(restart).toBeTruthy();
+    act(() => { restart?.dispatchEvent(new MouseEvent('click', { bubbles: true })); });
+    expect(onRestart).toHaveBeenCalledTimes(1);
+  });
 });
