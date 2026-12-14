@@ -89,6 +89,16 @@ describe('Shorts page', () => {
     expect(app).not.toContain('"flex-grow relative transition-all duration-300"');
   });
 
+  it('paints edge-to-edge so Layout paper cannot form a pale bottom bar', () => {
+    const page = readSource('src/pages/ShortsPage.tsx');
+    const app = readSource('src/App.tsx');
+    expect(page).toContain('fixed inset-0');
+    expect(page).not.toContain('h-[100dvh]');
+    // Main must not reserve FAB clearance on Shorts (that padding was the pale strip).
+    expect(app).toContain('!isBareRoute && !isShortsRoute && "pb-[calc(1.25rem+44px+0.5rem+env(safe-area-inset-bottom))] md:pb-0"');
+    expect(app).toContain('(isBareRoute || isShortsRoute) ? \'bg-transparent\' : \'bg-background\'');
+  });
+
   it('keeps the feed being watched when the tab already showing is tapped', () => {
     expect(mocks.mounts).toEqual(['for_you']);
     act(() => tab('Para ti').click());

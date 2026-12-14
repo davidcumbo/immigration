@@ -261,7 +261,7 @@ describe('Notes-style publication composer', () => {
     expect(composer).toContain("Never scrollIntoView");
     expect(readSource('src/index.css')).toContain('input.notes-slides-title');
     expect(composer).toContain('html.style.backgroundColor');
-    expect(app).toContain('isBareRoute ? \'bg-transparent\' : \'bg-background\'');
+    expect(app).toContain('(isBareRoute || isShortsRoute) ? \'bg-transparent\' : \'bg-background\'');
     // Dock glued to shell bottom; layout viewport pinned (no mid-canvas float).
     expect(css).toContain('.notes-compose--writing .notes-compose-dock');
     expect(css).toMatch(/\.notes-compose-dock[\s\S]*?bottom:\s*0/);

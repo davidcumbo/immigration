@@ -394,10 +394,10 @@ function Layout({ children, chrome = true }: { children: React.ReactNode; chrome
   return (
     <div className={cn(
       'min-h-screen relative overflow-x-clip',
-      // Compose paints its own full-bleed canvas (fixed inset). Keep the shell
-      // transparent so pink-mode `bg-background` (#FDE7F0) cannot show as a pale
-      // strip under the home indicator.
-      isBareRoute ? 'bg-transparent' : 'bg-background',
+      // Compose / Shorts paint their own full-bleed canvas (fixed inset). Keep the
+      // shell transparent so pink-mode `bg-background` (#FDE7F0) cannot show as a
+      // pale strip under the home indicator.
+      (isBareRoute || isShortsRoute) ? 'bg-transparent' : 'bg-background',
     )}>
       <div className="relative z-10 flex flex-col min-h-screen">
         {chrome && !hideNavbar && (
@@ -417,8 +417,9 @@ function Layout({ children, chrome = true }: { children: React.ReactNode; chrome
           // content starts flush against the rail instead of under it.
           (!isAuthPage && !isBareRoute) && "md:pl-[296px] lg:pl-[392px]",
           // Matches collapsed BottomNav FAB (1.25rem + 44px circle + gap); grows with safe-area.
-          // Conversation chats leave the FAB off; Shorts / inbox / profile keep clearance.
-          !isConversationChat && !isAuthPage && !isBareRoute && "pb-[calc(1.25rem+44px+0.5rem+env(safe-area-inset-bottom))] md:pb-0",
+          // Conversation chats leave the FAB off. Shorts is a fixed full-bleed canvas —
+          // main must not reserve FAB padding or Layout paper peeks as a bottom bar.
+          !isConversationChat && !isAuthPage && !isBareRoute && !isShortsRoute && "pb-[calc(1.25rem+44px+0.5rem+env(safe-area-inset-bottom))] md:pb-0",
           "flex-grow relative",
           // Not on Shorts: it is a fixed full-screen canvas, and easing its padding away
           // (the Navbar's 2rem, on the way in from another page) slid every control 32px
