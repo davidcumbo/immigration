@@ -133,6 +133,14 @@ describe('Notes-style publication composer', () => {
     expect(composer).not.toContain('showGroupsPanel');
     expect(readSource('supabase/migrations/20261214210000_video_posts_no_community_groups.sql'))
       .toContain('reject_video_post_community_groups');
+    // Audio compose: no optional caption field / API content.
+    expect(composer).not.toContain('optionalCaption');
+    expect(composer).not.toContain('content: newPostContent.trim() || undefined');
+    expect(composer).toContain('audioPostApi.create({ audioUrl: url })');
+    expect(readSource('src/lib/socialApi.ts')).not.toMatch(/audioPostApi[\s\S]{0,200}content\?:/);
+    expect(readSource('worker/index.ts')).toContain('Audio posts cannot include a caption.');
+    expect(readSource('supabase/migrations/20261214220000_audio_posts_no_caption.sql'))
+      .toContain('reject_audio_post_caption');
     // Poll: circular header + adds options; colours control is gone on Poll.
     expect(composer).toContain("postType === 'poll'");
     expect(composer).toContain('pollAddOption');

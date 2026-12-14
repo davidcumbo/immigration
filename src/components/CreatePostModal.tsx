@@ -773,7 +773,7 @@ export function CreatePostModal({ session, avatarUrl: _avatarUrl, onClose, editP
       setAudioSubmitting(true);
       try {
         const { url } = await uploadVoiceNote(voice.audioBlob);
-        await audioPostApi.create({ audioUrl: url, content: newPostContent.trim() || undefined });
+        await audioPostApi.create({ audioUrl: url });
         voice.deleteRecording();
         addToast(t('postSentForApproval') || 'Pedido enviado para aprovação da equipa.', 'success');
         resetComposer();
@@ -1101,13 +1101,6 @@ export function CreatePostModal({ session, avatarUrl: _avatarUrl, onClose, editP
                     cancel: t('cancel') || 'Cancelar',
                     recordAudio: t('recordAudioMessage') || 'Gravar áudio',
                   }}
-                />
-                <textarea
-                  value={newPostContent}
-                  onChange={(e) => setNewPostContent(e.target.value)}
-                  placeholder={t('optionalCaption') || 'Legenda opcional…'}
-                  rows={3}
-                  className="notes-compose-field w-full resize-none rounded-[14px] px-3 py-2 outline-none"
                 />
               </div>
             ) : postType === 'poll' ? (
