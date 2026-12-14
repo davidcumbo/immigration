@@ -68,9 +68,14 @@ describe('splash once on cold start — locks', () => {
     expect(err).toContain('reloadWithoutBootSplash');
 
     const banner = read('src/components/UpdateAvailableBanner.tsx');
-    expect(banner).toContain('applyDeployUpdate');
-    expect(banner).toContain('isDeployUpdateAvailable');
+    expect(banner).toContain('performAppUpdate');
+    expect(banner).toContain('isAppUpdateAvailable');
+    const appUpdate = read('src/lib/appUpdate.ts');
+    expect(appUpdate).toContain('applyUpdate');
+    expect(appUpdate).toContain('reloadWithoutBootSplash');
+    expect(appUpdate).toContain('clearOwnedUpdateCaches');
   });
+
 
   it('shell isolation allowlists bootSplashSession for Ads and Business', () => {
     const ads = read('src/ads/shellIsolation.test.ts');

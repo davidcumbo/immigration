@@ -39,18 +39,26 @@ describe('PROOF_SPLASH Test A — deploy while browsing → toast, no reload', (
     expect(slice).not.toMatch(/page\.reload\(|location\.reload/);
   });
 
-  it('UpdateAvailableBanner copy is Nova versão + Atualizar, below the site navbar', () => {
+  it('UpdateAvailableBanner copy is Nova versão + Atualizar, sticky under the site navbar', () => {
     const banner = read('src/components/UpdateAvailableBanner.tsx');
     expect(banner).toContain('Nova versão disponível');
     expect(banner).toContain('Atualizar');
     expect(banner).toContain('data-testid="update-available-banner"');
-    // Below `.site-navbar` (2rem + safe-area), never `top-0` over the bar.
+    // In-flow sticky under `.site-navbar`, never a fixed strip under the status bar.
+    expect(banner).toContain('sticky');
     expect(banner).toContain('top-[calc(2rem+env(safe-area-inset-top,0px))]');
-    expect(banner).not.toMatch(/fixed inset-x-0 top-0/);
-    expect(banner).toContain('applyUpdate');
+    expect(banner).not.toMatch(/fixed inset-x-0/);
+    expect(banner).toContain('performAppUpdate');
     expect(banner).toContain('data-updating');
+    const app = read('src/App.tsx');
+    expect(app).toMatch(/UpdateAvailableBanner/);
+    // Banners live inside Layout `<main>`, not at the App root above the router.
+    const appRoot = app.slice(app.indexOf('export default function App'));
+    expect(appRoot).not.toMatch(/<UpdateAvailableBanner/);
+    expect(appRoot).not.toMatch(/<OfflineIndicator/);
   });
 });
+
 
 describe('PROOF_SPLASH Test B — Atualizar reload suppresses splash, same URL', () => {
   afterEach(() => {

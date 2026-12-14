@@ -9,8 +9,15 @@ import { cn } from '../lib/utils';
  * each screen inventing its own offline treatment or, worse, every failed
  * query popping its own toast. Nothing here is dismissible: it reflects live
  * state from useNetworkStatus() and disappears on its own once resolved.
+ *
+ * Mounted in-flow at the top of `<main>` (same slot as UpdateAvailableBanner),
+ * sticky under the site navbar — never a fixed strip under the status bar.
  */
-export function OfflineIndicator() {
+export function OfflineIndicator({
+  underNavbar = true,
+}: {
+  underNavbar?: boolean;
+}) {
   const state = useNetworkStatus();
   const { t } = useLanguage();
 
@@ -22,10 +29,14 @@ export function OfflineIndicator() {
     <div
       role="status"
       aria-live="polite"
+      data-testid="offline-indicator"
+      data-under-navbar={underNavbar ? '1' : '0'}
       className={cn(
-        // Same slot as UpdateAvailableBanner — below the site navbar, not over it.
-        'fixed inset-x-0 top-[calc(2rem+env(safe-area-inset-top,0px))] z-40 flex items-center justify-center gap-2 px-4 py-2 text-center text-xs font-bold tracking-wide text-white',
-        isOffline ? 'bg-[#272729]' : 'bg-cta text-cta-foreground'
+        'sticky z-40 flex w-full items-center justify-center gap-2 px-4 py-2 text-center text-xs font-bold tracking-wide text-white',
+        underNavbar
+          ? 'top-[calc(2rem+env(safe-area-inset-top,0px))]'
+          : 'top-[env(safe-area-inset-top,0px)] md:top-[calc(2rem+env(safe-area-inset-top,0px))]',
+        isOffline ? 'bg-[#272729]' : 'bg-cta text-cta-foreground',
       )}
     >
       {isOffline ? (

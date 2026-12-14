@@ -1,6 +1,9 @@
 import React from 'react';
 import { reloadWithoutBootSplash } from '../lib/bootSplashSession';
-import { reloadIfNewerVersion } from '../lib/deployFreshness';
+import { reloadIfNewerVersion, isDeployUpdateAvailable } from '../lib/deployFreshness';
+import { isUpdateAvailable } from '../lib/serviceWorker';
+import { performAppUpdate } from '../lib/appUpdate';
+import { setUpdateBannerSuppressed } from '../lib/updateBannerGate';
 import { resolveInitialLanguage } from '../lib/i18n/language';
 import { getLoadedLocale, loadLocale } from '../lib/i18n/loadLocale';
 
@@ -29,6 +32,7 @@ type State = {
    * error screen first is exactly the experience this exists to remove.
    */
   checking: boolean;
+  updating: boolean;
 };
 
 /**
@@ -36,13 +40,19 @@ type State = {
  * comes from the locale already loaded before first paint (`getLoadedLocale`), with
  * English fallbacks only when the dictionary is missing.
  */
-function rootErrorCopy(): { title: string; reload: string } {
+function rootErrorCopy(): { title: string; reload: string; update: string; updating: string } {
   const language = resolveInitialLanguage();
   const dict = getLoadedLocale(language) ?? getLoadedLocale('en');
   return {
     title: dict?.somethingWentWrong || 'Something went wrong.',
     reload: dict?.reloadPage || 'Reload Page',
+    update: dict?.updateNow || dict?.appUpdateAction || 'Atualizar',
+    updating: dict?.updatingNow || 'A atualizar…',
   };
+}
+
+function updatePending(): boolean {
+  return isUpdateAvailable() || isDeployUpdateAvailable();
 }
 
 export class ErrorBoundary extends React.Component<{ children: React.ReactNode }, State> {
@@ -50,23 +60,24 @@ export class ErrorBoundary extends React.Component<{ children: React.ReactNode }
 
   constructor(props: { children: React.ReactNode }) {
     super(props);
-    this.state = { hasError: false, checking: false };
+    this.state = { hasError: false, checking: false, updating: false };
   }
 
   static getDerivedStateFromError(): State {
-    return { hasError: true, checking: true };
+    return { hasError: true, checking: true, updating: false };
   }
 
   componentDidCatch(error: any, errorInfo: any) {
     console.error('Uncaught error:', error, errorInfo);
+    setUpdateBannerSuppressed(true);
     // The most common cause of a crash that reaches this far is not a bug: it is a tab that
     // outlived a deploy and asked for code that is no longer served. If a newer version is
-    // out, reload onto it; only when there is none (or the reload budget is spent, which
-    // means reloading is not helping) is this a real error to show.
+    // out, mark the update pill / enable Atualizar; only when there is none is this a real
+    // error to show with a plain reload.
     void reloadIfNewerVersion()
       .catch(() => false)
-      .then((reloading) => {
-        if (!reloading && !this.unmounted) this.setState({ checking: false });
+      .then(() => {
+        if (!this.unmounted) this.setState({ checking: false });
       });
     // Dictionary is usually already warm (socialMain loads it before first paint). If not,
     // fetch it without blocking the screen — then re-render with translated copy.
@@ -79,14 +90,24 @@ export class ErrorBoundary extends React.Component<{ children: React.ReactNode }
 
   componentWillUnmount() {
     this.unmounted = true;
+    setUpdateBannerSuppressed(false);
   }
+
+  handleUpdate = () => {
+    if (this.state.updating) return;
+    this.setState({ updating: true });
+    void performAppUpdate().catch(() => {
+      if (!this.unmounted) this.setState({ updating: false });
+    });
+  };
 
   render() {
     if (this.state.hasError) {
       if (this.state.checking) {
         return <div className="min-h-screen bg-background" aria-busy="true" />;
       }
-      const { title, reload } = rootErrorCopy();
+      const { title, reload, update, updating } = rootErrorCopy();
+      const canUpdate = updatePending();
       return (
         <div
           className="min-h-screen bg-background flex items-center justify-center p-6"
@@ -99,14 +120,27 @@ export class ErrorBoundary extends React.Component<{ children: React.ReactNode }
               <RootErrorIcon />
             </div>
             <h1 className="ui-empty-title">{title}</h1>
-            <div className="ui-empty-action">
-              <button
-                type="button"
-                onClick={() => reloadWithoutBootSplash()}
-                className="inline-flex min-h-11 w-full items-center justify-center rounded-[var(--ui-radius,12px)] bg-accent px-5 text-sm font-black text-black hover:bg-accent-hover transition-colors"
-              >
-                {reload}
-              </button>
+            <div className="ui-empty-action flex flex-col gap-3">
+              {canUpdate ? (
+                <button
+                  type="button"
+                  onClick={this.handleUpdate}
+                  disabled={this.state.updating}
+                  aria-busy={this.state.updating}
+                  data-testid="root-error-update"
+                  className="inline-flex min-h-11 w-full items-center justify-center rounded-[var(--ui-radius,12px)] bg-accent px-5 text-sm font-black text-black hover:bg-accent-hover transition-colors disabled:opacity-60"
+                >
+                  {this.state.updating ? updating : update}
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => reloadWithoutBootSplash()}
+                  className="inline-flex min-h-11 w-full items-center justify-center rounded-[var(--ui-radius,12px)] bg-accent px-5 text-sm font-black text-black hover:bg-accent-hover transition-colors"
+                >
+                  {reload}
+                </button>
+              )}
             </div>
           </section>
         </div>

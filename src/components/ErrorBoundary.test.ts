@@ -32,4 +32,11 @@ describe('root ErrorBoundary', () => {
     expect(SRC).not.toMatch(/from 'lucide-react'/);
     expect(SRC).toContain('data-error-boundary="root"');
   });
+
+  it('offers performAppUpdate when a newer version is pending', () => {
+    expect(SRC).toContain('performAppUpdate');
+    expect(SRC).toContain('data-testid="root-error-update"');
+    expect(SRC).toContain('setUpdateBannerSuppressed');
+  });
 });
+
