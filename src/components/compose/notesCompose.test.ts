@@ -102,6 +102,11 @@ describe('Notes-style publication composer', () => {
     expect(composer).toContain("['audio', Mic");
     expect(composer).toContain('setPostType(id)');
     expect(composer).not.toContain('notes-compose-tools-sep');
+    // Vídeo / sondagem / áudio: mode canvas only — no colour picker.
+    expect(composer).toContain('modeLockedType');
+    expect(composer).toContain("postType === 'video' || postType === 'poll' || postType === 'audio'");
+    expect(composer).toContain('notes-compose-color--locked');
+    expect(composer).toContain("postType === 'image' && showColorMenu");
     expect(composer).toContain('notes-compose-check');
     expect(composer).toContain('MoreHorizontal');
     expect(composer).not.toContain('ArrowUpFromLine');

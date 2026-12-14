@@ -230,10 +230,23 @@ export function CreatePostModal({ session, avatarUrl: _avatarUrl, onClose, editP
     };
   }, []);
 
+  // Vídeo / sondagem / áudio stay on the mode canvas — no custom colour picker.
+  useEffect(() => {
+    if (postType === 'image') return;
+    setShowColorMenu(false);
+    setShowPagesMenu(false);
+    setEditorColorId(
+      typeof document !== 'undefined' ? composeEditorColorIdForDocument() : 'black',
+    );
+  }, [postType]);
+
   // Paint html/body/#root with the active slide / editor fill so iOS overscroll
   // never flashes a second colour behind the full-bleed slide.
   const paintFillRef = useRef(editorColor.bg);
   paintFillRef.current = (() => {
+    if (postType !== 'image') {
+      return typeof document !== 'undefined' ? composeModeBackgroundHex() : '#000000';
+    }
     if (step === 'cover') {
       const slide = newPostSlides.find((s) => s.key === activeSlideKey);
       if (slide) return slide.backgroundColor;
@@ -256,7 +269,7 @@ export function CreatePostModal({ session, avatarUrl: _avatarUrl, onClose, editP
       body.style.backgroundColor = prevBody;
       if (root) root.style.backgroundColor = prevRoot;
     };
-  }, [editorColor.bg, step, activeSlideKey, newPostSlides]);
+  }, [editorColor.bg, step, activeSlideKey, newPostSlides, postType]);
 
   // Notes opens ready to type — focus the canvas as soon as TipTap is ready.
   useEffect(() => {
@@ -554,12 +567,21 @@ export function CreatePostModal({ session, avatarUrl: _avatarUrl, onClose, editP
   const activeDeckSlide = step === 'cover'
     ? newPostSlides.find((slide) => slide.key === activeSlideKey) ?? null
     : null;
-  // Colour circle / page fill ARE the slide — one surface, no inset card behind another.
-  const pageFill = activeDeckSlide?.backgroundColor || editorColor.bg;
-  const activeSlidePalette = activeDeckSlide ? getSlidePalette(activeDeckSlide.backgroundColor) : null;
-  const pageInk = activeSlidePalette
-    ? { fg: activeSlidePalette.text, muted: activeSlidePalette.muted }
-    : { fg: editorColor.fg, muted: editorColor.muted };
+  // Vídeo / sondagem / áudio: mode canvas only. Nota: colour circle paints the slide.
+  const modeLockedType = postType === 'video' || postType === 'poll' || postType === 'audio';
+  const modeFill = typeof document !== 'undefined' ? composeModeBackgroundHex() : '#000000';
+  const modeInk = getSlidePalette(modeFill);
+  const pageFill = modeLockedType
+    ? modeFill
+    : (activeDeckSlide?.backgroundColor || editorColor.bg);
+  const activeSlidePalette = !modeLockedType && activeDeckSlide
+    ? getSlidePalette(activeDeckSlide.backgroundColor)
+    : null;
+  const pageInk = modeLockedType
+    ? { fg: modeInk.text, muted: modeInk.muted }
+    : activeSlidePalette
+      ? { fg: activeSlidePalette.text, muted: activeSlidePalette.muted }
+      : { fg: editorColor.fg, muted: editorColor.muted };
   const colorDotBg = pageFill;
   const showNotesDock = step === 'write'
     || (step === 'cover' && postType === 'image' && activeSlideKey !== COVER_KEY);
@@ -798,35 +820,47 @@ export function CreatePostModal({ session, avatarUrl: _avatarUrl, onClose, editP
         </button>
         <div className="notes-compose-top-right">
           <div className="notes-compose-pill">
-            <button
-              type="button"
-              className="notes-compose-color"
-              aria-label={t('composeBgColors') || 'Fundos de cor'}
-              aria-expanded={showColorMenu}
-              title={t('composeBgColors') || 'Fundos de cor'}
-              onClick={() => {
-                setShowColorMenu((o) => !o);
-                setShowPagesMenu(false);
-                setShowFormatBar(false);
-                setShowTypeMenu(false);
-              }}
-            >
-              <span className="notes-compose-color-dot" style={{ background: colorDotBg }} aria-hidden="true" />
-            </button>
-            <button
-              type="button"
-              aria-label={t('slidesPlural') || 'Slides'}
-              aria-expanded={showPagesMenu}
-              title={t('slidesPlural') || 'Slides'}
-              onClick={() => {
-                setShowPagesMenu((o) => !o);
-                setShowColorMenu(false);
-                setShowFormatBar(false);
-                setShowTypeMenu(false);
-              }}
-            >
-              <MoreHorizontal size={18} strokeWidth={2} />
-            </button>
+            {postType === 'image' ? (
+              <button
+                type="button"
+                className="notes-compose-color"
+                aria-label={t('composeBgColors') || 'Fundos de cor'}
+                aria-expanded={showColorMenu}
+                title={t('composeBgColors') || 'Fundos de cor'}
+                onClick={() => {
+                  setShowColorMenu((o) => !o);
+                  setShowPagesMenu(false);
+                  setShowFormatBar(false);
+                  setShowTypeMenu(false);
+                }}
+              >
+                <span className="notes-compose-color-dot" style={{ background: colorDotBg }} aria-hidden="true" />
+              </button>
+            ) : (
+              <span
+                className="notes-compose-color notes-compose-color--locked"
+                title={t('composeBgColors') || 'Fundo do modo'}
+                aria-hidden="true"
+              >
+                <span className="notes-compose-color-dot" style={{ background: modeFill }} />
+              </span>
+            )}
+            {postType === 'image' && (
+              <button
+                type="button"
+                aria-label={t('slidesPlural') || 'Slides'}
+                aria-expanded={showPagesMenu}
+                title={t('slidesPlural') || 'Slides'}
+                onClick={() => {
+                  setShowPagesMenu((o) => !o);
+                  setShowColorMenu(false);
+                  setShowFormatBar(false);
+                  setShowTypeMenu(false);
+                }}
+              >
+                <MoreHorizontal size={18} strokeWidth={2} />
+              </button>
+            )}
           </div>
           {step === 'write' && (keyboardInset > 0 || canFinishWrite) && (
             <button
@@ -853,7 +887,7 @@ export function CreatePostModal({ session, avatarUrl: _avatarUrl, onClose, editP
         </div>
       </header>
 
-      {showColorMenu && (
+      {postType === 'image' && showColorMenu && (
         <div className="notes-compose-menu notes-compose-menu--colors" role="menu" aria-label={t('composeBgColors') || 'Fundos de cor'}>
           <p className="notes-compose-menu-title">{t('composeBgColors') || 'Fundos de cor'}</p>
           <div className="notes-compose-swatches">
@@ -873,7 +907,7 @@ export function CreatePostModal({ session, avatarUrl: _avatarUrl, onClose, editP
         </div>
       )}
 
-      {showPagesMenu && (
+      {postType === 'image' && showPagesMenu && (
         <div
           className="notes-compose-menu notes-compose-menu--pages"
           role="menu"

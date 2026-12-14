@@ -114,6 +114,15 @@
   padding: 0;
 }
 
+:is(#root, body) .notes-compose-color--locked {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 32px;
+  pointer-events: none;
+}
+
 :is(#root, body) .notes-compose-color-dot {
   display: block;
   width: 18px;
