@@ -245,6 +245,18 @@ describe('Notes-style publication composer', () => {
     expect(css).not.toContain('.notes-compose-dock--over-slide');
     // Exactly one bottom tools pill (align mixed in) — never a second strip.
     expect(composer).toContain('One mixed glass bar');
+    // Dock: list + Aa + align only — no T, table, or paperclip (those live in Aa / nowhere).
+    const toolsStart = composer.indexOf('className="notes-compose-tools"');
+    const toolsEnd = composer.indexOf('Type switch lives only on the FAB');
+    const toolsBlock = composer.slice(toolsStart, toolsEnd > toolsStart ? toolsEnd : undefined);
+    expect(toolsBlock).toContain('ListChecks');
+    expect(toolsBlock).toContain('ALargeSmall');
+    expect(toolsBlock).toContain('notes-compose-align');
+    expect(toolsBlock).not.toContain('<Type');
+    expect(toolsBlock).not.toContain('TableIcon');
+    expect(toolsBlock).not.toContain('insertTable');
+    expect(toolsBlock).not.toContain('Paperclip');
+    expect(toolsBlock).not.toContain('showArticlePicker');
     expect(css).toContain('caret-color: #ffd60a');
     expect(css).toContain('.notes-compose-body .ui-card');
     expect(composer).toContain('composeEditorColorIdForDocument');
