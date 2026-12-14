@@ -110,12 +110,25 @@ export function subscribeToUpdateAvailable(listener: UpdateListener): () => void
  * asynchronously, and reloading before the new worker is truly in control
  * would just have the OLD worker serve the reloaded page, right back where
  * this started.
+ *
+ * If nothing is waiting (stale flag, or the worker already activated), fall
+ * through to a splash-suppressed reload so Atualizar never looks dead.
+ * A 2s timeout covers browsers that swallow controllerchange.
  */
 export function applyUpdate(): void {
-  if (!waitingWorker) return;
-  navigator.serviceWorker.addEventListener('controllerchange', () => {
-    // User-chosen upgrade still must not flash the cold-start airplane splash.
-    reloadWithoutBootSplash();
-  }, { once: true });
+  const finish = () => reloadWithoutBootSplash();
+  if (!waitingWorker || !('serviceWorker' in navigator)) {
+    finish();
+    return;
+  }
+  let done = false;
+  const once = () => {
+    if (done) return;
+    done = true;
+    window.clearTimeout(timer);
+    finish();
+  };
+  const timer = window.setTimeout(once, 2000);
+  navigator.serviceWorker.addEventListener('controllerchange', once, { once: true });
   waitingWorker.postMessage({ type: 'SKIP_WAITING' });
 }

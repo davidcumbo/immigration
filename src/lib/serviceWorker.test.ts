@@ -203,7 +203,15 @@ describe('applyUpdate', () => {
     (window as unknown as { location: unknown }).location = originalLocation;
   });
 
-  it('does nothing when no update is waiting', () => {
+  it('falls back to a splash-suppressed reload when nothing is waiting', () => {
+    const originalLocation = window.location;
+    const reloadSpy = vi.fn();
+    delete (window as { location?: Location }).location;
+    (window as unknown as { location: unknown }).location = { ...originalLocation, reload: reloadSpy };
+
     expect(() => serviceWorkerModule.applyUpdate()).not.toThrow();
+    expect(reloadSpy).toHaveBeenCalledTimes(1);
+
+    (window as unknown as { location: unknown }).location = originalLocation;
   });
 });

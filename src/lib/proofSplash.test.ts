@@ -39,11 +39,16 @@ describe('PROOF_SPLASH Test A — deploy while browsing → toast, no reload', (
     expect(slice).not.toMatch(/page\.reload\(|location\.reload/);
   });
 
-  it('UpdateAvailableBanner copy is Nova versão + Atualizar', () => {
+  it('UpdateAvailableBanner copy is Nova versão + Atualizar, below the site navbar', () => {
     const banner = read('src/components/UpdateAvailableBanner.tsx');
     expect(banner).toContain('Nova versão disponível');
     expect(banner).toContain('Atualizar');
     expect(banner).toContain('data-testid="update-available-banner"');
+    // Below `.site-navbar` (2rem + safe-area), never `top-0` over the bar.
+    expect(banner).toContain('top-[calc(2rem+env(safe-area-inset-top,0px))]');
+    expect(banner).not.toMatch(/fixed inset-x-0 top-0/);
+    expect(banner).toContain('applyUpdate');
+    expect(banner).toContain('data-updating');
   });
 });
 
