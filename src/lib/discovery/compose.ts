@@ -273,9 +273,14 @@ export function composeDiscoveryMix<Ad>(
       storyCursor += 1;
       if (row) out.push(row);
     } else if (kind === 'shorts') {
-      out.push({ ...VIRAL_SHORTS_ITEM });
-      strips += 1;
-      pin?.lock(index);
+      // Pin re-insert (above) and a remembered planner decision can both fire on the
+      // same index after the first compose — ViralShortsRow is one shared query, so a
+      // second strip is the same posters stacked (owner report 2026-12-14).
+      if (strips === 0) {
+        out.push({ ...VIRAL_SHORTS_ITEM });
+        strips += 1;
+        pin?.lock(index);
+      }
     }
 
     if (ad) out.push({ id: `ad-slot-${index}`, type: 'ad', ad });

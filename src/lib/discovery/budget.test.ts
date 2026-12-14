@@ -61,7 +61,7 @@ describe('discovery budget', () => {
     expect(budget.reasons).toContain('inventory_exhausted');
     expect(budget.reasons).toContain('long_session');
     expect(budget.targetShare).toBe(DISCOVERY_SHARE_MAX);
-    expect(budget.caps.shorts).toBe(2);
+    expect(budget.caps.shorts).toBe(1);
   });
 
   it('steps back when the feed is already full of followed accounts', () => {
