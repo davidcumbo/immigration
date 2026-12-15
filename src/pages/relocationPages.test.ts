@@ -160,6 +160,18 @@ describe('the panel has two chats — Panfilo.ai and the interview simulator —
     expect(JOURNEY_SOURCE).toContain('museHeaderMenuItems');
   });
 
+  it('declares openMuseMenuRef before every early return (Rules of Hooks)', () => {
+    // #719 put useRef after `return <JourneySkeleton />`; loading→ready then threw
+    // and RouteErrorBoundary showed "Something went wrong" on Travel Dashboard.
+    const refAt = JOURNEY_SOURCE.indexOf('const openMuseMenuRef = useRef');
+    const skeletonAt = JOURNEY_SOURCE.indexOf('return <JourneySkeleton />');
+    const launchShellAt = JOURNEY_SOURCE.indexOf('<PanfiloOpeningShell');
+    expect(refAt).toBeGreaterThan(-1);
+    expect(skeletonAt).toBeGreaterThan(-1);
+    expect(refAt).toBeLessThan(skeletonAt);
+    expect(refAt).toBeLessThan(launchShellAt);
+  });
+
   it('only scroll-locks the document on the Panfilo chat page — Library / Planning must stay scrollable', () => {
     expect(JOURNEY_SOURCE).toContain('isDiscoveryExpanded && museSurface === \'chat\' && isDiscoveryChatOpen');
     expect(JOURNEY_SOURCE).not.toContain("useScrollLock(isDiscoveryExpanded, 'MyJourneyDiscovery')");

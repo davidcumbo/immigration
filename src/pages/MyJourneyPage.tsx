@@ -479,6 +479,9 @@ export function MyJourneyPage() {
   const [museConversations, setMuseConversations] = useState<AiConversationSummary[]>([]);
   const [museSearch, setMuseSearch] = useState('');
   const [activeMuseConversationId, setActiveMuseConversationId] = useState<string | null>(null);
+  // Must stay above every early return (loading / launch shell): declaring it after
+  // JourneySkeleton made React throw on the loading→ready transition (#719 chat-first).
+  const openMuseMenuRef = useRef<() => void>(() => {});
   // A hand-over that never completes (the page's data or the history cannot be read) is not waited for forever.
   const [launchGaveUp, setLaunchGaveUp] = useState(false);
   useEffect(() => {
@@ -3002,8 +3005,6 @@ export function MyJourneyPage() {
     && isDiscoveryExpanded
     && (Boolean(profile?.planning_stage) || hasPanfiloHistory || showOrientationModal);
 
-  const openMuseMenuRef = useRef<() => void>(() => {});
-
   const museHeaderMenuItems: PanfiloMenuItem[] = [
     {
       key: 'history',
@@ -3173,7 +3174,7 @@ export function MyJourneyPage() {
                 <button type="button" className="ui-list-row" onClick={handleOpenProfileWizard}>
                   <span className="settings-avatar"><Avatar src={account?.avatar_url ?? ''} userId={account?.id} className="w-full h-full" /></span>
                   <span className="ui-list-main">
-                    <span className="ui-list-title settings-name">{user?.user_metadata.full_name || t('mockUserName')}</span>
+                    <span className="ui-list-title settings-name">{user?.user_metadata?.full_name || t('mockUserName')}</span>
                     <span className="ui-list-desc">{`${profile?.origin_country || t('originTBD')} — ${profile?.destination_country || t('destinationTBD')}`}</span>
                   </span>
                   <ChevronRight className="ui-list-chevron" aria-hidden="true" />
@@ -4119,7 +4120,7 @@ export function MyJourneyPage() {
 
                     <dl className="mt-6 grid grid-cols-2 gap-x-5 gap-y-4 border-t border-[var(--paper-border)] pt-5 text-xs sm:grid-cols-4">
                       {[
-                        { id: 'holder', label: t('jnyHolder'), value: profile?.full_name || user?.user_metadata.full_name || t('jnyToDefine') },
+                        { id: 'holder', label: t('jnyHolder'), value: profile?.full_name || user?.user_metadata?.full_name || t('jnyToDefine') },
                         { id: 'origin', label: t('origin'), value: profile?.origin_country || t('jnyToDefine') },
                         { id: 'destination', label: t('destination'), value: profile?.destination_country || t('jnyToDefine') },
                         { id: 'route', label: t('jnyImmigrationRoute'), value: profile?.visa_type || profile?.goal_type || t('jnyInReview') },
