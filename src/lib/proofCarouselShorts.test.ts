@@ -89,11 +89,10 @@ describe('PROOF A — strip stays after pagination (no mid-scroll disappear from
   it('Feed retains viral_shorts so ViewportFeedItem cannot wipe freeze off-screen', () => {
     const feedSrc = read('src/components/Feed.tsx');
     expect(feedSrc).toContain("retain={item.type === 'ad' || item.type === 'viral_shorts'}");
-    const viralBlock = feedSrc.slice(
-      feedSrc.indexOf("item.type === 'viral_shorts'"),
-      feedSrc.indexOf("item.type === 'turismo_group'"),
-    );
-    expect(viralBlock).not.toContain('empty:hidden');
+    const viralAt = feedSrc.indexOf("item.type === 'viral_shorts'");
+    const viralBlock = feedSrc.slice(viralAt, feedSrc.indexOf("item.type === 'turismo_group'", viralAt));
+    expect(viralBlock).not.toMatch(/className="[^"]*empty:hidden/);
+    expect(viralBlock).toContain('generation={feed.generation}');
     expect(read('src/components/shorts/ViralShortsRow.tsx')).toContain('frozenRailRef');
   });
 });
@@ -103,6 +102,8 @@ describe('PROOF B — freeze + memo keep poster ids across re-renders', () => {
     const row = read('src/components/shorts/ViralShortsRow.tsx');
     expect(row).toContain('freezeViralShortsRail');
     expect(row).toContain('frozenRailRef');
+    expect(row).toContain('writeHomeShortsRailFreeze');
+    expect(row).toContain('paintedRef');
     expect(row).toContain('React.memo');
   });
 });
