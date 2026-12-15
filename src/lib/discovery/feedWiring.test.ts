@@ -85,7 +85,8 @@ describe('the Home Feed asks for a suggestion rail only when it may show one', (
 
   it('folds specialists into the centre column on a phone (sidebar is lg-only)', () => {
     expect(FEED).toContain('withHomeSpecialistsRail');
-    expect(FEED).toContain('<SpecialistsSuggestions priority={priority}');
+    expect(FEED).toContain('<SpecialistsSuggestions');
+    expect(FEED).toContain('useSpecialistSuggestions');
     expect(FEED).toContain("item.type === 'specialists_suggestions'");
   });
 

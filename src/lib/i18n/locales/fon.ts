@@ -310,6 +310,7 @@ const fon: Record<string, string> = {
   "recProofSameOrigin": "{count} gbɛ̌ e gosin tò ɖokpo ɔ mɛ lɛ é .",
   "recProofSameDestination": "{count} gbɛ̌ e ɖó fí ɖokpo ɔ bo xwè é .",
   "recProofSameInterests": "{count} gbɛ̌ e ɖó jlǒ ɖokpo ɔ lɛ é .",
+  "recProofBooked": "{count} mɛ lɛ wá ɖó gbé nú mɛ e nɔ kpé nukún dó nǔ wu é",
   "recWhyThis": "Etɛwu un ka ɖò nǔ enɛ mɔ wɛ?",
   "recNotInterested": "É jló mì ǎ",
   "recLessFromCreator": "Ðè nǔ kpɛɖé xlɛ́ ɖò wema wlantɔ́ elɔ gɔ́n .",

@@ -310,6 +310,7 @@ const ha: Record<string, string> = {
   "recProofSameOrigin": "{count} sahabbai daga gida daya",
   "recProofSameDestination": "{count} abokan tafiya daya",
   "recProofSameInterests": "{count} abokan sha'awa iri daya",
+  "recProofBooked": "Mutane {count} sun yi littafi da wannan ƙwararre",
   "recWhyThis": "Me yasa nake ganin haka?",
   "recNotInterested": "Ba sha'awa",
   "recLessFromCreator": "Nuna ƙasa daga wannan marubucin",

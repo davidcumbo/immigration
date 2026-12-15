@@ -310,6 +310,7 @@ const so: Record<string, string> = {
   "recProofSameOrigin": "{count} saaxiibo isku dal ka yimid",
   "recProofSameDestination": "{count} saaxiibo isku meel ah",
   "recProofSameInterests": "{count} saaxiibo isku dan ah",
+  "recProofBooked": "{count} qof ayaa ballan la qabsaday khabiirkan",
   "recWhyThis": "Maxaan u arkaa tan?",
   "recNotInterested": "Ma xiisaynayo",
   "recLessFromCreator": "Wax yar ka muuji qoraagan",

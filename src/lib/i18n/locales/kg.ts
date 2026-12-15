@@ -310,6 +310,7 @@ const kg: Record<string, string> = {
   "recProofSameOrigin": "{count} banduku ya insi mosi .",
   "recProofSameDestination": "{count} banduku yina kele ti kisika mosi ya bo ke kwenda .",
   "recProofSameInterests": "{count} banduku yina kele ti mambu ya mutindu mosi .",
+  "recProofBooked": "{count} bantu basadilaka ndonge ya mayele yai",
   "recWhyThis": "Ekuma imonanga diambu diadi?",
   "recNotInterested": "Mono ke sepela ve",
   "recLessFromCreator": "Monisa fioti ya nsoniki yai",

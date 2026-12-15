@@ -310,6 +310,7 @@ const ln: Record<string, string> = {
   "recProofSameOrigin": "{count} baninga oyo bawutaka na mboka moko",
   "recProofSameDestination": "{count} baninga oyo bazali na esika moko",
   "recProofSameInterests": "{count} baninga oyo bazali na matomba ndenge moko",
+  "recProofBooked": "Bato {count} bakomisali rendez-vous na spécialiste oyo",
   "recWhyThis": "Mpo na nini nazali komona likambo oyo?",
   "recNotInterested": "Ezali na mposa te",
   "recLessFromCreator": "Lakisa moke uta na mokomi oyo",

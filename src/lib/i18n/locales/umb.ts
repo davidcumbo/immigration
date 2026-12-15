@@ -310,6 +310,7 @@ const umb: Record<string, string> = {
   "recProofSameOrigin": "{count} ovakuãyi ku the cimoxi homeland",
   "recProofSameDestination": "{count} ovakuãyi la the cimoxi ekalo",
   "recProofSameInterests": "{count} ovakuãyi la the cimoxi interests",
+  "recProofBooked": "{count} ovandu vakusoneha la ovosonehi u",
   "recWhyThis": "Nyehi ndi tala eci?",
   "recNotInterested": "Ka interested",
   "recLessFromCreator": "Lihisa ci tito ku eci author",

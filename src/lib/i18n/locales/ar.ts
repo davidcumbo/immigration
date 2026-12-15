@@ -310,6 +310,7 @@ const ar: Record<string, string> = {
   "recProofSameOrigin": "{count}رفاق من نفس الوطن",
   "recProofSameDestination": "{count} مرافقين لنفس الوجهة",
   "recProofSameInterests": "{count} رفقاء لهم نفس الاهتمامات",
+  "recProofBooked": "{count} أشخاص حجزوا مع هذا المتخصص",
   "recWhyThis": "لماذا أرى هذا؟",
   "recNotInterested": "غير مهتم",
   "recLessFromCreator": "عرض أقل من هذا المؤلف",

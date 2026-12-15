@@ -38,9 +38,11 @@ export function normalizePeopleSuggestions(items: RecItem[], viewerId: string) {
     }];
   });
 }
-/** Optional `reasonLabel` lets specialist (and similar) rails reuse SuggestedPersonCard. */
+/** Optional overrides so specialist rails reuse SuggestedPersonCard without a second chrome. */
 export type SuggestedPerson = ReturnType<typeof normalizePeopleSuggestions>[number] & {
   reasonLabel?: string;
+  /** When set, wins over `recommendationProofText` (e.g. booking social proof). */
+  proofLabel?: string;
 };
 
 const exposureKey = (viewerId: string) => 'people-suggestions-seen:' + viewerId;

@@ -310,6 +310,7 @@ const zu: Record<string, string> = {
   "recProofSameOrigin": "{count} abangani abavela ezweni elifanayo",
   "recProofSameDestination": "{count} abangani abanendawo efanayo",
   "recProofSameInterests": "{count} abangani abanezintshisekelo ezifanayo",
+  "recProofBooked": "Abantu abangu-{count} babhukhe nalochwepheshe",
   "recWhyThis": "Kungani ngibona lokhu?",
   "recNotInterested": "Anginantshisekelo",
   "recLessFromCreator": "Bonisa okuncane kulo mbhali",

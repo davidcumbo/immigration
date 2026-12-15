@@ -324,6 +324,7 @@ const am: Record<string, string> = {
   "recProofSameOrigin": "{count} ከተመሳሳይ ወገን ጓደኞች",
   "recProofSameDestination": "{count} ተመሳሳይ መድረሻ ያላቸው ጓደኞች",
   "recProofSameInterests": "{count} ተመሳሳይ ፍላጎት ያላቸው ጓደኞች",
+  "recProofBooked": "{count} ሰዎች ከዚህ ስፔሻሊስት ጋር ቀጠሮ ይዘዋል",
   "recWhyThis": "ለምን እህዶቹ ነው?",
   "recNotInterested": "አልፈልግም",
   "recLessFromCreator": "ከዚህ ደራሲ ያነሰ አሳይ",

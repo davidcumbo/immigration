@@ -310,6 +310,7 @@ const ff: Record<string, string> = {
   "recProofSameOrigin": "{count} sehilaaɓe ummoriiɓe leydi ngootiri",
   "recProofSameDestination": "{count} sehilaaɓe wonɓe e nokku gooto",
   "recProofSameInterests": "{count} sehilaaɓe jogiiɓe nafooje goote",
+  "recProofBooked": "{count} yimɓe mbaɗii deftere e oo annduɗo",
   "recWhyThis": "Hol ko waɗi miɗo yi’a ɗum?",
   "recNotInterested": "Alaa ko nafata",
   "recLessFromCreator": "Hollit ko famɗi e oo winndiyanke",
