@@ -2,17 +2,22 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.432** |
-| **Name** | **Comments: no list avatars, mic like group chat** |
+| **Version** | **1.0.433** |
+| **Name** | **Comment compose without viewer avatar** |
 | **Declared** | 2026-12-15
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
 
-## 1.0.432 — Comments: no list avatars, mic like group chat
+## 1.0.433 — Comment compose without viewer avatar
 
-- Comment sheet list rows: author name only (no circular avatar beside each comment)
+- Removes the signed-in viewer avatar beside **Write a comment…**
+- Restores author avatars on comment list rows (1.0.432 had removed the wrong ones)
+
+## 1.0.432 — Comments: mic like group chat + centred emojis
+
 - Comment compose / reply: mic stays hidden until empty send reveals it under the send button (`audioReady`), same pattern as group-chat message input
 - Idle `VoiceNoteComposer` mic removed from the comment foot and reply row
 - Quick-reaction emoji row centred above the compose field
+- (List avatars restored in 1.0.433 — compose viewer avatar was the intended removal)
 
 ## 1.0.431 — Feed comment field keeps card tuck
 

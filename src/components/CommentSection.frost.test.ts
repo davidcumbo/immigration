@@ -23,9 +23,10 @@ describe('Comment sheet — media frost', () => {
     expect(surface).toContain('a.text-mention');
     expect(surface).toContain('a.text-blog-mention');
     expect(source).toContain('comment-author-name');
-    // List rows: name only — no author Avatar beside each comment (owner, 2026-12-15).
-    expect(source).toContain('Name only — no avatar in the comments list');
-    expect(source).not.toMatch(/comment\.author\.avatar_url/);
+    // List rows keep author avatars; the compose foot does not show the viewer avatar.
+    expect(source).toContain('comment.author.avatar_url');
+    expect(source).toContain('Composer has no viewer avatar');
+    expect(source).not.toMatch(/Avatar src=\{profile\?\.avatar_url\}/);
     // Mic stays hidden until empty send reveals it (group-chat audioReady pattern).
     expect(source).toContain('audioReady');
     expect(source).toContain('showComposeAudio');

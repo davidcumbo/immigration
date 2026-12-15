@@ -90,15 +90,15 @@ describe('comment sheet rows', () => {
     expect(reply.isConnected).toBe(true);
   });
 
-  it('draws no author avatar in the comment list (composer viewer avatar only)', async () => {
+  it('keeps author avatars in the list and omits the compose viewer avatar', async () => {
     await render(() => {});
     const authorLinks = [...host.querySelectorAll('a.comment-author-name')];
     expect(authorLinks.length).toBeGreaterThan(0);
     for (const link of authorLinks) {
-      expect(link.parentElement?.querySelector('[data-avatar]')).toBeNull();
+      expect(link.parentElement?.querySelector('[data-avatar]')).toBeTruthy();
     }
-    // One Avatar remains: the signed-in viewer next to "Write a comment…".
-    expect(host.querySelectorAll('[data-avatar]')).toHaveLength(1);
+    // No Avatar next to "Write a comment…" — only row author avatars.
+    expect(host.querySelectorAll('[data-avatar]')).toHaveLength(authorLinks.length);
   });
 
   it('hides the idle mic until an empty send reveals it (group-chat pattern)', async () => {
