@@ -49,6 +49,14 @@ describe('minimised Panfilo.ai matches the mentoring floating window pattern', (
     expect(page).toContain('useJourneyPanfiloTurn');
     expect(page).not.toContain('useAssistantTurn({');
   });
+
+  it('hides the site Navbar and BottomNav while the Painel Panfilo stage fills the phone', () => {
+    const app = readSource('src/App.tsx');
+    expect(app).toContain('isJourneyPanfiloStage');
+    expect(app).toContain('panfiloJourneyShowsStage(location.pathname, panfiloChatState)');
+    expect(app).toContain('isChatOpenOnMobile || isJourneyPanfiloStage || isImmersiveTopRoute');
+    expect(app).toContain('(isConversationChat || isJourneyPanfiloStage) ? \'hidden\' : \'block\'');
+  });
 });
 
 describe('interview prep Panfilo chat opens expanded by default', () => {
