@@ -151,13 +151,18 @@ describe('the panel has two chats — Panfilo.ai and the interview simulator —
 
   it('opens the Travel Dashboard on the Panfilo.ai chat page (one PanfiloChatHeader, never stacked on PageHeader)', () => {
     expect(JOURNEY_SOURCE).toContain('showPanfiloChatPage');
-    expect(JOURNEY_SOURCE).toContain('hideBottomNav={showPanfiloChatPage}');
+    expect(JOURNEY_SOURCE).toContain('chatFocus={showPanfiloChatPage}');
+    // Muse travel footer (Chat / Ideas / Goals / Library) stays on the Panfilo chat page.
+    expect(JOURNEY_SOURCE).not.toContain('hideBottomNav');
     expect(JOURNEY_SOURCE).toContain('if (showPanfiloChatPage) return null');
     expect(JOURNEY_SOURCE).toContain('{showPanfiloChatPage && (');
     expect(JOURNEY_SOURCE).toContain('<PanfiloChatHeader');
     expect(JOURNEY_SOURCE).toContain('title="Panfilo.ai"');
     expect(JOURNEY_SOURCE).toContain("subtitle={t('myJourney')}");
     expect(JOURNEY_SOURCE).toContain('museHeaderMenuItems');
+    // Visible travel menu (hamburger) opens the Muse sidebar / drawer.
+    expect(JOURNEY_SOURCE).toContain('onMenu={() => openMuseMenuRef.current()}');
+    expect(JOURNEY_SOURCE).toContain("menuOpenLabel={t('journeyMuseExpandSidebar')");
   });
 
   it('declares openMuseMenuRef before every early return (Rules of Hooks)', () => {
@@ -175,6 +180,12 @@ describe('the panel has two chats — Panfilo.ai and the interview simulator —
   it('only scroll-locks the document on the Panfilo chat page — Library / Planning must stay scrollable', () => {
     expect(JOURNEY_SOURCE).toContain('isDiscoveryExpanded && museSurface === \'chat\' && isDiscoveryChatOpen');
     expect(JOURNEY_SOURCE).not.toContain("useScrollLock(isDiscoveryExpanded, 'MyJourneyDiscovery')");
+  });
+
+  it('never paints invented confirmation-card apologies (or orphan tails) in the journey chat', () => {
+    expect(JOURNEY_SOURCE).toContain('isInventedCardApologyOnly');
+    expect(JOURNEY_SOURCE).toContain('stripInventedCardApology');
+    expect(JOURNEY_SOURCE).toContain('!isInventedCardApologyOnly(message.content)');
   });
 
   it('shows the orientation card as a modal over chat only before the first Panfilo conversation', () => {

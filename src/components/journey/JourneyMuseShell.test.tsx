@@ -132,7 +132,7 @@ describe('JourneyMuseShell', () => {
     expect(css).toMatch(/\.journey-muse__main\s*\{[^}]*min-height:\s*0/s);
   });
 
-  it('hides the Muse bottom tool strip when the Panfilo chat page fills the Painel', () => {
+  it('keeps the Muse travel footer when the Panfilo chat page fills the Painel body', () => {
     render(
       <JourneyMuseShell
         userId="11111111-1111-4111-8111-111111111111"
@@ -142,7 +142,7 @@ describe('JourneyMuseShell', () => {
         activeConversationId={null}
         surface="chat"
         showEmptyHome={false}
-        hideBottomNav
+        chatFocus
         onSurfaceChange={() => undefined}
         onNewChat={() => undefined}
         onOpenConversation={() => undefined}
@@ -156,6 +156,7 @@ describe('JourneyMuseShell', () => {
       </JourneyMuseShell>,
     );
     expect(host.querySelector('.journey-muse--chat-focus')).toBeTruthy();
-    expect(host.querySelector('.journey-muse__bottom')).toBeNull();
+    expect(host.querySelector('.journey-muse__bottom')).toBeTruthy();
+    expect(host.querySelector('.journey-muse__bottom-bar')).toBeTruthy();
   });
 });

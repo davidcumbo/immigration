@@ -113,15 +113,26 @@ const INVENTED_CARD_APOLOGY_LINE =
   /(?:^|\n)\s*(?:\*\*)?(?:Je\s+n['’]ai\s+pas\s+pu\s+g[eé]n[eé]rer\s+la\s+carte\s+de\s+confirmation|No\s+(?:pude|he\s+podido)\s+generar\s+la\s+tarjeta\s+de\s+confirmaci[oó]n|N[aã]o\s+consegui\s+gerar\s+o\s+cart[aã]o\s+de\s+confirma[cç][aã]o|I\s+could\s+not\s+(?:mint|generate)\s+the\s+confirmation\s+card)[^\n]*/gi;
 
 const INVENTED_CARD_APOLOGY_FOLLOWUP =
-  /(?:^|\n)\s*(?:\*\*)?(?:Veuillez\s+me\s+redemander|Redites|Pede\s+outra\s+vez|Diz\s+outra\s+vez|Ask\s+again|Dime\s+otra\s+vez)[^\n]*(?:carte|cart[aã]o|card|tarjeta)[^\n]*/gi;
+  /(?:^|\n)\s*(?:\*\*)?(?:Veuillez\s+me\s+redemander|Redemandez|Redites|Pede\s+outra\s+vez|Diz\s+outra\s+vez|Ask\s+again|Dime\s+otra\s+vez)[^\n]*(?:carte|cart[aã]o|card|tarjeta)[^\n]*/gi;
+
+/** Orphan tails left after a partial scrub or a truncated store (live 2026-12-15). */
+const INVENTED_CARD_APOLOGY_TAIL =
+  /(?:^|\n)\s*(?:\*\*)?(?:(?:o\s+)?cart[aã]o\s+tem de aparecer aqui|tem de aparecer aqui antes de qualquer|la carte doit s['’]?afficher ici|the card must appear here before|la tarjeta debe aparecer aqu[ií])[^\n]*/gi;
 
 export function stripInventedCardApology(text: string): string {
   if (!text) return text;
   return text
     .replace(INVENTED_CARD_APOLOGY_LINE, '\n')
     .replace(INVENTED_CARD_APOLOGY_FOLLOWUP, '\n')
+    .replace(INVENTED_CARD_APOLOGY_TAIL, '\n')
     .replace(/\n{3,}/g, '\n\n')
     .trim();
+}
+
+/** True when an assistant bubble is only the invented / official “card missing” apology. */
+export function isInventedCardApologyOnly(text: string): boolean {
+  if (!text?.trim()) return false;
+  return !stripInventedCardApology(text).trim();
 }
 
 /** First concrete gap question when the model answered only with a card apology. */

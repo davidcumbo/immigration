@@ -1,6 +1,6 @@
 import React, { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowUp, Check, ChevronLeft, Copy, Loader2, Mic, MoreHorizontal, Square, Star, Volume2 } from 'lucide-react';
+import { ArrowUp, Check, ChevronLeft, Copy, Loader2, Menu, Mic, MoreHorizontal, Square, Star, Volume2 } from 'lucide-react';
 import { PanfiloFace } from './PanfiloFace';
 import { formatResetCountdown } from './resetCountdown';
 import './panfiloChat.css';
@@ -150,13 +150,16 @@ function GuideLink({ className, label, children }: { className: string; label: s
   return <Link to="/panfilo" className={className} aria-label={label} title={label}>{children}</Link>;
 }
 
-export function PanfiloChatHeader({ title, subtitle, busy, onBack, backLabel, menuItems, menuLabel, floating }: {
+export function PanfiloChatHeader({ title, subtitle, busy, onBack, backLabel, onMenu, menuOpenLabel, menuItems, menuLabel, floating }: {
   title: string;
   subtitle?: string;
   busy: boolean;
   /** Without it the left of the header stays empty, and the name stays in the centre. */
   onBack?: () => void;
   backLabel: string;
+  /** Optional travel / history menu (hamburger) next to back — e.g. Muse sidebar on the Painel. */
+  onMenu?: () => void;
+  menuOpenLabel?: string;
   menuItems: PanfiloMenuItem[];
   menuLabel: string;
   /** Full screen: the header sits over the conversation, below the phone's status bar. */
@@ -168,6 +171,17 @@ export function PanfiloChatHeader({ title, subtitle, busy, onBack, backLabel, me
         {onBack && (
           <button type="button" className="pf-round" onClick={onBack} aria-label={backLabel} title={backLabel}>
             <ChevronLeft size={20} aria-hidden="true" />
+          </button>
+        )}
+        {onMenu && (
+          <button
+            type="button"
+            className="pf-round"
+            onClick={onMenu}
+            aria-label={menuOpenLabel || menuLabel}
+            title={menuOpenLabel || menuLabel}
+          >
+            <Menu size={20} aria-hidden="true" />
           </button>
         )}
       </div>

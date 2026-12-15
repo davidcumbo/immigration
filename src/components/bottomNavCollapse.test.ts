@@ -70,7 +70,7 @@ describe('BottomNav collapsed FAB', () => {
     expect(app).toContain('isConversationChat');
     expect(app).toContain("searchParams.has('id')");
     expect(app).toContain("searchParams.has('topic')");
-    expect(app).toContain("isConversationChat ? 'hidden' : 'block'");
+    expect(app).toContain("(isConversationChat || isJourneyPanfiloStage) ? 'hidden' : 'block'");
     expect(app).not.toMatch(
       /isChatOpenOnMobile \|\| isImmersiveTopRoute \|\| isMessagesRoute/,
     );
