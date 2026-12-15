@@ -2,10 +2,15 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.436** |
-| **Name** | **Voice finish uses check mark** |
+| **Version** | **1.0.437** |
+| **Name** | **Voice preview stays plain pill** |
 | **Declared** | 2026-12-15
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
+
+## 1.0.437 — Voice preview stays plain pill
+
+- After finish, preview keeps the same 38px capsule as recording (play + time + trash + send)
+- No `VoiceNotePlayer` card chrome (coloured play/mute/scrub) in the composer
 
 ## 1.0.436 — Voice finish uses check mark
 

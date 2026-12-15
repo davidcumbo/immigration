@@ -30,4 +30,13 @@ describe('VoiceNoteComposer — comment-input pill + no trash while recording', 
     expect(previewBlock).toContain('Trash2');
     expect(previewBlock).toContain('deleteRecording');
   });
+
+  it('keeps preview on the same plain pill — no VoiceNotePlayer card chrome', () => {
+    const source = readSource('src/components/voice/VoiceNoteComposer.tsx');
+    expect(source).not.toMatch(/from ['"].*VoiceNotePlayer['"]/);
+    expect(source).not.toMatch(/<\s*VoiceNotePlayer\b/);
+    expect(source).toContain('stripClass');
+    // Same capsule class for both preview and recording branches.
+    expect(source.match(/cn\(stripClass/g)?.length).toBeGreaterThanOrEqual(2);
+  });
 });
