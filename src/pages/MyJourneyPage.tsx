@@ -3221,6 +3221,8 @@ export function MyJourneyPage() {
                       leavePage();
                     }}
                     backLabel={t('close')}
+                    onMenu={() => openMuseMenuRef.current()}
+                    menuOpenLabel={t('journeyMuseExpandSidebar') || t('journeyMuseConversations') || 'Menu'}
                     menuLabel={t('moreOptions')}
                     menuItems={museHeaderMenuItems}
                   />

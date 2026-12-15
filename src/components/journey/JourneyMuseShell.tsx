@@ -140,8 +140,9 @@ export function JourneyMuseShell({
 
   const closeDrawer = () => setDrawerOpen(false);
   const openMenu = () => {
+    // Always open: phone uses the drawer; desktop expands the sidebar if it was collapsed.
+    setSidebarOpen(true);
     if (typeof window !== 'undefined' && window.innerWidth <= 900) setDrawerOpen(true);
-    else setSidebarOpen(true);
   };
   const headerApi: JourneyMuseHeaderApi = { openMenu, closeDrawer };
   const headerNode = typeof header === 'function' ? header(headerApi) : header;

@@ -158,6 +158,9 @@ describe('the panel has two chats — Panfilo.ai and the interview simulator —
     expect(JOURNEY_SOURCE).toContain('title="Panfilo.ai"');
     expect(JOURNEY_SOURCE).toContain("subtitle={t('myJourney')}");
     expect(JOURNEY_SOURCE).toContain('museHeaderMenuItems');
+    // Visible travel menu (hamburger) opens the Muse sidebar / drawer.
+    expect(JOURNEY_SOURCE).toContain('onMenu={() => openMuseMenuRef.current()}');
+    expect(JOURNEY_SOURCE).toContain("menuOpenLabel={t('journeyMuseExpandSidebar')");
   });
 
   it('declares openMuseMenuRef before every early return (Rules of Hooks)', () => {
