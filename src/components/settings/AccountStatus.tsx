@@ -74,6 +74,27 @@ export function AccountStatus() {
     return { value: fill(t(standing.removedPosts === 1 ? 'accountStatusRemovalsOne' : 'accountStatusRemovalsCount'), { count }), mark: 'warn' as Mark };
   })();
 
+  const trustVerdict = (() => {
+    if (standing === null) return { value: '…', mark: 'none' as Mark, strikes: null as string | null, restrictions: null as string | null };
+    if (standing === 'failed' || !standing.trust) {
+      return { value: t('accountStatusUnknown'), mark: 'none' as Mark, strikes: null, restrictions: null };
+    }
+    const { level, strikes, restrictions, restrictedDm } = standing.trust;
+    const levelLabel = fill(t('accountStatusTrustLevel'), { level: String(level) });
+    const strikesLabel = strikes === 0
+      ? t('accountStatusNoStrikes')
+      : fill(t(strikes === 1 ? 'accountStatusStrikesOne' : 'accountStatusStrikesCount'), { count: String(strikes) });
+    const restrictionLabel = restrictedDm || restrictions.length > 0
+      ? fill(t('accountStatusActiveRestrictions'), { count: String(Math.max(restrictions.length, restrictedDm ? 1 : 0)) })
+      : t('accountStatusNoFeatureLocks');
+    return {
+      value: levelLabel,
+      mark: (strikes > 0 || restrictedDm || restrictions.length > 0 ? 'warn' : 'ok') as Mark,
+      strikes: strikesLabel,
+      restrictions: restrictionLabel,
+    };
+  })();
+
   const pageVerdict = (() => {
     if (!page) return null;
     switch (page.status) {
@@ -112,6 +133,13 @@ export function AccountStatus() {
           value={t(restricted ? 'accountStatusRestricted' : 'accountStatusActive')}
           mark={restricted ? 'warn' : 'ok'}
         />
+        <VerdictRow title={t('accountStatusTrust')} desc={t('accountStatusTrustDesc')} value={trustVerdict.value} mark={trustVerdict.mark} />
+        {trustVerdict.strikes && (
+          <VerdictRow title={t('accountStatusStrikes')} value={trustVerdict.strikes} mark={trustVerdict.mark === 'warn' ? 'warn' : 'ok'} />
+        )}
+        {trustVerdict.restrictions && (
+          <VerdictRow title={t('accountStatusRestrictions')} value={trustVerdict.restrictions} mark={trustVerdict.mark === 'warn' ? 'warn' : 'ok'} />
+        )}
         <VerdictRow title={t('accountStatusRemovals')} desc={t('accountStatusRemovalsDesc')} value={removals.value} mark={removals.mark} />
         {pageVerdict && <VerdictRow title={t('accountStatusPage')} value={pageVerdict.value} mark={pageVerdict.mark} />}
         <VerdictRow title={t('emailAddress')} desc={user?.email} value={t(emailConfirmed ? 'verified' : 'unverified')} mark={emailConfirmed ? 'ok' : 'warn'} />

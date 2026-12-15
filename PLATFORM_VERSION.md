@@ -2,10 +2,17 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.439** |
-| **Name** | **Comment pages load while scrolling** |
+| **Version** | **1.0.440** |
+| **Name** | **Trust levels + DM caps (Phase 1)** |
 | **Declared** | 2026-12-15
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
+
+## 1.0.440 — Trust levels + DM caps (Phase 1)
+
+- `trust_levels`, `restrictions`, `moderation_reports` / `actions` / `queue` spine
+- L0 DMs capped at 3/day (DB trigger + Worker); L1+ hourly caps; `TRUST_RESTRICTED` / `TRUST_DM_CAP`
+- Settings › Estado da conta shows trust level, strikes and feature locks
+- Closes audit C1 (DM flood window)
 
 ## 1.0.439 — Comment pages load while scrolling
 
