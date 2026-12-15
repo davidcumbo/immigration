@@ -255,14 +255,21 @@ export const PostSlidesEditor: React.FC<PostSlidesEditorProps> = ({
   // The editor sits inside the slide surface, so it stays transparent and inherits
   // the slide's colours — including the Typography tokens, which otherwise fall
   // back to theme colours and go unreadable on a light slide.
+  // Notes `/compose` Aa S/M/L/XL drives `--notes-font-size` on the shell; do not
+  // pin an adaptive px size here or `.post-slide-editor-text { font-size: var(--slide-font-size) !important }`
+  // will ignore the size chips.
+  const notesCanvasSize = 'var(--notes-font-size, 1.1875rem)';
+  const slideFontSize = variant === 'notes' ? notesCanvasSize : `${previewFontSize}px`;
   const slideSurfaceStyle: React.CSSProperties = {
     backgroundColor: 'transparent',
     borderColor: 'transparent',
     color: palette.text,
-    fontFamily: "var(--font-sans)",
-    fontSize: previewFontSize + 'px',
-    ['--slide-font-size' as string]: previewFontSize + 'px',
-    lineHeight: 1.65,
+    fontFamily: variant === 'notes'
+      ? 'var(--notes-font, var(--font-sans), system-ui, sans-serif)'
+      : 'var(--font-sans)',
+    fontSize: slideFontSize,
+    ['--slide-font-size' as string]: slideFontSize,
+    lineHeight: variant === 'notes' ? 1.4 : 1.65,
     ['--tw-prose-body' as string]: palette.text,
     ['--tw-prose-headings' as string]: palette.text,
     ['--tw-prose-bold' as string]: palette.text,
@@ -476,8 +483,8 @@ export const PostSlidesEditor: React.FC<PostSlidesEditorProps> = ({
                   style={{
                     color: palette.text,
                     textAlign: activeSlide.textAlign,
-                    fontFamily: 'var(--font-sans)',
-                    fontSize: `${Math.min(previewFontSize + 5, 30)}px`,
+                    fontFamily: 'var(--notes-font, var(--font-sans), system-ui, sans-serif)',
+                    fontSize: 'calc(var(--notes-font-size, 1.1875rem) + 0.2rem)',
                     lineHeight: 1.2,
                     backgroundColor: 'transparent',
                   }}

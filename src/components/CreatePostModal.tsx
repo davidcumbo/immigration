@@ -1466,8 +1466,8 @@ export function CreatePostModal({ session, avatarUrl: _avatarUrl, onClose, editP
                 className={cn('notes-compose-size', editorSizeId === size.id && 'notes-compose-size--active')}
                 style={{ fontSize: size.rem }}
                 onClick={() => {
+                  // Live-resize the Notes canvas; keep Aa open so S/M/L/XL can be compared.
                   setEditorSizeId(size.id);
-                  setShowFormatBar(false);
                 }}
               >
                 {size.label}

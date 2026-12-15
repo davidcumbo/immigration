@@ -203,6 +203,17 @@
   padding-top: 0 !important;
 }
 
+/* Beat `.post-slide-editor-text { font-size: var(--slide-font-size) !important }` so
+   Aa S/M/L/XL (--notes-font-size on .notes-compose) actually resizes slide body text. */
+:is(#root, body) .notes-compose .post-slide-editor-text,
+:is(#root, body) .notes-compose .post-slide-editor-text * {
+  font-family: var(--notes-font, var(--font-sans), system-ui, sans-serif) !important;
+  font-size: var(--notes-font-size, 1.1875rem) !important;
+  line-height: 1.4 !important;
+  font-weight: 700 !important;
+  letter-spacing: -0.01em !important;
+}
+
 :is(#root, body) .notes-compose-body .ProseMirror p.is-editor-empty:first-child::before,
 :is(#root, body) .notes-compose-body .ProseMirror .is-empty::before {
   color: var(--notes-muted, rgba(255, 255, 255, 0.45));

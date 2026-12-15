@@ -291,6 +291,12 @@ describe('Notes-style publication composer', () => {
     expect(css).toContain('.notes-compose-clear-selection');
     expect(readSource('src/lib/i18n/locales/en.ts')).toContain('composeClearSelection');
     expect(readSource('src/lib/i18n/locales/pt.ts')).toContain('"composeClearSelection": "Limpar a seleção"');
+    // Aa S/M/L/XL must drive slide body size (not adaptive px locked in --slide-font-size).
+    expect(readSource('src/components/PostSlidesEditor.tsx')).toContain("variant === 'notes' ? notesCanvasSize");
+    expect(readSource('src/components/PostSlidesEditor.tsx')).toContain('var(--notes-font-size, 1.1875rem)');
+    expect(css).toContain('.notes-compose .post-slide-editor-text');
+    expect(css).toMatch(/\.notes-compose \.post-slide-editor-text[\s\S]*?--notes-font-size/);
+    expect(composer).toContain('Live-resize the Notes canvas');
     expect(readSource('src/index.css')).toContain('input.notes-slides-title');
     expect(composer).toContain('html.style.backgroundColor');
     expect(app).toContain('(isBareRoute || isShortsRoute || isConversationChat) ? \'bg-transparent\' : \'bg-background\'');
