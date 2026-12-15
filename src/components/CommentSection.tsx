@@ -1348,7 +1348,7 @@ export const CommentSection: React.FC<CommentSectionProps> = ({ postId, session,
           </div>
 
           <div className="shrink-0 border-t border-border">
-            <div className="flex items-center gap-1 overflow-x-auto scrollbar-hide px-[14px] pt-[10px]">
+            <div className="flex items-center justify-center gap-1 overflow-x-auto scrollbar-hide px-[14px] pt-[10px]">
               {QUICK_REACTIONS.map((emoji) => (
                 <button
                   key={emoji}

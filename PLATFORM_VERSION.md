@@ -12,6 +12,7 @@
 - Comment sheet list rows: author name only (no circular avatar beside each comment)
 - Comment compose / reply: mic stays hidden until empty send reveals it under the send button (`audioReady`), same pattern as group-chat message input
 - Idle `VoiceNoteComposer` mic removed from the comment foot and reply row
+- Quick-reaction emoji row centred above the compose field
 
 ## 1.0.431 — Feed comment field keeps card tuck
 
