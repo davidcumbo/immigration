@@ -21,17 +21,22 @@
          of src/index.css (--theme-background / --theme-foreground), written out
          because this paints before that stylesheet loads. */
       #boot-splash { display: none; }
-      /* Paint html/body too (compose pattern): safe-area must not flash paper under the canvas. */
+      /* Continuous splash canvas through the home-indicator inset — same class as
+         topic/Panfilo/DM docks: html/body/#root + box-shadow so Layout paper cannot
+         cut a strip under the mark (owner 2026-12-15). */
       html[data-standalone-boot],
-      html[data-standalone-boot] body {
+      html[data-standalone-boot] body,
+      html[data-standalone-boot] #root {
         background: #000000;
       }
       html[data-standalone-boot][data-theme="light"],
-      html[data-standalone-boot][data-theme="light"] body {
+      html[data-standalone-boot][data-theme="light"] body,
+      html[data-standalone-boot][data-theme="light"] #root {
         background: #FFFFFF;
       }
       html[data-standalone-boot][data-mode="pink"],
-      html[data-standalone-boot][data-mode="pink"] body {
+      html[data-standalone-boot][data-mode="pink"] body,
+      html[data-standalone-boot][data-mode="pink"] #root {
         background: #FDE7F0;
       }
       html[data-standalone-boot] #boot-splash {
@@ -46,14 +51,18 @@
         box-sizing: border-box;
         background: #000000;
         color: #FFFFFF;
+        /* Spreads the splash colour past the visual viewport (topic-skin pattern). */
+        box-shadow: 0 100px 0 100px #000000;
       }
       html[data-standalone-boot][data-theme="light"] #boot-splash {
         background: #FFFFFF;
         color: #242426;
+        box-shadow: 0 100px 0 100px #FFFFFF;
       }
       html[data-standalone-boot][data-mode="pink"] #boot-splash {
         background: #FDE7F0;
         color: #4A1030;
+        box-shadow: 0 100px 0 100px #FDE7F0;
       }
       html[data-mode="mono"] { filter: grayscale(1); }
       /* Centre stack: logo, then (while waiting) four thick bouncing dots. */

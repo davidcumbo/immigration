@@ -41,6 +41,7 @@ describe('index.html launch screen', () => {
     expect(html).not.toContain('<p>HIMMIH TRIP</p>');
     expect(html).not.toMatch(/#boot-splash p\s*\{/);
     expect(html).toMatch(/html\[data-standalone-boot\] #boot-splash[\s\S]*?min-height:\s*100dvh/);
+    expect(html).toMatch(/html\[data-standalone-boot\] #boot-splash[\s\S]*?box-shadow:\s*0 100px 0 100px #000000/);
     expect(html).not.toContain('boot-splash-progress');
     expect(html).not.toContain('boot-splash-passport');
     expect(html).not.toContain('boot-splash-passport-fan.js');

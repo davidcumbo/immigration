@@ -12,6 +12,10 @@ describe('immersive surfaces — no pale bottom bar', () => {
     expect(html).not.toContain('<p>HIMMIH TRIP</p>');
     expect(html).toMatch(/html\[data-standalone-boot\] #boot-splash[\s\S]*?min-height:\s*100dvh/);
     expect(html).toMatch(/html\[data-standalone-boot\] #boot-splash[\s\S]*?min-height:\s*100svh/);
+    // Continuous canvas through the home-indicator inset (same dock class as topic chat).
+    expect(html).toMatch(/html\[data-standalone-boot\] #boot-splash[\s\S]*?box-shadow:\s*0 100px 0 100px #000000/);
+    expect(html).toMatch(/html\[data-standalone-boot\]\[data-mode="pink"\] #boot-splash[\s\S]*?box-shadow:\s*0 100px 0 100px #FDE7F0/);
+    expect(html).toMatch(/html\[data-standalone-boot\][\s\S]*?#root \{[\s\S]*?background:\s*#000000/);
   });
 
   it('compose stays fixed inset (reference)', () => {
