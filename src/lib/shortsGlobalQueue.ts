@@ -35,9 +35,10 @@ export function createChainedShortsLoader(options: ChainedShortsLoaderOptions = 
   let seed = (options.seed ?? []).slice();
   let viralExhausted = false;
   let forYouExhausted = false;
+  let softRetried = false;
   const pageSize = options.pageSize ?? SHORTS_PLAYBACK.feedPageSize;
 
-  return async ({ excludeIds, before }) => {
+  async function pullChain(excludeIds: string[], before: string | null): Promise<ShortFeedItem[]> {
     const exclude = new Set(excludeIds);
 
     if (seed.length > 0) {
@@ -62,6 +63,20 @@ export function createChainedShortsLoader(options: ChainedShortsLoaderOptions = 
 
     const browse = await fetchBrowseFeed(pageSize, before);
     return dedupeById(browse.filter((item) => !exclude.has(item.id)));
+  }
+
+  return async ({ excludeIds, before }) => {
+    const page = await pullChain(excludeIds, before);
+    if (page.length > 0) return page;
+    // Soft retry once: transient empty viral/fyp windows should not end the
+    // swipe queue on the rail alone (BUG B residual).
+    if (!softRetried) {
+      softRetried = true;
+      viralExhausted = false;
+      forYouExhausted = false;
+      return pullChain(excludeIds, null);
+    }
+    return page;
   };
 }
 

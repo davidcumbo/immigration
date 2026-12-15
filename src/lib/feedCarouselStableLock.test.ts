@@ -29,12 +29,17 @@ describe('feed carousel + shorts queue locks', () => {
     const row = read('src/components/shorts/ViralShortsRow.tsx');
     expect(row).toContain('frozenRailRef');
     expect(row).toContain('freezeViralShortsRail');
+    expect(row).toContain('writeHomeShortsRailFreeze');
+    expect(row).toContain('paintedRef');
     expect(row).toContain('React.memo');
     expect(row).toContain('onSelect(short, tokens[short.id], shorts)');
 
     const feed = read('src/components/Feed.tsx');
-    const viralBlock = feed.slice(feed.indexOf("item.type === 'viral_shorts'"), feed.indexOf("item.type === 'turismo_group'"));
-    expect(viralBlock).not.toContain('empty:hidden');
+    const viralAt = feed.indexOf("item.type === 'viral_shorts'");
+    const viralBlock = feed.slice(viralAt, feed.indexOf("item.type === 'turismo_group'", viralAt));
+    expect(viralBlock).not.toMatch(/className="[^"]*empty:hidden/);
+    expect(viralBlock).toContain('generation={feed.generation}');
+    expect(read('src/hooks/useHomeFeed.ts')).toContain('resetHomeShortsRailFreeze');
 
     const order = read('src/lib/shortsFeedOrder.ts');
     expect(order).toContain('export function freezeViralShortsRail');

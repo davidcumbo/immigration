@@ -71,8 +71,8 @@ const THIN_RAIL_MAX = 3;
  * Once the Home Shorts strip has painted posters, never collapse to a thin
  * stub because a late seed / refetch delivered a couple of posters (owner
  * 2026-12-14: 10 → 2 is not professional). Empty live lists keep the freeze
- * (BUG A). A near-full replacement (e.g. page seed after one author is
- * blocked) still updates the freeze so Home stays one coherent catalogue.
+ * (BUG A). A near-full replacement (e.g. page seed after own viral fetch) still
+ * updates the freeze so Home stays one coherent catalogue with the aggregator.
  */
 export function freezeViralShortsRail<T>(
   ordered: readonly T[],

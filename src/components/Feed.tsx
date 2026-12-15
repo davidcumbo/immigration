@@ -947,6 +947,7 @@ export function Feed() {
                         <ViralShortsRow priority={priority}
                           className="mb-0"
                           enabled={!isAnonymous}
+                          generation={feed.generation}
                           onSelect={(short, token, rail) => {
                             setSelectedShortToken(token);
                             setSelectedShortRail(rail);
