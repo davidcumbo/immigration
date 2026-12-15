@@ -75,6 +75,7 @@ import { getPanelOpening } from '../lib/panfiloDashboard';
 import { DEFAULT_JOURNEY_TAB, parseJourneyTab, type JourneyTab } from '../lib/journeyTabs';
 import { formatJourneyMoney } from '../lib/journeyMoney';
 import { PageHeader } from '../components/ui/PageHeader';
+import { Modal } from '../components/ui/Modal';
 import '../components/ui/listRows.css';
 import { UiField, UiRow, UiSegmented } from '../components/ui/Surface';
 import { useLanguage } from '../lib/LanguageContext';
@@ -1158,17 +1159,18 @@ export function MyJourneyPage() {
     else if (activeTab !== 'overview') setMuseSurface('library');
   }, [activeTab]);
 
-  // Chat-first: opening the Painel de Viagem lands on the Panfilo.ai chat page (screenshot).
+  // Chat-first: the Painel always opens the Panfilo chat shell (orientation may sit as a modal on top).
   useEffect(() => {
-    if (!profile?.planning_stage || loading) return;
+    if (loading) return;
     if (activeTab !== 'overview') return;
     if (museSurface !== 'chat') return;
     setIsDiscoveryChatOpen(true);
     if (user?.id) openPanfiloJourneyChat(user.id);
     expandPanfiloJourneyChat();
-  }, [profile?.planning_stage, loading, activeTab, museSurface, user?.id]);
+  }, [loading, activeTab, museSurface, user?.id]);
 
   // After the page has loaded its conversation, seed the opening if the chat is still empty.
+  // Never invent a conversation while the orientation modal is still waiting for a path.
   const discoveryChatBootstrappedRef = useRef(false);
   useEffect(() => {
     if (loading || !profile?.planning_stage) return;
@@ -2982,16 +2984,23 @@ export function MyJourneyPage() {
   // account the server keeps on the old /api/chat path keeps the discovery chat it had and no more.
   const panelChatAvailable = discoveryEngineRef.current !== 'legacy';
 
-  const museShowEmptyHome = museSurface === 'chat'
+  // Any stored or on-screen Panfilo exchange counts — orientation must not return after a chat existed.
+  const hasPanfiloHistory = museConversations.length > 0 || discoveryMessages.length > 0;
+  // Orientation card: modal over the chat, and only before the first Panfilo conversation.
+  const showOrientationModal = !loading
+    && activeTab === 'overview'
+    && museSurface === 'chat'
     && !profile?.planning_stage
-    && discoveryMessages.length === 0
-    && !isDiscoveryChatOpen;
+    && !hasPanfiloHistory;
+
+  // Empty Muse chips are unused — first visit uses the orientation modal over chat instead.
+  const museShowEmptyHome = false;
 
   // Panfilo chat page (Travel Dashboard): one PanfiloChatHeader only — never stacked on PageHeader.
   const showPanfiloChatPage = museSurface === 'chat'
     && isDiscoveryChatOpen
     && isDiscoveryExpanded
-    && Boolean(profile?.planning_stage);
+    && (Boolean(profile?.planning_stage) || hasPanfiloHistory || showOrientationModal);
 
   const openMuseMenuRef = useRef<() => void>(() => {});
 
@@ -3180,64 +3189,6 @@ export function MyJourneyPage() {
                 <TopicRow icon={CircleHelp} label={t('viewGuide')} onOpen={() => setActiveGuide('overview')} />
               </section>
               ) : null}
-
-              {/* Entry flow: which path is this user on? Asked once, stored on the profile. */}
-              {!profile?.planning_stage && (
-                <section>
-                  <h2 className="ui-list-heading">{t('jnyEntryHeading')}</h2>
-                  <nav className="ui-card" aria-label={t('jnyEntryHeading')}>
-                    <TopicRow
-                      icon={Compass}
-                      label={t('jnyEntryNoIdea')}
-                      note={t('jnyEntryNoIdeaNote')}
-                      onOpen={() => handleUpdateProfile({ planning_stage: 'exploring' })}
-                    />
-                    <TopicRow
-                      icon={CheckCircle2}
-                      label={t('jnyEntryHasPlan')}
-                      note={t('jnyEntryHasPlanNote')}
-                      onOpen={handleChooseHasPlans}
-                    />
-                  </nav>
-                  <div className="pt-2">
-                    <p className="ui-card-hint">{t('jnyEntryHint')}</p>
-                  </div>
-                </section>
-              )}
-
-              {/* Path 2: no plan yet — Panfilo.ai builds one with the user, right here in Home. */}
-              {profile?.planning_stage === 'exploring' && discoveryMessages.length === 0 && (
-                <section>
-                  <h2 className="ui-list-heading">{t('organiseIdeaWithPanfilo')}</h2>
-                  <div className="ui-card">
-                    <div className="ui-list-row">
-                      <PanfiloAvatar className="h-10 w-10 shrink-0" />
-                      <span className="ui-list-main ui-list-desc">{t('buildPlanTogether')}</span>
-                    </div>
-                    <TopicRow icon={MessageSquare} label={t('startConversation')} onOpen={handleStartDiscoveryChat} />
-                    <TopicRow icon={ArrowLeft} label={t('changeMyChoice')} onOpen={() => handleUpdateProfile({ planning_stage: null })} />
-                  </div>
-                </section>
-              )}
-
-              {/* Conversation already started but collapsed: a compact group to reopen it. */}
-              {profile?.planning_stage === 'exploring' && discoveryMessages.length > 0 && !isDiscoveryChatOpen && (
-                <section>
-                  <h2 className="ui-list-heading">{t('organiseIdeaWithPanfilo')}</h2>
-                  <div className="ui-card">
-                    <div className="ui-list-row">
-                      <PanfiloAvatar className="h-10 w-10 shrink-0" />
-                      <span className="ui-list-main ui-list-desc">{t('continueConversationDesc')}</span>
-                    </div>
-                    <TopicRow icon={MessageSquare} label={t('continueConversation')} onOpen={() => {
-                      setIsDiscoveryChatOpen(true);
-                      if (user?.id) openPanfiloJourneyChat(user.id);
-                      expandPanfiloJourneyChat();
-                    }} />
-                    <TopicRow icon={ArrowLeft} label={t('changeMyChoice')} onOpen={() => handleUpdateProfile({ planning_stage: null })} />
-                  </div>
-                </section>
-              )}
 
               {/* Travel Dashboard opens on this Panfilo.ai chat page (PanfiloChatHeader = sole chrome). */}
               {showPanfiloChatPage && (
@@ -3684,6 +3635,27 @@ export function MyJourneyPage() {
               )}
                 </>
               ) : null}
+
+            {/* Orientation: modal over the chat, only before the first Panfilo conversation. */}
+            {showOrientationModal && (
+              <Modal title={t('jnyEntryHeading')} onClose={leavePage} flush layer="z-[200]">
+                <nav className="ui-card ui-card--flush border-0 rounded-none" aria-label={t('jnyEntryHeading')}>
+                  <TopicRow
+                    icon={Compass}
+                    label={t('jnyEntryNoIdea')}
+                    note={t('jnyEntryNoIdeaNote')}
+                    onOpen={() => handleUpdateProfile({ planning_stage: 'exploring' })}
+                  />
+                  <TopicRow
+                    icon={CheckCircle2}
+                    label={t('jnyEntryHasPlan')}
+                    note={t('jnyEntryHasPlanNote')}
+                    onOpen={handleChooseHasPlans}
+                  />
+                </nav>
+                <p className="ui-card-hint px-[14px] pb-[14px] pt-2">{t('jnyEntryHint')}</p>
+              </Modal>
+            )}
 
             {/* Reset confirmation — this wipes every journey table for the user, so it is
                 deliberately explicit about what is about to be lost. */}

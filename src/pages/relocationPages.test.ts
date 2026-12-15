@@ -165,6 +165,16 @@ describe('the panel has two chats — Panfilo.ai and the interview simulator —
     expect(JOURNEY_SOURCE).not.toContain("useScrollLock(isDiscoveryExpanded, 'MyJourneyDiscovery')");
   });
 
+  it('shows the orientation card as a modal over chat only before the first Panfilo conversation', () => {
+    expect(JOURNEY_SOURCE).toContain('hasPanfiloHistory');
+    expect(JOURNEY_SOURCE).toContain('showOrientationModal');
+    expect(JOURNEY_SOURCE).toContain("museConversations.length > 0 || discoveryMessages.length > 0");
+    expect(JOURNEY_SOURCE).toContain('!hasPanfiloHistory');
+    expect(JOURNEY_SOURCE).toContain("<Modal title={t('jnyEntryHeading')}");
+    // Never as an inline overview section once a chat exists (or before — it is modal-only).
+    expect(JOURNEY_SOURCE).not.toContain("<h2 className=\"ui-list-heading\">{t('jnyEntryHeading')}</h2>");
+  });
+
   it('keeps Muse actions on the Painel PageHeader for Library / tools (back + myJourney + right)', () => {
     expect(JOURNEY_SOURCE).toContain('backTo="/"');
     expect(JOURNEY_SOURCE).toContain('title={t(\'myJourney\')}');
