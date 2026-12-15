@@ -282,6 +282,15 @@ describe('Notes-style publication composer', () => {
     expect(composer).toContain('dismissKeyboardForRange');
     expect(composer).toContain("setAttribute('inputmode', 'none')");
     expect(composer).toContain('keyboardSuppressedForSelection');
+    // Aa panel: Limpar a seleção beside Tamanho deletes the highlighted range.
+    expect(composer).toContain('notes-compose-format-head');
+    expect(composer).toContain('notes-compose-clear-selection');
+    expect(composer).toContain('composeClearSelection');
+    expect(composer).toContain('deleteSelection');
+    expect(css).toContain('.notes-compose-format-head');
+    expect(css).toContain('.notes-compose-clear-selection');
+    expect(readSource('src/lib/i18n/locales/en.ts')).toContain('composeClearSelection');
+    expect(readSource('src/lib/i18n/locales/pt.ts')).toContain('"composeClearSelection": "Limpar a seleção"');
     expect(readSource('src/index.css')).toContain('input.notes-slides-title');
     expect(composer).toContain('html.style.backgroundColor');
     expect(app).toContain('(isBareRoute || isShortsRoute || isConversationChat) ? \'bg-transparent\' : \'bg-background\'');

@@ -568,6 +568,47 @@
   -webkit-overflow-scrolling: touch;
 }
 
+:is(#root, body) .notes-compose-format-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 8px;
+}
+
+:is(#root, body) .notes-compose-format-head .notes-compose-menu-title {
+  margin: 0;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+:is(#root, body) .notes-compose-clear-selection {
+  flex: 0 0 auto;
+  max-width: 58%;
+  border: 0;
+  border-radius: 999px;
+  padding: 6px 10px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+  color: #ffd60a;
+  background: rgba(255, 214, 10, 0.12);
+  cursor: pointer;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+:is(#root, body) .notes-compose-clear-selection:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+:is(#root, body) .notes-compose-clear-selection:hover:not(:disabled) {
+  background: rgba(255, 214, 10, 0.2);
+}
+
 :is(#root, body) .notes-compose-fonts {
   display: flex;
   flex-direction: column;

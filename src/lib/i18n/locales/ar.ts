@@ -1791,6 +1791,7 @@ const ar: Record<string, string> = {
   "composeBgColors": "ألوان الخلفية",
   "composeCanvaCover": "غلاف Canva",
   "composeSkipCover": "نشر بدون غلاف",
+  "composeClearSelection": "مسح التحديد",
   "composeFonts": "Fonts",
   "composeFontSystem": "System",
   "composeFontRounded": "Rounded",

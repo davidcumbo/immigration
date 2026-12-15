@@ -1791,6 +1791,7 @@ const wo: Record<string, string> = {
   "composeBgColors": "Background colours",
   "composeCanvaCover": "Canva cover",
   "composeSkipCover": "Publish without cover",
+  "composeClearSelection": "Far tànn",
   "composeFonts": "Fonts",
   "composeFontSystem": "System",
   "composeFontRounded": "Rounded",

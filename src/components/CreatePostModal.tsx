@@ -1437,7 +1437,25 @@ export function CreatePostModal({ session, avatarUrl: _avatarUrl, onClose, editP
 
       {showNotesDock && showFormatBar && (
         <div className="notes-compose-format" role="dialog" aria-label="Tamanho da letra">
-          <p className="notes-compose-menu-title">Tamanho</p>
+          <div className="notes-compose-format-head">
+            <p className="notes-compose-menu-title">Tamanho</p>
+            <button
+              type="button"
+              className="notes-compose-clear-selection"
+              disabled={!editor || !hasTextSelection}
+              title={t('composeClearSelection') || 'Limpar a seleção'}
+              aria-label={t('composeClearSelection') || 'Limpar a seleção'}
+              onClick={() => {
+                if (!editor || editor.isDestroyed) return;
+                const { empty } = editor.state.selection;
+                if (empty) return;
+                editor.chain().focus().deleteSelection().run();
+                setShowFormatBar(false);
+              }}
+            >
+              {t('composeClearSelection') || 'Limpar a seleção'}
+            </button>
+          </div>
           <div className="notes-compose-sizes" role="listbox" aria-label="Tamanho da letra">
             {COMPOSE_EDITOR_SIZES.map((size) => (
               <button
