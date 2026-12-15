@@ -789,7 +789,8 @@ function normalizeUploadType(declared: string | null | undefined): string {
   if (bare === "image/heif") return "image/heic";
   return bare || "application/octet-stream";
 }
-const SIGNED_URL_TTL = 3600; // private signed URLs valid for 1 hour
+/** Private document signed URLs (passport/journey/etc.): 5 minutes. Trust/safety brief; audit C5. */
+export const SIGNED_URL_TTL = 300;
 const PRIVATE_PREFIX = "private/";
 /** Bank-transfer selfies (worker/transferEvidence.ts): staff-held evidence, never the member's to delete. */
 const TRANSFER_EVIDENCE_KEY_PREFIX = `${PRIVATE_PREFIX}${TRANSFER_EVIDENCE_FOLDER}/`;
