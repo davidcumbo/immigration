@@ -15,9 +15,14 @@ type Labels = {
   recordAudio: string;
 };
 
+/** Same height + capsule as `ui-input` / search lupa (inputPill.css). */
+const stripClass =
+  'flex h-[var(--ui-input-height,38px)] min-h-[var(--ui-input-height,38px)] max-h-[var(--ui-input-height,38px)] items-center gap-2 rounded-[var(--ui-input-radius,999px)] border border-border bg-surface-2 px-2.5 box-border';
+
 /**
  * Recording / preview strip shared by group chat, comments and audio posts.
  * Host owns send (upload + write); this only drives the shared recorder.
+ * Recording strip matches the comment input pill; trash only after stop (preview).
  */
 export function VoiceNoteComposer({
   recorder,
@@ -53,17 +58,17 @@ export function VoiceNoteComposer({
 
   if (audioUrl) {
     return (
-      <div className={cn('flex items-center gap-3 bg-surface-2 rounded-xl p-2.5 border border-border', className)}>
+      <div className={cn(stripClass, 'justify-between', className)}>
         <button
           type="button"
           onClick={deleteRecording}
-          className="p-2 text-muted-foreground hover:text-foreground hover:bg-foreground/10 rounded-full transition-colors"
+          className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-foreground/10 hover:text-foreground"
           title={labels.deleteRecording}
           aria-label={labels.deleteRecording}
         >
           <Trash2 size={18} />
         </button>
-        <div className="flex-1 flex items-center gap-2 min-w-0">
+        <div className="flex min-w-0 flex-1 items-center gap-2">
           <VoiceNotePlayer src={audioUrl} isOwn hidePlay={hidePlay} />
         </div>
         {onSend && (
@@ -71,7 +76,7 @@ export function VoiceNoteComposer({
             type="button"
             onClick={onSend}
             disabled={isUploading}
-            className="p-2.5 bg-accent hover:bg-accent-hover disabled:opacity-50 text-black font-bold rounded-full transition-all active:scale-90 flex items-center justify-center shrink-0"
+            className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-accent font-bold text-black transition-all hover:bg-accent-hover active:scale-90 disabled:opacity-50"
             title={labels.sendAudio}
             aria-label={labels.sendAudio}
           >
@@ -84,19 +89,19 @@ export function VoiceNoteComposer({
 
   if (isRecording) {
     return (
-      <div className={cn('flex items-center justify-between gap-3 bg-surface-2 rounded-xl p-2.5 border border-border', className)}>
-        <div className="flex items-center gap-2 pl-2">
-          <div className="w-3 h-3 rounded-full bg-accent animate-pulse" />
-          <span className="text-xs font-mono font-bold text-foreground">
+      <div className={cn(stripClass, 'justify-between', className)}>
+        <div className="flex items-center gap-2 pl-1">
+          <div className="h-3 w-3 animate-pulse rounded-full bg-accent" />
+          <span className="font-mono text-xs font-bold text-foreground">
             {formatVoiceNoteTime(recordingTime)}
           </span>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-1.5">
           {isPaused ? (
             <button
               type="button"
               onClick={resumeRecording}
-              className="p-2 bg-background hover:bg-foreground/10 text-foreground rounded-full transition-colors"
+              className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-background text-foreground transition-colors hover:bg-foreground/10"
               title={labels.resume}
               aria-label={labels.resume}
             >
@@ -106,7 +111,7 @@ export function VoiceNoteComposer({
             <button
               type="button"
               onClick={pauseRecording}
-              className="p-2 bg-background hover:bg-foreground/10 text-foreground rounded-full transition-colors"
+              className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-background text-foreground transition-colors hover:bg-foreground/10"
               title={labels.pause}
               aria-label={labels.pause}
             >
@@ -116,23 +121,11 @@ export function VoiceNoteComposer({
           <button
             type="button"
             onClick={stopRecording}
-            className="p-2 bg-accent/15 hover:bg-accent/25 text-accent rounded-full transition-colors"
+            className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-accent/15 text-accent transition-colors hover:bg-accent/25"
             title={labels.finishAndListen}
             aria-label={labels.finishAndListen}
           >
             <Square size={18} />
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              stopRecording();
-              deleteRecording();
-            }}
-            className="p-2 text-muted-foreground hover:text-foreground hover:bg-foreground/10 rounded-full transition-colors"
-            title={labels.cancel}
-            aria-label={labels.cancel}
-          >
-            <Trash2 size={18} />
           </button>
         </div>
       </div>
@@ -145,7 +138,7 @@ export function VoiceNoteComposer({
     <button
       type="button"
       onClick={onIdleMic}
-      className={cn('p-2 rounded-full text-muted-foreground hover:bg-foreground/10 transition-colors', className)}
+      className={cn('rounded-full p-2 text-muted-foreground transition-colors hover:bg-foreground/10', className)}
       title={labels.recordAudio}
       aria-label={labels.recordAudio}
     >

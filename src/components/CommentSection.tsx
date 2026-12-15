@@ -225,6 +225,7 @@ const CommentItem: React.FC<{ comment: Comment; isReply?: boolean }> = ({ commen
   const flattenedReplies = isReply ? [] : flattenCommentTree(comment.replies || []);
   const replyCount = flattenedReplies.length;
   const expanded = expandedReplies.has(comment.id);
+  const avatarSize = isReply ? 'h-7 w-7' : 'h-8 w-8';
   const railWidth = isReply ? 'w-7' : 'w-8';
 
   return (
@@ -239,8 +240,11 @@ const CommentItem: React.FC<{ comment: Comment; isReply?: boolean }> = ({ commen
         highlightedCommentId === comment.id && 'rounded-[var(--ui-radius)] ring-2 ring-accent ring-offset-2 ring-offset-background',
       )}
     >
-      {/* Name only — no avatar in the comments list (owner, 2026-12-15). */}
-      <div className="flex items-center">
+      {/* Name sits on the same row as the avatar (bold + clickable). */}
+      <div className={cn('flex items-center', isReply ? 'gap-2.5' : 'gap-3')}>
+        <div className={cn('shrink-0 overflow-hidden rounded-full border border-border bg-surface-2', avatarSize)}>
+          <Avatar src={comment.author.avatar_url} userId={comment.author_id} className="h-full w-full" />
+        </div>
         <Link
           to={`/profile/${comment.author_id}`}
           onClick={onClose}
@@ -251,7 +255,7 @@ const CommentItem: React.FC<{ comment: Comment; isReply?: boolean }> = ({ commen
       </div>
 
       <div className={cn('mt-1 flex', isReply ? 'gap-2.5' : 'gap-3')}>
-        {/* Reactions in a narrow rail beside the body. */}
+        {/* Reactions under the avatar column. */}
         <div className={cn('flex shrink-0 flex-col items-center gap-1', railWidth)}>
           {!comment.pending && (
             <>
@@ -1388,9 +1392,7 @@ export const CommentSection: React.FC<CommentSectionProps> = ({ postId, session,
                 emptyLabel={mentionEmptyLabel}
               />
               <div className="flex items-center gap-2">
-                <div className="h-8 w-8 shrink-0 overflow-hidden rounded-full border border-border bg-surface-2">
-                  <Avatar src={profile?.avatar_url} userId={session?.user.id} className="w-full h-full" />
-                </div>
+                {/* Composer has no viewer avatar — only the field + send (owner, 2026-12-15). */}
                 <input
                   type="text"
                   value={newComment}
