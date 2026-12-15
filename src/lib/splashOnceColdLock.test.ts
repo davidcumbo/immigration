@@ -31,10 +31,23 @@ describe('splash once on cold start — locks', () => {
 
   it('keeps the airplane mark and pink canvas, without a bottom brand strip', () => {
     const html = read('index.html');
-    expect(html).toContain('src="/src/assets/images/himmih-icon-hd.png"');
+    expect(html).toContain('src="/icons/himmih-splash-mark.png"');
+    expect(html).toContain('href="/icons/himmih-splash-mark.png"');
     expect(html).not.toContain('<p>HIMMIH TRIP</p>');
     expect(html).toMatch(/boot-splash-dots[\s\S]*?<span><\/span><span><\/span><span><\/span><span><\/span>/);
     expect(html).toContain('background: #FDE7F0');
+  });
+
+  it('native hold never firstPaints on arm; dismiss clears canvas only after fade', () => {
+    const splash = read('src/lib/bootSplash.ts');
+    expect(splash).toContain('nativeHold');
+    expect(splash).toContain('dismissSplashLayers');
+    expect(splash).toContain('BOOT_SPLASH_FADE_MS');
+    // clearSplashCanvasPaint must not run before the fade timeout in dismissSplashLayers.
+    const dismiss = splash.slice(splash.indexOf('function dismissSplashLayers'));
+    const body = dismiss.slice(0, dismiss.indexOf('export function hideBootSplash'));
+    expect(body).toMatch(/setTimeout\(\(\) => \{[\s\S]*clearSplashCanvasPaint\(\)/);
+    expect(body).not.toMatch(/clearSplashCanvasPaint\(\);\s*el\.classList\.add/);
   });
 
   it('completeNavigationOnNewVersion never calls location.reload / page.reload', () => {

@@ -32,7 +32,9 @@ describe('index.html launch screen', () => {
   });
   it('shows the header mark and four bouncing dots while waiting — no bottom brand strip', () => {
     expect(html).toContain('boot-splash-mark');
-    expect(html).toContain('src="/src/assets/images/himmih-icon-hd.png"');
+    expect(html).toContain('href="/icons/himmih-splash-mark.png"');
+    expect(html).toContain('src="/icons/himmih-splash-mark.png"');
+    expect(html).toContain('rel="preload"');
     expect(html).toContain('boot-splash-dots');
     expect(html).toContain('#boot-splash[data-boot-waiting] .boot-splash-dots');
     expect(html).toContain('@keyframes boot-splash-dot');
@@ -124,6 +126,14 @@ describe('public/boot-splash.js', () => {
     run(true);
     expect(document.documentElement.style.backgroundColor).toBe('rgb(253, 231, 240)');
   });
+  it('arms waiting dots and starts mark decode on the first standalone frame', () => {
+    expect(switchScript).toContain("setAttribute('data-boot-waiting', '1')");
+    expect(switchScript).toContain('/icons/himmih-splash-mark.png');
+    expect(switchScript).toContain('mark.decode');
+    document.body.innerHTML = '<div id="boot-splash"></div>';
+    run(true);
+    expect(document.getElementById('boot-splash')?.getAttribute('data-boot-waiting')).toBe('1');
+  });
 });
 
 describe('bootSplashSession mid-session reload', () => {
@@ -175,13 +185,20 @@ describe('boot splash home-feed hold', () => {
     expect(document.getElementById('boot-splash')?.getAttribute('data-boot-waiting')).toBe('1');
     mod.reportHomeFeedBootReady(1);
     expect(mod.bootSplashHoldArmed()).toBe(true);
+    document.documentElement.style.backgroundColor = 'rgb(0, 0, 0)';
     mod.reportHomeFeedBootReady(BOOT_SPLASH_MIN_FEED_ITEMS);
     await new Promise<void>((resolve) => {
       requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
     });
     expect(document.getElementById('boot-splash')?.classList.contains('boot-splash-hidden')).toBe(true);
+    // Canvas paint must still be present during the fade — clearing it early flashes Layout.
+    expect(document.documentElement.style.backgroundColor).toBe('rgb(0, 0, 0)');
     expect(mod.bootSplashHoldArmed()).toBe(false);
     expect(sessionStorage.getItem(BOOT_SPLASH_SESSION_KEY)).toBe(BOOT_SPLASH_SESSION_VALUE);
+    await new Promise((r) => setTimeout(r, mod.BOOT_SPLASH_FADE_MS + 20));
+    expect(document.getElementById('boot-splash')).toBeNull();
+    expect(document.documentElement.style.backgroundColor).toBe('');
+    expect(document.documentElement.hasAttribute('data-standalone-boot')).toBe(false);
   });
 
   it('releases early when the feed settles without enough posts', async () => {
@@ -199,5 +216,25 @@ describe('boot splash home-feed hold', () => {
     mod.armBootSplashUntilHomeReady();
     expect(mod.bootSplashHoldArmed()).toBe(false);
     expect(document.getElementById('boot-splash')?.getAttribute('data-boot-waiting')).toBeNull();
+  });
+
+  it('native Capacitor (no #boot-splash) holds OS splash until Home is ready — never firstPaint on arm', async () => {
+    vi.useRealTimers();
+    vi.resetModules();
+    const { installNativeBridge, resetNativeBridge } = await import('./nativeBridge');
+    const firstPaint = vi.fn();
+    installNativeBridge({ firstPaint } as never);
+    document.body.innerHTML = '';
+    document.documentElement.removeAttribute('data-standalone-boot');
+    const mod = await import('./bootSplash');
+    mod.armBootSplashUntilHomeReady();
+    expect(mod.bootSplashHoldArmed()).toBe(true);
+    expect(firstPaint).not.toHaveBeenCalled();
+    mod.reportHomeFeedBootReady(BOOT_SPLASH_MIN_FEED_ITEMS);
+    await new Promise<void>((resolve) => {
+      requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
+    });
+    expect(firstPaint).toHaveBeenCalledTimes(1);
+    resetNativeBridge();
   });
 });

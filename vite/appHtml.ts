@@ -47,6 +47,7 @@ const CSP_META = `<meta http-equiv="Content-Security-Policy" content="${APP_CONT
 /** Whole elements the phone has no use for; each pattern removes the element and nothing else. */
 const WEB_ONLY_ELEMENTS: readonly RegExp[] = [
   /<script src="\/boot-splash\.js"><\/script>/,
+  /<link rel="preload"[^>]*himmih-splash-mark[^>]*>/,
   /<script src="\/boot-recovery\.js"><\/script>/,
   /<link rel="manifest"[^>]*>/,
   /<link rel="canonical"[^>]*>/,
