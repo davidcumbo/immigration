@@ -2,10 +2,16 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.429** |
-| **Name** | **Encrypted backup Worker + restore test** |
-| **Declared** | 2026-12-14
+| **Version** | **1.0.430** |
+| **Name** | **Unified input pill (search lupa)** |
+| **Declared** | 2026-12-15
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
+
+## 1.0.430 — Unified input pill (search lupa)
+
+- Every single-line form field (HIMMIH, Business, Ads, Auth, console) matches the search page's filled lupa: **38px** tall, **full capsule** (`src/components/ui/inputPill.css`)
+- Shared lock imported by social `surface.css`, Business and Ads; textareas keep the same curve
+- Panfilo.ai composer (`.pf-composer-field`) and topic/message writing fields stay untouched
 
 ## 1.0.429 — Encrypted backup Worker + restore test
 
