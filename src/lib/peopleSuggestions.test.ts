@@ -33,6 +33,26 @@ describe('safe suggestion projection', () => {
       display: { username: 'ana', avatarUrl: '/profile-media/avatar.webp' },
     }], 'viewer')[0]).toMatchObject({ name: 'ana', avatarUrl: '/profile-media/avatar.webp' });
   });
+  it('drops platform-internal / email-shell fixtures (creator-explorer-verify, @himmih.internal)', () => {
+    expect(normalizePeopleSuggestions([
+      {
+        id: 'verify', score: 1, reason: 'popular',
+        display: { username: 'creator-explorer-verify-8e9f969df3fb@himmih.internal' },
+      },
+      {
+        id: 'verify2', score: 1, reason: 'popular',
+        display: { fullName: 'creator-explorer-verify@himmih.internal', username: 'x' },
+      },
+      {
+        id: 'email-only', score: 1, reason: 'discovery',
+        display: { username: 'someone@gmail.com' },
+      },
+      {
+        id: 'ok', score: 1, reason: 'discovery',
+        display: { fullName: 'Janeth Bekombe', username: 'janeth' },
+      },
+    ], 'viewer').map((p) => p.id)).toEqual(['ok']);
+  });
 });
 
 describe('the discovery day', () => {

@@ -1,9 +1,17 @@
+import { isEmailLikeUsername, profileDisplayName } from './profileDisplayName';
 import { normalizeUserText } from './textSecurity';
 import { safeHref } from './safeUrl';
 import type { RecItem } from './recommendations/types';
 
 export const PEOPLE_SUGGESTIONS_LIMIT = 80;
 export const PEOPLE_PER_RAIL = 10;
+
+/** Capacity / soak / verify fixtures — never show on Sugestões para ti. */
+export function isPlatformInternalSuggestionLabel(value: string | null | undefined): boolean {
+  const raw = normalizeUserText(value, 200).trim().toLowerCase();
+  if (!raw) return false;
+  return raw.includes('@himmih.internal') || raw.startsWith('creator-explorer-verify');
+}
 
 function normalizeProofAvatars(raw: unknown): string[] {
   if (!Array.isArray(raw)) return [];
@@ -21,9 +29,20 @@ export function normalizePeopleSuggestions(items: RecItem[], viewerId: string) {
   return items.flatMap((item) => {
     if (!item.id || item.id === viewerId || seen.has(item.id) || !item.display) return [];
     seen.add(item.id);
-    const name = normalizeUserText(item.display.fullName, 120).trim()
-      || normalizeUserText(item.display.username, 120).trim();
-    if (!name) return [];
+    if (
+      isPlatformInternalSuggestionLabel(item.display.fullName)
+      || isPlatformInternalSuggestionLabel(item.display.username)
+    ) {
+      return [];
+    }
+    const name = normalizeUserText(
+      profileDisplayName(
+        { full_name: item.display.fullName, username: item.display.username },
+        '',
+      ),
+      120,
+    ).trim();
+    if (!name || isEmailLikeUsername(name) || isPlatformInternalSuggestionLabel(name)) return [];
     const proofAvatars = normalizeProofAvatars(item.display.proofAvatars);
     const proofCountRaw = Number(item.display.proofCount);
     const proofCount = Number.isFinite(proofCountRaw)
