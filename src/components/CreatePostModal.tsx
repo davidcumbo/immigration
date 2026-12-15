@@ -249,21 +249,101 @@ export function CreatePostModal({ session, avatarUrl: _avatarUrl, onClose, editP
   const hideDockForTyping = keyboardOpen && !hasTextSelection;
 
   // TipTap selection → format affordances. Empty caret = typing; range = format.
+  // While a range is selected (and after), soft keyboard must stay dismissed —
+  // format via the glass dock / Aa, not the system keyboard.
   useEffect(() => {
     if (!editor) {
       setHasTextSelection(false);
       return;
     }
+    const dom = editor.view.dom as HTMLElement;
+    let pointerDown = false;
+    let dismissRaf = 0;
+    /** Avoid blur/focus loops on every selectionUpdate for the same range. */
+    let keyboardSuppressedForSelection = false;
+
+    const softKeyboardVisible = () => {
+      const vv = window.visualViewport;
+      if (!vv) return false;
+      return Math.max(0, window.innerHeight - vv.height - vv.offsetTop) > 40;
+    };
+
+    const clearNoKeyboard = () => {
+      keyboardSuppressedForSelection = false;
+      if (dom.getAttribute('inputmode') === 'none') {
+        dom.removeAttribute('inputmode');
+      }
+    };
+
+    /** Keep the range, drop the soft keyboard (iOS needs a focus cycle for inputmode). */
+    const dismissKeyboardForRange = (from: number, to: number) => {
+      if (editor.isDestroyed || to <= from) return;
+      dom.setAttribute('inputmode', 'none');
+      const kbOpen = softKeyboardVisible();
+      const active = document.activeElement;
+      const focused = active === dom || (active instanceof Node && dom.contains(active));
+      if (keyboardSuppressedForSelection && !kbOpen) return;
+      if (!focused && !kbOpen) {
+        keyboardSuppressedForSelection = true;
+        return;
+      }
+      keyboardSuppressedForSelection = true;
+      if (dismissRaf) cancelAnimationFrame(dismissRaf);
+      if (focused) {
+        try {
+          dom.blur();
+        } catch {
+          /* ignore */
+        }
+      }
+      dismissRaf = requestAnimationFrame(() => {
+        dismissRaf = 0;
+        if (editor.isDestroyed) return;
+        editor.commands.setTextSelection({ from, to });
+        try {
+          dom.focus({ preventScroll: true });
+        } catch {
+          /* ignore */
+        }
+      });
+    };
+
     const syncSelection = () => {
       const { empty, from, to } = editor.state.selection;
-      setHasTextSelection(!empty && to > from);
+      const ranged = !empty && to > from;
+      setHasTextSelection(ranged);
+      if (!ranged) {
+        clearNoKeyboard();
+        return;
+      }
+      // Do not blur mid-drag — that cancels the native selection handles.
+      dom.setAttribute('inputmode', 'none');
+      if (!pointerDown) dismissKeyboardForRange(from, to);
     };
+
+    const onPointerDown = () => {
+      pointerDown = true;
+    };
+    const onPointerUp = () => {
+      pointerDown = false;
+      const { empty, from, to } = editor.state.selection;
+      if (!empty && to > from) dismissKeyboardForRange(from, to);
+    };
+
     syncSelection();
     editor.on('selectionUpdate', syncSelection);
     editor.on('transaction', syncSelection);
+    dom.addEventListener('pointerdown', onPointerDown);
+    window.addEventListener('pointerup', onPointerUp);
+    window.addEventListener('pointercancel', onPointerUp);
     return () => {
+      if (dismissRaf) cancelAnimationFrame(dismissRaf);
       editor.off('selectionUpdate', syncSelection);
       editor.off('transaction', syncSelection);
+      dom.removeEventListener('pointerdown', onPointerDown);
+      window.removeEventListener('pointerup', onPointerUp);
+      window.removeEventListener('pointercancel', onPointerUp);
+      clearNoKeyboard();
     };
   }, [editor]);
 

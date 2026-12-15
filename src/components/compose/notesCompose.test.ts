@@ -278,6 +278,10 @@ describe('Notes-style publication composer', () => {
     expect(composer).toContain("focus('end')");
     expect(composer).toContain('overscrollBehavior');
     expect(composer).toContain("Never scrollIntoView");
+    // Range selection must not open / keep the soft keyboard (format via dock / Aa).
+    expect(composer).toContain('dismissKeyboardForRange');
+    expect(composer).toContain("setAttribute('inputmode', 'none')");
+    expect(composer).toContain('keyboardSuppressedForSelection');
     expect(readSource('src/index.css')).toContain('input.notes-slides-title');
     expect(composer).toContain('html.style.backgroundColor');
     expect(app).toContain('(isBareRoute || isShortsRoute || isConversationChat) ? \'bg-transparent\' : \'bg-background\'');

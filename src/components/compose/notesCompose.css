@@ -36,7 +36,8 @@
 
 /* While typing (caret only): hide the glass dock so it does not jump above the
    keyboard. A range selection clears --writing in JS so the dock/Aa panel stay
-   usable for bold / italic / size on the highlighted text. */
+   usable for bold / italic / size — and the soft keyboard is dismissed (inputmode
+   none) so it never covers the selection. */
 :is(#root, body) .notes-compose--writing .notes-compose-dock,
 :is(#root, body) .notes-compose--writing .notes-compose-format {
   visibility: hidden;
