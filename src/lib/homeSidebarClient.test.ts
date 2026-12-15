@@ -120,9 +120,12 @@ describe('the sidebar never gates the primary feed skeleton', () => {
     expect(readSource('src/hooks/useHomeFeed.ts')).not.toMatch(/sidebar/i);
   });
 
-  it('is only fetched where it is drawn: at the `lg` width, never on a phone', () => {
+  it('is fetched for every signed-in session (desktop rail + phone specialists strip)', () => {
     expect(FEED_SOURCE).toContain('const SIDEBAR_MIN_WIDTH = 1024;');
-    expect(sidebarQueryBlock()).toMatch(/enabled:\s*!isAnonymous\s*&&\s*!!session\s*&&\s*isWide/);
+    expect(sidebarQueryBlock()).toMatch(/enabled:\s*!isAnonymous\s*&&\s*!!session/);
+    expect(sidebarQueryBlock()).not.toMatch(/enabled:\s*!isAnonymous\s*&&\s*!!session\s*&&\s*isWide/);
+    expect(FEED_SOURCE).toContain('withHomeSpecialistsRail');
+    expect(FEED_SOURCE).toContain("item.type === 'specialists_suggestions'");
   });
 });
 
