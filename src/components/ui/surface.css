@@ -279,8 +279,8 @@ body .ui-bar.group-bar {
   text-align: left;
 }
 .ui-subtitle {
-  /* Tight under the bar: 18px left a tall empty band before the first card/tabs. */
-  margin: -8px 0 8px;
+  /* Under the bar: 18px was a tall empty band; 8px read glued. 12px is the middle. */
+  margin: -8px 0 12px;
   padding: 0 var(--ui-gutter, 4px);
   color: var(--color-muted-foreground);
   font-size: calc(var(--type-meta-size, 12) * 1px * var(--a11y-text, 1));

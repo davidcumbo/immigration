@@ -147,7 +147,7 @@ export default function MyGroups() {
             closeLabel: t('close') || 'Close',
           }}
         />
-        <p className="ui-page-lead mb-2 flex items-center gap-1.5 text-sm font-semibold text-muted-foreground">
+        <p className="ui-page-lead mb-4 flex items-center gap-1.5 text-sm font-semibold text-muted-foreground">
           <span>{groups?.length || 0} {t('groupsJoined')}</span>
           <span className="text-accent font-bold">• {pinnedIds.length}/4 {t('pinnedUpper')}</span>
         </p>
