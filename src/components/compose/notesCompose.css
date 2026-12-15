@@ -24,7 +24,8 @@
   color: var(--notes-fg, #fff);
   background: var(--notes-bg, #000);
   /* Immersive: own safe-area padding; platform chrome is hidden on this route.
-     Soft keyboard must NOT lift the page or dock — writing stays centred. */
+     Soft keyboard must NOT lift the fixed shell/header/dock — only the body
+     scroller moves the caret above the keys. */
   padding-top: env(safe-area-inset-top, 0px);
   padding-bottom: env(safe-area-inset-bottom, 0px);
   overflow: hidden;
@@ -180,8 +181,10 @@
   -webkit-overflow-scrolling: touch;
   overscroll-behavior: contain;
   touch-action: pan-y;
-  /* Clear the single mixed dock. Canvas still scrolls under glass. */
-  padding: 64px 18px 72px;
+  /* Clear the single mixed dock. Canvas still scrolls under glass.
+     --notes-kb grows while typing so the last line can scroll above the keyboard;
+     the fixed header chrome does not move. */
+  padding: 64px 18px calc(72px + var(--notes-kb, 0px));
   box-sizing: border-box;
 }
 
