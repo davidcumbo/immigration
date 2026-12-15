@@ -38,11 +38,14 @@ describe('platform open-stable locks', () => {
 
   it('boot splash marks released before the hide rAF so churn cannot re-queue', () => {
     const splash = readFileSync(join(ROOT, 'lib/bootSplash.ts'), 'utf8');
-    // noteSplashConsumed() + clearSplashCanvasPaint() may run after the latch
-    // so sessionStorage / html paint are settled before the fade rAF.
+    // noteSplashConsumed() then double-rAF → dismissSplashLayers (canvas paint
+    // clears only after the fade, never under a still-opaque splash).
     expect(splash).toMatch(
-      /released = true;\s*holdArmed = false;\s*(?:noteSplashConsumed\(\);\s*)?(?:clearSplashCanvasPaint\(\);\s*)?requestAnimationFrame/,
+      /released = true;\s*holdArmed = false;\s*(?:noteSplashConsumed\(\);\s*)?requestAnimationFrame/,
     );
+    expect(splash).toContain('dismissSplashLayers');
+    expect(splash).toContain('nativeHold');
+    expect(splash).toMatch(/clearSplashCanvasPaint\(\);\s*clearStandaloneBootFlag\(\);\s*paintNativeOnce/);
   });
 
   it('no list IntersectionObserver effect still depends on *.length', () => {

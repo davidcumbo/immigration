@@ -52,7 +52,7 @@ describe('the app document', () => {
 
   it('carries nothing the phone has no use for', () => {
     for (const absent of [
-      'boot-splash', 'boot-recovery', 'rel="manifest"', 'rel="canonical"', 'rel="icon"', 'apple-touch-icon',
+      'boot-splash', 'boot-recovery', 'himmih-splash-mark', 'rel="manifest"', 'rel="canonical"', 'rel="icon"', 'apple-touch-icon',
       'application/ld+json', 'og:', 'twitter:', 'name="robots"', 'mobile-web-app-capable', '<!--', '/src/assets/images/himmih-icon-hd.png',
     ]) {
       expect(html, absent).not.toContain(absent);

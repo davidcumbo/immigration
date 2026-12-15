@@ -5,8 +5,12 @@
  * dots under the logo until the Home feed has painted at least two items
  * (or settled empty / error / a non-home route), so the member does not land
  * on a skeleton and wait. The dots run for the whole processing wait
- * (`data-boot-waiting`).
+ * (`data-boot-waiting`, also set by public/boot-splash.js on first paint).
  * Ads / Business still dismiss on first paint via hideBootSplash().
+ *
+ * Native Capacitor strips `#boot-splash` (vite/appHtml.ts) and keeps the OS
+ * launch screen until this module calls firstPaint — same two-post gate. Never
+ * hide the native splash on React's first paint alone (that flash is a defect).
  *
  * Safe when the element was never present (plain browser tab) or already
  * removed by the long safety ceiling in public/boot-splash.js (20s — only if
@@ -21,6 +25,9 @@ import {
 
 /** Visible feed cards required before the splash may leave (owner: first + second). */
 export const BOOT_SPLASH_MIN_FEED_ITEMS = 2;
+
+/** Matches `#boot-splash.boot-splash-hidden` transition (index.html). */
+export const BOOT_SPLASH_FADE_MS = 250;
 
 let holdArmed = false;
 let released = false;
@@ -58,6 +65,37 @@ function clearSplashCanvasPaint(): void {
   }
 }
 
+function clearStandaloneBootFlag(): void {
+  try {
+    document.documentElement.removeAttribute('data-standalone-boot');
+  } catch {
+    /* ignore */
+  }
+}
+
+/**
+ * One exit: fade the web splash (if any), then clear canvas paint and release
+ * the native launch screen — never clear paint while opacity is still 1 (that
+ * flashes Layout paper under the mark).
+ */
+function dismissSplashLayers(): void {
+  const el = document.getElementById('boot-splash');
+  if (el) {
+    el.classList.add('boot-splash-hidden');
+    el.removeAttribute('data-boot-waiting');
+    window.setTimeout(() => {
+      el.remove();
+      clearSplashCanvasPaint();
+      clearStandaloneBootFlag();
+      paintNativeOnce();
+    }, BOOT_SPLASH_FADE_MS);
+    return;
+  }
+  clearSplashCanvasPaint();
+  clearStandaloneBootFlag();
+  paintNativeOnce();
+}
+
 export function hideBootSplash(): void {
   noteSplashConsumed();
   if (released) {
@@ -66,14 +104,7 @@ export function hideBootSplash(): void {
   }
   released = true;
   holdArmed = false;
-  clearSplashCanvasPaint();
-  const el = document.getElementById('boot-splash');
-  if (el) {
-    el.classList.add('boot-splash-hidden');
-    el.removeAttribute('data-boot-waiting');
-    window.setTimeout(() => el.remove(), 250);
-  }
-  paintNativeOnce();
+  dismissSplashLayers();
 }
 
 /**
@@ -81,6 +112,9 @@ export function hideBootSplash(): void {
  * the processing wait. No-op when there is no splash (browser tab), it was
  * already released, or this is a mid-session reload (splash already shown /
  * `data-standalone-boot` never set because suppress/shown flags skipped it).
+ *
+ * Native Capacitor: `#boot-splash` is stripped; hold the OS splash until Home
+ * reports ready — do not call firstPaint here.
  */
 export function armBootSplashUntilHomeReady(): void {
   if (released || hasShownSplashRef.current || splashAlreadyShownThisSession()) {
@@ -88,21 +122,18 @@ export function armBootSplashUntilHomeReady(): void {
     hideBootSplash();
     return;
   }
-  if (!document.documentElement.hasAttribute('data-standalone-boot')) {
+  const el = document.getElementById('boot-splash');
+  const standalone = document.documentElement.hasAttribute('data-standalone-boot');
+  // Phone build: no web splash markup; OS SplashScreen stays until dismissSplashLayers.
+  const nativeHold = Boolean(nativeBridge()) && !el;
+  if (!standalone && !nativeHold) {
     // Plain browser tab, or boot-splash.js skipped the marketing splash.
     paintNativeOnce();
     noteSplashConsumed();
     return;
   }
-  const el = document.getElementById('boot-splash');
-  if (!el) {
-    // No splash to hold — still release the native launch screen on first paint.
-    paintNativeOnce();
-    noteSplashConsumed();
-    return;
-  }
   holdArmed = true;
-  el.setAttribute('data-boot-waiting', '1');
+  if (el) el.setAttribute('data-boot-waiting', '1');
 }
 
 /** True while social is waiting on the first Home feed paint. */
@@ -122,16 +153,9 @@ export function reportHomeFeedBootReady(visibleCount: number): void {
   released = true;
   holdArmed = false;
   noteSplashConsumed();
-  clearSplashCanvasPaint();
   requestAnimationFrame(() => {
     requestAnimationFrame(() => {
-      const el = document.getElementById('boot-splash');
-      if (el) {
-        el.classList.add('boot-splash-hidden');
-        el.removeAttribute('data-boot-waiting');
-        window.setTimeout(() => el.remove(), 250);
-      }
-      paintNativeOnce();
+      dismissSplashLayers();
     });
   });
 }

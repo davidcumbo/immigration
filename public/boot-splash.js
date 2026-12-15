@@ -68,12 +68,24 @@
     try {
       root.style.backgroundColor = splashBg;
       if (document.body) document.body.style.backgroundColor = splashBg;
+      // Dots from the first standalone frame — never wait for React to arm them
+      // (that mid-wait pop reads as a flicker).
+      var splash = document.getElementById('boot-splash');
+      if (splash) splash.setAttribute('data-boot-waiting', '1');
     } catch (e) { /* ignore */ }
   }
   paintSplashCanvas();
   if (!document.body) {
     document.addEventListener('DOMContentLoaded', paintSplashCanvas, { once: true });
   }
+  // Decode the mark before first paint when the browser allows it — avoids an
+  // empty canvas then a logo pop (the other common open flicker).
+  try {
+    var mark = new Image();
+    mark.decoding = 'sync';
+    mark.src = '/icons/himmih-splash-mark.png';
+    if (typeof mark.decode === 'function') mark.decode().catch(function () { /* ignore */ });
+  } catch (e) { /* ignore */ }
 
   // Safety ceiling only — Home dismisses when ≥2 posts are ready
   // (src/lib/bootSplash.ts + Feed.tsx). Must NOT cut the wait short, or the

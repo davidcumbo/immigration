@@ -2,8 +2,8 @@
  * The phone's chrome around the page: the launch screen, the status bar and the keyboard.
  *
  * The launch screen (capacitor.config.ts: launchAutoHide off) stays until Home has drawn the
- * first two posts (src/lib/bootSplash.ts → firstPaint via hideBootSplash) — so a cold start
- * never lands on a waiting skeleton. The status bar follows the
+ * first two posts (src/lib/bootSplash.ts → firstPaint via dismissSplashLayers) — never on
+ * React's first paint alone (that flash is forbidden). The status bar follows the
  * theme the member chose (index.css's data-theme): light text on the dark theme, dark on the
  * light one. On Android the bar itself is painted the page's own ground. Shorts hide the bar
  * entirely (setStatusBarHidden) so battery/network/clock never sit over the video.
@@ -21,7 +21,10 @@ let themePlatform: NativePlatform | null = null;
 
 export async function hideLaunchScreen(): Promise<void> {
   try {
-    await SplashScreen.hide({ fadeOutDuration: 200 });
+    // Feed is already painted under the OS splash (bootSplash two-post gate +
+    // double rAF). Zero fade — a second 200ms fade on top of the web splash
+    // fade (or onto a settling column) reads as a professional-grade flicker.
+    await SplashScreen.hide({ fadeOutDuration: 0 });
   } catch {
     // Already hidden, or no launch screen on this platform.
   }

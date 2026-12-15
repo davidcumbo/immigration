@@ -6,6 +6,10 @@
 
     <meta name="theme-color" content="#000000" />
 
+    <!-- Splash mark: stable public URL + preload so the airplane is decoded
+         before #boot-splash paints (never a blank canvas then a logo pop). -->
+    <link rel="preload" href="/icons/himmih-splash-mark.png" as="image" type="image/png" fetchpriority="high" />
+
     <!-- Boot splash (native-style launch screen, installed-app only — see
          #boot-splash markup near the end of <body> for the full rationale).
          This tiny synchronous script has to run before body's first paint and
@@ -236,25 +240,16 @@
   </head>
   <body>
     <!-- Native-style launch screen: the header's plane mark on the member's theme
-         ground — himmih-icon-hd.png is that same mark cut at full resolution from
-         public/icons/icon-512.png (the 248px header file blurs at 168pt on a 3x
-         screen; only the white connected to the edge was removed, so the plane's
-         highlights stay and it still reads on black) — with the name
-         HIMMIH TRIP at the foot — the owner's call (2026-10-06).
-         Dark is the default and matches manifest background_color
-         (#000000), so the OS-drawn first frame meets it without a seam; a member
-         on the light theme sees that one OS frame in black. Only ever visible
-         in standalone/home-screen mode (see the <head> script above) — a plain
-         browser tab never sees it: the web and the installed app split there.
-         Plain static markup on purpose: it has to paint before the stylesheet,
-         the fonts, or any JS has loaded, which is the whole point (replacing
-         what would otherwise be a blank flash on a cold app launch). Stays up
-         with four thick bouncing dots under the logo until Home has drawn the first
-         two posts (src/lib/bootSplash.ts + Feed.tsx). boot-splash.js only has a long
-         safety ceiling — it must not cut the two-post wait short. -->
+         ground — /icons/himmih-splash-mark.png is the HD mark (from himmih-icon-hd /
+         icon-512) at a stable public URL so preload + decode finish before paint.
+         Dark matches manifest background_color (#000000). Only visible in
+         standalone/home-screen mode (see the <head> script above). Stays up with
+         four bouncing dots from the first frame until Home has drawn ≥2 posts
+         (src/lib/bootSplash.ts + Feed.tsx). Native Capacitor strips this markup
+         and holds the OS SplashScreen on the same gate. -->
     <div id="boot-splash" aria-hidden="true">
       <div class="boot-splash-mark">
-        <img src="/src/assets/images/himmih-icon-hd.png" alt="" width="493" height="146" />
+        <img src="/icons/himmih-splash-mark.png" alt="" width="493" height="146" decoding="sync" fetchpriority="high" />
         <div class="boot-splash-dots" aria-hidden="true">
           <span></span><span></span><span></span><span></span>
         </div>
