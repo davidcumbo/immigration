@@ -59,10 +59,28 @@
 
   root.setAttribute('data-standalone-boot', '1');
 
-  // Cold start ceiling: release by 1.5s even if Home never reports ready.
+  // Same as /compose (CreatePostModal): paint html/body with the splash canvas so
+  // iOS safe-area / overscroll never flashes Layout `bg-background` as a pale
+  // strip under the home indicator while the airplane splash is up.
+  // This script runs in <head>, so body may not exist yet — apply when it does.
+  var splashBg = { dark: '#000000', light: '#FFFFFF', pink: '#FDE7F0', mono: '#000000' }[look];
+  function paintSplashCanvas() {
+    try {
+      root.style.backgroundColor = splashBg;
+      if (document.body) document.body.style.backgroundColor = splashBg;
+    } catch (e) { /* ignore */ }
+  }
+  paintSplashCanvas();
+  if (!document.body) {
+    document.addEventListener('DOMContentLoaded', paintSplashCanvas, { once: true });
+  }
+
+  // Safety ceiling only — Home dismisses when ≥2 posts are ready
+  // (src/lib/bootSplash.ts + Feed.tsx). Must NOT cut the wait short, or the
+  // member lands on a feed still painting cards. 20s covers a broken Home.
   window.setTimeout(function () {
     try { sessionStorage.setItem('bootSplashSession', 'shown'); } catch (e) { /* ignore */ }
     var el = document.getElementById('boot-splash');
     if (el) el.remove();
-  }, 1500);
+  }, 20000);
 })();

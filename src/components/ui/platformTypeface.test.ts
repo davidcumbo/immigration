@@ -55,18 +55,15 @@ describe('platform typeface', () => {
     expect(face).toMatch(/tokens\.css/);
   });
 
-  it('keeps the header and boot splash platform name on Inter', () => {
+  it('keeps the header platform name on Inter (splash is mark-only, no foot brand)', () => {
     const nav = read('components/Navigation.tsx');
     const social = read('index.css');
     const splash = readFileSync(resolve(root, '../index.html'), 'utf8');
-    const splashFace = splash.match(/#boot-splash p \{([^}]+)\}/)?.[1] ?? '';
     expect(nav).toMatch(/platform-name[^>]*>HIMMIH TRIP</);
     expect(nav).not.toMatch(/font-wordmark[^>]*>HIMMIH TRIP</);
     expect(social).toMatch(/\.platform-name \{[\s\S]*?var\(--font-sans\)/);
-    expect(splashFace).toMatch(/\bInter\b/);
-    expect(splashFace).not.toContain('Grand Hotel');
-    expect(splashFace).not.toContain('Manrope');
-    expect(splashFace).not.toContain('-apple-system');
+    expect(splash).not.toContain('<p>HIMMIH TRIP</p>');
+    expect(splash).not.toMatch(/#boot-splash p\s*\{/);
   });
 
   it('keeps profile / messages chrome on Inter via --font-sans', () => {

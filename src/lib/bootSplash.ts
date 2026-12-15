@@ -9,7 +9,8 @@
  * Ads / Business still dismiss on first paint via hideBootSplash().
  *
  * Safe when the element was never present (plain browser tab) or already
- * removed by the fallback timeout in public/boot-splash.js.
+ * removed by the long safety ceiling in public/boot-splash.js (20s — only if
+ * Home never reports; must not preempt the two-post wait).
  */
 
 import { nativeBridge } from './nativeBridge';
@@ -47,6 +48,16 @@ export function bootSplashAlreadyConsumed(): boolean {
  * Removes the splash (fade then DOM remove). Idempotent.
  * Also drops the native Capacitor launch screen on the same beat.
  */
+/** Clears the splash canvas paint on html/body (set by public/boot-splash.js). */
+function clearSplashCanvasPaint(): void {
+  try {
+    document.documentElement.style.backgroundColor = '';
+    document.body.style.backgroundColor = '';
+  } catch {
+    /* ignore */
+  }
+}
+
 export function hideBootSplash(): void {
   noteSplashConsumed();
   if (released) {
@@ -55,6 +66,7 @@ export function hideBootSplash(): void {
   }
   released = true;
   holdArmed = false;
+  clearSplashCanvasPaint();
   const el = document.getElementById('boot-splash');
   if (el) {
     el.classList.add('boot-splash-hidden');
@@ -110,6 +122,7 @@ export function reportHomeFeedBootReady(visibleCount: number): void {
   released = true;
   holdArmed = false;
   noteSplashConsumed();
+  clearSplashCanvasPaint();
   requestAnimationFrame(() => {
     requestAnimationFrame(() => {
       const el = document.getElementById('boot-splash');

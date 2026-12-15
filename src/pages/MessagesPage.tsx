@@ -599,6 +599,29 @@ export function MessagesPage({
     suppressAutoScrollRef.current = false;
   }, [selectedConv?.id]);
 
+  // Phone conversation: paint html/body with the Messages canvas so the strip
+  // under the home indicator matches the room (same class of bug as /compose).
+  useEffect(() => {
+    if (isDock || !selectedConv) return;
+    const probe = document.createElement('div');
+    probe.className = 'imsg';
+    probe.style.cssText = 'position:fixed;left:0;top:0;width:0;height:0;visibility:hidden;pointer-events:none';
+    document.body.appendChild(probe);
+    const bg = getComputedStyle(probe).getPropertyValue('--imsg-bg').trim()
+      || getComputedStyle(probe).backgroundColor
+      || '#000000';
+    document.body.removeChild(probe);
+    const root = document.documentElement;
+    const previousRoot = root.style.backgroundColor;
+    const previousBody = document.body.style.backgroundColor;
+    root.style.backgroundColor = bg;
+    document.body.style.backgroundColor = bg;
+    return () => {
+      root.style.backgroundColor = previousRoot;
+      document.body.style.backgroundColor = previousBody;
+    };
+  }, [isDock, selectedConv, theme]);
+
   useEffect(() => {
     const init = async () => {
       if (user) {
@@ -1744,14 +1767,19 @@ export function MessagesPage({
       </div>
 
       {/* Main Chat Area */}
-      <div className={cn(
-        'relative h-full flex-1 flex-col bg-background',
-        isDock
-          ? (selectedConv ? 'flex' : 'hidden')
-          : selectedConv
-            ? 'fixed inset-0 z-[9999] flex h-[100dvh] md:relative md:inset-auto md:z-auto md:h-full'
-            : 'hidden md:flex'
-      )}>
+      <div
+        className={cn(
+          /* Own canvas colour (imsg), not Layout `bg-background` — that paper peeks
+             as a pale strip under the home indicator when the pane is 100dvh-only. */
+          'relative h-full flex-1 flex-col',
+          isDock
+            ? (selectedConv ? 'flex' : 'hidden')
+            : selectedConv
+              ? 'fixed inset-0 z-[9999] flex min-h-[100dvh] min-h-[100svh] md:relative md:inset-auto md:z-auto md:h-full md:min-h-0'
+              : 'hidden md:flex',
+        )}
+        style={!isDock && selectedConv ? { background: 'var(--imsg-bg)', boxShadow: '0 100px 0 100px var(--imsg-bg)' } : undefined}
+      >
         <AnimatePresence mode="wait">
           {selectedConv ? (
             <motion.div 

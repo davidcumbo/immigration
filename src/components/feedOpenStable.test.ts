@@ -31,4 +31,15 @@ describe('Home feed opens stably', () => {
       /\}, \[session, feed\.status, feed\.items\]/,
     );
   });
+
+  it('holds the splash until at least two posts are ready (not a short timer)', () => {
+    expect(feed).toContain('BOOT_SPLASH_MIN_FEED_ITEMS');
+    expect(feed).toMatch(/feedPostCount >= BOOT_SPLASH_MIN_FEED_ITEMS/);
+    expect(feed).toMatch(/item\.type === 'post'/);
+    const splash = readSource('src/lib/bootSplash.ts');
+    expect(splash).toMatch(/BOOT_SPLASH_MIN_FEED_ITEMS = 2/);
+    const js = readSource('public/boot-splash.js');
+    expect(js).toContain('20000');
+    expect(js).not.toMatch(/\}, 1500\);/);
+  });
 });

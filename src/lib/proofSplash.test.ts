@@ -78,10 +78,11 @@ describe('PROOF_SPLASH Test B — Atualizar reload suppresses splash, same URL',
 });
 
 describe('PROOF_SPLASH Test C — kill + reopen shows splash once', () => {
-  it('boot-splash.js shows when sessionStorage empty and marks shown ≤1.5s', () => {
+  it('boot-splash.js shows when sessionStorage empty; safety ceiling 20s (Home holds for ≥2 posts)', () => {
     const js = read('public/boot-splash.js');
     expect(js).toContain("sessionStorage.setItem('bootSplashSession', 'shown')");
-    expect(js).toContain('1500');
+    expect(js).toContain('20000');
+    expect(js).not.toMatch(/\}, 1500\);/);
     expect(js).toContain("getItem('bootSplashSession') === 'shown'");
     // Kill clears sessionStorage — empty → show path (data-standalone-boot).
     expect(js).toContain("setAttribute('data-standalone-boot', '1')");

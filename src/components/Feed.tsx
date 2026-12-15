@@ -402,10 +402,10 @@ export function Feed() {
 
   // Standalone / native splash stays until the first two posts are drawn AND the
   // open rails window has frozen — otherwise the splash fades onto a column that
-  // is still inserting rails above the fold (same open-thrash class). Latch once
-  // so feed item identity churn cannot re-schedule hide. Gate on session (not
-  // isAnonymous) so publicFeedGuard still finds PublicLanding as the first
-  // anonymous early-return block.
+  // is still inserting rails / painting cards (owner: wait for ≥2 processed
+  // posts). Latch once so feed item identity churn cannot re-schedule hide.
+  // Gate on session (not isAnonymous) so publicFeedGuard still finds
+  // PublicLanding as the first anonymous early-return block.
   const bootSplashLatched = useRef(false);
   useEffect(() => {
     if (bootSplashLatched.current) return;

@@ -25,14 +25,13 @@ type Tab = 'for_you' | 'following';
 /**
  * The Shorts surface.
  *
- * Edge-to-edge: the video canvas is the full `100dvh` viewport, drawn to the physical
- * top of the phone. On the native app the system status bar (battery, network, clock)
- * is hidden for the whole visit (`useShortsImmersive`); controls still clear the notch
- * via `env(safe-area-inset-*)`. Navbar/BottomNav are `position: fixed` overlays elsewhere
- * and do not render on this route. `dvh` rather than `vh` so an iOS address bar collapsing
- * does not leave a card cropped or a gap under it. The video fits inside the canvas
- * (shortFitMode = contain): whole clip visible, never enlarged past natural size; leftover
- * bands are a frosted reflection of the poster.
+ * Edge-to-edge: the video canvas is `position: fixed; inset: 0` (same full-bleed as
+ * /compose), so Layout `bg-background` cannot peek as a pale bar under the home
+ * indicator. On the native app the system status bar is hidden for the whole visit
+ * (`useShortsImmersive`); controls still clear the notch via `env(safe-area-inset-*)`.
+ * Navbar is hidden on this route; the collapsed BottomNav FAB may still float over
+ * the canvas. The video fits inside (shortFitMode = contain): whole clip visible,
+ * never enlarged past natural size; leftover bands are a frosted reflection of the poster.
  *
  * `data-motion="off"`: the platform's route spring and scroll reveals never touch this
  * surface (lib/viewportMotion.ts). They slid the page and faded each Short in for most of
@@ -160,7 +159,7 @@ function ShortsPageChrome({
   const chromeTop = cn('short-chrome', 'short-chrome--top', chromeIdle && 'short-chrome--idle');
 
   return (
-    <div data-motion="off" className="flex h-[100dvh] w-full justify-center overflow-hidden bg-[#1a1a1b]">
+    <div data-motion="off" className="fixed inset-0 z-40 flex w-full justify-center overflow-hidden bg-black">
       <div className="relative h-full w-full overflow-hidden bg-black md:w-auto md:aspect-[9/16] md:border-x md:border-white/10">
       {/* Tabs float over the canvas rather than pushing it down, so the video keeps the
           whole canvas to be fitted into. They used to clear the fixed Navbar's 2rem; the
