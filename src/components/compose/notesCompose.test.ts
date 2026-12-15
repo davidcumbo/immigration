@@ -269,10 +269,15 @@ describe('Notes-style publication composer', () => {
     expect(composer).toContain('visualViewport');
     expect(composer).toContain('keyboardInset');
     expect(composer).toContain('keyboardOpen');
+    expect(composer).toContain('viewportKeyboardPx');
+    expect(composer).toContain('softKeyboardOpen');
     expect(composer).toContain('notes-compose--writing');
+    expect(composer).toContain('notes-compose--selecting');
     expect(composer).toContain('hideDockForTyping');
     expect(composer).toContain('hasTextSelection');
     expect(composer).toContain('selectionUpdate');
+    expect(composer).toContain('selectionchange');
+    expect(composer).toContain('domHasRangeInEditor');
     expect(composer).toContain('IOS_ACCESSORY_PX');
     expect(composer).toContain('focusin');
     expect(composer).toContain("focus('end')");
@@ -282,6 +287,10 @@ describe('Notes-style publication composer', () => {
     expect(composer).toContain('dismissKeyboardForRange');
     expect(composer).toContain("setAttribute('inputmode', 'none')");
     expect(composer).toContain('keyboardSuppressedForSelection');
+    // Dock stays visible while selecting (focus alone must not trigger --writing).
+    expect(composer).toContain('softKeyboardOpen && !hasTextSelection');
+    expect(css).toContain('.notes-compose--selecting .notes-compose-dock');
+    expect(css).toMatch(/\.notes-compose--selecting[\s\S]*?visibility:\s*visible\s*!important/);
     // Aa panel: Limpar a seleção beside Tamanho deletes the highlighted range.
     expect(composer).toContain('notes-compose-format-head');
     expect(composer).toContain('notes-compose-clear-selection');

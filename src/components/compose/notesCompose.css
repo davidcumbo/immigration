@@ -44,6 +44,13 @@
   pointer-events: none;
 }
 
+/* Selection must keep the glass bar + Aa panel on screen (never hide mid-select). */
+:is(#root, body) .notes-compose--selecting .notes-compose-dock,
+:is(#root, body) .notes-compose--selecting .notes-compose-format {
+  visibility: visible !important;
+  pointer-events: auto;
+}
+
 :is(#root, body) .notes-compose-top {
   position: absolute;
   top: env(safe-area-inset-top, 0px);
