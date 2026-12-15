@@ -2,10 +2,15 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.433** |
-| **Name** | **Comment compose without viewer avatar** |
+| **Version** | **1.0.434** |
+| **Name** | **Voice record strip matches comment input pill** |
 | **Declared** | 2026-12-15
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
+
+## 1.0.434 — Voice record strip matches comment input pill
+
+- `VoiceNoteComposer` recording/preview bar uses the same **38px** height and full capsule as `ui-input`
+- Trash / eliminate is hidden while recording (still available after stop, in preview)
 
 ## 1.0.433 — Comment compose without viewer avatar
 
