@@ -53,11 +53,10 @@ import {
   Compass,
   CircleHelp,
   RotateCcw,
-  Maximize2,
-  Minimize2,
   Menu,
   Paperclip,
   MoreHorizontal,
+  LayoutGrid,
   Star
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
@@ -67,7 +66,7 @@ import { RelocationDashboardSkeleton } from '../components/relocation/Relocation
 import { AssistantProposalCards, ProposalNoticeLine, useAssistantProposals, type ProposalCard } from '../components/ai/AssistantProposals';
 import { fillCopy } from '../lib/bookingTime';
 import { ChatMarkdown } from '../components/journey/ChatMarkdown';
-import { PanfiloAnswerHeader, PanfiloChatHeader, PanfiloComposer, PanfiloMessageActions } from '../components/ai/PanfiloChat';
+import { PanfiloAnswerHeader, PanfiloComposer, PanfiloMessageActions, RoundMenu, type PanfiloMenuItem } from '../components/ai/PanfiloChat';
 import { PanfiloOpeningShell } from '../components/ai/PanfiloOpeningShell';
 import { useChatFollow } from '../hooks/useChatFollow';
 import { useElementHeight } from '../hooks/useElementHeight';
@@ -2987,6 +2986,46 @@ export function MyJourneyPage() {
     && discoveryMessages.length === 0
     && !isDiscoveryChatOpen;
 
+  // Chat menu lives on the platform PageHeader when Muse Chat is open — never a second Panfilo chrome bar.
+  const discoveryChatMenuItems: PanfiloMenuItem[] = [
+    ...(profile?.planning_stage !== 'exploring' ? [{
+      key: 'briefing',
+      label: t('relocBriefingButton'),
+      icon: <Sparkles size={18} />,
+      onSelect: () => void handleSendDiscoveryMessage(t('relocBriefingPrompt')),
+      disabled: isDiscoverySending,
+    }] : []),
+    {
+      key: 'starred',
+      label: showDiscoveryStarredOnly ? t('showAllMessages') : t('showStarredOnly'),
+      icon: <Star size={18} className={showDiscoveryStarredOnly ? 'fill-current' : ''} />,
+      active: showDiscoveryStarredOnly,
+      onSelect: () => setShowDiscoveryStarredOnly((v) => !v),
+    },
+    {
+      key: 'library',
+      label: t('journeyMuseLibrary') || t('myJourney'),
+      icon: <LayoutGrid size={18} />,
+      onSelect: () => handleMuseSurfaceChange('library'),
+    },
+    {
+      key: 'close',
+      label: t('close'),
+      icon: <X size={18} />,
+      onSelect: () => {
+        setIsDiscoveryChatOpen(false);
+        endPanfiloJourneyChat();
+      },
+    },
+    {
+      key: 'restart',
+      label: t('restartConversation'),
+      icon: <RotateCcw size={18} />,
+      onSelect: () => { void handleResetDiscoveryChat(); },
+      disabled: isDiscoverySending,
+    },
+  ];
+
   // `overflow-x: clip` on the root — never `overflow-hidden` / `overflow-y-auto`: that made
   // the page a scroll box and killed sticky PageHeader (same lesson as contact-profile).
   return (
@@ -3063,8 +3102,8 @@ export function MyJourneyPage() {
           <PageHeader
             backTo="/"
             left={menuBtn}
-            title={museConversationTitle}
-            subtitle={museProcessSubtitle || undefined}
+            title="Panfilo.ai"
+            subtitle={museProcessSubtitle || t('myJourney')}
             right={(
               <>
                 <button
@@ -3076,15 +3115,12 @@ export function MyJourneyPage() {
                 >
                   <Paperclip size={18} />
                 </button>
-                <button
-                  type="button"
+                <RoundMenu
+                  label={t('moreOptions')}
+                  icon={<MoreHorizontal size={18} aria-hidden="true" />}
+                  items={discoveryChatMenuItems}
                   className="ui-control"
-                  aria-label={t('moreOptions') || 'More'}
-                  title={t('moreOptions') || 'More'}
-                  onClick={() => handleMuseSurfaceChange('library')}
-                >
-                  <MoreHorizontal size={18} />
-                </button>
+                />
               </>
             )}
           />
@@ -3184,75 +3220,15 @@ export function MyJourneyPage() {
                 </section>
               )}
 
-              {/* Inline Panfilo.ai chat card — the panel's one general chat (it was the discovery chat; it now
-                  also reads the plan and proposes changes), same visual pattern as the interview simulator. */}
-              {discoveryMessages.length > 0 && isDiscoveryChatOpen && isDiscoveryExpanded && (
+              {/* Inline Panfilo.ai chat — only on Muse Chat. Platform PageHeader is the sole chrome (no PanfiloChatHeader). */}
+              {museSurface === 'chat' && discoveryMessages.length > 0 && isDiscoveryChatOpen && isDiscoveryExpanded && (
                 <motion.div
                   ref={discoveryChatCardRef}
                   // Full screen there is no page to fade in over — handed over from the Home it takes the shell's place at once.
                   initial={isDiscoveryExpanded ? false : { opacity: 0, y: 20 }}
                   animate={{ opacity: 1, y: 0 }}
-                  className={museSurface === 'chat'
-                    ? "journey-muse-chat flex flex-col flex-1 min-h-0"
-                    : isDiscoveryExpanded
-                      ? "pf-fullscreen"
-                      : "scroll-mt-20 journey-panel flex flex-col"
-                  }
-                  style={!isDiscoveryExpanded && toolsCardHeight !== null ? { height: toolsCardHeight } : undefined}
+                  className="journey-muse-chat flex flex-col flex-1 min-h-0"
                 >
-                  <PanfiloChatHeader
-                    title="Panfilo.ai"
-                    subtitle={t('myJourney')}
-                    busy={isDiscoverySending}
-                    floating={isDiscoveryExpanded}
-                    onBack={() => {
-                      minimizePanfiloJourneyChat();
-                      leavePage();
-                    }}
-                    backLabel={t('minimize')}
-                    menuLabel={t('moreOptions')}
-                    menuItems={[
-                      ...(profile?.planning_stage !== 'exploring' ? [{
-                        key: 'briefing',
-                        label: t('relocBriefingButton'),
-                        icon: <Sparkles size={18} />,
-                        onSelect: () => void handleSendDiscoveryMessage(t('relocBriefingPrompt')),
-                        disabled: isDiscoverySending,
-                      }] : []),
-                      {
-                        key: 'starred',
-                        label: showDiscoveryStarredOnly ? t('showAllMessages') : t('showStarredOnly'),
-                        icon: <Star size={18} className={showDiscoveryStarredOnly ? 'fill-current' : ''} />,
-                        active: showDiscoveryStarredOnly,
-                        onSelect: () => setShowDiscoveryStarredOnly((v) => !v),
-                      },
-                      {
-                        key: 'expand',
-                        label: t('minimize'),
-                        icon: <Minimize2 size={18} />,
-                        onSelect: () => {
-                          minimizePanfiloJourneyChat();
-                          leavePage();
-                        },
-                      },
-                      {
-                        key: 'close',
-                        label: t('close'),
-                        icon: <X size={18} />,
-                        onSelect: () => {
-                          setIsDiscoveryChatOpen(false);
-                          endPanfiloJourneyChat();
-                        },
-                      },
-                      {
-                        key: 'restart',
-                        label: t('restartConversation'),
-                        icon: <RotateCcw size={18} />,
-                        onSelect: handleResetDiscoveryChat,
-                        disabled: isDiscoverySending,
-                      },
-                    ]}
-                  />
 
                   {/* Modo PANFILO.ai: the request in progress stays in view above the messages while it is open —
                       outside the list, so following the newest line never scrolls because of it. Folded it is one
