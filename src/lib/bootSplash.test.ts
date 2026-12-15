@@ -42,8 +42,13 @@ describe('index.html launch screen', () => {
     // Full-bleed like /compose: no foot brand strip, no progress bar leftovers.
     expect(html).not.toContain('<p>HIMMIH TRIP</p>');
     expect(html).not.toMatch(/#boot-splash p\s*\{/);
-    expect(html).toMatch(/html\[data-standalone-boot\] #boot-splash[\s\S]*?min-height:\s*100dvh/);
+    expect(html).toMatch(/html\[data-standalone-boot\] #boot-splash[\s\S]*?min-height:\s*100svh/);
     expect(html).toMatch(/html\[data-standalone-boot\] #boot-splash[\s\S]*?box-shadow:\s*0 100px 0 100px #000000/);
+    // Mark stays still (flex centre, no absolute translate); dots stay small.
+    expect(html).toMatch(/#boot-splash \.boot-splash-mark \{[\s\S]*?transform:\s*none/);
+    expect(html).not.toMatch(/#boot-splash \.boot-splash-mark \{[\s\S]*?translate\(-50%/);
+    expect(html).toMatch(/#boot-splash \.boot-splash-dots span \{[\s\S]*?width:\s*7px/);
+    expect(html).toMatch(/translateY\(-3px\)/);
     expect(html).not.toContain('boot-splash-progress');
     expect(html).not.toContain('boot-splash-passport');
     expect(html).not.toContain('boot-splash-passport-fan.js');
