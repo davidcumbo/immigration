@@ -166,6 +166,7 @@ import {
 import { HOME_STRIP_LIMIT, HOME_STRIPS_WAIT_MS } from '../lib/homeStrips';
 import { queryKeys } from '../lib/queryKeys';
 import { clearPlaybackTokenCache } from '../lib/shortsClient';
+import { resetHomeShortsRailFreeze } from '../lib/homeShortsRailFreeze';
 import { QUERY_TIMING } from '../lib/queryPolicy';
 import { __testing as feedInteractionsTesting } from '../lib/feedInteractionMutations';
 import { adoptSessionBlocksViewer, blockUser, clearSessionBlocks, knownBlocks, noteBlocked, unblockUser } from '../lib/recommendations/blocking';
@@ -499,6 +500,8 @@ beforeEach(() => {
   resetHomeAggregator();
   clearSessionBlocks();
   clearPlaybackTokenCache();
+  // Session Shorts-rail freeze must not leak posters (and token mints) across cases.
+  resetHomeShortsRailFreeze();
   window.localStorage.clear();
   // Signed in, as lib/AuthContext.tsx adopts the session (mocked here).
   adoptSessionBlocksViewer(VIEWER);

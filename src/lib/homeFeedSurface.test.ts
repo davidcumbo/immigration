@@ -31,6 +31,7 @@ describe('the Shorts strip in the feed (owner, 2026-12-06)', () => {
   it('keeps a fuller Shorts strip when a thin aggregator seed arrives', () => {
     expect(HOME_FEED).toContain('preferFullerViralShortsSeed');
     expect(readSource('src/lib/shortsFeedOrder.ts')).toContain('never collapse to a thin');
+    expect(readSource('src/lib/homeShortsRailFreeze.ts')).toContain('resetHomeShortsRailFreeze');
   });
 
 

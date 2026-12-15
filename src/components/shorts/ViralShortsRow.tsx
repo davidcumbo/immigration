@@ -137,8 +137,11 @@ export const ViralShortsRow = React.memo(function ViralShortsRow({
   const knownBlocked = useKnownStoryBlocks(session?.user?.id, fetchedShorts ? answerAskedAt(fetchedShorts) : Number.POSITIVE_INFINITY);
   // Once this generation has painted posters, never collapse/shrink the strip because a
   // late seed emptied or thinned the live list (BUG A + owner 2026-12-14).
-  // Session freeze survives remounts within the same feed generation.
-  const frozenRailRef = useRef<ShortFeedItem[] | null>(readHomeShortsRailFreeze(generation));
+  // Session freeze (generation-scoped) survives remounts; skipped while generation is unknown
+  // so cold-open tests / boot do not mint tokens from a leaked freeze.
+  const frozenRailRef = useRef<ShortFeedItem[] | null>(
+    generation != null ? readHomeShortsRailFreeze(generation) : null,
+  );
   const paintedRef = useRef(Boolean(frozenRailRef.current?.length));
   const shorts = useMemo(() => {
     const held = fetchedShorts ?? [];
@@ -146,21 +149,23 @@ export const ViralShortsRow = React.memo(function ViralShortsRow({
     // Rotate which poster leads / sits mid / ends — stable within a short bucket so the
     // rail does not reshuffle under the thumb on every React render.
     const ordered = orderViralShortsRail(capped);
-    const prior = frozenRailRef.current ?? readHomeShortsRailFreeze(generation);
+    const prior = frozenRailRef.current
+      ?? (generation != null ? readHomeShortsRailFreeze(generation) : null);
     const { rail, nextFrozen } = freezeViralShortsRail(ordered, prior);
     frozenRailRef.current = nextFrozen;
     if (nextFrozen && nextFrozen.length > 0) {
-      writeHomeShortsRailFreeze(generation, nextFrozen);
+      if (generation != null) writeHomeShortsRailFreeze(generation, nextFrozen);
       paintedRef.current = true;
     }
     if (sessionBlocked.size === 0 && knownBlocked.size === 0) return rail;
-    // Soft-hide blocked faces; if every face is blocked, keep the frozen rail so the
-    // strip never collapses mid-scroll.
-    const visible = rail.filter(
+    return rail.filter(
       (short) => !sessionBlocked.has(short.author_user_id) && !knownBlocked.has(short.author_user_id),
     );
-    return visible.length > 0 ? visible : rail;
   }, [fetchedShorts, sessionBlocked, knownBlocked, generation]);
+
+  // Stable identity for the token mint effect — a new array slice of the same ids
+  // must not fire a second /playback-token request.
+  const shortsIdKey = useMemo(() => shorts.map((short) => short.id).join(','), [shorts]);
 
   const [tokens, setTokens] = useState<Record<string, ShortPlaybackToken>>({});
 
@@ -188,9 +193,10 @@ export const ViralShortsRow = React.memo(function ViralShortsRow({
         // discovery row is not worth a toast.
       });
     return () => { cancelled = true; };
-    // `tokens` is deliberately absent — including it re-runs this on its own result.
+    // `tokens` deliberately absent; `shortsIdKey` avoids a second mint when freeze
+    // returns a new array slice of the same ids.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [shorts]);
+  }, [shortsIdKey]);
 
   const [canScrollLeft, setCanScrollLeft] = useState(false);
   const [canScrollRight, setCanScrollRight] = useState(false);

@@ -8,7 +8,7 @@
 
 | Bug | Fix |
 |---|---|
-| **A flicker** | `createShortsPin` + `shorts_carousel:home`; Feed keys `type:id`; `ViewportFeedItem` retain; no `empty:hidden` on strip. **Residual:** solid paint locks freeze (no catalogue swap); session freeze (`homeShortsRailFreeze`) survives remount; never `return null` after paint; reset freeze only on `adoptFreshHead` / PTR. |
+| **A flicker** | `createShortsPin` + `shorts_carousel:home`; Feed keys `type:id`; `ViewportFeedItem` retain; no `empty:hidden` on strip. **Residual:** freeze never shrinks/empties after paint (near-full page seed still updates); session freeze (`homeShortsRailFreeze`) survives remount within a generation; never `return null` after paint; reset freeze only on `adoptFreshHead` / PTR. |
 | **B stuck queue** | `useShortsQueue` / `createChainedShortsLoader` (seed → viral → for_you → browse). Prefetch ≤3 from end; `recycleWhenEmpty={false}`. **Residual:** soft-retry chain once when all sources empty before ending the swipe. |
 
 ## Automated (logic of Tests A–D)
