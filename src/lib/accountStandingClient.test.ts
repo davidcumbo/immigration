@@ -22,8 +22,11 @@ describe('the account standing client', () => {
   });
 
   it('reads with the live token, never cached, and checks the answer', async () => {
-    fetchMock.mockResolvedValue(answer(200, { ok: true, standing: { removed_posts: 3, removed_posts_capped: false } }));
-    expect(await fetchAccountStanding()).toEqual({ status: 'ok', standing: { removedPosts: 3, removedPostsCapped: false } });
+    fetchMock.mockResolvedValue(answer(200, { ok: true, standing: { removed_posts: 3, removed_posts_capped: false, trust: null } }));
+    expect(await fetchAccountStanding()).toEqual({
+      status: 'ok',
+      standing: { removedPosts: 3, removedPostsCapped: false, trust: null },
+    });
     const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
     expect(url).toMatch(/\/api\/account\/standing$/);
     expect(init.cache).toBe('no-store');
@@ -43,7 +46,11 @@ describe('the account standing client', () => {
   });
 
   it('parses only a whole number of removals', () => {
-    expect(parseStandingAnswer({ standing: { removed_posts: 0 } })).toEqual({ removedPosts: 0, removedPostsCapped: false });
+    expect(parseStandingAnswer({ standing: { removed_posts: 0 } })).toEqual({
+      removedPosts: 0,
+      removedPostsCapped: false,
+      trust: null,
+    });
     expect(parseStandingAnswer({ standing: { removed_posts: -1 } })).toBeNull();
     expect(parseStandingAnswer({ standing: { removed_posts: 1.5 } })).toBeNull();
     expect(parseStandingAnswer(null)).toBeNull();

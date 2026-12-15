@@ -191,6 +191,7 @@ import { ACCOUNT_EXIT_HOLD_ROUTE, handleAccountExitHold } from './account/exitHo
 import { NOTIFICATION_PREFERENCES_ROUTE, handleNotificationPreferences } from './account/notifications';
 import { GUIDE_ROUTE, handleGuide } from './account/guide';
 import { ACCOUNT_STANDING_ROUTE, handleAccountStanding } from './account/standing';
+import { parseTrustSnapshot, trustDmCaps } from './trust/dmCaps';
 import { handleAuthRequest, type AuthGatewayDeps } from './auth/gateway';
 import { denyAuthUser, isAuthDenied } from './auth/denylist';
 import { applyAuthGuard, parseAuthGuardOp, type AuthGuardOp, type AuthGuardResult, type AuthGuardState } from './auth/guard';
@@ -2554,15 +2555,27 @@ const handleCommentDeleteRoute = (request: Request, env: Env, ctx: ExecutionCont
 // =====================================================================================
 const MESSAGE_MAX_LENGTH = 5000;      // no DB constraint exists today; same conservative default as comments
 const MESSAGE_IMAGE_URL_MAX_LENGTH = 2048;
-const MESSAGE_CREATE_BURST_MAX = 25;      // per 10 seconds
-const MESSAGE_CREATE_SUSTAINED_MAX = 90;  // per minute — within the brief's 60-120/min band
 
-async function allowMessageCreate(userId: string, env: Env): Promise<{ allowed: boolean; retryAfterSeconds: number }> {
-  if (!(await allowRateLimit(userId, "message-create-burst", 10, MESSAGE_CREATE_BURST_MAX, env))) {
-    return { allowed: false, retryAfterSeconds: 10 };
+/**
+ * Trust-aware DM gates (Phase 1). Caps match enforce_dm_trust_rate_limit() in
+ * 20261215190000_trust_levels_and_dm_caps.sql. Missing snapshot → L0 (fail closed).
+ */
+async function allowMessageCreate(
+  userId: string,
+  token: string,
+  env: Env,
+): Promise<{ allowed: boolean; retryAfterSeconds: number; code?: string }> {
+  const snap = await callUserRpc("trust_my_snapshot", {}, token, env).catch(() => null);
+  const { level, restrictedDm } = parseTrustSnapshot(snap?.ok ? snap.data : null);
+  if (restrictedDm) {
+    return { allowed: false, retryAfterSeconds: 0, code: "TRUST_RESTRICTED" };
   }
-  if (!(await allowRateLimit(userId, "message-create-sustained", 60, MESSAGE_CREATE_SUSTAINED_MAX, env))) {
-    return { allowed: false, retryAfterSeconds: 60 };
+  const caps = trustDmCaps(level);
+  if (!(await allowRateLimit(userId, "message-create-burst", caps.burstWindowSeconds, caps.burstMax, env))) {
+    return { allowed: false, retryAfterSeconds: caps.burstWindowSeconds, code: "RATE_LIMITED" };
+  }
+  if (!(await allowRateLimit(userId, `message-create-trust-${caps.windowSeconds}`, caps.windowSeconds, caps.max, env))) {
+    return { allowed: false, retryAfterSeconds: caps.windowSeconds, code: "TRUST_DM_CAP" };
   }
   return { allowed: true, retryAfterSeconds: 0 };
 }
@@ -2771,10 +2784,23 @@ async function handleMessageCreate(request: Request, env: Env, kind: "direct" | 
   }
   const messageId = typeof body.id === "string" && UUID_RE.test(body.id) ? body.id : crypto.randomUUID();
 
-  const { allowed, retryAfterSeconds } = await allowMessageCreate(userId, env);
-  if (!allowed) {
+  const gate = await allowMessageCreate(userId, token, env);
+  if (!gate.allowed) {
+    if (gate.code === "TRUST_RESTRICTED") {
+      return json(
+        { error: "Messaging is restricted on this account.", code: "TRUST_RESTRICTED" },
+        403,
+      );
+    }
+    const retryAfterSeconds = gate.retryAfterSeconds || 60;
     return json(
-      { error: "Too many messages. Please slow down.", code: "RATE_LIMITED", retryAfterSeconds },
+      {
+        error: gate.code === "TRUST_DM_CAP"
+          ? "Message limit reached for your account level."
+          : "Too many messages. Please slow down.",
+        code: gate.code || "RATE_LIMITED",
+        retryAfterSeconds,
+      },
       429,
       { "Retry-After": String(retryAfterSeconds) },
     );
@@ -8300,6 +8326,7 @@ const handlers = {
           getUserId: (t: string) => getUserId(t, env),
           allowRateLimit: (key: string, kind: string, windowSeconds: number, max: number) => allowRateLimit(key, kind, windowSeconds, max, env),
           callUserSelect: (query: string, token: string) => callUserSelect(query, token, env),
+          callUserRpc: (fn: string, args: Record<string, unknown>, token: string) => callUserRpc(fn, args, token, env),
           json,
         });
       }
