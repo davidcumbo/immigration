@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
+import { createPortal } from 'react-dom';
 import { openSafeExternalUrl } from '../lib/openSafeExternalUrl';
 import { supabase } from '../lib/supabase';
 import { commentApi, socialApi, describeSocialNotice } from '../lib/socialApi';
@@ -1267,7 +1268,9 @@ export const CommentSection: React.FC<CommentSectionProps> = ({ postId, session,
     setReplyCaret, setMentionActive, clearMentionSuggest, highlightedCommentId,
   };
 
-  return (
+  // Always on document.body: Shorts (and any transform/overflow host) must not nest
+  // this fixed sheet — vertical pans would hit the snap feed instead of the list.
+  const sheet = (
     <CommentRowsContext.Provider value={rowContext}>
       <div className="fixed inset-0 z-[10000] flex flex-col justify-end sm:items-center sm:justify-center" onClick={onClose}>
         <motion.div
@@ -1287,8 +1290,8 @@ export const CommentSection: React.FC<CommentSectionProps> = ({ postId, session,
           role="dialog"
           aria-modal="true"
           aria-label={t('comments')}
-          className="ui-card ui-card--flush ui-card--sheet ui-liquid-dialog ui-liquid-dialog--sheet ui-liquid--dark media-frost-panel relative flex w-full flex-col sm:max-w-lg"
-          style={{ height: 'min(82vh, 720px)' }}
+          className="ui-card ui-card--flush ui-card--sheet ui-liquid-dialog ui-liquid-dialog--sheet ui-liquid--dark media-frost-panel relative flex w-full flex-col overflow-hidden sm:max-w-lg"
+          style={{ height: 'min(82vh, 720px)', maxHeight: 'min(82vh, 720px)' }}
         >
           <div className="ui-sheet-head">
             <h3 className="ui-section-label">{t('comments')}</h3>
@@ -1328,8 +1331,13 @@ export const CommentSection: React.FC<CommentSectionProps> = ({ postId, session,
           )}
 
           {/* The list's own 14px is the sheet's inset: the card owns its padding once.
-              Pages of comments arrive as this scroller nears the sentinel — never the whole thread at once. */}
-          <div ref={listRef} className="flex-1 min-h-0 overflow-y-auto scrollbar-hide p-[14px]">
+              Pages of comments arrive as this scroller nears the sentinel — never the whole thread at once.
+              overscroll-contain keeps the pan on this scrollport (not the Shorts snap feed under it). */}
+          <div
+            ref={listRef}
+            className="min-h-0 flex-1 overflow-y-auto overscroll-contain scrollbar-hide p-[14px]"
+            style={{ WebkitOverflowScrolling: 'touch', touchAction: 'pan-y' }}
+          >
             {loading ? (
               <CommentSkeleton />
             ) : comments.length > 0 ? (
@@ -1460,4 +1468,7 @@ export const CommentSection: React.FC<CommentSectionProps> = ({ postId, session,
       </div>
     </CommentRowsContext.Provider>
   );
+
+  if (typeof document === 'undefined') return sheet;
+  return createPortal(sheet, document.body);
 };

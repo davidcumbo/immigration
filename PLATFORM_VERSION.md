@@ -2,10 +2,15 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.434** |
-| **Name** | **Voice record strip matches comment input pill** |
+| **Version** | **1.0.435** |
+| **Name** | **Comment sheet scrolls on body portal** |
 | **Declared** | 2026-12-15
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
+
+## 1.0.435 — Comment sheet scrolls on body portal
+
+- `CommentSection` always `createPortal`s to `document.body` so Shorts snap/`overflow-hidden` cannot trap vertical pans
+- List scrollport uses `overscroll-contain` + touch pan-y; ShortCard drops the in-card absolute wrapper
 
 ## 1.0.434 — Voice record strip matches comment input pill
 

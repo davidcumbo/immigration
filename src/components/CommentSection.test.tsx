@@ -54,6 +54,9 @@ const session = { user: { id: 'viewer', user_metadata: {} }, access_token: 't' }
 let host: HTMLDivElement;
 let root: Root;
 
+/** Sheet is portaled to document.body (not the React host). */
+const sheetRoot = () => document.body.querySelector<HTMLElement>('[role="dialog"]') ?? document.body;
+
 async function render(onClose: () => void) {
   await act(async () => {
     root.render(
@@ -64,7 +67,7 @@ async function render(onClose: () => void) {
   });
   await act(async () => { await Promise.resolve(); await Promise.resolve(); });
 }
-const buttonsNamed = (text: string) => [...host.querySelectorAll('button')].filter((node) => node.textContent === text);
+const buttonsNamed = (text: string) => [...sheetRoot().querySelectorAll('button')].filter((node) => node.textContent === text);
 
 beforeEach(() => {
   host = document.createElement('div');
@@ -78,6 +81,14 @@ afterEach(() => {
 });
 
 describe('comment sheet rows', () => {
+  it('portals the sheet to document.body so Shorts overflow/snap cannot trap the list', async () => {
+    await render(() => {});
+    const dialog = document.body.querySelector('[role="dialog"]');
+    expect(dialog).toBeTruthy();
+    expect(host.contains(dialog)).toBe(false);
+    expect(document.body.contains(dialog)).toBe(true);
+  });
+
   it('keeps every row — and the button under the finger — when the sheet re-renders', async () => {
     await render(() => {});
     const [reply] = buttonsNamed('reply');
@@ -92,28 +103,30 @@ describe('comment sheet rows', () => {
 
   it('keeps author avatars in the list and omits the compose viewer avatar', async () => {
     await render(() => {});
-    const authorLinks = [...host.querySelectorAll('a.comment-author-name')];
+    const rootEl = sheetRoot();
+    const authorLinks = [...rootEl.querySelectorAll('a.comment-author-name')];
     expect(authorLinks.length).toBeGreaterThan(0);
     for (const link of authorLinks) {
       expect(link.parentElement?.querySelector('[data-avatar]')).toBeTruthy();
     }
     // No Avatar next to "Write a comment…" — only row author avatars.
-    expect(host.querySelectorAll('[data-avatar]')).toHaveLength(authorLinks.length);
+    expect(rootEl.querySelectorAll('[data-avatar]')).toHaveLength(authorLinks.length);
   });
 
   it('hides the idle mic until an empty send reveals it (group-chat pattern)', async () => {
     await render(() => {});
-    const send = host.querySelector<HTMLButtonElement>('button[aria-label="send"]');
+    const rootEl = sheetRoot();
+    const send = rootEl.querySelector<HTMLButtonElement>('button[aria-label="send"]');
     expect(send).toBeTruthy();
-    expect(host.querySelector('button[aria-label="recordAudioMessage"]')).toBeNull();
+    expect(rootEl.querySelector('button[aria-label="recordAudioMessage"]')).toBeNull();
     await act(async () => { send!.click(); });
-    expect(host.querySelector('button[aria-label="recordAudioMessage"]')).toBeTruthy();
+    expect(sheetRoot().querySelector('button[aria-label="recordAudioMessage"]')).toBeTruthy();
   });
 
   it('keeps the open reply field (and its focus) while the reader types', async () => {
     await render(() => {});
     act(() => buttonsNamed('reply')[0].click());
-    const field = host.querySelector<HTMLInputElement>('input[placeholder="writeReply"]')!;
+    const field = sheetRoot().querySelector<HTMLInputElement>('input[placeholder="writeReply"]')!;
     expect(field).toBeTruthy();
     field.focus();
     await act(async () => {
@@ -121,7 +134,7 @@ describe('comment sheet rows', () => {
       setValue.call(field, 'Obrigado');
       field.dispatchEvent(new Event('input', { bubbles: true }));
     });
-    const after = host.querySelector<HTMLInputElement>('input[placeholder="writeReply"]')!;
+    const after = sheetRoot().querySelector<HTMLInputElement>('input[placeholder="writeReply"]')!;
     expect(after).toBe(field);
     expect(after.value).toBe('Obrigado');
     expect(document.activeElement).toBe(field);
