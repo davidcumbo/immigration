@@ -24,22 +24,25 @@ function normalizeProofAvatars(raw: unknown): string[] {
   return out;
 }
 
+function displayLabel(value: unknown): string | null {
+  return typeof value === 'string' ? value : null;
+}
+
 export function normalizePeopleSuggestions(items: RecItem[], viewerId: string) {
   const seen = new Set<string>();
   return items.flatMap((item) => {
     if (!item.id || item.id === viewerId || seen.has(item.id) || !item.display) return [];
     seen.add(item.id);
+    const fullName = displayLabel(item.display.fullName);
+    const username = displayLabel(item.display.username);
     if (
-      isPlatformInternalSuggestionLabel(item.display.fullName)
-      || isPlatformInternalSuggestionLabel(item.display.username)
+      isPlatformInternalSuggestionLabel(fullName)
+      || isPlatformInternalSuggestionLabel(username)
     ) {
       return [];
     }
     const name = normalizeUserText(
-      profileDisplayName(
-        { full_name: item.display.fullName, username: item.display.username },
-        '',
-      ),
+      profileDisplayName({ full_name: fullName, username }, ''),
       120,
     ).trim();
     if (!name || isEmailLikeUsername(name) || isPlatformInternalSuggestionLabel(name)) return [];
