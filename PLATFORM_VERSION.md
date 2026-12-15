@@ -2,10 +2,29 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.434** |
-| **Name** | **Voice record strip matches comment input pill** |
+| **Version** | **1.0.438** |
+| **Name** | **Chat voice strip matches comments** |
 | **Declared** | 2026-12-15
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
+
+## 1.0.438 — Chat voice strip matches comments
+
+- Group chat recording/preview stays on the same plain `VoiceNoteComposer` 38px pill as comments
+- Topic skin no longer forces `color: inherit` onto the shared strip (accent check + send stay correct)
+
+## 1.0.437 — Voice preview stays plain pill
+
+- After finish, preview keeps the same 38px capsule as recording (play + time + trash + send)
+- No `VoiceNotePlayer` card chrome (coloured play/mute/scrub) in the composer
+
+## 1.0.436 — Voice finish uses check mark
+
+- Finish-recording control in `VoiceNoteComposer` shows a check (✓), not a stop square
+
+## 1.0.435 — Comment sheet scrolls on body portal
+
+- `CommentSection` always `createPortal`s to `document.body` so Shorts snap/`overflow-hidden` cannot trap vertical pans
+- List scrollport uses `overscroll-contain` + touch pan-y; ShortCard drops the in-card absolute wrapper
 
 ## 1.0.434 — Voice record strip matches comment input pill
 

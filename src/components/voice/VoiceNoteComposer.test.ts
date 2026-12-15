@@ -19,6 +19,9 @@ describe('VoiceNoteComposer — comment-input pill + no trash while recording', 
     expect(recordingBlock).not.toContain('Trash2');
     expect(recordingBlock).not.toContain('deleteRecording');
     expect(recordingBlock).not.toContain('labels.cancel');
+    // Finish uses a check (✓), not a stop square.
+    expect(recordingBlock).toContain('<Check');
+    expect(recordingBlock).not.toContain('Square');
     // Preview (audioUrl) still offers delete.
     const previewBlock = source.slice(
       source.indexOf('if (audioUrl)'),
@@ -26,5 +29,16 @@ describe('VoiceNoteComposer — comment-input pill + no trash while recording', 
     );
     expect(previewBlock).toContain('Trash2');
     expect(previewBlock).toContain('deleteRecording');
+  });
+
+  it('keeps preview on the same plain pill — no VoiceNotePlayer card chrome', () => {
+    const source = readSource('src/components/voice/VoiceNoteComposer.tsx');
+    expect(source).not.toMatch(/from ['"].*VoiceNotePlayer['"]/);
+    expect(source).not.toMatch(/<\s*VoiceNotePlayer\b/);
+    expect(source).toContain('stripClass');
+    expect(source).toContain('data-voice-composer="recording"');
+    expect(source).toContain('data-voice-composer="preview"');
+    // Same capsule class for both preview and recording branches.
+    expect(source.match(/cn\(stripClass/g)?.length).toBeGreaterThanOrEqual(2);
   });
 });

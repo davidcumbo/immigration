@@ -1,8 +1,7 @@
-import React from 'react';
-import { Loader2, Mic, Pause, Play, Send, Square, Trash2 } from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
+import { Check, Loader2, Mic, Pause, Play, Send, Trash2 } from 'lucide-react';
 import { formatVoiceNoteTime } from '../../lib/voiceNote';
 import { cn } from '../../lib/utils';
-import { VoiceNotePlayer } from './VoiceNotePlayer';
 import type { VoiceNoteRecorder } from '../../hooks/useVoiceNoteRecorder';
 
 type Labels = {
@@ -19,10 +18,13 @@ type Labels = {
 const stripClass =
   'flex h-[var(--ui-input-height,38px)] min-h-[var(--ui-input-height,38px)] max-h-[var(--ui-input-height,38px)] items-center gap-2 rounded-[var(--ui-input-radius,999px)] border border-border bg-surface-2 px-2.5 box-border';
 
+const iconBtn =
+  'inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-background text-foreground transition-colors hover:bg-foreground/10';
+
 /**
  * Recording / preview strip shared by group chat, comments and audio posts.
  * Host owns send (upload + write); this only drives the shared recorder.
- * Recording strip matches the comment input pill; trash only after stop (preview).
+ * Preview keeps the same plain pill as recording — no VoiceNotePlayer card chrome.
  */
 export function VoiceNoteComposer({
   recorder,
@@ -56,20 +58,78 @@ export function VoiceNoteComposer({
     stopRecording,
   } = recorder;
 
+  const audioRef = useRef<HTMLAudioElement | null>(null);
+  const [previewPlaying, setPreviewPlaying] = useState(false);
+  const [previewTime, setPreviewTime] = useState(0);
+  const [previewDuration, setPreviewDuration] = useState(0);
+
+  useEffect(() => {
+    setPreviewPlaying(false);
+    setPreviewTime(0);
+    setPreviewDuration(0);
+    if (!audioUrl) return;
+    const el = new Audio(audioUrl);
+    el.preload = 'metadata';
+    audioRef.current = el;
+    const onTime = () => setPreviewTime(el.currentTime || 0);
+    const onMeta = () => setPreviewDuration(Number.isFinite(el.duration) ? el.duration : 0);
+    const onEnded = () => setPreviewPlaying(false);
+    el.addEventListener('timeupdate', onTime);
+    el.addEventListener('loadedmetadata', onMeta);
+    el.addEventListener('ended', onEnded);
+    return () => {
+      el.pause();
+      el.removeEventListener('timeupdate', onTime);
+      el.removeEventListener('loadedmetadata', onMeta);
+      el.removeEventListener('ended', onEnded);
+      audioRef.current = null;
+    };
+  }, [audioUrl]);
+
+  const togglePreviewPlay = () => {
+    const el = audioRef.current;
+    if (!el) return;
+    if (el.paused) {
+      void el.play().then(() => setPreviewPlaying(true)).catch(() => setPreviewPlaying(false));
+    } else {
+      el.pause();
+      setPreviewPlaying(false);
+    }
+  };
+
   if (audioUrl) {
+    const shown = previewPlaying || previewTime > 0
+      ? formatVoiceNoteTime(Math.floor(previewTime))
+      : formatVoiceNoteTime(Math.max(0, Math.floor(previewDuration || recordingTime)));
     return (
-      <div className={cn(stripClass, 'justify-between', className)}>
+      <div data-voice-composer="preview" className={cn(stripClass, 'justify-between', className)}>
         <button
           type="button"
-          onClick={deleteRecording}
-          className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-foreground/10 hover:text-foreground"
+          onClick={() => {
+            audioRef.current?.pause();
+            deleteRecording();
+          }}
+          className={cn(iconBtn, 'text-muted-foreground hover:text-foreground')}
           title={labels.deleteRecording}
           aria-label={labels.deleteRecording}
         >
           <Trash2 size={18} />
         </button>
-        <div className="flex min-w-0 flex-1 items-center gap-2">
-          <VoiceNotePlayer src={audioUrl} isOwn hidePlay={hidePlay} />
+        <div className="flex min-w-0 flex-1 items-center gap-2 pl-1">
+          {!hidePlay && (
+            <button
+              type="button"
+              onClick={togglePreviewPlay}
+              className={iconBtn}
+              title={previewPlaying ? labels.pause : labels.resume}
+              aria-label={previewPlaying ? labels.pause : labels.resume}
+            >
+              {previewPlaying ? <Pause size={18} /> : <Play size={18} />}
+            </button>
+          )}
+          <span className="font-mono text-xs font-bold text-foreground tabular-nums">
+            {shown}
+          </span>
         </div>
         {onSend && (
           <button
@@ -89,10 +149,10 @@ export function VoiceNoteComposer({
 
   if (isRecording) {
     return (
-      <div className={cn(stripClass, 'justify-between', className)}>
+      <div data-voice-composer="recording" className={cn(stripClass, 'justify-between', className)}>
         <div className="flex items-center gap-2 pl-1">
           <div className="h-3 w-3 animate-pulse rounded-full bg-accent" />
-          <span className="font-mono text-xs font-bold text-foreground">
+          <span className="font-mono text-xs font-bold text-foreground tabular-nums">
             {formatVoiceNoteTime(recordingTime)}
           </span>
         </div>
@@ -101,7 +161,7 @@ export function VoiceNoteComposer({
             <button
               type="button"
               onClick={resumeRecording}
-              className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-background text-foreground transition-colors hover:bg-foreground/10"
+              className={iconBtn}
               title={labels.resume}
               aria-label={labels.resume}
             >
@@ -111,7 +171,7 @@ export function VoiceNoteComposer({
             <button
               type="button"
               onClick={pauseRecording}
-              className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-background text-foreground transition-colors hover:bg-foreground/10"
+              className={iconBtn}
               title={labels.pause}
               aria-label={labels.pause}
             >
@@ -125,7 +185,7 @@ export function VoiceNoteComposer({
             title={labels.finishAndListen}
             aria-label={labels.finishAndListen}
           >
-            <Square size={18} />
+            <Check size={18} strokeWidth={2.75} />
           </button>
         </div>
       </div>

@@ -82,6 +82,24 @@ describe('group voice notes — the microphone never outlives the page', () => {
     }
   });
 
+  it('group chat recording + preview use the shared VoiceNoteComposer strip (same as comments)', () => {
+    expect(COMPONENT).toContain('<VoiceNoteComposer');
+    expect(COMPONENT).toContain('audioUrl || isRecording');
+    expect(COMPONENT).toContain('activeOnly');
+    // Compose path must not swap in the card player while recording/previewing.
+    const compose = COMPONENT.slice(
+      COMPONENT.indexOf('{(audioUrl || isRecording)'),
+      COMPONENT.indexOf('/* Standard Input Bar with Mic button */'),
+    );
+    expect(compose).toContain('<VoiceNoteComposer');
+    expect(compose).not.toContain('VoiceNotePlayer');
+    expect(readSource('src/components/voice/VoiceNoteComposer.tsx')).toContain('data-voice-composer');
+    // Topic skin must not force inherit tint onto the shared strip buttons.
+    const skin = readSource('src/pages/topicChatSkin.css');
+    expect(skin).toContain('[data-voice-composer]');
+    expect(skin).not.toMatch(/\.topic-composer button\s*\{\s*color:\s*inherit/);
+  });
+
   it('Worker audio upload ceiling matches the shared client 2 MB cap', () => {
     const worker = readSource('worker/index.ts');
     expect(worker).toContain('AUDIO_UPLOAD_MAX_BYTES = 2 * 1024 * 1024');

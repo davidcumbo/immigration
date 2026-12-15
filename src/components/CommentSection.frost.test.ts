@@ -33,8 +33,13 @@ describe('Comment sheet — media frost', () => {
     expect(source).not.toContain('onIdleMic');
     // Quick-reaction emoji row is centred above the compose field.
     expect(source).toMatch(/justify-center gap-1 overflow-x-auto[\s\S]*?QUICK_REACTIONS\.map/);
+    // Sheet portals to body; list scrollport keeps pans (Shorts snap must not steal them).
+    expect(source).toContain('createPortal');
+    expect(source).toContain('overscroll-contain');
+    expect(source).toContain('WebkitOverflowScrolling');
     // comment_mentions adds a comments↔profiles path; bare profiles(...) → PGRST201 / empty sheet.
     expect(source).toContain('profiles!comments_author_id_fkey');
     expect(source).not.toContain('turismo_journey_comments');
   });
 });
+

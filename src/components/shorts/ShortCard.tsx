@@ -1047,28 +1047,26 @@ export function ShortCard({
         </div>
       )}
 
-      {/* Comments reuse the platform's existing sheet, threading and comment_likes. */}
+      {/* Comments reuse the platform's existing sheet (CommentSection portals to body). */}
       {comments && (
-        <div className="absolute inset-0 z-40">
-          <CommentSection
-            postId={short.id}
-            resourceType="short"
-            session={session}
-            glass
-            focusCommentId={routeShortId === short.id ? focusCommentId : null}
-            onClose={() => {
-              setComments(false);
-              if (focusCommentId && routeShortId === short.id) {
-                const next = new URLSearchParams(searchParams);
-                next.delete('comment');
-                setSearchParams(next, { replace: true });
-              }
-            }}
-            onCommentCountChange={(delta) =>
-              onCountsChange(short.id, { comments_count: Math.max(0, short.comments_count + delta) })
+        <CommentSection
+          postId={short.id}
+          resourceType="short"
+          session={session}
+          glass
+          focusCommentId={routeShortId === short.id ? focusCommentId : null}
+          onClose={() => {
+            setComments(false);
+            if (focusCommentId && routeShortId === short.id) {
+              const next = new URLSearchParams(searchParams);
+              next.delete('comment');
+              setSearchParams(next, { replace: true });
             }
-          />
-        </div>
+          }}
+          onCommentCountChange={(delta) =>
+            onCountsChange(short.id, { comments_count: Math.max(0, short.comments_count + delta) })
+          }
+        />
       )}
 
       {/* Right-side Path drawer. Portals to document.body (see ShortPathDrawer for why)
