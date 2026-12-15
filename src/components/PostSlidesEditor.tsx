@@ -225,6 +225,33 @@ export const PostSlidesEditor: React.FC<PostSlidesEditorProps> = ({
     if (key) onActiveKeyChange(key);
   };
 
+  // Horizontal swipe between Capa / slides (Notes chrome pager is often hidden via externalNav).
+  const swipeStart = useRef<{ x: number; y: number } | null>(null);
+  const SWIPE_MIN_PX = 56;
+  const onSlideSwipePointerDown = (event: React.PointerEvent<HTMLElement>) => {
+    const target = event.target as HTMLElement | null;
+    if (!target) return;
+    if (target.closest('button, a, input, textarea, [role="slider"], .notes-slides-split-btn')) return;
+    swipeStart.current = { x: event.clientX, y: event.clientY };
+  };
+  const onSlideSwipePointerUp = (event: React.PointerEvent<HTMLElement>) => {
+    const start = swipeStart.current;
+    swipeStart.current = null;
+    if (!start) return;
+    const dx = event.clientX - start.x;
+    const dy = event.clientY - start.y;
+    if (Math.abs(dx) < SWIPE_MIN_PX) return;
+    // Prefer vertical scroll / text selection over a shallow diagonal swipe.
+    if (Math.abs(dx) < Math.abs(dy) * 1.2) return;
+    const selection = typeof window !== 'undefined' ? window.getSelection() : null;
+    if (selection && !selection.isCollapsed && (selection.toString() || '').length > 0) return;
+    if (dx < 0) goPage(pageIndex + 1);
+    else goPage(pageIndex - 1);
+  };
+  const onSlideSwipePointerCancel = () => {
+    swipeStart.current = null;
+  };
+
   // The editor sits inside the slide surface, so it stays transparent and inherits
   // the slide's colours — including the Typography tokens, which otherwise fall
   // back to theme colours and go unreadable on a light slide.
@@ -364,7 +391,12 @@ export const PostSlidesEditor: React.FC<PostSlidesEditorProps> = ({
 
   if (variant === 'notes') {
     return (
-      <div className={cn('notes-slides-stage', className)}>
+      <div
+        className={cn('notes-slides-stage', className)}
+        onPointerDown={onSlideSwipePointerDown}
+        onPointerUp={onSlideSwipePointerUp}
+        onPointerCancel={onSlideSwipePointerCancel}
+      >
         {!externalNav && (
           <div className="notes-slides-chrome">
             <div className="notes-slides-pager" role="navigation" aria-label={t('slidesPlural') || 'Slides'}>

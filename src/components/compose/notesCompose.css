@@ -780,6 +780,8 @@
   flex: 1 1 auto;
   min-height: calc(100dvh - 11rem);
   gap: 10px;
+  /* Vertical scroll stays native; horizontal swipe between slides is handled in JS. */
+  touch-action: pan-y;
 }
 
 :is(#root, body) .notes-slides-chrome {

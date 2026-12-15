@@ -215,6 +215,10 @@ describe('Notes-style publication composer', () => {
     expect(readSource('src/components/PostSlidesEditor.tsx')).toContain('externalNav');
     expect(readSource('src/components/PostSlidesEditor.tsx')).toContain('defaultBackgroundColor');
     expect(readSource('src/components/PostSlidesEditor.tsx')).toContain('notes-slides-add');
+    // Swipe left/right between Capa and slides when chrome pager is hidden (externalNav).
+    expect(readSource('src/components/PostSlidesEditor.tsx')).toContain('onSlideSwipePointerDown');
+    expect(readSource('src/components/PostSlidesEditor.tsx')).toContain('onSlideSwipePointerUp');
+    expect(css).toMatch(/\.notes-slides-stage[\s\S]*?touch-action:\s*pan-y/);
     expect(readSource('src/lib/composeEditorColors.ts')).toContain('composeModeBackgroundHex');
     expect(readSource('src/components/PostCoverEditor.tsx')).toContain('post-cover-empty');
     expect(readSource('src/components/PostCoverEditor.tsx')).toContain("variant === 'notes'");
