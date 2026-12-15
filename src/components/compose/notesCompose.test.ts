@@ -282,7 +282,12 @@ describe('Notes-style publication composer', () => {
     expect(composer).toContain('focusin');
     expect(composer).toContain("focus('end')");
     expect(composer).toContain('overscrollBehavior');
-    expect(composer).toContain("Never scrollIntoView");
+    expect(composer).toContain('Never call element.scrollIntoView');
+    expect(composer).toContain('ensureCaretVisible');
+    expect(composer).toContain('coordsAtPos');
+    expect(composer).toContain('--notes-kb');
+    expect(composer).toContain('scroller.scrollTop');
+    expect(css).toMatch(/\.notes-compose-body[\s\S]*?var\(--notes-kb/);
     // Range selection must not open / keep the soft keyboard (format via dock / Aa).
     expect(composer).toContain('dismissKeyboardForRange');
     expect(composer).toContain("setAttribute('inputmode', 'none')");
@@ -316,7 +321,8 @@ describe('Notes-style publication composer', () => {
     expect(css).toContain('.notes-compose--writing .notes-compose-dock');
     expect(composer).toContain('hideDockForTyping && \'notes-compose--writing\'');
     expect(css).toMatch(/\.notes-compose-dock[\s\S]*?bottom:\s*0/);
-    expect(css).not.toMatch(/\.notes-compose-dock[\s\S]*?var\(--notes-kb/);
+    // Dock stays glued to the shell bottom — keyboard inset pads the body, not the dock.
+    expect(css).not.toMatch(/\.notes-compose-dock\s*\{[^}]*--notes-kb/);
     expect(css).toContain('touch-action: manipulation');
     // Slide title must not inherit the form glass border / focus ring.
     expect(readSource('src/components/PostSlidesEditor.tsx')).toContain('notes-slides-title');
@@ -394,7 +400,7 @@ describe('Notes-style publication composer', () => {
     expect(css).toContain('.notes-compose-body');
     expect(css).toContain('.notes-compose-tools');
     expect(css).toContain('backdrop-filter');
-    expect(css).toMatch(/\.notes-compose-body[\s\S]*?padding:\s*64px 18px 72px/);
+    expect(css).toMatch(/\.notes-compose-body[\s\S]*?padding:\s*64px 18px calc\(72px \+ var\(--notes-kb/);
     // Cover after writing or via ⋯ → Capa; Canva optional
     expect(composer).toContain("setStep('cover')");
     expect(composer).toContain('composeCanvaCover');

@@ -384,6 +384,57 @@ export function CreatePostModal({ session, avatarUrl: _avatarUrl, onClose, editP
     setShowTypeMenu(false);
   }, [hasTextSelection]);
 
+  // Keep the caret above the soft keyboard by scrolling notes-compose-body only.
+  // Never call element.scrollIntoView / window the window — that shifts the fixed
+  // header chrome on iOS. Header stays put; only the writing surface moves.
+  useEffect(() => {
+    if (!editor || !softKeyboardOpen || hasTextSelection) return;
+    const scroller = scrollRef.current;
+    if (!scroller) return;
+
+    let raf = 0;
+    const ensureCaretVisible = () => {
+      if (raf) cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(() => {
+        raf = 0;
+        if (editor.isDestroyed) return;
+        const { from, empty } = editor.state.selection;
+        if (!empty) return;
+        let caretBottom: number | null = null;
+        try {
+          caretBottom = editor.view.coordsAtPos(from).bottom;
+        } catch {
+          const sel = typeof window !== 'undefined' ? window.getSelection() : null;
+          if (sel?.rangeCount) {
+            const rect = sel.getRangeAt(0).getBoundingClientRect();
+            if (rect.height || rect.width) caretBottom = rect.bottom;
+          }
+        }
+        if (caretBottom == null) return;
+        const vv = window.visualViewport;
+        const visibleBottom = vv ? vv.offsetTop + vv.height : window.innerHeight;
+        // Clear the iOS focus accessory strip above the keys.
+        const limit = visibleBottom - 56;
+        if (caretBottom <= limit) return;
+        scroller.scrollTop += caretBottom - limit;
+      });
+    };
+
+    ensureCaretVisible();
+    editor.on('selectionUpdate', ensureCaretVisible);
+    editor.on('transaction', ensureCaretVisible);
+    const vv = window.visualViewport;
+    vv?.addEventListener('resize', ensureCaretVisible);
+    vv?.addEventListener('scroll', ensureCaretVisible);
+    return () => {
+      if (raf) cancelAnimationFrame(raf);
+      editor.off('selectionUpdate', ensureCaretVisible);
+      editor.off('transaction', ensureCaretVisible);
+      vv?.removeEventListener('resize', ensureCaretVisible);
+      vv?.removeEventListener('scroll', ensureCaretVisible);
+    };
+  }, [editor, softKeyboardOpen, hasTextSelection]);
+
   // Pin the layout viewport while /compose is open so Safari cannot rubber-band
   // or scroll the fixed shell (the “distorted editor” look).
   useEffect(() => {
@@ -1071,6 +1122,8 @@ export function CreatePostModal({ session, avatarUrl: _avatarUrl, onClose, editP
         ['--notes-muted' as string]: pageInk.muted,
         ['--notes-font' as string]: editorFont.family,
         ['--notes-font-size' as string]: editorSize.rem,
+        // Extra body scroll room under the caret while the soft keyboard covers the shell.
+        ['--notes-kb' as string]: softKeyboardOpen ? `${Math.max(0, viewportKeyboardPx)}px` : '0px',
         background: pageFill,
         color: pageInk.fg,
         fontFamily: editorFont.family,
