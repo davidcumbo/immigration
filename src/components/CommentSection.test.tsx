@@ -89,6 +89,16 @@ describe('comment sheet rows', () => {
     expect(document.body.contains(dialog)).toBe(true);
   });
 
+  it('keeps a durable load-more sentinel in the scrollport (pages past the first paint)', async () => {
+    await render(() => {});
+    const dialog = document.body.querySelector('[role="dialog"]')!;
+    const sentinel = dialog.querySelector('[data-comment-sentinel]');
+    expect(sentinel).toBeTruthy();
+    // Sentinel lives under the overflow-y list, not only when rows already painted.
+    const scroller = sentinel!.parentElement!;
+    expect(scroller.className).toMatch(/overflow-y-auto/);
+  });
+
   it('keeps every row — and the button under the finger — when the sheet re-renders', async () => {
     await render(() => {});
     const [reply] = buttonsNamed('reply');

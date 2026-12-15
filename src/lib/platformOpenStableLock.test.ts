@@ -150,5 +150,7 @@ describe('platform open-stable locks', () => {
     expect(comments).not.toMatch(
       /observer\.observe\(sentinel\);\s*return \(\) => observer\.disconnect\(\);\s*\}, \[hasMore, loading\]/,
     );
+    // Durable sentinel (not nested only inside comments.length > 0).
+    expect(comments).toContain('data-comment-sentinel');
   });
 });
