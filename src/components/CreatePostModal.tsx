@@ -137,6 +137,8 @@ export function CreatePostModal({ session, avatarUrl: _avatarUrl, onClose, editP
   const [showFormatBar, setShowFormatBar] = useState(false);
   const [showTypeMenu, setShowTypeMenu] = useState(false);
   const [keyboardInset, setKeyboardInset] = useState(0);
+  /** Real soft-keyboard occlusion (visualViewport), not mere field focus / iOS accessory. */
+  const [viewportKeyboardPx, setViewportKeyboardPx] = useState(0);
 
   const [editingPostId, setEditingPostId] = useState<string | null>(null);
   const [newPostContent, setNewPostContent] = useState('');
@@ -225,6 +227,7 @@ export function CreatePostModal({ session, avatarUrl: _avatarUrl, onClose, editP
       const raw = vv
         ? Math.max(0, window.innerHeight - vv.height - vv.offsetTop)
         : 0;
+      setViewportKeyboardPx(raw);
       const open = raw > 40 || editingInCompose();
       const accessory = open && appleTouch ? IOS_ACCESSORY_PX : 0;
       setKeyboardInset(raw > 40 ? raw + accessory : (open ? accessory : 0));
@@ -243,14 +246,16 @@ export function CreatePostModal({ session, avatarUrl: _avatarUrl, onClose, editP
     };
   }, []);
 
-  const keyboardOpen = keyboardInset > 40;
-  // While a range is selected, keep the glass dock (and Aa panel) visible even if
-  // the soft keyboard / iOS focus accessory would otherwise hide them for typing.
-  const hideDockForTyping = keyboardOpen && !hasTextSelection;
+  // Accessory-only focus must NOT hide the dock — only a real soft keyboard does.
+  // Otherwise selection mode (inputmode=none, still focused) looks like "typing"
+  // and the glass bar disappears while handles are still on screen.
+  const softKeyboardOpen = viewportKeyboardPx > 40;
+  const keyboardOpen = softKeyboardOpen;
+  const hideDockForTyping = softKeyboardOpen && !hasTextSelection;
 
-  // TipTap selection → format affordances. Empty caret = typing; range = format.
+  // TipTap + DOM selection → format affordances. Empty caret = typing; range = format.
   // While a range is selected (and after), soft keyboard must stay dismissed —
-  // format via the glass dock / Aa, not the system keyboard.
+  // format via the glass dock / Aa, not the system keyboard. Dock must stay up.
   useEffect(() => {
     if (!editor) {
       setHasTextSelection(false);
@@ -268,6 +273,13 @@ export function CreatePostModal({ session, avatarUrl: _avatarUrl, onClose, editP
       return Math.max(0, window.innerHeight - vv.height - vv.offsetTop) > 40;
     };
 
+    const domHasRangeInEditor = () => {
+      const sel = typeof window !== 'undefined' ? window.getSelection() : null;
+      if (!sel || sel.isCollapsed || sel.rangeCount < 1) return false;
+      const node = sel.anchorNode;
+      return !!(node && dom.contains(node));
+    };
+
     const clearNoKeyboard = () => {
       keyboardSuppressedForSelection = false;
       if (dom.getAttribute('inputmode') === 'none') {
@@ -275,20 +287,21 @@ export function CreatePostModal({ session, avatarUrl: _avatarUrl, onClose, editP
       }
     };
 
-    /** Keep the range, drop the soft keyboard (iOS needs a focus cycle for inputmode). */
+    /** Drop the soft keyboard without wiping the native selection handles. */
     const dismissKeyboardForRange = (from: number, to: number) => {
       if (editor.isDestroyed || to <= from) return;
       dom.setAttribute('inputmode', 'none');
       const kbOpen = softKeyboardVisible();
-      const active = document.activeElement;
-      const focused = active === dom || (active instanceof Node && dom.contains(active));
-      if (keyboardSuppressedForSelection && !kbOpen) return;
-      if (!focused && !kbOpen) {
+      if (!kbOpen) {
         keyboardSuppressedForSelection = true;
         return;
       }
+      if (keyboardSuppressedForSelection) return;
       keyboardSuppressedForSelection = true;
+      const active = document.activeElement;
+      const focused = active === dom || (active instanceof Node && dom.contains(active));
       if (dismissRaf) cancelAnimationFrame(dismissRaf);
+      // Blur only while the soft keyboard is actually up; restore the TipTap range after.
       if (focused) {
         try {
           dom.blur();
@@ -310,7 +323,8 @@ export function CreatePostModal({ session, avatarUrl: _avatarUrl, onClose, editP
 
     const syncSelection = () => {
       const { empty, from, to } = editor.state.selection;
-      const ranged = !empty && to > from;
+      const tipTapRange = !empty && to > from;
+      const ranged = tipTapRange || domHasRangeInEditor();
       setHasTextSelection(ranged);
       if (!ranged) {
         clearNoKeyboard();
@@ -318,7 +332,7 @@ export function CreatePostModal({ session, avatarUrl: _avatarUrl, onClose, editP
       }
       // Do not blur mid-drag — that cancels the native selection handles.
       dom.setAttribute('inputmode', 'none');
-      if (!pointerDown) dismissKeyboardForRange(from, to);
+      if (!pointerDown && tipTapRange) dismissKeyboardForRange(from, to);
     };
 
     const onPointerDown = () => {
@@ -328,11 +342,13 @@ export function CreatePostModal({ session, avatarUrl: _avatarUrl, onClose, editP
       pointerDown = false;
       const { empty, from, to } = editor.state.selection;
       if (!empty && to > from) dismissKeyboardForRange(from, to);
+      else syncSelection();
     };
 
     syncSelection();
     editor.on('selectionUpdate', syncSelection);
     editor.on('transaction', syncSelection);
+    document.addEventListener('selectionchange', syncSelection);
     dom.addEventListener('pointerdown', onPointerDown);
     window.addEventListener('pointerup', onPointerUp);
     window.addEventListener('pointercancel', onPointerUp);
@@ -340,6 +356,7 @@ export function CreatePostModal({ session, avatarUrl: _avatarUrl, onClose, editP
       if (dismissRaf) cancelAnimationFrame(dismissRaf);
       editor.off('selectionUpdate', syncSelection);
       editor.off('transaction', syncSelection);
+      document.removeEventListener('selectionchange', syncSelection);
       dom.removeEventListener('pointerdown', onPointerDown);
       window.removeEventListener('pointerup', onPointerUp);
       window.removeEventListener('pointercancel', onPointerUp);
@@ -347,16 +364,16 @@ export function CreatePostModal({ session, avatarUrl: _avatarUrl, onClose, editP
     };
   }, [editor]);
 
-  // Close Aa / menus when the keyboard opens for typing. Keep them when the
-  // author just finished selecting — they may want size / bold / italic next.
+  // Close Aa / menus when a real soft keyboard opens for typing. Keep them when
+  // the author is selecting — dock + Aa must stay on screen.
   // Never scrollIntoView — that shifts the fixed Notes shell on iOS.
   useEffect(() => {
-    if (!keyboardOpen || hasTextSelection) return;
+    if (!softKeyboardOpen || hasTextSelection) return;
     setShowFormatBar(false);
     setShowColorMenu(false);
     setShowPagesMenu(false);
     setShowTypeMenu(false);
-  }, [keyboardOpen, hasTextSelection]);
+  }, [softKeyboardOpen, hasTextSelection]);
 
   // Selection finished → open Aa so bold / italic / size are one tap away.
   useEffect(() => {
@@ -1043,7 +1060,11 @@ export function CreatePostModal({ session, avatarUrl: _avatarUrl, onClose, editP
 
   return (
     <div
-      className={cn('notes-compose', hideDockForTyping && 'notes-compose--writing')}
+      className={cn(
+        'notes-compose',
+        hideDockForTyping && 'notes-compose--writing',
+        hasTextSelection && 'notes-compose--selecting',
+      )}
       style={{
         ['--notes-bg' as string]: pageFill,
         ['--notes-fg' as string]: pageInk.fg,
