@@ -2,6 +2,7 @@ import React, { useState, useEffect, lazy, Suspense } from 'react';
 import { Routes, Route, Navigate, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { Navbar, BottomNav, Sidebar } from './components/Navigation';
 import { cn } from './lib/utils';
+import { panfiloJourneyShowsStage, usePanfiloChatState } from './lib/activePanfiloChat';
 import { PlatformMotionProvider, RouteTransition } from './components/ui/PlatformMotion';
 // DeactivatedPage and CompleteProfilePage are rendered outside <Routes> (before the shared
 // Suspense boundary further down), as early-exit branches in AppContent — so each gets its
@@ -367,6 +368,10 @@ function Layout({ children, chrome = true }: { children: React.ReactNode; chrome
   const isChatOpenOnMobile =
     (location.pathname === '/messages' && searchParams.has('id')) ||
     location.pathname.startsWith('/chat-group');
+  // Full-screen Panfilo on /my-journey draws its own header — never stack the site Navbar
+  // (Travel Dashboard + Create Post) on top of PanfiloChatHeader.
+  const panfiloChatState = usePanfiloChatState();
+  const isJourneyPanfiloStage = panfiloJourneyShowsStage(location.pathname, panfiloChatState);
   const isMessagesRoute = location.pathname === '/messages';
   // Shorts renders its own edge-to-edge `100dvh` video canvas and draws it BEHIND
   // the still-visible, floating (fixed-position) Navbar/BottomNav rather than boxed
@@ -389,7 +394,7 @@ function Layout({ children, chrome = true }: { children: React.ReactNode; chrome
   const isImmersiveTopRoute = isContactProfileRoute || isCountryDetailRoute || isHomeRoute;
   // Sticky banners park under `.site-navbar` when it is on screen; immersive phone
   // (navbar `hidden md:block`) only clears the status bar until the desktop bar appears.
-  const bannersUnderNavbar = chrome && !hideNavbar && !isChatOpenOnMobile && !isImmersiveTopRoute;
+  const bannersUnderNavbar = chrome && !hideNavbar && !isChatOpenOnMobile && !isJourneyPanfiloStage && !isImmersiveTopRoute;
 
   return (
     <div className={cn(
@@ -397,11 +402,11 @@ function Layout({ children, chrome = true }: { children: React.ReactNode; chrome
       // Compose / Shorts / open conversation chat paint their own full-bleed canvas
       // (fixed inset + topic/imsg colour). Keep the shell transparent so pink-mode
       // `bg-background` (#FDE7F0) cannot show as a pale strip under the home indicator.
-      (isBareRoute || isShortsRoute || isConversationChat) ? 'bg-transparent' : 'bg-background',
+      (isBareRoute || isShortsRoute || isConversationChat || isJourneyPanfiloStage) ? 'bg-transparent' : 'bg-background',
     )}>
       <div className="relative z-10 flex flex-col min-h-screen">
         {chrome && !hideNavbar && (
-          <div className={cn((isChatOpenOnMobile || isImmersiveTopRoute) ? "hidden md:block" : "block")}>
+          <div className={cn((isChatOpenOnMobile || isJourneyPanfiloStage || isImmersiveTopRoute) ? "hidden md:block" : "block")}>
             <Navbar onMenuClick={() => setIsSidebarOpen(!isSidebarOpen)} />
           </div>
         )}
@@ -419,16 +424,16 @@ function Layout({ children, chrome = true }: { children: React.ReactNode; chrome
           // Matches collapsed BottomNav FAB (1.25rem + 44px circle + gap); grows with safe-area.
           // Conversation chats leave the FAB off. Shorts is a fixed full-bleed canvas —
           // main must not reserve FAB padding or Layout paper peeks as a bottom bar.
-          !isConversationChat && !isAuthPage && !isBareRoute && !isShortsRoute && "pb-[calc(1.25rem+44px+0.5rem+env(safe-area-inset-bottom))] md:pb-0",
+          !isConversationChat && !isJourneyPanfiloStage && !isAuthPage && !isBareRoute && !isShortsRoute && "pb-[calc(1.25rem+44px+0.5rem+env(safe-area-inset-bottom))] md:pb-0",
           "flex-grow relative",
           // Not on Shorts: it is a fixed full-screen canvas, and easing its padding away
           // (the Navbar's 2rem, on the way in from another page) slid every control 32px
           // under the finger for 0.3s — measured on the back button, the tabs and the rail.
           !isShortsRoute && !isComposeRoute && "transition-all duration-300",
           // Matches Navbar's own fixed height (h-[2rem+inset]) — same reasoning.
-          !isChatOpenOnMobile && !hideNavbar && !isShortsRoute && !isImmersiveTopRoute && "pt-[calc(2rem+env(safe-area-inset-top))]",
+          !isChatOpenOnMobile && !isJourneyPanfiloStage && !hideNavbar && !isShortsRoute && !isImmersiveTopRoute && "pt-[calc(2rem+env(safe-area-inset-top))]",
           isImmersiveTopRoute && !hideNavbar && !isShortsRoute && "pt-0 md:pt-[calc(2rem+env(safe-area-inset-top))]",
-          (isChatOpenOnMobile || hideNavbar || isShortsRoute || isComposeRoute) && "pt-0"
+          (isChatOpenOnMobile || isJourneyPanfiloStage || hideNavbar || isShortsRoute || isComposeRoute) && "pt-0"
         )}>
           {/* Connectivity + deploy banners — in-flow under the site navbar (not fixed under the status bar). */}
           {chrome && !isAuthPage && !isBareRoute && (
@@ -446,7 +451,7 @@ function Layout({ children, chrome = true }: { children: React.ReactNode; chrome
           </div>
         </main>
         {chrome && !isAuthPage && !isBareRoute && (
-          <div className={cn(isConversationChat ? 'hidden' : 'block')}>
+          <div className={cn((isConversationChat || isJourneyPanfiloStage) ? 'hidden' : 'block')}>
             <BottomNav onMenuClick={() => setIsSidebarOpen(!isSidebarOpen)} />
           </div>
         )}

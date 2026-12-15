@@ -4,6 +4,7 @@ import {
   PANFILO_CV_PROTOCOL_TRIP_AGENT,
   cvFirstGapQuestion,
   ensureUsefulCvAnswer,
+  isInventedCardApologyOnly,
   isPanfiloCvAsk,
   stripCvLoadingNarration,
   stripInventedCardApology,
@@ -128,12 +129,19 @@ describe('Panfilo CV protocol lives on the server, not in the chat hand-over', (
 
     const ptSorry = 'Não consegui gerar o cartão de confirmação nesta resposta. Pede outra vez com os dados a guardar — o cartão tem de aparecer aqui antes de qualquer alteração.';
     expect(ensureUsefulCvAnswer(ptSorry, 'Quero criar o meu CV', 'pt')).toMatch(/experiência profissional/i);
+    expect(isInventedCardApologyOnly(ptSorry)).toBe(true);
+
+    // Orphan tail that still leaked above the real chat (live 2026-12-15).
+    const ptTail = 'tem de aparecer aqui antes de qualquer alteração.';
+    expect(stripInventedCardApology(ptTail)).toBe('');
+    expect(isInventedCardApologyOnly(ptTail)).toBe(true);
 
     const mixed = `${frSorry}\n\nQuelle est votre dernier emploi ?`;
     expect(ensureUsefulCvAnswer(mixed, 'Je veux créer mon CV', 'fr')).toContain('dernier emploi');
     expect(ensureUsefulCvAnswer(mixed, 'Je veux créer mon CV', 'fr')).not.toMatch(/carte de confirmation/i);
 
-    // Non-CV turns keep the official card_missing sorry (panel/business write path).
+    // Non-CV turns keep the official card_missing sorry for ensureUsefulCvAnswer (panel write path),
+    // but display still hides apology-only bubbles via isInventedCardApologyOnly.
     expect(ensureUsefulCvAnswer(ptSorry, 'Cria uma tarefa para o passaporte', 'pt')).toContain('cartão de confirmação');
   });
 });

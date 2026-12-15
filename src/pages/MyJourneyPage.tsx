@@ -89,6 +89,7 @@ import {
 } from '../lib/panfiloDiscovery';
 import { formatBrainInstructions, selectBrainInstructions, type BrainFeature, type BrainInstruction } from '../lib/panfiloBrain';
 import { displayAssistantText, formatPromptToday } from '../lib/panfiloText';
+import { isInventedCardApologyOnly, stripInventedCardApology } from '../lib/panfiloCvProtocol';
 import { EMPTY_PANFILO_CONVERSATION, isPanfiloClosedFor, readPanfiloConversation, usePanfiloAds } from '../lib/panfiloAds';
 import { usePanfiloRequests } from '../lib/panfiloRequests';
 import { PANFILO_UPDATE_MARKER, isPanfiloUpdateMessage, panfiloUpdateFacts, panfiloUpdateId } from '../lib/panfiloUpdates';
@@ -955,8 +956,18 @@ export function MyJourneyPage() {
   // the check is permanently done and every later marker is ignored.
   // The chat as the member reads it: a specialist's answer the platform put in it (src/lib/panfiloUpdates.ts)
   // is stored as a question, but it is neither shown nor read as one of theirs.
+  // Never paint invented “could not generate the confirmation card” apologies (or orphan tails).
   const shownDiscoveryMessages = React.useMemo(
-    () => discoveryMessages.filter((message) => message.role !== 'user' || !isPanfiloUpdateMessage(message.content)),
+    () => discoveryMessages
+      .filter((message) => {
+        if (message.role === 'user') return !isPanfiloUpdateMessage(message.content);
+        return !isInventedCardApologyOnly(message.content);
+      })
+      .map((message) => (
+        message.role === 'assistant'
+          ? { ...message, content: stripInventedCardApology(message.content) || message.content }
+          : message
+      )),
     [discoveryMessages],
   );
   const discoveryUnderstandingConfirmed = React.useMemo(

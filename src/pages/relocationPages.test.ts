@@ -177,6 +177,12 @@ describe('the panel has two chats — Panfilo.ai and the interview simulator —
     expect(JOURNEY_SOURCE).not.toContain("useScrollLock(isDiscoveryExpanded, 'MyJourneyDiscovery')");
   });
 
+  it('never paints invented confirmation-card apologies (or orphan tails) in the journey chat', () => {
+    expect(JOURNEY_SOURCE).toContain('isInventedCardApologyOnly');
+    expect(JOURNEY_SOURCE).toContain('stripInventedCardApology');
+    expect(JOURNEY_SOURCE).toContain('!isInventedCardApologyOnly(message.content)');
+  });
+
   it('shows the orientation card as a modal over chat only before the first Panfilo conversation', () => {
     expect(JOURNEY_SOURCE).toContain('hasPanfiloHistory');
     expect(JOURNEY_SOURCE).toContain('showOrientationModal');
