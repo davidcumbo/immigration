@@ -34,6 +34,7 @@ import {
   SLIDE_LENGTH_HINT,
   slideTextLength,
   getAdaptiveSlideFontSize,
+  notesSlideFontSizeCss,
   TextAlign,
   VerticalAlign,
   textAlignClass,
@@ -255,11 +256,11 @@ export const PostSlidesEditor: React.FC<PostSlidesEditorProps> = ({
   // The editor sits inside the slide surface, so it stays transparent and inherits
   // the slide's colours — including the Typography tokens, which otherwise fall
   // back to theme colours and go unreadable on a light slide.
-  // Notes `/compose` Aa S/M/L/XL drives `--notes-font-size` on the shell; do not
-  // pin an adaptive px size here or `.post-slide-editor-text { font-size: var(--slide-font-size) !important }`
-  // will ignore the size chips.
-  const notesCanvasSize = 'var(--notes-font-size, 1.1875rem)';
-  const slideFontSize = variant === 'notes' ? notesCanvasSize : `${previewFontSize}px`;
+  // Notes: Aa S/M/L/XL (`--notes-font-size`) preferred, but long slides still
+  // shrink via adaptive px (min()) so oversized text stays the small size it used to.
+  const slideFontSize = variant === 'notes'
+    ? notesSlideFontSizeCss(previewFontSize)
+    : `${previewFontSize}px`;
   const slideSurfaceStyle: React.CSSProperties = {
     backgroundColor: 'transparent',
     borderColor: 'transparent',
@@ -269,6 +270,7 @@ export const PostSlidesEditor: React.FC<PostSlidesEditorProps> = ({
       : 'var(--font-sans)',
     fontSize: slideFontSize,
     ['--slide-font-size' as string]: slideFontSize,
+    ['--notes-adaptive-font-size' as string]: `${previewFontSize}px`,
     lineHeight: variant === 'notes' ? 1.4 : 1.65,
     ['--tw-prose-body' as string]: palette.text,
     ['--tw-prose-headings' as string]: palette.text,
@@ -471,7 +473,11 @@ export const PostSlidesEditor: React.FC<PostSlidesEditorProps> = ({
           <>
             <div
               className="notes-slides-canvas"
-              style={{ backgroundColor: palette.background, color: palette.text }}
+              style={{
+                backgroundColor: palette.background,
+                color: palette.text,
+                ['--notes-adaptive-font-size' as string]: `${previewFontSize}px`,
+              }}
             >
               <div className={cn('notes-slides-canvas-inner', verticalAlignClass(activeSlide.verticalAlign), textAlignClass(activeSlide.textAlign))}>
                 <input
@@ -484,7 +490,7 @@ export const PostSlidesEditor: React.FC<PostSlidesEditorProps> = ({
                     color: palette.text,
                     textAlign: activeSlide.textAlign,
                     fontFamily: 'var(--notes-font, var(--font-sans), system-ui, sans-serif)',
-                    fontSize: 'calc(var(--notes-font-size, 1.1875rem) + 0.2rem)',
+                    fontSize: `min(calc(var(--notes-font-size, 1.1875rem) + 0.2rem), ${Math.min(previewFontSize + 5, 30)}px)`,
                     lineHeight: 1.2,
                     backgroundColor: 'transparent',
                   }}

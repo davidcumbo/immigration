@@ -25,6 +25,8 @@ import {
   setSlidePosition,
   clearSlidePositions,
   MAX_SLIDES_PER_POST,
+  getAdaptiveSlideFontSize,
+  notesSlideFontSizeCss,
 } from './postSlides';
 
 describe('slide readability', () => {
@@ -188,6 +190,19 @@ describe('text helpers', () => {
 
   it('measures plain-text length ignoring markup', () => {
     expect(slideTextLength('<p><strong>abc</strong> def</p>')).toBe(7);
+  });
+});
+
+describe('notes adaptive Aa clamp', () => {
+  it('shrinks adaptive px for long slide text', () => {
+    const long = `<p>${'palavra '.repeat(200)}</p>`;
+    expect(getAdaptiveSlideFontSize('', long)).toBeLessThanOrEqual(10);
+    expect(getAdaptiveSlideFontSize('Short', '<p>Hi</p>')).toBeGreaterThanOrEqual(18);
+  });
+
+  it('notesSlideFontSizeCss mins Aa rem against adaptive px', () => {
+    expect(notesSlideFontSizeCss(10)).toBe('min(var(--notes-font-size, 1.1875rem), 10px)');
+    expect(notesSlideFontSizeCss(25)).toBe('min(var(--notes-font-size, 1.1875rem), 25px)');
   });
 });
 

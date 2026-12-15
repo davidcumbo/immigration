@@ -300,11 +300,13 @@ describe('Notes-style publication composer', () => {
     expect(css).toContain('.notes-compose-clear-selection');
     expect(readSource('src/lib/i18n/locales/en.ts')).toContain('composeClearSelection');
     expect(readSource('src/lib/i18n/locales/pt.ts')).toContain('"composeClearSelection": "Limpar a seleção"');
-    // Aa S/M/L/XL must drive slide body size (not adaptive px locked in --slide-font-size).
-    expect(readSource('src/components/PostSlidesEditor.tsx')).toContain("variant === 'notes' ? notesCanvasSize");
-    expect(readSource('src/components/PostSlidesEditor.tsx')).toContain('var(--notes-font-size, 1.1875rem)');
+    // Aa S/M/L/XL preferred; long slides clamp to adaptive (smaller) size via min().
+    expect(readSource('src/components/PostSlidesEditor.tsx')).toContain('notesSlideFontSizeCss');
+    expect(readSource('src/lib/postSlides.ts')).toContain('notesSlideFontSizeCss');
+    expect(readSource('src/lib/postSlides.ts')).toContain('min(var(--notes-font-size');
     expect(css).toContain('.notes-compose .post-slide-editor-text');
-    expect(css).toMatch(/\.notes-compose \.post-slide-editor-text[\s\S]*?--notes-font-size/);
+    expect(css).toMatch(/\.notes-compose \.post-slide-editor-text[\s\S]*?min\(var\(--notes-font-size/);
+    expect(css).toContain('--notes-adaptive-font-size');
     expect(composer).toContain('Live-resize the Notes canvas');
     expect(readSource('src/index.css')).toContain('input.notes-slides-title');
     expect(composer).toContain('html.style.backgroundColor');
