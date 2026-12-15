@@ -310,6 +310,7 @@ const zgh: Record<string, string> = {
   "recProofSameOrigin": "{count} ⵏ ⵉⵎⴷⴷⵓⴽⴽⴰⵍ ⵙⴳ ⵢⴰⵏ ⵓⵎⵣⴰⵔⵓⴳ",
   "recProofSameDestination": "{count} ⵏ ⵉⵎⴷⵔⴰⵡⵏ ⵙ ⵢⴰⵏ ⵓⵙⵙⵓⴳⴳⴰⵙ",
   "recProofSameInterests": "{count} ⵏ ⵉⵎⴷⴷⵓⴽⴽⴰⵍ ⵍⵍⵉⵖ ⵖⵓⵔⵙⵏⵜ ⵜⴰⵏⵏⴰⵢⵉⵏ ⵢⴰⴹⵏ",
+  "recProofBooked": "{count} ⵎⴷⴷⵏ ⵙⵙⵓⵎⵏ ⴰⴽⴷ ⵓⵎⵙⵓⴳⴰⵔ ⴰⴷ",
   "recWhyThis": "ⵎⴰⵅ ⵉⵏⵏⵉ ?",
   "recNotInterested": "ⵓⵔ ⵉⵍⵍⵉ ⵡⵉⴷ ⵉⵙⵙⵏⵜⵉⵏ",
   "recLessFromCreator": "ⵙⴽⵏ ⴷⴰⵜⵜ ⵙⴳ ⵓⵎⴰⵡⴰⴹ ⴰⴷ",

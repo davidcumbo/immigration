@@ -30,14 +30,15 @@ export function SuggestedPersonCard({ person, onDismiss, dismissingId, compact =
   primaryAction?: SuggestionPrimaryAction;
 } & Omit<SuggestionsProps, 'people'>) {
   const { t } = useLanguage();
-  // Optional `reasonLabel` lets specialist (and similar) rails reuse this card while
-  // keeping their own subtitle — Home must not invent a second card chrome.
+  // Optional `reasonLabel` / `proofLabel` let specialist rails reuse this card —
+  // Home must not invent a second card chrome.
   const reason = person.reasonLabel
     || recommendationReasonText(person.reason, t)
     || t('peopleSuggestionsTitle');
-  const proofLabel = person.reasonLabel
-    ? null
-    : recommendationProofText(person.reason, person.proofCount ?? 0, t);
+  const proofLabel = person.proofLabel
+    || (person.reasonLabel
+      ? null
+      : recommendationProofText(person.reason, person.proofCount ?? 0, t));
   const proofAvatars = person.proofAvatars ?? [];
   const showProof = Boolean(proofLabel && proofAvatars.length > 0);
   const dismissing = dismissingId === person.id;

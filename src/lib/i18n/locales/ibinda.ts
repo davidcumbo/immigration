@@ -310,6 +310,7 @@ const ibinda: Record<string, string> = {
   "recProofSameOrigin": "{count} banduku ya mesma terra",
   "recProofSameDestination": "{count} banduku ti o mesmo insi ya kukwenda",
   "recProofSameInterests": "{count} banduku ti os mesmos interesses",
+  "recProofBooked": "{count} bantu bakendile kuna ngeye specialist",
   "recWhyThis": "Porque estou a ver isto?",
   "recNotInterested": "ve tenho interesse",
   "recLessFromCreator": "Ver fyoti deste autor",

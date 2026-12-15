@@ -37,6 +37,7 @@ import { withHomeSpecialistsRail } from '../lib/homeSpecialistsRail';
 import { useCommunitySuggestions } from '../hooks/useCommunitySuggestions';
 import { COMMUNITIES_PER_RAIL } from '../lib/communitySuggestions';
 import { usePeopleSuggestions } from '../hooks/usePeopleSuggestions';
+import { useSpecialistSuggestions } from '../hooks/useSpecialistSuggestions';
 import { PEOPLE_PER_RAIL } from '../lib/peopleSuggestions';
 import { useGroupTopicFeed } from '../hooks/useGroupTopicFeed';
 import { usePlacesToVisitFeed } from '../hooks/usePlacesToVisitFeed';
@@ -344,6 +345,9 @@ export function Feed() {
   // trips) with one. A feed too short for a rail is the planner's call, not the fetch's: no block
   // goes before the third item, and the gap does the rest.
   const suggestedPeople = usePeopleSuggestions(railsWanted('people'));
+  // Phone specialists strip — ranked surface with persistent dismiss + booking proof.
+  // Desktop keeps the sidebar list from /api/home/sidebar.
+  const suggestedSpecialists = useSpecialistSuggestions(!isAnonymous && !!session);
   const suggestedCommunities = useCommunitySuggestions(railsWanted('communities'));
   const suggestedTopics = useGroupTopicFeed(railsWanted('topics'));
   const suggestedPlaces = usePlacesToVisitFeed(railsWanted('places'));
@@ -456,11 +460,11 @@ export function Feed() {
         railsPending: railsPendingForCompose,
         shortsPin: mix.shortsPin,
       }),
-      { narrow: !isWide, hasSpecialists: sidebarSpecialists.length > 0 },
+      { narrow: !isWide, hasSpecialists: suggestedSpecialists.specialists.length > 0 },
     ),
     // The planner is stable for the lifetime of this feed and the budget is memoised, so this
     // recomputes when the stream, the ads or the cadence actually change, not on every render.
-    [prepared, feedAds, mix.budget, mix.planner, mix.shortsPin, suggestedPeople.people, suggestedCommunities.communities, suggestedTopics.topics, suggestedPlaces.countries, suggestedExplorers.people, railsPendingForCompose, isWide, sidebarSpecialists.length],
+    [prepared, feedAds, mix.budget, mix.planner, mix.shortsPin, suggestedPeople.people, suggestedCommunities.communities, suggestedTopics.topics, suggestedPlaces.countries, suggestedExplorers.people, railsPendingForCompose, isWide, suggestedSpecialists.specialists.length],
   );
 
   /**
@@ -926,7 +930,12 @@ export function Feed() {
                   if (item.type === 'specialists_suggestions') {
                     return (
                       <Reveal immediate={priority} key={item.id} className="mb-0 empty:hidden">
-                        <SpecialistsSuggestions priority={priority} specialists={sidebarSpecialists} />
+                        <SpecialistsSuggestions
+                          priority={priority}
+                          specialists={suggestedSpecialists.specialists}
+                          onDismiss={suggestedSpecialists.dismiss}
+                          dismissingId={suggestedSpecialists.dismissingId}
+                        />
                       </Reveal>
                     );
                   }

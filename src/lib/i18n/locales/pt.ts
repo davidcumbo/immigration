@@ -323,6 +323,7 @@ const pt: Record<string, string> = {
   "recProofSameOrigin": "{count} companheiros da mesma terra",
   "recProofSameDestination": "{count} companheiros com o mesmo destino",
   "recProofSameInterests": "{count} companheiros com os mesmos interesses",
+  "recProofBooked": "{count} pessoas marcaram com este especialista",
   "recWhyThis": "Porque estou a ver isto?",
   "recNotInterested": "Não tenho interesse",
   "recLessFromCreator": "Ver menos deste autor",

@@ -317,6 +317,7 @@ const sw: Record<string, string> = {
   "recProofSameOrigin": "Wandani {count} wa nchi moja ya asili",
   "recProofSameDestination": "Wandani {count} wenye lengo moja",
   "recProofSameInterests": "Wandani {count} wenye maslahi sawa",
+  "recProofBooked": "Watu {count} waliweka nafasi na mtaalamu huyu",
   "recWhyThis": "Kwa nini ninaona hiki?",
   "recNotInterested": "Sivutiwi",
   "recLessFromCreator": "Onyesha kidogo kutoka kwa mwandishi huyu",

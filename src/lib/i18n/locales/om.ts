@@ -310,6 +310,7 @@ const om: Record<string, string> = {
   "recProofSameOrigin": "{count} hiriyyoota biyya tokko irraa dhufan",
   "recProofSameDestination": "{count} hiriyyoota bakka tokko qaban",
   "recProofSameInterests": "{count} hiriyyoota fedhii walfakkaataa qaban",
+  "recProofBooked": "Namoonni {count} ogeessa kana waliin book godhan",
   "recWhyThis": "Maaliif kana argaa jira?",
   "recNotInterested": "Fedhii hin qabu",
   "recLessFromCreator": "Barreessaa kana irraa xiqqaa agarsiisi",

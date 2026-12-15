@@ -310,6 +310,7 @@ const wo: Record<string, string> = {
   "recProofSameOrigin": "{count} àndadoo yu bokk réew",
   "recProofSameDestination": "{count} àndadoo ak benn yoon",
   "recProofSameInterests": "{count} àndado yu bokk bëgg-bëgg",
+  "recProofBooked": "{count} nit ñu jël rendez-vous ak spécialiste bi",
   "recWhyThis": "Lu tax may gis lii?",
   "recNotInterested": "Amul benn yéene",
   "recLessFromCreator": "Wane lu néew ci bindkat bii",
