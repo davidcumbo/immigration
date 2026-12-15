@@ -90,6 +90,26 @@ describe('comment sheet rows', () => {
     expect(reply.isConnected).toBe(true);
   });
 
+  it('draws no author avatar in the comment list (composer viewer avatar only)', async () => {
+    await render(() => {});
+    const authorLinks = [...host.querySelectorAll('a.comment-author-name')];
+    expect(authorLinks.length).toBeGreaterThan(0);
+    for (const link of authorLinks) {
+      expect(link.parentElement?.querySelector('[data-avatar]')).toBeNull();
+    }
+    // One Avatar remains: the signed-in viewer next to "Write a comment…".
+    expect(host.querySelectorAll('[data-avatar]')).toHaveLength(1);
+  });
+
+  it('hides the idle mic until an empty send reveals it (group-chat pattern)', async () => {
+    await render(() => {});
+    const send = host.querySelector<HTMLButtonElement>('button[aria-label="send"]');
+    expect(send).toBeTruthy();
+    expect(host.querySelector('button[aria-label="recordAudioMessage"]')).toBeNull();
+    await act(async () => { send!.click(); });
+    expect(host.querySelector('button[aria-label="recordAudioMessage"]')).toBeTruthy();
+  });
+
   it('keeps the open reply field (and its focus) while the reader types', async () => {
     await render(() => {});
     act(() => buttonsNamed('reply')[0].click());

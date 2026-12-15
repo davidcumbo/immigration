@@ -6,7 +6,7 @@ import { fetchStoryComments } from '../lib/storyCommentsClient';
 import { freshAccessToken } from '../lib/freshAccessToken';
 import { Session } from '@supabase/supabase-js';
 import { Link } from 'react-router-dom';
-import { Send, Heart, HeartCrack, X, Loader2 } from 'lucide-react';
+import { Send, Heart, HeartCrack, X, Loader2, Mic } from 'lucide-react';
 import { motion } from 'motion/react';
 import { Avatar } from './Avatar';
 import { MentionSuggest, type MentionSuggestItem } from './MentionSuggest';
@@ -178,6 +178,9 @@ interface CommentRowContext {
   voice: ReturnType<typeof useVoiceNoteRecorder>;
   audioUploading: boolean;
   onSendReplyAudio: (parentId: string) => void;
+  /** Empty send → reveal mic (group-chat pattern); second empty send starts recording. */
+  audioReady: boolean;
+  onReplySend: (parentId: string) => void;
   onDelete: (commentId: string) => unknown;
   onToggleLike: (comment: Comment) => unknown;
   onToggleDislike: (comment: Comment) => unknown;
@@ -203,10 +206,12 @@ const CommentItem: React.FC<{ comment: Comment; isReply?: boolean }> = ({ commen
   const {
     session, t, language, expandedReplies, setExpandedReplies, replyingTo, setReplyingTo,
     replyText, setReplyText, onSubmit, voice, audioUploading, onSendReplyAudio,
+    audioReady, onReplySend,
     onDelete, onToggleLike, onToggleDislike, onTranslate, onClose,
     mentionSuggest, mentionActive, mentionField, mentionEmptyLabel, pickMention, refreshMentionSuggest,
     setReplyCaret, setMentionActive, clearMentionSuggest, highlightedCommentId,
   } = row;
+  const showReplyAudio = audioReady && !replyText.trim();
   const voiceLabels = {
     deleteRecording: t('deleteRecording') || 'Eliminar',
     sendAudio: t('sendAudio') || t('send') || 'Enviar',
@@ -220,7 +225,6 @@ const CommentItem: React.FC<{ comment: Comment; isReply?: boolean }> = ({ commen
   const flattenedReplies = isReply ? [] : flattenCommentTree(comment.replies || []);
   const replyCount = flattenedReplies.length;
   const expanded = expandedReplies.has(comment.id);
-  const avatarSize = isReply ? 'h-7 w-7' : 'h-8 w-8';
   const railWidth = isReply ? 'w-7' : 'w-8';
 
   return (
@@ -235,11 +239,8 @@ const CommentItem: React.FC<{ comment: Comment; isReply?: boolean }> = ({ commen
         highlightedCommentId === comment.id && 'rounded-[var(--ui-radius)] ring-2 ring-accent ring-offset-2 ring-offset-background',
       )}
     >
-      {/* Name sits on the same row as the avatar (bold + clickable). */}
-      <div className={cn('flex items-center', isReply ? 'gap-2.5' : 'gap-3')}>
-        <div className={cn('shrink-0 overflow-hidden rounded-full border border-border bg-surface-2', avatarSize)}>
-          <Avatar src={comment.author.avatar_url} userId={comment.author_id} className="h-full w-full" />
-        </div>
+      {/* Name only — no avatar in the comments list (owner, 2026-12-15). */}
+      <div className="flex items-center">
         <Link
           to={`/profile/${comment.author_id}`}
           onClick={onClose}
@@ -250,7 +251,7 @@ const CommentItem: React.FC<{ comment: Comment; isReply?: boolean }> = ({ commen
       </div>
 
       <div className={cn('mt-1 flex', isReply ? 'gap-2.5' : 'gap-3')}>
-        {/* Reactions under the avatar column. */}
+        {/* Reactions in a narrow rail beside the body. */}
         <div className={cn('flex shrink-0 flex-col items-center gap-1', railWidth)}>
           {!comment.pending && (
             <>
@@ -409,18 +410,14 @@ const CommentItem: React.FC<{ comment: Comment; isReply?: boolean }> = ({ commen
                   }}
                   autoFocus
                 />
-                <VoiceNoteComposer
-                  recorder={voice}
-                  onIdleMic={() => { void voice.startRecording(); }}
-                  labels={voiceLabels}
-                />
                 <button
-                  onClick={() => onSubmit(comment.id, replyText)}
-                  disabled={!replyText.trim()}
-                  aria-label={t('send')}
-                  className="ui-control ui-control--primary disabled:cursor-not-allowed disabled:opacity-50"
+                  type="button"
+                  onClick={() => onReplySend(comment.id)}
+                  aria-label={showReplyAudio ? (t('recordAudioMessage') || t('send')) : t('send')}
+                  title={showReplyAudio ? (t('recordAudioMessage') || t('send')) : t('send')}
+                  className="ui-control ui-control--primary"
                 >
-                  <Send size={18} />
+                  {showReplyAudio ? <Mic size={18} /> : <Send size={18} />}
                 </button>
                 <button
                   onClick={() => { setReplyingTo(null); setReplyText(''); clearMentionSuggest(); voice.deleteRecording(); }}
@@ -489,6 +486,8 @@ export const CommentSection: React.FC<CommentSectionProps> = ({ postId, session,
     onMicrophoneError: () => addToast(t('toastErrMicrophone'), 'error'),
   });
   const [audioUploading, setAudioUploading] = useState(false);
+  // Same as group chat: empty send reveals the mic under the send position; text brings send back.
+  const [audioReady, setAudioReady] = useState(false);
   const fetchRequestRef = useRef(0);
   const offsetRef = useRef(0);
   const hasMoreRef = useRef(true);
@@ -516,6 +515,16 @@ export const CommentSection: React.FC<CommentSectionProps> = ({ postId, session,
   const [mentionField, setMentionField] = useState<'compose' | 'reply' | null>(null);
   const [composeCaret, setComposeCaret] = useState(0);
   const [replyCaret, setReplyCaret] = useState(0);
+  const composeHasPayload = newComment.trim().length > 0;
+  const replyHasPayload = replyText.trim().length > 0;
+  const showComposeAudio = audioReady && !composeHasPayload;
+  useEffect(() => {
+    if (composeHasPayload || replyHasPayload) setAudioReady(false);
+  }, [composeHasPayload, replyHasPayload]);
+  useEffect(() => {
+    // Opening or closing a reply row drops the reveal so the foot send stays text-first.
+    setAudioReady(false);
+  }, [replyingTo]);
   const mentionByUsername = React.useMemo(
     () => mentionCandidateMap(mentionCandidates),
     [mentionCandidates],
@@ -1201,6 +1210,7 @@ export const CommentSection: React.FC<CommentSectionProps> = ({ postId, session,
     try {
       const { url } = await uploadVoiceNote(voice.audioBlob);
       voice.deleteRecording();
+      setAudioReady(false);
       await handleSubmit(parentId, parentId ? replyText : newComment, url);
     } catch (err: any) {
       const tooLarge = err?.message === 'VOICE_NOTE_TOO_LARGE';
@@ -1215,12 +1225,37 @@ export const CommentSection: React.FC<CommentSectionProps> = ({ postId, session,
     }
   };
 
+  const onComposeSend = () => {
+    if (composeHasPayload) {
+      void handleSubmit(null, newComment);
+      return;
+    }
+    if (!audioReady) {
+      setAudioReady(true);
+      return;
+    }
+    void voice.startRecording();
+  };
+
+  const onReplySend = (parentId: string) => {
+    if (replyHasPayload) {
+      void handleSubmit(parentId, replyText);
+      return;
+    }
+    if (!audioReady) {
+      setAudioReady(true);
+      return;
+    }
+    void voice.startRecording();
+  };
+
   const mentionEmptyLabel = t('mentionNoMatch') || 'Nenhuma pessoa ou artigo com este nome';
 
   const rowContext: CommentRowContext = {
     session, t, language, expandedReplies, setExpandedReplies, replyingTo, setReplyingTo,
     replyText, setReplyText, onSubmit: handleSubmit,
     voice, audioUploading, onSendReplyAudio: (parentId) => { void sendVoiceComment(parentId); },
+    audioReady, onReplySend,
     onDelete: handleDelete,
     onToggleLike: handleToggleLike, onToggleDislike: handleToggleDislike,
     onTranslate: handleTranslateComment, onClose,
@@ -1400,28 +1435,19 @@ export const CommentSection: React.FC<CommentSectionProps> = ({ postId, session,
                     if (e.key === 'Enter') handleSubmit(null, newComment);
                   }}
                 />
-                {!replyingTo && (
-                  <VoiceNoteComposer
-                    recorder={voice}
-                    onIdleMic={() => { void voice.startRecording(); }}
-                    labels={{
-                      deleteRecording: t('deleteRecording') || 'Eliminar',
-                      sendAudio: t('sendAudio') || t('send') || 'Enviar',
-                      resume: t('resume') || 'Continuar',
-                      pause: t('pause') || 'Pausa',
-                      finishAndListen: t('finishAndListen') || 'Terminar',
-                      cancel: t('cancel') || 'Cancelar',
-                      recordAudio: t('recordAudioMessage') || 'Gravar áudio',
-                    }}
-                  />
-                )}
                 <button
-                  onClick={() => handleSubmit(null, newComment)}
-                  disabled={!newComment.trim()}
-                  aria-label={t('send')}
+                  type="button"
+                  onClick={onComposeSend}
+                  disabled={audioUploading}
+                  aria-label={showComposeAudio ? (t('recordAudioMessage') || t('send')) : t('send')}
+                  title={showComposeAudio ? (t('recordAudioMessage') || t('send')) : t('send')}
                   className="ui-control ui-control--primary disabled:cursor-not-allowed disabled:opacity-50"
                 >
-                  <Send size={18} />
+                  {audioUploading
+                    ? <Loader2 size={18} className="animate-spin" />
+                    : showComposeAudio
+                      ? <Mic size={18} />
+                      : <Send size={18} />}
                 </button>
               </div>
                 </>

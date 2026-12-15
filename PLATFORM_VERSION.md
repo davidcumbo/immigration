@@ -2,10 +2,16 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.431** |
-| **Name** | **Feed comment field keeps card tuck** |
+| **Version** | **1.0.432** |
+| **Name** | **Comments: no list avatars, mic like group chat** |
 | **Declared** | 2026-12-15
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
+
+## 1.0.432 — Comments: no list avatars, mic like group chat
+
+- Comment sheet list rows: author name only (no circular avatar beside each comment)
+- Comment compose / reply: mic stays hidden until empty send reveals it under the send button (`audioReady`), same pattern as group-chat message input
+- Idle `VoiceNoteComposer` mic removed from the comment foot and reply row
 
 ## 1.0.431 — Feed comment field keeps card tuck
 
