@@ -3082,7 +3082,7 @@ export function MyJourneyPage() {
       activeConversationId={activeMuseConversationId}
       surface={museSurface}
       showEmptyHome={museShowEmptyHome}
-      hideBottomNav={showPanfiloChatPage}
+      chatFocus={showPanfiloChatPage}
       onSurfaceChange={handleMuseSurfaceChange}
       onNewChat={() => { void handleMuseNewChat(); }}
       onOpenConversation={(id) => { void handleMuseOpenConversation(id); }}

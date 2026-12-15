@@ -151,7 +151,9 @@ describe('the panel has two chats — Panfilo.ai and the interview simulator —
 
   it('opens the Travel Dashboard on the Panfilo.ai chat page (one PanfiloChatHeader, never stacked on PageHeader)', () => {
     expect(JOURNEY_SOURCE).toContain('showPanfiloChatPage');
-    expect(JOURNEY_SOURCE).toContain('hideBottomNav={showPanfiloChatPage}');
+    expect(JOURNEY_SOURCE).toContain('chatFocus={showPanfiloChatPage}');
+    // Muse travel footer (Chat / Ideas / Goals / Library) stays on the Panfilo chat page.
+    expect(JOURNEY_SOURCE).not.toContain('hideBottomNav');
     expect(JOURNEY_SOURCE).toContain('if (showPanfiloChatPage) return null');
     expect(JOURNEY_SOURCE).toContain('{showPanfiloChatPage && (');
     expect(JOURNEY_SOURCE).toContain('<PanfiloChatHeader');
