@@ -149,20 +149,23 @@ describe('the panel has two chats — Panfilo.ai and the interview simulator —
     expect(proposals.match(/ui-pill--keep-label/g)).toHaveLength(2);
   });
 
-  it('never stacks PanfiloChatHeader under the Muse platform PageHeader on Chat', () => {
-    expect(JOURNEY_SOURCE).toContain("museSurface === 'chat' && discoveryMessages.length > 0 && isDiscoveryChatOpen && isDiscoveryExpanded");
-    expect(JOURNEY_SOURCE).not.toContain('<PanfiloChatHeader');
+  it('opens the Travel Dashboard on the Panfilo.ai chat page (one PanfiloChatHeader, never stacked on PageHeader)', () => {
+    expect(JOURNEY_SOURCE).toContain('showPanfiloChatPage');
+    expect(JOURNEY_SOURCE).toContain('hideBottomNav={showPanfiloChatPage}');
+    expect(JOURNEY_SOURCE).toContain('if (showPanfiloChatPage) return null');
+    expect(JOURNEY_SOURCE).toContain('{showPanfiloChatPage && (');
+    expect(JOURNEY_SOURCE).toContain('<PanfiloChatHeader');
+    expect(JOURNEY_SOURCE).toContain('title="Panfilo.ai"');
+    expect(JOURNEY_SOURCE).toContain("subtitle={t('myJourney')}");
     expect(JOURNEY_SOURCE).toContain('museHeaderMenuItems');
-    expect(JOURNEY_SOURCE).toContain('<RoundMenu');
   });
 
-  it('keeps Muse actions on the Painel PageHeader that already existed (back + myJourney + right)', () => {
+  it('keeps Muse actions on the Painel PageHeader for Library / tools (back + myJourney + right)', () => {
     expect(JOURNEY_SOURCE).toContain('backTo="/"');
     expect(JOURNEY_SOURCE).toContain('title={t(\'myJourney\')}');
     expect(JOURNEY_SOURCE).toContain('journeyMuseNewChat');
     expect(JOURNEY_SOURCE).toContain('journeyMuseConversations');
     expect(JOURNEY_SOURCE).toContain('restartProcess');
-    expect(JOURNEY_SOURCE).not.toContain('title="Panfilo.ai"');
   });
 
   it('opens the Painel de Viagem with the profile readiness in the card that names the member, and Panfilo above the tools (owner, 2026-11-01)', () => {
@@ -215,7 +218,8 @@ describe('the panel has two chats — Panfilo.ai and the interview simulator —
 
   it('keeps the chat of a member with a plan on the one conversation the exploring member has', () => {
     // No second chat card for a member with a plan: Muse Chat draws the same conversation for every stage.
-    expect(JOURNEY_SOURCE).toContain("museSurface === 'chat' && discoveryMessages.length > 0 && isDiscoveryChatOpen && isDiscoveryExpanded");
+    expect(JOURNEY_SOURCE).toContain('showPanfiloChatPage');
+    expect(JOURNEY_SOURCE).toContain('{showPanfiloChatPage && (');
     expect(JOURNEY_SOURCE).not.toContain("profile?.planning_stage === 'exploring' && discoveryMessages.length > 0 && isDiscoveryChatOpen");
     // The opening shown here is the one the server stores, picked from the same stage.
     expect(JOURNEY_SOURCE).toContain("profile?.planning_stage === 'exploring' ? discoveryOpeningFor(language) : getPanelOpening(language)");
@@ -226,11 +230,12 @@ describe('the panel has two chats — Panfilo.ai and the interview simulator —
     expect(JOURNEY_SOURCE).toContain("profile?.planning_stage === 'has_plans' && panelChatAvailable && !isDiscoveryChatOpen");
   });
 
-  it('keeps the name of the chat readable on a phone: the Painel PageHeader holds myJourney and "…" — never a second Panfilo bar', () => {
-    expect(JOURNEY_SOURCE).toContain("title={t('myJourney')}");
+  it('keeps the name of the chat readable on a phone: Panfilo.ai + Travel Dashboard in PanfiloChatHeader', () => {
+    expect(JOURNEY_SOURCE).toContain('title="Panfilo.ai"');
+    expect(JOURNEY_SOURCE).toContain("subtitle={t('myJourney')}");
     expect(JOURNEY_SOURCE).toContain('museHeaderMenuItems');
     expect(JOURNEY_SOURCE).toContain("onSelect: () => void handleSendDiscoveryMessage(t('relocBriefingPrompt'))");
-    expect(JOURNEY_SOURCE).not.toContain('<PanfiloChatHeader');
+    expect(JOURNEY_SOURCE).toContain('<PanfiloChatHeader');
     const composer = JOURNEY_SOURCE.slice(JOURNEY_SOURCE.indexOf('<PanfiloComposer'), JOURNEY_SOURCE.indexOf('<PanfiloComposer') + 900);
     expect(composer).not.toContain('plusItems');
     // The usage is a thin line left of the microphone (PanfiloUsageLine), never a figure in the header.

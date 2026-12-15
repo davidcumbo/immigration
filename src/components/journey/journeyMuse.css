@@ -264,6 +264,11 @@
   padding-bottom: calc(88px + env(safe-area-inset-bottom, 0px));
 }
 
+/* Panfilo chat fills the Painel: no tool strip, composer sits on the phone edge. */
+.journey-muse--chat-focus .journey-muse__body {
+  padding-bottom: 0;
+}
+
 .journey-muse-chat {
   flex: 1;
   min-height: 0;

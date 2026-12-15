@@ -122,4 +122,31 @@ describe('JourneyMuseShell', () => {
     act(() => { menu?.dispatchEvent(new MouseEvent('click', { bubbles: true })); });
     expect(openMenuSpy).toHaveBeenCalledTimes(1);
   });
+
+  it('hides the Muse bottom tool strip when the Panfilo chat page fills the Painel', () => {
+    render(
+      <JourneyMuseShell
+        userId="11111111-1111-4111-8111-111111111111"
+        userName="Ana"
+        avatar={<span>A</span>}
+        conversations={[]}
+        activeConversationId={null}
+        surface="chat"
+        showEmptyHome={false}
+        hideBottomNav
+        onSurfaceChange={() => undefined}
+        onNewChat={() => undefined}
+        onOpenConversation={() => undefined}
+        onQuickStart={() => undefined}
+        onSignOut={() => undefined}
+        search=""
+        onSearchChange={() => undefined}
+        header={null}
+      >
+        <div data-testid="chat-page">chat</div>
+      </JourneyMuseShell>,
+    );
+    expect(host.querySelector('.journey-muse--chat-focus')).toBeTruthy();
+    expect(host.querySelector('.journey-muse__bottom')).toBeNull();
+  });
 });

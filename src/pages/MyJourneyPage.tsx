@@ -67,7 +67,7 @@ import { RelocationDashboardSkeleton } from '../components/relocation/Relocation
 import { AssistantProposalCards, ProposalNoticeLine, useAssistantProposals, type ProposalCard } from '../components/ai/AssistantProposals';
 import { fillCopy } from '../lib/bookingTime';
 import { ChatMarkdown } from '../components/journey/ChatMarkdown';
-import { PanfiloAnswerHeader, PanfiloComposer, PanfiloMessageActions, RoundMenu, type PanfiloMenuItem } from '../components/ai/PanfiloChat';
+import { PanfiloAnswerHeader, PanfiloChatHeader, PanfiloComposer, PanfiloMessageActions, RoundMenu, type PanfiloMenuItem } from '../components/ai/PanfiloChat';
 import { PanfiloOpeningShell } from '../components/ai/PanfiloOpeningShell';
 import { useChatFollow } from '../hooks/useChatFollow';
 import { useElementHeight } from '../hooks/useElementHeight';
@@ -1155,16 +1155,25 @@ export function MyJourneyPage() {
     else if (activeTab !== 'overview') setMuseSurface('library');
   }, [activeTab]);
 
-  // Chat-first: once the member has a path, open the discovery chat as the main surface.
+  // Chat-first: opening the Painel de Viagem lands on the Panfilo.ai chat page (screenshot).
   useEffect(() => {
     if (!profile?.planning_stage || loading) return;
     if (activeTab !== 'overview') return;
-    if (!isDiscoveryChatOpen) {
-      setIsDiscoveryChatOpen(true);
-      if (user?.id) openPanfiloJourneyChat(user.id);
-      expandPanfiloJourneyChat();
-    }
-  }, [profile?.planning_stage, loading, activeTab, isDiscoveryChatOpen, user?.id]);
+    if (museSurface !== 'chat') return;
+    setIsDiscoveryChatOpen(true);
+    if (user?.id) openPanfiloJourneyChat(user.id);
+    expandPanfiloJourneyChat();
+  }, [profile?.planning_stage, loading, activeTab, museSurface, user?.id]);
+
+  // After the page has loaded its conversation, seed the opening if the chat is still empty.
+  const discoveryChatBootstrappedRef = useRef(false);
+  useEffect(() => {
+    if (loading || !profile?.planning_stage) return;
+    if (activeTab !== 'overview' || museSurface !== 'chat' || !isDiscoveryChatOpen) return;
+    if (discoveryMessages.length > 0 || discoveryChatBootstrappedRef.current) return;
+    discoveryChatBootstrappedRef.current = true;
+    handleStartDiscoveryChat();
+  }, [loading, profile?.planning_stage, activeTab, museSurface, isDiscoveryChatOpen, discoveryMessages.length]);
 
   // Converts a field's raw draft text into its typed profile value. Returns undefined
   // when the draft isn't a valid/complete answer yet (blocks submission).
@@ -2950,7 +2959,7 @@ export function MyJourneyPage() {
 
   // Handed over from the Home: the chat's own frame stands in for the page (with the member's words already on it) until the
   // real chat is on screen, so what they see after the tap is the chat — never the page's skeleton or overview first.
-  const chatOnScreen = discoveryMessages.length > 0 && isDiscoveryChatOpen && Boolean(profile?.planning_stage);
+  const chatOnScreen = isDiscoveryChatOpen && isDiscoveryExpanded && Boolean(profile?.planning_stage);
   if (launchRequested && !launchGaveUp && !chatOnScreen && (loading || profile)) {
     return (
       <PanfiloOpeningShell
@@ -2970,25 +2979,32 @@ export function MyJourneyPage() {
   // account the server keeps on the old /api/chat path keeps the discovery chat it had and no more.
   const panelChatAvailable = discoveryEngineRef.current !== 'legacy';
 
-  const museConversationTitle = (() => {
-    const active = museConversations.find((c) => c.id === activeMuseConversationId);
-    if (active?.title?.trim()) return active.title.trim();
-    const firstUser = discoveryMessages.find((m) => m.role === 'user' && !isPanfiloUpdateMessage(m.content));
-    if (firstUser?.content?.trim()) return firstUser.content.trim().slice(0, 80);
-    return t('journeyMuseMainChat') || 'Panfilo.ai';
-  })();
-  const museProcessSubtitle = [
-    profile?.destination_country,
-    profile?.purpose || profile?.goal_type,
-    profile?.visa_type,
-  ].filter(Boolean).join(' · ');
   const museShowEmptyHome = museSurface === 'chat'
     && !profile?.planning_stage
     && discoveryMessages.length === 0
     && !isDiscoveryChatOpen;
 
-  // Muse actions live on the same PageHeader the Painel always had (back + myJourney + right).
+  // Panfilo chat page (Travel Dashboard): one PanfiloChatHeader only — never stacked on PageHeader.
+  const showPanfiloChatPage = museSurface === 'chat'
+    && isDiscoveryChatOpen
+    && isDiscoveryExpanded
+    && Boolean(profile?.planning_stage);
+
+  const openMuseMenuRef = useRef<() => void>(() => {});
+
   const museHeaderMenuItems: PanfiloMenuItem[] = [
+    {
+      key: 'history',
+      label: t('journeyMuseConversations') || 'Conversations',
+      icon: <History size={18} />,
+      onSelect: () => openMuseMenuRef.current(),
+    },
+    {
+      key: 'new-chat',
+      label: t('journeyMuseNewChat') || 'New chat',
+      icon: <SquarePen size={18} />,
+      onSelect: () => { void handleMuseNewChat(); },
+    },
     {
       key: 'attach',
       label: t('journeyMuseAttachDocs') || t('documents'),
@@ -3016,20 +3032,17 @@ export function MyJourneyPage() {
       onSelect: () => handleMuseSurfaceChange('library'),
     },
     {
-      key: 'close',
-      label: t('close'),
-      icon: <X size={18} />,
-      onSelect: () => {
-        setIsDiscoveryChatOpen(false);
-        endPanfiloJourneyChat();
-      },
-    },
-    {
       key: 'restart-chat',
       label: t('restartConversation'),
       icon: <RotateCcw size={18} />,
       onSelect: () => { void handleResetDiscoveryChat(); },
       disabled: isDiscoverySending,
+    },
+    {
+      key: 'restart-process',
+      label: t('restartProcess'),
+      icon: <RotateCcw size={18} />,
+      onSelect: () => setIsResetConfirmOpen(true),
     },
   ];
 
@@ -3045,6 +3058,7 @@ export function MyJourneyPage() {
       activeConversationId={activeMuseConversationId}
       surface={museSurface}
       showEmptyHome={museShowEmptyHome}
+      hideBottomNav={showPanfiloChatPage}
       onSurfaceChange={handleMuseSurfaceChange}
       onNewChat={() => { void handleMuseNewChat(); }}
       onOpenConversation={(id) => { void handleMuseOpenConversation(id); }}
@@ -3054,6 +3068,7 @@ export function MyJourneyPage() {
       search={museSearch}
       onSearchChange={setMuseSearch}
       header={({ openMenu }) => {
+        openMuseMenuRef.current = openMenu;
         if (activeTab !== 'overview') {
           return (
             <PageHeader
@@ -3073,7 +3088,9 @@ export function MyJourneyPage() {
             />
           );
         }
-        // Same bar the Painel always used — Muse features are right-side controls only.
+        // Chat page draws PanfiloChatHeader inside the conversation — never stack PageHeader on it.
+        if (showPanfiloChatPage) return null;
+        // Library / entry: Painel PageHeader (back + myJourney + Muse actions).
         return (
           <PageHeader
             backTo="/"
@@ -3101,7 +3118,7 @@ export function MyJourneyPage() {
                 <RoundMenu
                   label={t('moreOptions')}
                   icon={<MoreHorizontal size={18} aria-hidden="true" />}
-                  items={museHeaderMenuItems}
+                  items={museHeaderMenuItems.filter((item) => item.key !== 'history' && item.key !== 'new-chat')}
                   className="ui-control"
                 />
                 <button
@@ -3212,8 +3229,8 @@ export function MyJourneyPage() {
                 </section>
               )}
 
-              {/* Inline Panfilo.ai chat — only on Muse Chat. Platform PageHeader is the sole chrome (no PanfiloChatHeader). */}
-              {museSurface === 'chat' && discoveryMessages.length > 0 && isDiscoveryChatOpen && isDiscoveryExpanded && (
+              {/* Travel Dashboard opens on this Panfilo.ai chat page (PanfiloChatHeader = sole chrome). */}
+              {showPanfiloChatPage && (
                 <motion.div
                   ref={discoveryChatCardRef}
                   // Full screen there is no page to fade in over — handed over from the Home it takes the shell's place at once.
@@ -3221,6 +3238,19 @@ export function MyJourneyPage() {
                   animate={{ opacity: 1, y: 0 }}
                   className="journey-muse-chat flex flex-col flex-1 min-h-0"
                 >
+                  <PanfiloChatHeader
+                    title="Panfilo.ai"
+                    subtitle={t('myJourney')}
+                    busy={isDiscoverySending}
+                    floating={false}
+                    onBack={() => {
+                      minimizePanfiloJourneyChat();
+                      leavePage();
+                    }}
+                    backLabel={t('close')}
+                    menuLabel={t('moreOptions')}
+                    menuItems={museHeaderMenuItems}
+                  />
 
                   {/* Modo PANFILO.ai: the request in progress stays in view above the messages while it is open —
                       outside the list, so following the newest line never scrolls because of it. Folded it is one
