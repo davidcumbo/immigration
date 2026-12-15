@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Check, Send, Image as ImageIcon, X, Search, BarChart3, BookOpen, Link2, Loader2, Mic,
-  ChevronLeft, MoreHorizontal, ListChecks, ALargeSmall, SquarePen,
+  ChevronLeft, MoreHorizontal, ListChecks, ALargeSmall, SquarePen, SquareSplitVertical,
   Youtube, Plus, Play, Pause,
   AlignLeft, AlignCenter, AlignRight,
   AlignVerticalJustifyStart, AlignVerticalJustifyCenter, AlignVerticalJustifyEnd,
@@ -22,7 +22,10 @@ import {
   POST_SLIDES_SELECT,
   isBlankHtml,
   createSlideDraft,
+  applySlideSplit,
   MAX_SLIDES_PER_POST,
+  SLIDE_LENGTH_HINT,
+  slideTextLength,
 } from '../lib/postSlides';
 import { PollComposer } from './PollComposer';
 import {
@@ -729,6 +732,17 @@ export function CreatePostModal({ session, avatarUrl: _avatarUrl, onClose, editP
   const activeDeckSlide = step === 'cover'
     ? newPostSlides.find((slide) => slide.key === activeSlideKey) ?? null
     : null;
+  const activeDeckTooLong = !!activeDeckSlide
+    && slideTextLength(activeDeckSlide.content) > SLIDE_LENGTH_HINT;
+  const splitActiveDeckSlide = () => {
+    if (!activeDeckSlide) return;
+    const index = newPostSlides.findIndex((slide) => slide.key === activeDeckSlide.key);
+    if (index < 0) return;
+    const result = applySlideSplit(newPostSlides, index);
+    if (!result) return;
+    setNewPostSlides(result.slides);
+    setActiveSlideKey(result.activeKey);
+  };
   // Vídeo / sondagem / áudio: mode canvas only. Nota: colour circle paints the slide.
   const modeLockedType = postType === 'video' || postType === 'poll' || postType === 'audio';
   const modeFill = typeof document !== 'undefined' ? composeModeBackgroundHex() : '#000000';
@@ -1445,6 +1459,16 @@ export function CreatePostModal({ session, avatarUrl: _avatarUrl, onClose, editP
                     </button>
                   ))}
                 </div>
+                {activeDeckTooLong && (
+                  <button
+                    type="button"
+                    title={t('slideSplit') || 'Dividir'}
+                    aria-label={t('slideSplit') || 'Dividir'}
+                    onClick={splitActiveDeckSlide}
+                  >
+                    <SquareSplitVertical size={18} strokeWidth={2.25} />
+                  </button>
+                )}
               </>
             )}
           </div>

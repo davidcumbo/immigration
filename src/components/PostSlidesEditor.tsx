@@ -19,6 +19,7 @@ import {
   AlignVerticalJustifyStart,
   AlignVerticalJustifyCenter,
   AlignVerticalJustifyEnd,
+  SquareSplitVertical,
 } from 'lucide-react';
 import { cn } from '../lib/utils';
 import { useLanguage } from '../lib/LanguageContext';
@@ -28,10 +29,10 @@ import type { Editor } from '@tiptap/react';
 import {
   SlideDraft,
   createSlideDraft,
+  applySlideSplit,
   MAX_SLIDES_PER_POST,
   SLIDE_LENGTH_HINT,
   slideTextLength,
-  splitSlideHtml,
   getAdaptiveSlideFontSize,
   TextAlign,
   VerticalAlign,
@@ -189,36 +190,32 @@ export const PostSlidesEditor: React.FC<PostSlidesEditorProps> = ({
       setSplitPromptOpen(false);
       return;
     }
-    const chunks = splitSlideHtml(activeSlide.content);
-    if (chunks.length <= 1) {
+    const result = applySlideSplit(slides, activeIndex);
+    if (!result) {
       dismissSplitPrompt();
       return;
     }
-    // Replace the active slide; room left for new pieces after that replacement.
-    const room = Math.max(1, MAX_SLIDES_PER_POST - slides.length + 1);
-    const used = chunks.slice(0, room);
-    if (used.length < chunks.length) {
-      used[used.length - 1] = `${used[used.length - 1]}${chunks.slice(used.length).join('')}`;
-    }
-    const replacements: SlideDraft[] = used.map((content, index) => {
-      if (index === 0) {
-        return { ...activeSlide, content };
-      }
-      return {
-        ...createSlideDraft(activeSlide.backgroundColor),
-        title: '',
-        content,
-        textAlign: activeSlide.textAlign,
-        verticalAlign: activeSlide.verticalAlign,
-      };
-    });
-    const next = [...slides];
-    next.splice(activeIndex, 1, ...replacements);
-    onSlidesChange(next);
-    onActiveKeyChange(replacements[0].key);
+    onSlidesChange(result.slides);
+    onActiveKeyChange(result.activeKey);
     splitDismissed.current = null;
     setSplitPromptOpen(false);
   };
+
+  /** After Cancel, the modal stays quiet — this control remains at the end of the text. */
+  const slideSplitControl = tooLong && activeSlide ? (
+    <div className="notes-slides-split">
+      <button
+        type="button"
+        className="notes-slides-split-btn"
+        onClick={splitActiveSlide}
+        title={t('slideSplit') || 'Dividir'}
+        aria-label={t('slideSplit') || 'Dividir'}
+      >
+        <SquareSplitVertical size={18} strokeWidth={2.25} aria-hidden="true" />
+        <span>{t('slideSplit') || 'Dividir'}</span>
+      </button>
+    </div>
+  ) : null;
 
   // Cover + slides as one pager (Notes has no card rail).
   const pageKeys = [COVER_KEY, ...slides.map((s) => s.key)];
@@ -464,13 +461,14 @@ export const PostSlidesEditor: React.FC<PostSlidesEditorProps> = ({
                   surfaceStyle={slideSurfaceStyle}
                   editorClassName="post-slide-editor-text min-h-0 px-0 py-0"
                 />
+                {slideSplitControl}
               </div>
               <span className="notes-slides-count" aria-hidden="true">
                 {textLength}/{SLIDE_LENGTH_HINT}
               </span>
             </div>
             {/* Alignment lives in the shared Notes dock — no second tools bar.
-                Long-slide warning is ConfirmDialog (Split), not an inline hint. */}
+                Long-slide modal can be dismissed; Dividir stays after the text. */}
             {garish && (
               <div className="notes-slides-hints">
                 <p>
@@ -692,6 +690,7 @@ export const PostSlidesEditor: React.FC<PostSlidesEditorProps> = ({
                 // would go stale. `text-align` inherits into the paragraphs anyway.
                 editorClassName="post-slide-editor-text min-h-0 px-0 py-0"
               />
+              {slideSplitControl}
             </div>
           </div>
 

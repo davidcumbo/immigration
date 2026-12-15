@@ -18,6 +18,7 @@ import {
   slideTextLength,
   splitSlideHtml,
   extractSlideBlocks,
+  applySlideSplit,
   SLIDE_VISIBLE_CHARS,
   SLIDE_VISIBLE_LINES,
   getSlidePosition,
@@ -221,6 +222,23 @@ describe('auto-split long slides', () => {
     const parts = splitSlideHtml(`<p>${words}</p>`, { maxChars: 80, maxLines: 3 });
     expect(parts.length).toBeGreaterThan(1);
     expect(parts.every((p) => slideTextLength(p) <= 80)).toBe(true);
+  });
+
+  it('applySlideSplit replaces one draft with several and keeps the title on the first', () => {
+    const items = Array.from({ length: 24 }, (_, i) => `<li>Line ${i + 1} enough words here</li>`).join('');
+    const draft = {
+      ...createSlideDraft('#112233'),
+      title: 'Keep me',
+      content: `<ul>${items}</ul>`,
+      textAlign: 'left' as const,
+    };
+    const result = applySlideSplit([draft], 0);
+    expect(result).not.toBeNull();
+    expect(result!.slides.length).toBeGreaterThan(1);
+    expect(result!.slides[0].title).toBe('Keep me');
+    expect(result!.slides[0].key).toBe(draft.key);
+    expect(result!.slides.slice(1).every((s) => s.title === '')).toBe(true);
+    expect(result!.activeKey).toBe(draft.key);
   });
 });
 
