@@ -2,10 +2,14 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.435** |
-| **Name** | **Comment sheet scrolls on body portal** |
+| **Version** | **1.0.436** |
+| **Name** | **Voice finish uses check mark** |
 | **Declared** | 2026-12-15
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
+
+## 1.0.436 — Voice finish uses check mark
+
+- Finish-recording control in `VoiceNoteComposer` shows a check (✓), not a stop square
 
 ## 1.0.435 — Comment sheet scrolls on body portal
 

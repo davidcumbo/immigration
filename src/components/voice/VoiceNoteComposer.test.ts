@@ -19,6 +19,9 @@ describe('VoiceNoteComposer — comment-input pill + no trash while recording', 
     expect(recordingBlock).not.toContain('Trash2');
     expect(recordingBlock).not.toContain('deleteRecording');
     expect(recordingBlock).not.toContain('labels.cancel');
+    // Finish uses a check (✓), not a stop square.
+    expect(recordingBlock).toContain('<Check');
+    expect(recordingBlock).not.toContain('Square');
     // Preview (audioUrl) still offers delete.
     const previewBlock = source.slice(
       source.indexOf('if (audioUrl)'),

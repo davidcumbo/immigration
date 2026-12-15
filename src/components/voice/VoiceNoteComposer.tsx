@@ -1,5 +1,5 @@
 import React from 'react';
-import { Loader2, Mic, Pause, Play, Send, Square, Trash2 } from 'lucide-react';
+import { Check, Loader2, Mic, Pause, Play, Send, Trash2 } from 'lucide-react';
 import { formatVoiceNoteTime } from '../../lib/voiceNote';
 import { cn } from '../../lib/utils';
 import { VoiceNotePlayer } from './VoiceNotePlayer';
@@ -125,7 +125,7 @@ export function VoiceNoteComposer({
             title={labels.finishAndListen}
             aria-label={labels.finishAndListen}
           >
-            <Square size={18} />
+            <Check size={18} strokeWidth={2.75} />
           </button>
         </div>
       </div>
