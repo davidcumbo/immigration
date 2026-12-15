@@ -208,9 +208,13 @@ describe('Notes-style publication composer', () => {
     expect(composer).toContain('openingDeck');
     expect(composer).toContain('ensureOpeningSlide');
     expect(composer).toContain('applyEditorColor');
-    // New note opens on slide 1 (mode fill), not an empty write canvas.
-    expect(composer).toContain("editPostId ? 'write' : 'cover'");
+    // New note opens on slide 1 (mode fill); edit also uses cover/slides (not empty write).
+    expect(composer).toContain("useState<ComposeStep>('cover')");
     expect(composer).toContain('editPostId ? [] : openingDeck.slides');
+    expect(composer).toContain('firstWithBody');
+    expect(composer).toContain("setStep('cover')");
+    expect(readSource('src/components/RichTextEditor.tsx')).toContain('emitUpdate: false');
+    expect(readSource('src/components/RichTextEditor.tsx')).toContain('Hydrate when content arrives');
     expect(readSource('src/components/PostSlidesEditor.tsx')).toContain("variant === 'notes'");
     expect(readSource('src/components/PostSlidesEditor.tsx')).toContain('externalNav');
     expect(readSource('src/components/PostSlidesEditor.tsx')).toContain('defaultBackgroundColor');

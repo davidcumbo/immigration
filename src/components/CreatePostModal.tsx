@@ -115,7 +115,9 @@ export function CreatePostModal({ session, avatarUrl: _avatarUrl, onClose, editP
     const slide = openingSlideDraft();
     return { slides: [slide] as SlideDraft[], key: slide.key };
   });
-  const [step, setStep] = useState<ComposeStep>(() => (editPostId ? 'write' : 'cover'));
+  // Notes image posts live on the cover/slides stage — edit must open there too
+  // (write is for video/poll/audio; opening edit on write showed an empty "What's on your mind?").
+  const [step, setStep] = useState<ComposeStep>('cover');
   const [editorColorId, setEditorColorId] = useState<ComposeEditorColorId>(() => (
     typeof document !== 'undefined' ? composeEditorColorIdForDocument() : 'black'
   ));
@@ -650,8 +652,12 @@ export function CreatePostModal({ session, avatarUrl: _avatarUrl, onClose, editP
       setNewPostTextAlign((data as any).text_align === 'left' || (data as any).text_align === 'right' ? (data as any).text_align : DEFAULT_TEXT_ALIGN);
       setNewPostVerticalAlign((data as any).vertical_align === 'top' || (data as any).vertical_align === 'bottom' ? (data as any).vertical_align : DEFAULT_VERTICAL_ALIGN);
       setPostType('image');
-      setNewPostSlides(slidesToDrafts(mapSlideRows(data.slides as any)));
-      setActiveSlideKey(COVER_KEY);
+      const drafts = slidesToDrafts(mapSlideRows(data.slides as any));
+      setNewPostSlides(drafts);
+      // Prefer the first slide with body text so edit does not land on an empty Capa.
+      const firstWithBody = drafts.find((slide) => !isBlankHtml(slide.content) || slide.title.trim());
+      setActiveSlideKey(firstWithBody?.key || (drafts[0]?.key ?? COVER_KEY));
+      setStep('cover');
       setReferencedArticle(mapReferencedArticle((data as any).referenced_article));
     })();
 
