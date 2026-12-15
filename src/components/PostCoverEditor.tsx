@@ -138,7 +138,9 @@ export const PostCoverEditor: React.FC<{
             maxLength={200}
             style={{ textAlign }}
             className={cn(
-              'w-full bg-transparent border-0 text-white font-bold leading-[1.05] tracking-tight outline-none placeholder:text-white/50 mb-1 shrink-0',
+              // notes-slides-title / post-cover-title: stay out of inputPill + form glass
+              // so the title sits on the artwork like the description (no white capsule).
+              'notes-slides-title post-cover-title w-full bg-transparent border-0 text-white font-bold leading-[1.05] tracking-tight outline-none shadow-none ring-0 focus:outline-none focus:ring-0 focus:border-0 placeholder:text-white/70 mb-1 shrink-0',
               notes ? 'text-2xl md:text-3xl' : 'text-xl md:text-2xl',
             )}
           />

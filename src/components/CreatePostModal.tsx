@@ -488,6 +488,9 @@ export function CreatePostModal({ session, avatarUrl: _avatarUrl, onClose, editP
       return typeof document !== 'undefined' ? composeModeBackgroundHex() : '#000000';
     }
     if (step === 'cover') {
+      if (activeSlideKey === COVER_KEY) {
+        return typeof document !== 'undefined' ? composeModeBackgroundHex() : '#000000';
+      }
       const slide = newPostSlides.find((s) => s.key === activeSlideKey);
       if (slide) return slide.backgroundColor;
     }
@@ -892,16 +895,18 @@ export function CreatePostModal({ session, avatarUrl: _avatarUrl, onClose, editP
     setActiveSlideKey(result.activeKey);
   };
   // Vídeo / sondagem / áudio: mode canvas only. Nota: colour circle paints the slide.
+  // Choose-cover (COVER_KEY) always uses the mode fill — same fundo do modo as write.
   const modeLockedType = postType === 'video' || postType === 'poll' || postType === 'audio';
   const modeFill = typeof document !== 'undefined' ? composeModeBackgroundHex() : '#000000';
   const modeInk = getSlidePalette(modeFill);
-  const pageFill = modeLockedType
+  const coverChoosing = step === 'cover' && activeSlideKey === COVER_KEY;
+  const pageFill = modeLockedType || coverChoosing
     ? modeFill
     : (activeDeckSlide?.backgroundColor || editorColor.bg);
   const activeSlidePalette = !modeLockedType && activeDeckSlide
     ? getSlidePalette(activeDeckSlide.backgroundColor)
     : null;
-  const pageInk = modeLockedType
+  const pageInk = modeLockedType || coverChoosing
     ? { fg: modeInk.text, muted: modeInk.muted }
     : activeSlidePalette
       ? { fg: activeSlidePalette.text, muted: activeSlidePalette.muted }
