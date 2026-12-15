@@ -65,6 +65,7 @@ describe('topic colours', () => {
     expect(index).toContain('-webkit-appearance: none !important');
     expect(css).toContain('background: transparent');
     expect(css).toMatch(/\.topic-messages \{\s*position: absolute/);
+    expect(css).toMatch(/\.topic-composer \{[\s\S]*?background:\s*var\(--imsg-bg\)/);
     expect(css).toMatch(/\.topic-composer \{\s*position: absolute/);
     expect(css).toContain('.topic-photo');
     expect(css).not.toContain('left: 240px');
