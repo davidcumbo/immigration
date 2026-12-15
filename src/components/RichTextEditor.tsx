@@ -397,6 +397,19 @@ export function RichTextEditor({
     }
   }, [editor, onEditorReady]);
 
+  // Hydrate when content arrives after mount (e.g. `/compose?edit=` async load).
+  // Only fill a still-blank editor so we never clobber in-progress typing.
+  useEffect(() => {
+    if (!editor || editor.isDestroyed) return;
+    const incoming = content || '';
+    const current = editor.getHTML();
+    const incomingBlank = !incoming.replace(/<[^>]*>/g, '').replace(/&nbsp;/g, ' ').trim();
+    const currentBlank = !current.replace(/<[^>]*>/g, '').replace(/&nbsp;/g, ' ').trim();
+    if (incomingBlank || !currentBlank) return;
+    if (incoming === current) return;
+    editor.commands.setContent(incoming, { emitUpdate: false });
+  }, [editor, content]);
+
   if (!editor) {
     return null;
   }
