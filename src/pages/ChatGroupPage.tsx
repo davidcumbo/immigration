@@ -3105,12 +3105,14 @@ export function ChatGroupPage() {
                   )}
 
                   {/* Voice note: shared recorder UI (same path as audio posts/comments). */}
+                  {/* Same plain 38px VoiceNoteComposer strip as comments (record + preview). */}
                   {(audioUrl || isRecording) ? (
                     <VoiceNoteComposer
                       recorder={voice}
                       isUploading={isUploading}
                       onSend={() => { void handleSendAudio(); }}
                       activeOnly
+                      className="w-full"
                       labels={{
                         deleteRecording: t('deleteRecording'),
                         sendAudio: t('sendAudio'),

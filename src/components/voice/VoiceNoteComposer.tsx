@@ -102,7 +102,7 @@ export function VoiceNoteComposer({
       ? formatVoiceNoteTime(Math.floor(previewTime))
       : formatVoiceNoteTime(Math.max(0, Math.floor(previewDuration || recordingTime)));
     return (
-      <div className={cn(stripClass, 'justify-between', className)}>
+      <div data-voice-composer="preview" className={cn(stripClass, 'justify-between', className)}>
         <button
           type="button"
           onClick={() => {
@@ -149,7 +149,7 @@ export function VoiceNoteComposer({
 
   if (isRecording) {
     return (
-      <div className={cn(stripClass, 'justify-between', className)}>
+      <div data-voice-composer="recording" className={cn(stripClass, 'justify-between', className)}>
         <div className="flex items-center gap-2 pl-1">
           <div className="h-3 w-3 animate-pulse rounded-full bg-accent" />
           <span className="font-mono text-xs font-bold text-foreground tabular-nums">

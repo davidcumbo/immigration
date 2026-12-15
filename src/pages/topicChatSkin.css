@@ -218,8 +218,15 @@
   pointer-events: none;
 }
 .topic-skin .topic-composer > * { pointer-events: auto; }
-.topic-skin .topic-composer button {
+/* Only the idle glass bar / reply banner inherit the topic tint. The shared
+   voice strip (`VoiceNoteComposer`) must keep accent check + black-on-accent
+   send so chat recording matches comments. */
+.topic-skin .topic-input button,
+.topic-skin .topic-reply button {
   color: inherit;
+}
+.topic-skin .topic-composer [data-voice-composer] {
+  width: 100%;
 }
 .topic-skin .topic-input {
   min-height: var(--ui-input-height, 38px);

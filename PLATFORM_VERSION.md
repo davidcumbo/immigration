@@ -2,10 +2,15 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.437** |
-| **Name** | **Voice preview stays plain pill** |
+| **Version** | **1.0.438** |
+| **Name** | **Chat voice strip matches comments** |
 | **Declared** | 2026-12-15
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
+
+## 1.0.438 — Chat voice strip matches comments
+
+- Group chat recording/preview stays on the same plain `VoiceNoteComposer` 38px pill as comments
+- Topic skin no longer forces `color: inherit` onto the shared strip (accent check + send stay correct)
 
 ## 1.0.437 — Voice preview stays plain pill
 
