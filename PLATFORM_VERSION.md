@@ -2,10 +2,15 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.430** |
-| **Name** | **Unified input pill (search lupa)** |
+| **Version** | **1.0.431** |
+| **Name** | **Feed comment field keeps card tuck** |
 | **Declared** | 2026-12-15
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
+
+## 1.0.431 — Feed comment field keeps card tuck
+
+- `.group-content-comment` (Write a comment… under a feed / Conteúdo post) is excluded from the input pill lock
+- Restores the tucked-under-card height and bottom-only radius (not the search capsule)
 
 ## 1.0.430 — Unified input pill (search lupa)
 

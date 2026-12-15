@@ -409,14 +409,16 @@ body .ui-card.feed-post-face + .w-full {
   margin-top: calc(-1 * var(--ui-radius));
 }
 #root .ui-card.feed-post-face + .w-full form input.group-content-comment {
-  height: calc(32px + var(--ui-radius));
-  min-height: calc(32px + var(--ui-radius));
-  padding-top: calc(4px + var(--ui-radius));
-  padding-bottom: 4px;
+  /* Beat the platform input pill lock: this field tucks under the card, not a capsule. */
+  height: calc(32px + var(--ui-radius)) !important;
+  min-height: calc(32px + var(--ui-radius)) !important;
+  max-height: none !important;
+  padding-top: calc(4px + var(--ui-radius)) !important;
+  padding-bottom: 4px !important;
   /* Continues the card's side borders; the top edge sits under the card curve. */
   border: 1px solid var(--color-border);
   border-top-width: 0;
-  border-radius: 0 0 var(--ui-radius) var(--ui-radius);
+  border-radius: 0 0 var(--ui-radius) var(--ui-radius) !important;
   color: var(--color-foreground);
   background-color: var(--color-surface-2) !important;
   line-height: 1.2;
