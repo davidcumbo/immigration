@@ -39,7 +39,10 @@ export function SpecialistsSuggestions({
           {t('seeAll')}
         </Link>
       </div>
-      <ul className={`suggestion-rail flex snap-x snap-mandatory gap-2.5 overflow-x-auto overscroll-x-contain ${FEED_SUGGESTION_INSET_X} pb-1 sm:gap-3`}>
+      <ul
+        className={`suggestion-rail flex snap-x snap-mandatory gap-2.5 overflow-x-auto overscroll-x-contain ${FEED_SUGGESTION_INSET_X} pb-1 sm:gap-3`}
+        style={{ WebkitOverflowScrolling: 'touch', touchAction: 'pan-x pan-y' }}
+      >
         {specialists.map((person, index) => (
           <SuggestedPersonCard
             key={person.businessId}

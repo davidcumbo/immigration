@@ -14,13 +14,15 @@ describe('platform horizontal pan lock', () => {
     expect(css).toMatch(/overflow-x:\s*clip/);
     expect(css).toMatch(/touch-action:\s*pan-y/);
     expect(css).toMatch(/overscroll-behavior-x:\s*none/);
-    expect(css).toMatch(/\.suggestion-card/);
+    expect(css).toMatch(/\.suggestion-card:not\(\.suggestion-card--rail\)/);
     expect(css).toMatch(/\.journey-panel/);
     expect(css).toMatch(/\.cc-panel/);
     expect(css).toMatch(/\.contact-profile-card/);
     expect(css).toMatch(/\.dash-card/);
     expect(css).toMatch(/\[class\*="snap-x"\]/);
     expect(css).toMatch(/touch-action:\s*pan-x pan-y/);
+    // Rail cards must keep pan-x — pan-y alone on .suggestion-card blocked swipes.
+    expect(css).toMatch(/body \.suggestion-rail,[\s\S]*?body \.suggestion-card--rail \{[\s\S]*?touch-action:\s*pan-x pan-y/);
     expect(css).toMatch(/Do NOT put overflow-x:clip on \.contact-profile-identity/);
   });
 

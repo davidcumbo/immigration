@@ -114,6 +114,9 @@ describe('people suggestions controls', () => {
     expect(action.className).toMatch(/\bw-full\b/);
     expect(host.querySelector('.suggestion-reason')).not.toBeNull();
     expect(host.querySelector('section')?.className).toContain('rounded-xl');
+    const rail = host.querySelector('ul.suggestion-rail') as HTMLElement;
+    expect(rail?.style.touchAction).toBe('pan-x pan-y');
+    expect(card.className).toContain('suggestion-card--rail');
   });
   it('keeps Acompanhar on glass Shorts tiles with the feed tuck band', () => {
     render(React.createElement('ul', null, React.createElement(SuggestedPersonCard, {

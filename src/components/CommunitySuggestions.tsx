@@ -199,7 +199,10 @@ export function CommunitySuggestions({ communities, viewerId, priority = false, 
         <Link to="/discover-communities" className="shrink-0 text-sm font-bold text-accent hover:text-accent-hover">{t('seeAll')}</Link>
       </div>
       {/* Same lateral inset as Notifications page chrome (`mx-4` / FEED_SUGGESTION_INSET). */}
-      <ul className={`suggestion-rail flex snap-x snap-mandatory gap-2.5 overflow-x-auto overscroll-x-contain ${FEED_SUGGESTION_INSET_X} pb-1 sm:gap-3`}>
+      <ul
+        className={`suggestion-rail flex snap-x snap-mandatory gap-2.5 overflow-x-auto overscroll-x-contain ${FEED_SUGGESTION_INSET_X} pb-1 sm:gap-3`}
+        style={{ WebkitOverflowScrolling: 'touch', touchAction: 'pan-x pan-y' }}
+      >
         {communities.map((community, index) => <SuggestedCommunityCard key={community.id} community={community} priority={priority && index < 3} feedStyle={feedStyle} {...actions} />)}
       </ul>
     </section>
