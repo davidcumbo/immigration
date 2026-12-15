@@ -11,7 +11,8 @@
 
 - Every single-line form field (HIMMIH, Business, Ads, Auth, console) matches the search page's filled lupa: **38px** tall, **full capsule** (`src/components/ui/inputPill.css`)
 - Shared lock imported by social `surface.css`, Business and Ads; textareas keep the same curve
-- Panfilo.ai composer (`.pf-composer-field`) and topic/message writing fields stay untouched
+- Topics (`.topic-input`) and Messages (`.imsg-field` / `.imsg-search`) use the same capsule
+- Only Panfilo.ai composer (`.pf-composer-field`) stays untouched
 
 ## 1.0.429 — Encrypted backup Worker + restore test
 

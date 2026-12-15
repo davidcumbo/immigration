@@ -52,8 +52,8 @@ describe('topic colours', () => {
     // Reply bar (and related chrome) mix the topic fill with its ink — never a white box.
     expect(css).toContain('background: color-mix(in srgb, var(--topic-fill) 82%, var(--topic-fill-ink))');
     expect(css).toContain('box-shadow: 0 100px 0 100px var(--topic-bg)');
-    expect(css).toContain('min-height: 48px');
-    expect(css).toContain('border-radius: 18px');
+    expect(css).toContain('min-height: var(--ui-input-height, 38px)');
+    expect(css).toContain('border-radius: var(--ui-input-radius, 999px)');
     expect(css).toContain('padding: 0 4px calc(4px + env(safe-area-inset-bottom))');
     expect(css).toContain('max-height: 96px');
     expect(css).toContain('white-space: pre-wrap');

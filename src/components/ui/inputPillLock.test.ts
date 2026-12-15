@@ -26,13 +26,22 @@ describe('platform input pill lock', () => {
     expect(pill).toContain('select:not([multiple])');
     expect(pill).toMatch(/height:\s*var\(--ui-input-height,\s*38px\)\s*!important;/);
     expect(pill).toMatch(/border-radius:\s*var\(--ui-input-radius,\s*999px\)\s*!important;/);
-    expect(pill).toContain('textarea:not(.pf-composer-field):not(.chat-message-input):not(.notes-slides-title):not(.notes-compose-field)');
+    expect(pill).toContain('textarea:not(.pf-composer-field):not(.notes-slides-title):not(.notes-compose-field)');
+    expect(pill).not.toContain(':not(.chat-message-input)');
+    expect(pill).not.toContain(':not(.topic-search-input)');
   });
 
-  it('leaves Panfilo.ai\'s composer field out of the lock', () => {
+  it('leaves only Panfilo.ai\'s composer out — topics and messages follow the pill', () => {
     expect(pill).toContain(':not(.pf-composer-field)');
     expect(panfilo).toMatch(/\.pf-composer-field\s*\{/);
     expect(panfilo).toContain('border-radius: 0');
+    const topic = readSource('src/pages/topicChatSkin.css');
+    const messages = readSource('src/pages/messagesIos.css');
+    expect(topic).toContain('min-height: var(--ui-input-height, 38px)');
+    expect(topic).toContain('border-radius: var(--ui-input-radius, 999px)');
+    expect(messages).toContain('min-height: var(--ui-input-height, 38px)');
+    expect(messages).toMatch(/\.imsg-field \{[^}]*border-radius:\s*var\(--ui-input-radius,\s*999px\)/s);
+    expect(messages).toMatch(/\.imsg-search \{[^}]*height:\s*var\(--ui-input-height,\s*38px\)/s);
   });
 
   it('keeps the search filled field on the same 38px capsule', () => {
