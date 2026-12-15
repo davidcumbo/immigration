@@ -160,6 +160,11 @@ describe('the panel has two chats — Panfilo.ai and the interview simulator —
     expect(JOURNEY_SOURCE).toContain('museHeaderMenuItems');
   });
 
+  it('only scroll-locks the document on the Panfilo chat page — Library / Planning must stay scrollable', () => {
+    expect(JOURNEY_SOURCE).toContain('isDiscoveryExpanded && museSurface === \'chat\' && isDiscoveryChatOpen');
+    expect(JOURNEY_SOURCE).not.toContain("useScrollLock(isDiscoveryExpanded, 'MyJourneyDiscovery')");
+  });
+
   it('keeps Muse actions on the Painel PageHeader for Library / tools (back + myJourney + right)', () => {
     expect(JOURNEY_SOURCE).toContain('backTo="/"');
     expect(JOURNEY_SOURCE).toContain('title={t(\'myJourney\')}');
@@ -291,7 +296,8 @@ describe('Modo PANFILO.ai in the panel: the tracker, the closed ads and the link
 
   it('keeps the Painel de Viagem as wide as the chat\'s composer on a computer, and its full-screen chats in that column, never over the platform\'s sidebar', () => {
     const css = readSource('src/panfiloChat/panfiloChat.css');
-    expect(JOURNEY_SOURCE).toContain('<main className="ui-shell ui-shell--column">');
+    expect(JOURNEY_SOURCE).toContain("'ui-shell ui-shell--column'");
+    expect(JOURNEY_SOURCE).toContain("showPanfiloChatPage ? 'flex flex-col flex-1 min-h-0'");
     expect(readSource('src/components/ui/surface.css')).toContain('.ui-shell--column { max-width: calc(48rem + 2 * var(--ui-gutter)); }');
     // The full-screen chat starts where the main column does (App.tsx's padding beside the sidebar), and is the
     // composer's 48rem plus its 24px sides, centred as the page's column is.

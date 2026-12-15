@@ -699,9 +699,12 @@ export function MyJourneyPage() {
     return () => clearInterval(interval);
   }, [discoveryAwaitingFirstToken]);
 
-  // The expanded discovery panel holds the platform's counted scroll lock (lib/scrollLock.ts) —
-  // never a raw body.style write, which clobbered whatever another dialog had set.
-  useScrollLock(isDiscoveryExpanded, 'MyJourneyDiscovery');
+  // Lock document scroll only while the Panfilo chat page fills the Painel. On Library /
+  // Planning / tools the Muse body is the scroller — locking the document froze every tab.
+  useScrollLock(
+    isDiscoveryExpanded && museSurface === 'chat' && isDiscoveryChatOpen,
+    'MyJourneyDiscovery',
+  );
 
   const accountPrefill = React.useMemo(
     () => journeyBlanksFromAccount(profile, account),
@@ -3136,8 +3139,15 @@ export function MyJourneyPage() {
         );
       }}
     >
-    <div className="ui-page min-h-screen bg-background text-foreground relative overflow-x-clip font-sans" data-loading={loading}>
-      <main className="ui-shell ui-shell--column">
+    <div
+      className={cn(
+        'ui-page bg-background text-foreground relative overflow-x-clip font-sans',
+        // Chat fills the Muse column; Library / Planning grow with content so `.journey-muse__body` scrolls.
+        showPanfiloChatPage ? 'flex flex-col flex-1 min-h-0' : undefined,
+      )}
+      data-loading={loading}
+    >
+      <main className={cn('ui-shell ui-shell--column', showPanfiloChatPage ? 'flex flex-col flex-1 min-h-0' : undefined)}>
         <AnimatePresence mode="wait">
           {activeTab === 'overview' && (
             <motion.div 
@@ -4110,7 +4120,7 @@ export function MyJourneyPage() {
               className="space-y-6"
             >
               <section>
-                <article className="journey-paper min-h-[70vh] overflow-hidden rounded-sm border border-[var(--paper-border)] border-t-4 border-t-accent bg-[var(--paper-sheet)] text-[var(--paper-ink)]">
+                <article className="journey-paper min-h-[70vh] rounded-sm border border-[var(--paper-border)] border-t-4 border-t-accent bg-[var(--paper-sheet)] text-[var(--paper-ink)]">
                   <header className="border-b border-[var(--paper-border)] px-5 py-6 sm:px-10 sm:py-8">
                     <div className="flex flex-col gap-5 sm:flex-row sm:items-start sm:justify-between">
                       <div className="flex min-w-0 items-start gap-3">
