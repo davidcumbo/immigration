@@ -177,7 +177,7 @@
 }
 .imsg-bottombar > * { pointer-events: auto; }
 .imsg-search {
-  flex: 1; display: flex; align-items: center; gap: 9px; height: 47px; padding: 0 16px; border-radius: 999px;
+  flex: 1; display: flex; align-items: center; gap: 9px; height: var(--ui-input-height, 38px); padding: 0 16px; border-radius: var(--ui-input-radius, 999px);
 }
 .imsg-search svg { flex: none; width: 18px; height: 18px; }
 .imsg-search input {
@@ -370,12 +370,12 @@
 .imsg-composerrow { display: flex; align-items: flex-end; gap: 10px; }
 .imsg-plus { width: 40px; height: 40px; }
 .imsg-field {
-  position: relative; flex: 1; min-width: 0; min-height: 40px; display: flex; align-items: center; border-radius: 22px;
+  position: relative; flex: 1; min-width: 0; min-height: var(--ui-input-height, 38px); display: flex; align-items: center; border-radius: var(--ui-input-radius, 999px);
   background: var(--imsg-in); border: 0; padding: 0 6px 0 16px;
 }
 .imsg-field textarea {
-  flex: 1; min-width: 0; max-height: 120px; resize: none; border: 0; outline: 0;
-  color: var(--imsg-fg); font-family: inherit; font-size: calc(16.5px * var(--a11y-text, 1)); line-height: calc(20px * var(--a11y-text, 1) * var(--a11y-leading, 1)); padding: 9px 0;
+  flex: 1; min-width: 0; max-height: 120px; resize: none; border: 0; outline: 0; border-radius: var(--ui-input-radius, 999px);
+  color: var(--imsg-fg); font-family: inherit; font-size: calc(16.5px * var(--a11y-text, 1)); line-height: calc(20px * var(--a11y-text, 1) * var(--a11y-leading, 1)); padding: 8px 0;
 }
 /* The pill around it IS the input surface. index.css paints every textarea on the
    platform with `background-color: var(--color-input) !important`, which draws a second

@@ -15,6 +15,7 @@
 @import "../looks/vision.css";
 @import "../lib/typography/tokens.css";
 @import "../lib/landing/landing.css";
+@import "../components/ui/inputPill.css";
 
 /* Every Tailwind text size follows the member's text size (src/looks/vision.css); `fs-N` is a one-off
    N px size that does too — use it instead of a bare `text-[Npx]`. */
@@ -373,13 +374,13 @@ body {
     box-sizing: border-box;
     background: var(--biz-surface-2);
     border: 1px solid var(--biz-border);
-    border-radius: 12px;
+    border-radius: var(--ui-input-radius, 999px);
     color: var(--biz-text);
     padding: 0 0.85rem;
-    height: 2.5rem;
+    height: var(--ui-input-height, 38px);
     font-size: calc(0.8125rem * var(--a11y-text, 1));
   }
-  .biz-textarea { height: auto; padding: 0.6rem 0.85rem; resize: vertical; }
+  .biz-textarea { height: auto; max-height: none; padding: 0.6rem 0.85rem; resize: vertical; }
   /* Long <option> labels must not stretch the control past its column. */
   .biz-select {
     padding-right: 2rem;

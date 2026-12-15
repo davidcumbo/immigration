@@ -1,3 +1,5 @@
+@import './inputPill.css';
+
 /* The platform's surface language, extracted from the profile editor so every page
    states these sizes once instead of retyping them.
 
@@ -684,21 +686,37 @@ body .ui-card > :where(.ui-field, .ui-row) + :where(.ui-field, .ui-row) {
    padding rather than text sitting against its edge. */
 /* `.ui-input` is the same box for an input that is not a row of a card — a composer, a
    reply line, a reason box in a dialog — so it is stated once here instead of retyped
-   as `rounded-[var(--ui-radius)] … px-3.5 py-2.5 text-[15px]` at each call site. */
-body .ui-field :is(input, textarea, select),
-body .ui-input {
+   at each call site. Single-line fields match the search lupa pill (38px / capsule). */
+body .ui-field :is(input, select),
+body input.ui-input,
+body select.ui-input {
+  width: 100%;
+  min-width: 0;
+  height: var(--ui-input-height);
+  min-height: var(--ui-input-height);
+  padding: 0 14px;
+  border: 0;
+  border-radius: var(--ui-input-radius);
+  color: var(--color-foreground);
+  font-size: calc(var(--type-button-size, 14) * 1px * var(--a11y-text, 1));
+  font-weight: 500;
+  line-height: 1.2;
+  box-sizing: border-box;
+}
+body .ui-field textarea,
+body textarea.ui-input {
   width: 100%;
   min-width: 0;
   padding: 10px 14px;
   border: 0;
-  border-radius: var(--ui-radius);
+  border-radius: var(--ui-input-radius);
   color: var(--color-foreground);
   font-size: calc(var(--type-button-size, 14) * 1px * var(--a11y-text, 1));
   font-weight: 500;
   line-height: 1.35;
+  resize: vertical;
+  box-sizing: border-box;
 }
-body .ui-field textarea,
-body textarea.ui-input { resize: vertical; }
 body .ui-field :is(input, textarea, select):focus,
 body .ui-input:focus { outline: none; }
 /* The filled search field (SearchField variant="filled"): no outline in any state —

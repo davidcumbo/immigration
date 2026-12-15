@@ -1,0 +1,29 @@
+/* Canonical single-line field — same size and capsule as SearchField variant="filled"
+   (the search page lupa: h-[38px] rounded-full). Loaded by HIMMIH (via surface.css),
+   Business and Ads so every host shares one pill. Panfilo.ai's composer stays out. */
+:root {
+  --ui-input-height: 38px;
+  --ui-input-radius: 999px;
+}
+
+/* One lock for every text-entry control: Tailwind utilities and older per-page radii
+   lose to this unlayered rule. Only Panfilo.ai's composer, notes slides/compose, and
+   Auth's inner field (the outer `.auth-control` is the visible pill) stay out.
+   Topics and Messages use the same capsule — their wrappers (`.topic-input`,
+   `.imsg-field`, `.imsg-search`) are sized to match in their own sheets. */
+:is(#root, body) :where(
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not([type="file"]):not([type="button"]):not([type="submit"]):not([type="reset"]):not([type="image"]):not([type="hidden"]),
+  select:not([multiple])
+):not(.pf-composer-field):not(.notes-slides-title):not(.notes-compose-field):not(.auth-input) {
+  height: var(--ui-input-height, 38px) !important;
+  min-height: var(--ui-input-height, 38px) !important;
+  max-height: var(--ui-input-height, 38px) !important;
+  box-sizing: border-box;
+  border-radius: var(--ui-input-radius, 999px) !important;
+  padding-top: 0 !important;
+  padding-bottom: 0 !important;
+}
+:is(#root, body) textarea:not(.pf-composer-field):not(.notes-slides-title):not(.notes-compose-field) {
+  border-radius: var(--ui-input-radius, 999px) !important;
+  box-sizing: border-box;
+}

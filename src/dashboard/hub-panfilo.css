@@ -17,7 +17,8 @@
 @media (pointer: coarse) {
   .hubd-panfilo .dash-btn { min-height: 44px; }
   .hubd-panfilo .dash-tab { min-height: 44px; }
-  .hubd-panfilo :is(.dash-input, .dash-textarea, .ui-input):not(#dash) { min-height: 44px; font-size: calc(16px * var(--a11y-text, 1)); }
+  /* Font 16px keeps iOS from zooming; height stays the platform input pill (38px). */
+  .hubd-panfilo :is(.dash-input, .dash-textarea, .ui-input):not(#dash) { font-size: calc(16px * var(--a11y-text, 1)); }
 }
 /* The platform switch's 24px track gets a 44px hit area without growing. */
 .hubd-panfilo .dash-switch [role="switch"]::after { content: ''; position: absolute; inset: -10px -4px; }

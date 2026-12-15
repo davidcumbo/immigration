@@ -51,7 +51,9 @@ describe('platform responsive form contract', () => {
   });
 
   it('unifies field height, corners and keyboard focus', () => {
-    expect(css).toContain('min-height: 2.5rem');
+    // Same capsule as SearchField filled / surface.css --ui-input-* (38px × 999px).
+    expect(css).toContain('min-height: var(--ui-input-height, 38px)');
+    expect(css).toContain('border-radius: var(--ui-input-radius, 999px)');
     expect(css).toContain('outline: 2px solid var(--color-accent)');
   });
 

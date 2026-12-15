@@ -215,12 +215,12 @@
   color: inherit;
 }
 .topic-skin .topic-input {
-  min-height: 48px;
+  min-height: var(--ui-input-height, 38px);
   height: auto;
   margin: 0;
-  /* The same corner as a message card, so the field follows that edge. */
-  border-radius: 18px;
-  padding: 6px 8px;
+  /* Same capsule as the platform search lupa / form fields. */
+  border-radius: var(--ui-input-radius, 999px);
+  padding: 4px 8px;
   background: transparent;
   color: #ffffff;
   align-items: flex-end;

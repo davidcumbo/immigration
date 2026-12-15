@@ -627,16 +627,18 @@
     min-width: 0;
   }
 
+  /* Same capsule as the search lupa (surface.css --ui-input-*). The unlayered
+     lock in surface.css keeps ad-hoc utilities honest; this is the form baseline. */
   #root form :where(
     input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not([type="file"]):not([type="button"]):not([type="submit"]):not([type="reset"]):not([type="image"]):not([type="hidden"]),
-    select
+    select:not([multiple])
   ) {
-    min-height: 2.5rem;
-    border-radius: 0.125rem;
+    min-height: var(--ui-input-height, 38px);
+    border-radius: var(--ui-input-radius, 999px);
   }
 
   #root form textarea {
-    border-radius: 0.125rem;
+    border-radius: var(--ui-input-radius, 999px);
   }
 
   #root form :where(input, textarea, select):focus-visible {
@@ -1116,11 +1118,13 @@ a.text-blog-mention:hover {
   color: var(--topic-fill-ink, #ffffff) !important;
   -webkit-text-fill-color: var(--topic-fill-ink, #ffffff) !important;
   border: 0 !important;
-  border-radius: 0 !important;
+  border-radius: var(--ui-input-radius, 999px) !important;
   box-shadow: none !important;
   -webkit-box-shadow: none !important;
   outline: 0 !important;
-  min-height: 0 !important;
+  height: var(--ui-input-height, 38px) !important;
+  min-height: var(--ui-input-height, 38px) !important;
+  max-height: var(--ui-input-height, 38px) !important;
 }
 
 /* Buttons → type-button role (14 / 600). Headings keep the token rules above
