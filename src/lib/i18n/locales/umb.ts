@@ -1791,6 +1791,7 @@ const umb: Record<string, string> = {
   "composeBgColors": "Background colours",
   "composeCanvaCover": "Canva cover",
   "composeSkipCover": "Publish without cover",
+  "composeClearSelection": "Omboka ekusola",
   "composeFonts": "Fonts",
   "composeFontSystem": "System",
   "composeFontRounded": "Rounded",

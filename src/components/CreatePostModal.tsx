@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Check, Send, Image as ImageIcon, X, Search, BarChart3, BookOpen, Link2, Loader2, Mic,
-  ChevronLeft, MoreHorizontal, ListChecks, ALargeSmall, SquarePen,
+  ChevronLeft, MoreHorizontal, ListChecks, ALargeSmall, SquarePen, SquareSplitVertical,
   Youtube, Plus, Play, Pause,
   AlignLeft, AlignCenter, AlignRight,
   AlignVerticalJustifyStart, AlignVerticalJustifyCenter, AlignVerticalJustifyEnd,
@@ -22,7 +22,10 @@ import {
   POST_SLIDES_SELECT,
   isBlankHtml,
   createSlideDraft,
+  applySlideSplit,
   MAX_SLIDES_PER_POST,
+  SLIDE_LENGTH_HINT,
+  slideTextLength,
 } from '../lib/postSlides';
 import { PollComposer } from './PollComposer';
 import {
@@ -246,21 +249,101 @@ export function CreatePostModal({ session, avatarUrl: _avatarUrl, onClose, editP
   const hideDockForTyping = keyboardOpen && !hasTextSelection;
 
   // TipTap selection → format affordances. Empty caret = typing; range = format.
+  // While a range is selected (and after), soft keyboard must stay dismissed —
+  // format via the glass dock / Aa, not the system keyboard.
   useEffect(() => {
     if (!editor) {
       setHasTextSelection(false);
       return;
     }
+    const dom = editor.view.dom as HTMLElement;
+    let pointerDown = false;
+    let dismissRaf = 0;
+    /** Avoid blur/focus loops on every selectionUpdate for the same range. */
+    let keyboardSuppressedForSelection = false;
+
+    const softKeyboardVisible = () => {
+      const vv = window.visualViewport;
+      if (!vv) return false;
+      return Math.max(0, window.innerHeight - vv.height - vv.offsetTop) > 40;
+    };
+
+    const clearNoKeyboard = () => {
+      keyboardSuppressedForSelection = false;
+      if (dom.getAttribute('inputmode') === 'none') {
+        dom.removeAttribute('inputmode');
+      }
+    };
+
+    /** Keep the range, drop the soft keyboard (iOS needs a focus cycle for inputmode). */
+    const dismissKeyboardForRange = (from: number, to: number) => {
+      if (editor.isDestroyed || to <= from) return;
+      dom.setAttribute('inputmode', 'none');
+      const kbOpen = softKeyboardVisible();
+      const active = document.activeElement;
+      const focused = active === dom || (active instanceof Node && dom.contains(active));
+      if (keyboardSuppressedForSelection && !kbOpen) return;
+      if (!focused && !kbOpen) {
+        keyboardSuppressedForSelection = true;
+        return;
+      }
+      keyboardSuppressedForSelection = true;
+      if (dismissRaf) cancelAnimationFrame(dismissRaf);
+      if (focused) {
+        try {
+          dom.blur();
+        } catch {
+          /* ignore */
+        }
+      }
+      dismissRaf = requestAnimationFrame(() => {
+        dismissRaf = 0;
+        if (editor.isDestroyed) return;
+        editor.commands.setTextSelection({ from, to });
+        try {
+          dom.focus({ preventScroll: true });
+        } catch {
+          /* ignore */
+        }
+      });
+    };
+
     const syncSelection = () => {
       const { empty, from, to } = editor.state.selection;
-      setHasTextSelection(!empty && to > from);
+      const ranged = !empty && to > from;
+      setHasTextSelection(ranged);
+      if (!ranged) {
+        clearNoKeyboard();
+        return;
+      }
+      // Do not blur mid-drag — that cancels the native selection handles.
+      dom.setAttribute('inputmode', 'none');
+      if (!pointerDown) dismissKeyboardForRange(from, to);
     };
+
+    const onPointerDown = () => {
+      pointerDown = true;
+    };
+    const onPointerUp = () => {
+      pointerDown = false;
+      const { empty, from, to } = editor.state.selection;
+      if (!empty && to > from) dismissKeyboardForRange(from, to);
+    };
+
     syncSelection();
     editor.on('selectionUpdate', syncSelection);
     editor.on('transaction', syncSelection);
+    dom.addEventListener('pointerdown', onPointerDown);
+    window.addEventListener('pointerup', onPointerUp);
+    window.addEventListener('pointercancel', onPointerUp);
     return () => {
+      if (dismissRaf) cancelAnimationFrame(dismissRaf);
       editor.off('selectionUpdate', syncSelection);
       editor.off('transaction', syncSelection);
+      dom.removeEventListener('pointerdown', onPointerDown);
+      window.removeEventListener('pointerup', onPointerUp);
+      window.removeEventListener('pointercancel', onPointerUp);
+      clearNoKeyboard();
     };
   }, [editor]);
 
@@ -729,6 +812,17 @@ export function CreatePostModal({ session, avatarUrl: _avatarUrl, onClose, editP
   const activeDeckSlide = step === 'cover'
     ? newPostSlides.find((slide) => slide.key === activeSlideKey) ?? null
     : null;
+  const activeDeckTooLong = !!activeDeckSlide
+    && slideTextLength(activeDeckSlide.content) > SLIDE_LENGTH_HINT;
+  const splitActiveDeckSlide = () => {
+    if (!activeDeckSlide) return;
+    const index = newPostSlides.findIndex((slide) => slide.key === activeDeckSlide.key);
+    if (index < 0) return;
+    const result = applySlideSplit(newPostSlides, index);
+    if (!result) return;
+    setNewPostSlides(result.slides);
+    setActiveSlideKey(result.activeKey);
+  };
   // Vídeo / sondagem / áudio: mode canvas only. Nota: colour circle paints the slide.
   const modeLockedType = postType === 'video' || postType === 'poll' || postType === 'audio';
   const modeFill = typeof document !== 'undefined' ? composeModeBackgroundHex() : '#000000';
@@ -1343,7 +1437,25 @@ export function CreatePostModal({ session, avatarUrl: _avatarUrl, onClose, editP
 
       {showNotesDock && showFormatBar && (
         <div className="notes-compose-format" role="dialog" aria-label="Tamanho da letra">
-          <p className="notes-compose-menu-title">Tamanho</p>
+          <div className="notes-compose-format-head">
+            <p className="notes-compose-menu-title">Tamanho</p>
+            <button
+              type="button"
+              className="notes-compose-clear-selection"
+              disabled={!editor || !hasTextSelection}
+              title={t('composeClearSelection') || 'Limpar a seleção'}
+              aria-label={t('composeClearSelection') || 'Limpar a seleção'}
+              onClick={() => {
+                if (!editor || editor.isDestroyed) return;
+                const { empty } = editor.state.selection;
+                if (empty) return;
+                editor.chain().focus().deleteSelection().run();
+                setShowFormatBar(false);
+              }}
+            >
+              {t('composeClearSelection') || 'Limpar a seleção'}
+            </button>
+          </div>
           <div className="notes-compose-sizes" role="listbox" aria-label="Tamanho da letra">
             {COMPOSE_EDITOR_SIZES.map((size) => (
               <button
@@ -1354,8 +1466,8 @@ export function CreatePostModal({ session, avatarUrl: _avatarUrl, onClose, editP
                 className={cn('notes-compose-size', editorSizeId === size.id && 'notes-compose-size--active')}
                 style={{ fontSize: size.rem }}
                 onClick={() => {
+                  // Live-resize the Notes canvas; keep Aa open so S/M/L/XL can be compared.
                   setEditorSizeId(size.id);
-                  setShowFormatBar(false);
                 }}
               >
                 {size.label}
@@ -1445,6 +1557,16 @@ export function CreatePostModal({ session, avatarUrl: _avatarUrl, onClose, editP
                     </button>
                   ))}
                 </div>
+                {activeDeckTooLong && (
+                  <button
+                    type="button"
+                    title={t('slideSplit') || 'Dividir'}
+                    aria-label={t('slideSplit') || 'Dividir'}
+                    onClick={splitActiveDeckSlide}
+                  >
+                    <SquareSplitVertical size={18} strokeWidth={2.25} />
+                  </button>
+                )}
               </>
             )}
           </div>

@@ -1805,6 +1805,7 @@ const am: Record<string, string> = {
   "composeBgColors": "የጀርባ ቀለሞች",
   "composeCanvaCover": "የCanva ሽፋን",
   "composeSkipCover": "ያለ ሽፋን አትም",
+  "composeClearSelection": "ምርጫውን አጽዳ",
   "composeFonts": "Fonts",
   "composeFontSystem": "System",
   "composeFontRounded": "Rounded",

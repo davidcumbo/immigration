@@ -1791,6 +1791,7 @@ const kg: Record<string, string> = {
   "composeBgColors": "Background colours",
   "composeCanvaCover": "Canva cover",
   "composeSkipCover": "Publish without cover",
+  "composeClearSelection": "Futa biponi",
   "composeFonts": "Fonts",
   "composeFontSystem": "System",
   "composeFontRounded": "Rounded",

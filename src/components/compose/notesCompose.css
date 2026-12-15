@@ -36,7 +36,8 @@
 
 /* While typing (caret only): hide the glass dock so it does not jump above the
    keyboard. A range selection clears --writing in JS so the dock/Aa panel stay
-   usable for bold / italic / size on the highlighted text. */
+   usable for bold / italic / size — and the soft keyboard is dismissed (inputmode
+   none) so it never covers the selection. */
 :is(#root, body) .notes-compose--writing .notes-compose-dock,
 :is(#root, body) .notes-compose--writing .notes-compose-format {
   visibility: hidden;
@@ -200,6 +201,17 @@
   padding-left: 0 !important;
   padding-right: 0 !important;
   padding-top: 0 !important;
+}
+
+/* Beat `.post-slide-editor-text { font-size: var(--slide-font-size) !important }` so
+   Aa S/M/L/XL (--notes-font-size on .notes-compose) actually resizes slide body text. */
+:is(#root, body) .notes-compose .post-slide-editor-text,
+:is(#root, body) .notes-compose .post-slide-editor-text * {
+  font-family: var(--notes-font, var(--font-sans), system-ui, sans-serif) !important;
+  font-size: var(--notes-font-size, 1.1875rem) !important;
+  line-height: 1.4 !important;
+  font-weight: 700 !important;
+  letter-spacing: -0.01em !important;
 }
 
 :is(#root, body) .notes-compose-body .ProseMirror p.is-editor-empty:first-child::before,
@@ -567,6 +579,47 @@
   -webkit-overflow-scrolling: touch;
 }
 
+:is(#root, body) .notes-compose-format-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 8px;
+}
+
+:is(#root, body) .notes-compose-format-head .notes-compose-menu-title {
+  margin: 0;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+:is(#root, body) .notes-compose-clear-selection {
+  flex: 0 0 auto;
+  max-width: 58%;
+  border: 0;
+  border-radius: 999px;
+  padding: 6px 10px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+  color: #ffd60a;
+  background: rgba(255, 214, 10, 0.12);
+  cursor: pointer;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+:is(#root, body) .notes-compose-clear-selection:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+:is(#root, body) .notes-compose-clear-selection:hover:not(:disabled) {
+  background: rgba(255, 214, 10, 0.2);
+}
+
 :is(#root, body) .notes-compose-fonts {
   display: flex;
   flex-direction: column;
@@ -780,6 +833,8 @@
   flex: 1 1 auto;
   min-height: calc(100dvh - 11rem);
   gap: 10px;
+  /* Vertical scroll stays native; horizontal swipe between slides is handled in JS. */
+  touch-action: pan-y;
 }
 
 :is(#root, body) .notes-slides-chrome {
@@ -956,6 +1011,37 @@
   align-items: flex-start;
   gap: 6px;
   margin: 0;
+}
+
+/* Persistent Dividir after long slide text — stays even when the modal is cancelled. */
+:is(#root, body) .notes-slides-split {
+  display: flex;
+  justify-content: center;
+  margin-top: 18px;
+  padding-bottom: 8px;
+  flex-shrink: 0;
+}
+
+:is(#root, body) .notes-slides-split-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 8px 16px;
+  border: 0;
+  border-radius: 999px;
+  font-size: 0.875rem;
+  font-weight: 700;
+  line-height: 1;
+  color: #000;
+  background: #ffd60a;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.28);
+  cursor: pointer;
+}
+
+:is(#root, body) .notes-slides-split-btn:active {
+  transform: scale(0.97);
 }
 
 @media (width >= 48rem) {

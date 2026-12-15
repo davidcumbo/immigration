@@ -19,6 +19,7 @@ import {
   AlignVerticalJustifyStart,
   AlignVerticalJustifyCenter,
   AlignVerticalJustifyEnd,
+  SquareSplitVertical,
 } from 'lucide-react';
 import { cn } from '../lib/utils';
 import { useLanguage } from '../lib/LanguageContext';
@@ -28,10 +29,10 @@ import type { Editor } from '@tiptap/react';
 import {
   SlideDraft,
   createSlideDraft,
+  applySlideSplit,
   MAX_SLIDES_PER_POST,
   SLIDE_LENGTH_HINT,
   slideTextLength,
-  splitSlideHtml,
   getAdaptiveSlideFontSize,
   TextAlign,
   VerticalAlign,
@@ -189,36 +190,32 @@ export const PostSlidesEditor: React.FC<PostSlidesEditorProps> = ({
       setSplitPromptOpen(false);
       return;
     }
-    const chunks = splitSlideHtml(activeSlide.content);
-    if (chunks.length <= 1) {
+    const result = applySlideSplit(slides, activeIndex);
+    if (!result) {
       dismissSplitPrompt();
       return;
     }
-    // Replace the active slide; room left for new pieces after that replacement.
-    const room = Math.max(1, MAX_SLIDES_PER_POST - slides.length + 1);
-    const used = chunks.slice(0, room);
-    if (used.length < chunks.length) {
-      used[used.length - 1] = `${used[used.length - 1]}${chunks.slice(used.length).join('')}`;
-    }
-    const replacements: SlideDraft[] = used.map((content, index) => {
-      if (index === 0) {
-        return { ...activeSlide, content };
-      }
-      return {
-        ...createSlideDraft(activeSlide.backgroundColor),
-        title: '',
-        content,
-        textAlign: activeSlide.textAlign,
-        verticalAlign: activeSlide.verticalAlign,
-      };
-    });
-    const next = [...slides];
-    next.splice(activeIndex, 1, ...replacements);
-    onSlidesChange(next);
-    onActiveKeyChange(replacements[0].key);
+    onSlidesChange(result.slides);
+    onActiveKeyChange(result.activeKey);
     splitDismissed.current = null;
     setSplitPromptOpen(false);
   };
+
+  /** After Cancel, the modal stays quiet — this control remains at the end of the text. */
+  const slideSplitControl = tooLong && activeSlide ? (
+    <div className="notes-slides-split">
+      <button
+        type="button"
+        className="notes-slides-split-btn"
+        onClick={splitActiveSlide}
+        title={t('slideSplit') || 'Dividir'}
+        aria-label={t('slideSplit') || 'Dividir'}
+      >
+        <SquareSplitVertical size={18} strokeWidth={2.25} aria-hidden="true" />
+        <span>{t('slideSplit') || 'Dividir'}</span>
+      </button>
+    </div>
+  ) : null;
 
   // Cover + slides as one pager (Notes has no card rail).
   const pageKeys = [COVER_KEY, ...slides.map((s) => s.key)];
@@ -228,17 +225,51 @@ export const PostSlidesEditor: React.FC<PostSlidesEditorProps> = ({
     if (key) onActiveKeyChange(key);
   };
 
+  // Horizontal swipe between Capa / slides (Notes chrome pager is often hidden via externalNav).
+  const swipeStart = useRef<{ x: number; y: number } | null>(null);
+  const SWIPE_MIN_PX = 56;
+  const onSlideSwipePointerDown = (event: React.PointerEvent<HTMLElement>) => {
+    const target = event.target as HTMLElement | null;
+    if (!target) return;
+    if (target.closest('button, a, input, textarea, [role="slider"], .notes-slides-split-btn')) return;
+    swipeStart.current = { x: event.clientX, y: event.clientY };
+  };
+  const onSlideSwipePointerUp = (event: React.PointerEvent<HTMLElement>) => {
+    const start = swipeStart.current;
+    swipeStart.current = null;
+    if (!start) return;
+    const dx = event.clientX - start.x;
+    const dy = event.clientY - start.y;
+    if (Math.abs(dx) < SWIPE_MIN_PX) return;
+    // Prefer vertical scroll / text selection over a shallow diagonal swipe.
+    if (Math.abs(dx) < Math.abs(dy) * 1.2) return;
+    const selection = typeof window !== 'undefined' ? window.getSelection() : null;
+    if (selection && !selection.isCollapsed && (selection.toString() || '').length > 0) return;
+    if (dx < 0) goPage(pageIndex + 1);
+    else goPage(pageIndex - 1);
+  };
+  const onSlideSwipePointerCancel = () => {
+    swipeStart.current = null;
+  };
+
   // The editor sits inside the slide surface, so it stays transparent and inherits
   // the slide's colours — including the Typography tokens, which otherwise fall
   // back to theme colours and go unreadable on a light slide.
+  // Notes `/compose` Aa S/M/L/XL drives `--notes-font-size` on the shell; do not
+  // pin an adaptive px size here or `.post-slide-editor-text { font-size: var(--slide-font-size) !important }`
+  // will ignore the size chips.
+  const notesCanvasSize = 'var(--notes-font-size, 1.1875rem)';
+  const slideFontSize = variant === 'notes' ? notesCanvasSize : `${previewFontSize}px`;
   const slideSurfaceStyle: React.CSSProperties = {
     backgroundColor: 'transparent',
     borderColor: 'transparent',
     color: palette.text,
-    fontFamily: "var(--font-sans)",
-    fontSize: previewFontSize + 'px',
-    ['--slide-font-size' as string]: previewFontSize + 'px',
-    lineHeight: 1.65,
+    fontFamily: variant === 'notes'
+      ? 'var(--notes-font, var(--font-sans), system-ui, sans-serif)'
+      : 'var(--font-sans)',
+    fontSize: slideFontSize,
+    ['--slide-font-size' as string]: slideFontSize,
+    lineHeight: variant === 'notes' ? 1.4 : 1.65,
     ['--tw-prose-body' as string]: palette.text,
     ['--tw-prose-headings' as string]: palette.text,
     ['--tw-prose-bold' as string]: palette.text,
@@ -367,7 +398,12 @@ export const PostSlidesEditor: React.FC<PostSlidesEditorProps> = ({
 
   if (variant === 'notes') {
     return (
-      <div className={cn('notes-slides-stage', className)}>
+      <div
+        className={cn('notes-slides-stage', className)}
+        onPointerDown={onSlideSwipePointerDown}
+        onPointerUp={onSlideSwipePointerUp}
+        onPointerCancel={onSlideSwipePointerCancel}
+      >
         {!externalNav && (
           <div className="notes-slides-chrome">
             <div className="notes-slides-pager" role="navigation" aria-label={t('slidesPlural') || 'Slides'}>
@@ -447,8 +483,8 @@ export const PostSlidesEditor: React.FC<PostSlidesEditorProps> = ({
                   style={{
                     color: palette.text,
                     textAlign: activeSlide.textAlign,
-                    fontFamily: 'var(--font-sans)',
-                    fontSize: `${Math.min(previewFontSize + 5, 30)}px`,
+                    fontFamily: 'var(--notes-font, var(--font-sans), system-ui, sans-serif)',
+                    fontSize: 'calc(var(--notes-font-size, 1.1875rem) + 0.2rem)',
                     lineHeight: 1.2,
                     backgroundColor: 'transparent',
                   }}
@@ -464,13 +500,14 @@ export const PostSlidesEditor: React.FC<PostSlidesEditorProps> = ({
                   surfaceStyle={slideSurfaceStyle}
                   editorClassName="post-slide-editor-text min-h-0 px-0 py-0"
                 />
+                {slideSplitControl}
               </div>
               <span className="notes-slides-count" aria-hidden="true">
                 {textLength}/{SLIDE_LENGTH_HINT}
               </span>
             </div>
             {/* Alignment lives in the shared Notes dock — no second tools bar.
-                Long-slide warning is ConfirmDialog (Split), not an inline hint. */}
+                Long-slide modal can be dismissed; Dividir stays after the text. */}
             {garish && (
               <div className="notes-slides-hints">
                 <p>
@@ -692,6 +729,7 @@ export const PostSlidesEditor: React.FC<PostSlidesEditorProps> = ({
                 // would go stale. `text-align` inherits into the paragraphs anyway.
                 editorClassName="post-slide-editor-text min-h-0 px-0 py-0"
               />
+              {slideSplitControl}
             </div>
           </div>
 

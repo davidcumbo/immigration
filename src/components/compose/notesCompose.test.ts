@@ -215,6 +215,10 @@ describe('Notes-style publication composer', () => {
     expect(readSource('src/components/PostSlidesEditor.tsx')).toContain('externalNav');
     expect(readSource('src/components/PostSlidesEditor.tsx')).toContain('defaultBackgroundColor');
     expect(readSource('src/components/PostSlidesEditor.tsx')).toContain('notes-slides-add');
+    // Swipe left/right between Capa and slides when chrome pager is hidden (externalNav).
+    expect(readSource('src/components/PostSlidesEditor.tsx')).toContain('onSlideSwipePointerDown');
+    expect(readSource('src/components/PostSlidesEditor.tsx')).toContain('onSlideSwipePointerUp');
+    expect(css).toMatch(/\.notes-slides-stage[\s\S]*?touch-action:\s*pan-y/);
     expect(readSource('src/lib/composeEditorColors.ts')).toContain('composeModeBackgroundHex');
     expect(readSource('src/components/PostCoverEditor.tsx')).toContain('post-cover-empty');
     expect(readSource('src/components/PostCoverEditor.tsx')).toContain("variant === 'notes'");
@@ -274,6 +278,25 @@ describe('Notes-style publication composer', () => {
     expect(composer).toContain("focus('end')");
     expect(composer).toContain('overscrollBehavior');
     expect(composer).toContain("Never scrollIntoView");
+    // Range selection must not open / keep the soft keyboard (format via dock / Aa).
+    expect(composer).toContain('dismissKeyboardForRange');
+    expect(composer).toContain("setAttribute('inputmode', 'none')");
+    expect(composer).toContain('keyboardSuppressedForSelection');
+    // Aa panel: Limpar a seleção beside Tamanho deletes the highlighted range.
+    expect(composer).toContain('notes-compose-format-head');
+    expect(composer).toContain('notes-compose-clear-selection');
+    expect(composer).toContain('composeClearSelection');
+    expect(composer).toContain('deleteSelection');
+    expect(css).toContain('.notes-compose-format-head');
+    expect(css).toContain('.notes-compose-clear-selection');
+    expect(readSource('src/lib/i18n/locales/en.ts')).toContain('composeClearSelection');
+    expect(readSource('src/lib/i18n/locales/pt.ts')).toContain('"composeClearSelection": "Limpar a seleção"');
+    // Aa S/M/L/XL must drive slide body size (not adaptive px locked in --slide-font-size).
+    expect(readSource('src/components/PostSlidesEditor.tsx')).toContain("variant === 'notes' ? notesCanvasSize");
+    expect(readSource('src/components/PostSlidesEditor.tsx')).toContain('var(--notes-font-size, 1.1875rem)');
+    expect(css).toContain('.notes-compose .post-slide-editor-text');
+    expect(css).toMatch(/\.notes-compose \.post-slide-editor-text[\s\S]*?--notes-font-size/);
+    expect(composer).toContain('Live-resize the Notes canvas');
     expect(readSource('src/index.css')).toContain('input.notes-slides-title');
     expect(composer).toContain('html.style.backgroundColor');
     expect(app).toContain('(isBareRoute || isShortsRoute || isConversationChat || isJourneyPanfiloStage) ? \'bg-transparent\' : \'bg-background\'');
@@ -288,17 +311,26 @@ describe('Notes-style publication composer', () => {
     expect(readSource('src/components/PostSlidesEditor.tsx')).toContain('notes-slides-title');
     expect(css).toContain(".notes-slides-canvas input:not([type='checkbox']):not([type='radio'])");
     expect(css).toMatch(/\.notes-slides-canvas input[\s\S]*?border:\s*0\s*!important/);
-    // Long slide → modal with Split (not an inline footer hint).
+    // Long slide → modal + persistent Dividir after the text (survives Cancel).
     expect(slidesEditor).toContain('ConfirmDialog');
-    expect(slidesEditor).toContain('splitSlideHtml');
+    expect(slidesEditor).toContain('applySlideSplit');
     expect(slidesEditor).toContain('slideSplit');
     expect(slidesEditor).toContain('slideTooLongTitle');
     expect(slidesEditor).toContain('splitActiveSlide');
+    expect(slidesEditor).toContain('notes-slides-split');
+    expect(slidesEditor).toContain('slideSplitControl');
+    expect(slidesEditor).toContain('SquareSplitVertical');
     expect(slidesEditor).not.toMatch(/tooLong && \(\s*<p/);
     expect(readSource('src/lib/postSlides.ts')).toContain('splitSlideHtml');
+    expect(readSource('src/lib/postSlides.ts')).toContain('applySlideSplit');
     expect(readSource('src/lib/postSlides.ts')).toContain('SLIDE_VISIBLE_LINES');
     expect(readSource('src/lib/i18n/locales/en.ts')).toContain('slideSplit');
     expect(readSource('src/lib/i18n/locales/pt.ts')).toContain('"slideSplit": "Dividir"');
+    expect(css).toContain('.notes-slides-split-btn');
+    // Dock keeps Dividir when the active slide is still too long (after modal Cancel).
+    expect(composer).toContain('activeDeckTooLong');
+    expect(composer).toContain('splitActiveDeckSlide');
+    expect(composer).toContain('SquareSplitVertical');
     // Table size popover opens above the bottom format bar (not below / clipped).
     const richToolbar = readSource('src/components/RichTextEditor.tsx');
     expect(richToolbar).toContain('placeTablePopover');

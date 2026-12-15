@@ -351,6 +351,38 @@ export function createSlideDraft(backgroundColor = DEFAULT_SLIDE_COLOR): SlideDr
   };
 }
 
+/**
+ * Replace one oversized draft with several readable pieces (title stays on the first).
+ * Returns null when there is nothing to split or the index is out of range.
+ */
+export function applySlideSplit(
+  slides: SlideDraft[],
+  activeIndex: number,
+): { slides: SlideDraft[]; activeKey: string } | null {
+  const active = slides[activeIndex];
+  if (!active) return null;
+  const chunks = splitSlideHtml(active.content);
+  if (chunks.length <= 1) return null;
+  const room = Math.max(1, MAX_SLIDES_PER_POST - slides.length + 1);
+  const used = chunks.slice(0, room);
+  if (used.length < chunks.length) {
+    used[used.length - 1] = `${used[used.length - 1]}${chunks.slice(used.length).join('')}`;
+  }
+  const replacements: SlideDraft[] = used.map((content, index) => {
+    if (index === 0) return { ...active, content };
+    return {
+      ...createSlideDraft(active.backgroundColor),
+      title: '',
+      content,
+      textAlign: active.textAlign,
+      verticalAlign: active.verticalAlign,
+    };
+  });
+  const next = [...slides];
+  next.splice(activeIndex, 1, ...replacements);
+  return { slides: next, activeKey: replacements[0].key };
+}
+
 /** Loads a saved post's slides back into the composer — the DB id becomes the
  *  draft's client-side key, which is safe: it's never sent back, only used for
  *  React's list identity and to route edits to the right slide. */

@@ -1804,6 +1804,7 @@ const fr: Record<string, string> = {
   "composeBgColors": "Couleurs de fond",
   "composeCanvaCover": "Couverture Canva",
   "composeSkipCover": "Publier sans couverture",
+  "composeClearSelection": "Effacer la sélection",
   "composeFonts": "Polices",
   "composeFontSystem": "Système",
   "composeFontRounded": "Arrondie",

@@ -1791,6 +1791,7 @@ const zgh: Record<string, string> = {
   "composeBgColors": "Background colours",
   "composeCanvaCover": "Canva cover",
   "composeSkipCover": "Publish without cover",
+  "composeClearSelection": "ⴽⴽⴻⵙ ⴰⵙⵜⴰⵢ",
   "composeFonts": "Fonts",
   "composeFontSystem": "System",
   "composeFontRounded": "Rounded",
