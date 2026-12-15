@@ -53,7 +53,8 @@ import {
   Compass,
   CircleHelp,
   RotateCcw,
-  Menu,
+  History,
+  SquarePen,
   Paperclip,
   MoreHorizontal,
   LayoutGrid,
@@ -2986,8 +2987,14 @@ export function MyJourneyPage() {
     && discoveryMessages.length === 0
     && !isDiscoveryChatOpen;
 
-  // Chat menu lives on the platform PageHeader when Muse Chat is open — never a second Panfilo chrome bar.
-  const discoveryChatMenuItems: PanfiloMenuItem[] = [
+  // Muse actions live on the same PageHeader the Painel always had (back + myJourney + right).
+  const museHeaderMenuItems: PanfiloMenuItem[] = [
+    {
+      key: 'attach',
+      label: t('journeyMuseAttachDocs') || t('documents'),
+      icon: <Paperclip size={18} />,
+      onSelect: () => handleMuseSurfaceChange('documents'),
+    },
     ...(profile?.planning_stage !== 'exploring' ? [{
       key: 'briefing',
       label: t('relocBriefingButton'),
@@ -3018,7 +3025,7 @@ export function MyJourneyPage() {
       },
     },
     {
-      key: 'restart',
+      key: 'restart-chat',
       label: t('restartConversation'),
       icon: <RotateCcw size={18} />,
       onSelect: () => { void handleResetDiscoveryChat(); },
@@ -3047,22 +3054,10 @@ export function MyJourneyPage() {
       search={museSearch}
       onSearchChange={setMuseSearch}
       header={({ openMenu }) => {
-        const menuBtn = (
-          <button
-            type="button"
-            className="ui-control"
-            onClick={openMenu}
-            aria-label={t('journeyMuseExpandSidebar') || 'Open menu'}
-            title={t('journeyMuseExpandSidebar') || 'Open menu'}
-          >
-            <Menu size={18} />
-          </button>
-        );
         if (activeTab !== 'overview') {
           return (
             <PageHeader
               onBack={goBack}
-              left={menuBtn}
               title={screenTitle}
               right={guideTabs.includes(activeTab) && !screen ? (
                 <button
@@ -3078,13 +3073,37 @@ export function MyJourneyPage() {
             />
           );
         }
-        if (museSurface === 'library') {
-          return (
-            <PageHeader
-              backTo="/"
-              left={menuBtn}
-              title={t('myJourney')}
-              right={(
+        // Same bar the Painel always used — Muse features are right-side controls only.
+        return (
+          <PageHeader
+            backTo="/"
+            title={t('myJourney')}
+            right={(
+              <>
+                <button
+                  type="button"
+                  className="ui-control"
+                  onClick={openMenu}
+                  aria-label={t('journeyMuseConversations') || 'Conversations'}
+                  title={t('journeyMuseConversations') || 'Conversations'}
+                >
+                  <History size={18} />
+                </button>
+                <button
+                  type="button"
+                  className="ui-control"
+                  onClick={() => { void handleMuseNewChat(); }}
+                  aria-label={t('journeyMuseNewChat') || 'New chat'}
+                  title={t('journeyMuseNewChat') || 'New chat'}
+                >
+                  <SquarePen size={18} />
+                </button>
+                <RoundMenu
+                  label={t('moreOptions')}
+                  icon={<MoreHorizontal size={18} aria-hidden="true" />}
+                  items={museHeaderMenuItems}
+                  className="ui-control"
+                />
                 <button
                   type="button"
                   onClick={() => setIsResetConfirmOpen(true)}
@@ -3094,33 +3113,6 @@ export function MyJourneyPage() {
                 >
                   <RotateCcw size={18} />
                 </button>
-              )}
-            />
-          );
-        }
-        return (
-          <PageHeader
-            backTo="/"
-            left={menuBtn}
-            title="Panfilo.ai"
-            subtitle={museProcessSubtitle || t('myJourney')}
-            right={(
-              <>
-                <button
-                  type="button"
-                  className="ui-control"
-                  aria-label={t('journeyMuseAttachDocs') || 'Attach documents'}
-                  title={t('journeyMuseAttachDocs') || 'Attach documents'}
-                  onClick={() => handleMuseSurfaceChange('documents')}
-                >
-                  <Paperclip size={18} />
-                </button>
-                <RoundMenu
-                  label={t('moreOptions')}
-                  icon={<MoreHorizontal size={18} aria-hidden="true" />}
-                  items={discoveryChatMenuItems}
-                  className="ui-control"
-                />
               </>
             )}
           />

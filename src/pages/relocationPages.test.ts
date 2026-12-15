@@ -151,9 +151,18 @@ describe('the panel has two chats — Panfilo.ai and the interview simulator —
 
   it('never stacks PanfiloChatHeader under the Muse platform PageHeader on Chat', () => {
     expect(JOURNEY_SOURCE).toContain("museSurface === 'chat' && discoveryMessages.length > 0 && isDiscoveryChatOpen && isDiscoveryExpanded");
-    expect(JOURNEY_SOURCE).not.toMatch(/museSurface === 'chat'[\s\S]{0,400}<PanfiloChatHeader/);
-    expect(JOURNEY_SOURCE).toContain('discoveryChatMenuItems');
+    expect(JOURNEY_SOURCE).not.toContain('<PanfiloChatHeader');
+    expect(JOURNEY_SOURCE).toContain('museHeaderMenuItems');
     expect(JOURNEY_SOURCE).toContain('<RoundMenu');
+  });
+
+  it('keeps Muse actions on the Painel PageHeader that already existed (back + myJourney + right)', () => {
+    expect(JOURNEY_SOURCE).toContain('backTo="/"');
+    expect(JOURNEY_SOURCE).toContain('title={t(\'myJourney\')}');
+    expect(JOURNEY_SOURCE).toContain('journeyMuseNewChat');
+    expect(JOURNEY_SOURCE).toContain('journeyMuseConversations');
+    expect(JOURNEY_SOURCE).toContain('restartProcess');
+    expect(JOURNEY_SOURCE).not.toContain('title="Panfilo.ai"');
   });
 
   it('opens the Painel de Viagem with the profile readiness in the card that names the member, and Panfilo above the tools (owner, 2026-11-01)', () => {
@@ -217,9 +226,9 @@ describe('the panel has two chats — Panfilo.ai and the interview simulator —
     expect(JOURNEY_SOURCE).toContain("profile?.planning_stage === 'has_plans' && panelChatAvailable && !isDiscoveryChatOpen");
   });
 
-  it('keeps the name of the chat readable on a phone: the platform PageHeader holds the name and "…" — never a second Panfilo bar', () => {
-    expect(JOURNEY_SOURCE).toContain('title="Panfilo.ai"');
-    expect(JOURNEY_SOURCE).toContain('discoveryChatMenuItems');
+  it('keeps the name of the chat readable on a phone: the Painel PageHeader holds myJourney and "…" — never a second Panfilo bar', () => {
+    expect(JOURNEY_SOURCE).toContain("title={t('myJourney')}");
+    expect(JOURNEY_SOURCE).toContain('museHeaderMenuItems');
     expect(JOURNEY_SOURCE).toContain("onSelect: () => void handleSendDiscoveryMessage(t('relocBriefingPrompt'))");
     expect(JOURNEY_SOURCE).not.toContain('<PanfiloChatHeader');
     const composer = JOURNEY_SOURCE.slice(JOURNEY_SOURCE.indexOf('<PanfiloComposer'), JOURNEY_SOURCE.indexOf('<PanfiloComposer') + 900);
