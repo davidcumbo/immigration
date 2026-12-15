@@ -2,21 +2,29 @@ import { describe, expect, it } from 'vitest';
 import { readSource } from '../test/readSource';
 
 describe('minimised Panfilo.ai matches the mentoring floating window pattern', () => {
-  it('reuses CallMini geometry and expands back to /my-journey', () => {
+  it('reuses CallMini for the avatar; Maximize opens /my-journey full screen', () => {
     const mini = readSource('src/components/panfilo/PanfiloMini.tsx');
     expect(mini).toContain("from '../mentoring/call/CallMini'");
+    expect(mini).toContain('onOpenFull');
+    expect(mini).toContain('setCardOpen(true)');
+    expect(mini).toContain('panfilo-mini-card');
+    expect(mini).toContain('lastAssistant');
+    expect(mini).toContain('sendReply');
+    expect(mini).toContain('persistJourneyDiscoveryMessage');
     const host = readSource('src/components/panfilo/ActivePanfiloHost.tsx');
     expect(host).toContain('expandPanfiloJourneyChat');
     expect(host).toContain("'/my-journey'");
     expect(host).toContain('minimizePanfiloJourneyChat');
+    expect(host).toContain('onOpenFull={openFull}');
   });
 
-  it('inherits CallMini phone vs desktop sizes for responsive minimise', () => {
+  it('inherits CallMini phone vs desktop sizes for the collapsed avatar', () => {
     const callMini = readSource('src/components/mentoring/call/CallMini.tsx');
     expect(callMini).toContain('const PHONE = { width: 112, height: 160 }');
     expect(callMini).toContain('const DESKTOP = { width: 176, height: 248 }');
     expect(callMini).toContain('STORY_DESKTOP_BREAKPOINT');
     expect(readSource('src/components/panfilo/PanfiloMini.tsx')).toContain('<CallMini');
+    expect(readSource('src/components/panfilo/panfiloMini.css')).toContain('.panfilo-mini-card');
   });
 
 

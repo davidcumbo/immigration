@@ -1,0 +1,123 @@
+/*
+ * Panfilo.ai floating reply card — opens from the CallMini avatar over any route.
+ * Liquid dark glass; stays above BottomNav / top bar like CallMini.
+ */
+.panfilo-mini-card {
+  position: fixed;
+  z-index: 9000;
+  display: flex;
+  flex-direction: column;
+  width: min(22rem, calc(100vw - 1.5rem));
+  max-height: min(22rem, calc(100dvh - 8rem));
+  overflow: hidden;
+  border-radius: 16px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: rgba(19, 19, 21, 0.94);
+  box-shadow: 0 10px 32px rgba(0, 0, 0, 0.4);
+  color: #fff;
+  -webkit-backdrop-filter: blur(20px) saturate(1.4);
+  backdrop-filter: blur(20px) saturate(1.4);
+}
+
+.panfilo-mini-card__head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 10px 8px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+  flex-shrink: 0;
+}
+
+.panfilo-mini-card__title {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: 0.85rem;
+  font-weight: 700;
+  line-height: 1.2;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.panfilo-mini-card__icon {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border: 0;
+  border-radius: 999px;
+  color: #fff;
+  background: rgba(255, 255, 255, 0.1);
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.panfilo-mini-card__icon:hover {
+  background: rgba(255, 255, 255, 0.16);
+}
+
+.panfilo-mini-card__body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  padding: 12px 12px 8px;
+  font-size: 0.9rem;
+  line-height: 1.45;
+  white-space: pre-wrap;
+  word-break: break-word;
+  color: rgba(255, 255, 255, 0.92);
+}
+
+.panfilo-mini-card__body--muted {
+  color: rgba(255, 255, 255, 0.55);
+  font-weight: 600;
+}
+
+.panfilo-mini-card__foot {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  padding: 8px 10px calc(10px + env(safe-area-inset-bottom, 0px));
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+  flex-shrink: 0;
+}
+
+.panfilo-mini-card__input {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 40px;
+  max-height: 88px;
+  resize: none;
+  border: 0;
+  border-radius: 12px;
+  padding: 10px 12px;
+  font: inherit;
+  font-size: 0.9rem;
+  line-height: 1.35;
+  color: #fff;
+  background: rgba(255, 255, 255, 0.1);
+  outline: none;
+}
+
+.panfilo-mini-card__input::placeholder {
+  color: rgba(255, 255, 255, 0.45);
+}
+
+.panfilo-mini-card__send {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border: 0;
+  border-radius: 999px;
+  color: #000;
+  background: var(--color-accent, #1d9bf0);
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.panfilo-mini-card__send:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
