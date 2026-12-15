@@ -43,7 +43,8 @@ export function ActivePanfiloHost() {
   const showStage = panfiloJourneyShowsStage(location.pathname);
   const showMini = !showStage;
 
-  const expand = () => {
+  /** Full-screen journey stage — used from the mini card's Maximize, not the avatar tap. */
+  const openFull = () => {
     expandPanfiloJourneyChat();
     const target = '/my-journey' + (location.search || '');
     if (!isJourneyPanfiloPath(location.pathname)) navigate(target);
@@ -55,7 +56,10 @@ export function ActivePanfiloHost() {
         <PanfiloJourneyKeepAlive />
       </Suspense>
       {showMini && (
-        <PanfiloMini busy={discoveryTurn.sending || discoveryTurn.awaitingFirstToken} onExpand={expand} />
+        <PanfiloMini
+          busy={discoveryTurn.sending || discoveryTurn.awaitingFirstToken}
+          onOpenFull={openFull}
+        />
       )}
     </>
   );
