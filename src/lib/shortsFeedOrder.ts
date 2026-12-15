@@ -68,11 +68,13 @@ export const SHORTS_FEED_ORDER_BUCKET_MS = BUCKET_MS;
 const THIN_RAIL_MAX = 3;
 
 /**
- * Once the Home Shorts strip has painted posters, never collapse to a thin
- * stub because a late seed / refetch delivered a couple of posters (owner
- * 2026-12-14: 10 → 2 is not professional). Empty live lists keep the freeze
- * (BUG A). A near-full replacement (e.g. page seed after one author is
- * blocked) still updates the freeze so Home stays one coherent catalogue.
+ * Once the Home Shorts strip has painted a solid rail, lock it for the
+ * generation (BUG A / PROOF B: same position, same videos until PTR).
+ *
+ * - Empty live list → keep freeze.
+ * - Thin shrink (e.g. 10 → 2) → keep freeze.
+ * - Grow from a thin first paint (≤ THIN_RAIL_MAX) → allow fuller list once.
+ * - After a solid paint (> THIN_RAIL_MAX) → never replace with another catalogue.
  */
 export function freezeViralShortsRail<T>(
   ordered: readonly T[],
@@ -88,10 +90,14 @@ export function freezeViralShortsRail<T>(
     const snapshot = ordered.slice();
     return { rail: snapshot, nextFrozen: snapshot };
   }
-  if (ordered.length <= THIN_RAIL_MAX && previousFrozen.length > ordered.length) {
-    // Thin shrink attempted — keep the longer painted rail.
+  // Solid paint already on screen — lock (same videos until refresh resets freeze).
+  if (previousFrozen.length > THIN_RAIL_MAX) {
     return { rail: previousFrozen.slice(), nextFrozen: previousFrozen.slice() };
   }
+  if (ordered.length <= THIN_RAIL_MAX && previousFrozen.length > ordered.length) {
+    return { rail: previousFrozen.slice(), nextFrozen: previousFrozen.slice() };
+  }
+  // Thin first paint may grow once to a fuller backfill.
   const snapshot = ordered.slice();
   return { rail: snapshot, nextFrozen: snapshot };
 }

@@ -56,4 +56,16 @@ describe('createChainedShortsLoader', () => {
     const page = await load({ excludeIds: ['a'], before: null });
     expect(page.map((item) => item.id)).toEqual(['b']);
   });
+
+  it('soft-retries the chain once when every source returns empty', async () => {
+    const load = createChainedShortsLoader();
+    fetchViralShorts
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([short('v-retry')]);
+    fetchForYouFeed.mockResolvedValue([]);
+    fetchBrowseFeed.mockResolvedValue([]);
+    const page = await load({ excludeIds: [], before: null });
+    expect(page.map((item) => item.id)).toEqual(['v-retry']);
+    expect(fetchViralShorts).toHaveBeenCalledTimes(2);
+  });
 });

@@ -47,13 +47,13 @@ describe('freezeViralShortsRail (PROOF B — never collapse or shrink after pain
     expect(thinned.rail.map((row) => row.id)).toEqual(painted.rail.map((row) => row.id));
   });
 
-  it('takes a near-full replacement (page seed after a block) instead of keeping viral fill', () => {
+  it('locks a solid painted rail — same videos until PTR resets freeze', () => {
     const painted = freezeViralShortsRail(cards(['v1', 'v2', 'v3', 'v4', 'v5', 'v6', 'v7', 'v8', 'v9', 'v10']), null);
     const page = freezeViralShortsRail(cards(['p1', 'p2', 'p3', 'p4', 'p5', 'p6', 'p7', 'p8', 'p9']), painted.nextFrozen);
-    expect(page.rail.map((row) => row.id)).toEqual(['p1', 'p2', 'p3', 'p4', 'p5', 'p6', 'p7', 'p8', 'p9']);
+    expect(page.rail.map((row) => row.id)).toEqual(painted.rail.map((row) => row.id));
   });
 
-  it('grows the freeze when a fuller list arrives', () => {
+  it('grows the freeze when a thin first paint gets a fuller backfill', () => {
     const thin = freezeViralShortsRail(cards(['a', 'b']), null);
     const full = freezeViralShortsRail(cards(['a', 'b', 'c', 'd']), thin.nextFrozen);
     expect(full.rail.map((row) => row.id)).toEqual(['a', 'b', 'c', 'd']);

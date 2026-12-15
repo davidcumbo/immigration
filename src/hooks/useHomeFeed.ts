@@ -31,6 +31,7 @@ import {
 } from '../lib/homeAggregatorClient';
 import { primePlaybackTokens, type ShortFeedItem } from '../lib/shortsClient';
 import { preferFullerViralShortsSeed } from '../lib/viralShortsRowFill';
+import { resetHomeShortsRailFreeze } from '../lib/homeShortsRailFreeze';
 import { datedAnswer, knownBlockedAt, knownBlocks, noteBlocked, sessionBlocks } from '../lib/recommendations/blocking';
 import { HOME_STRIP_LIMIT, homeStripAuthorIds } from '../lib/homeStrips';
 import {
@@ -752,6 +753,8 @@ export function useHomeFeed({
     // A next page of the OLD feed may be loading right now; left to land, it would write the
     // old feed back over this one. Cancelling restores the cache to before that fetch began.
     await queryClient.cancelQueries({ queryKey: FEED_QUERY_KEY, exact: true });
+    // Explicit new generation — allow the Shorts strip to latch a fresh catalogue.
+    resetHomeShortsRailFreeze(fresh.generation);
     forceGenerationRef.current = fresh.generation;
     queryClient.setQueryData<FeedData>(FEED_QUERY_KEY, { pages: [fresh], pageParams: [INITIAL_FEED_PAGE_PARAM] });
     setPendingHead(null);
