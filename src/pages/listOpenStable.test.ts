@@ -43,6 +43,11 @@ describe('list surfaces open without length-rebinding observers', () => {
     expect(page).not.toMatch(
       /\}, \[hasMore, loading, loadingMore, loadPage\]/,
     );
+    // Sentinel stays mounted during skeleton so [hasMore, postId] can observe on first paint.
+    expect(page).toContain('data-comment-sentinel');
+    const listBlock = page.slice(page.indexOf('ref={listRef}'), page.indexOf('shrink-0 border-t border-border'));
+    expect(listBlock).toContain('data-comment-sentinel');
+    expect(listBlock.indexOf('data-comment-sentinel')).toBeGreaterThan(listBlock.indexOf('CommentSkeleton'));
   });
 
   it('Messages inbox does not rebind on conversations.length or loading', () => {

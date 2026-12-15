@@ -922,9 +922,11 @@ export const CommentSection: React.FC<CommentSectionProps> = ({ postId, session,
     return () => window.clearTimeout(clear);
   }, [highlightedCommentId, loading]);
 
-  // Next page when the list sentinel enters the sheet's scrollport. Do not rebind
-  // on comments.length, loading, or loadingMore flips — that remounted the
-  // observer after every page / head settle and chained loads on open.
+  // Next page when the durable list sentinel enters the sheet's scrollport.
+  // Do not rebind on comments.length, loading, or loadingMore — that remounted
+  // the observer after every page / head settle and chained loads on open.
+  // The sentinel must stay mounted during the skeleton so this effect can
+  // observe on first paint (hasMore stays true after page-0).
   const loadPageRef = useRef(loadPage);
   loadPageRef.current = loadPage;
   const loadingHeadRef = useRef(loading);
@@ -1332,7 +1334,10 @@ export const CommentSection: React.FC<CommentSectionProps> = ({ postId, session,
 
           {/* The list's own 14px is the sheet's inset: the card owns its padding once.
               Pages of comments arrive as this scroller nears the sentinel — never the whole thread at once.
-              overscroll-contain keeps the pan on this scrollport (not the Shorts snap feed under it). */}
+              overscroll-contain keeps the pan on this scrollport (not the Shorts snap feed under it).
+              The sentinel is durable (Notifications loaderRef pattern): [hasMore, postId] must
+              observe it on first paint, before page-0 lands — mounting it only after loading
+              left the observer never attached while hasMore stayed true (400+ threads stuck). */}
           <div
             ref={listRef}
             className="min-h-0 flex-1 overflow-y-auto overscroll-contain scrollbar-hide p-[14px]"
@@ -1345,17 +1350,17 @@ export const CommentSection: React.FC<CommentSectionProps> = ({ postId, session,
                 {comments.map((comment) => (
                   <CommentItem key={comment.id} comment={comment} />
                 ))}
-                <div ref={sentinelRef} className="h-px w-full" aria-hidden="true" />
-                {loadingMore && (
-                  <div className="flex justify-center py-3" role="status" aria-label={t('loading') || 'A carregar'}>
-                    <Loader2 size={16} className="animate-spin text-muted-foreground" />
-                  </div>
-                )}
               </div>
             ) : (
               <p className="ui-row-desc py-10 text-center">
                 {t('noComments')}
               </p>
+            )}
+            <div ref={sentinelRef} data-comment-sentinel className="h-px w-full" aria-hidden="true" />
+            {loadingMore && (
+              <div className="flex justify-center py-3" role="status" aria-label={t('loading') || 'A carregar'}>
+                <Loader2 size={16} className="animate-spin text-muted-foreground" />
+              </div>
             )}
           </div>
 

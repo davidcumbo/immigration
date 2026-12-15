@@ -2,10 +2,15 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.438** |
-| **Name** | **Chat voice strip matches comments** |
+| **Version** | **1.0.439** |
+| **Name** | **Comment pages load while scrolling** |
 | **Declared** | 2026-12-15
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
+
+## 1.0.439 — Comment pages load while scrolling
+
+- Durable load-more sentinel in the comment sheet scrollport (like Notifications)
+- Fixes 400+ threads stuck after page-0: IntersectionObserver now attaches before the first page lands
 
 ## 1.0.438 — Chat voice strip matches comments
 
