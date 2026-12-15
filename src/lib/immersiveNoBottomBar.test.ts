@@ -49,6 +49,8 @@ describe('immersive surfaces — no pale bottom bar', () => {
     expect(skin).toMatch(/\.topic-skin \{[\s\S]*?min-height:\s*100dvh/);
     expect(skin).toMatch(/\.topic-skin \{[\s\S]*?min-height:\s*100svh/);
     expect(skin).toContain('box-shadow: 0 100px 0 100px var(--topic-bg)');
+    // Room dock under the glass (Panfilo/DM continuity — no transparent cut bar).
+    expect(skin).toMatch(/\.topic-composer \{[\s\S]*?background:\s*var\(--imsg-bg\)/);
     expect(group).toContain('root.style.backgroundColor = bg');
     expect(group).toContain('document.body.style.backgroundColor = bg');
     expect(messages).not.toMatch(/(?:^|[\s"'])h-\[100dvh\]/);

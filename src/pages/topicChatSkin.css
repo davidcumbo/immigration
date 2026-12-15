@@ -151,7 +151,7 @@
   background: var(--imsg-bg);
   color: var(--topic-text);
   padding-top: calc(env(safe-area-inset-top) + 64px);
-  /* Clears the floating glass at its tallest (a few lines), including the gap under it. */
+  /* Clears the floating glass + opaque room dock (same clearance as Panfilo). */
   padding-bottom: calc(140px + env(safe-area-inset-bottom));
 }
 .topic-skin .topic-muted {
@@ -211,9 +211,12 @@
   left: 0;
   z-index: 5;
   margin: 0;
-  /* The glass floats close to the screen edge. The gap under it is the messages. */
+  /* Same idea as Panfilo / DM: continuous room canvas under the glass and through
+     the home-indicator inset. A transparent dock left messages half-cut by a
+     visible “bar” of --topic-bg; paint the dock with the room so feed/Panfilo
+     style continuity holds (owner 2026-12-15). */
   padding: 0 4px calc(4px + env(safe-area-inset-bottom));
-  background: transparent;
+  background: var(--imsg-bg);
   color: var(--topic-text);
   pointer-events: none;
 }
