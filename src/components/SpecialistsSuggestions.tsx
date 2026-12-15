@@ -1,6 +1,8 @@
 import React, { useId, useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useLanguage } from '../lib/LanguageContext';
+import { useAuth } from '../lib/AuthContext';
+import { useBooking } from '../lib/BookingContext';
 import { FEED_SUGGESTION_INSET_X } from '../lib/feedSideInset';
 import { safeHref } from '../lib/safeUrl';
 import { normalizeUserText } from '../lib/textSecurity';
@@ -16,19 +18,23 @@ export interface SuggestedSpecialist {
   is_verified: boolean | null;
 }
 
+type SpecialistPerson = SuggestedPerson & { businessId: string };
+
 function specialistAsPerson(
   spec: SuggestedSpecialist,
   translateValue: (value: string) => string,
   specialistLabel: string,
-): SuggestedPerson | null {
+): SpecialistPerson | null {
   const ownerId = normalizeUserText(spec.owner_id, 80).trim();
-  if (!ownerId) return null;
+  const businessId = normalizeUserText(spec.id, 80).trim();
+  if (!ownerId || !businessId) return null;
   const name = normalizeUserText(spec.business_name ?? '', 120).trim() || specialistLabel;
   const category = spec.categories?.[0]
     ? translateValue(String(spec.categories[0]))
     : specialistLabel;
   return {
     id: ownerId,
+    businessId,
     name,
     avatarUrl: safeHref(spec.logo_url, { allowRelative: true }),
     reason: 'discovery',
@@ -40,8 +46,8 @@ function specialistAsPerson(
 
 /**
  * Phone Home strip for recommended specialists — same suggestion card chrome as
- * PeopleSuggestions (`feedStyle="card"`). The desktop sidebar rail is `hidden lg:flex`,
- * so without this the owner never sees specialists on mobile.
+ * PeopleSuggestions (`feedStyle="card"`). Only the tucked band label/action differs:
+ * Agendar → BookingModal for that specialist page.
  */
 export function SpecialistsSuggestions({
   specialists,
@@ -51,13 +57,18 @@ export function SpecialistsSuggestions({
   priority?: boolean;
 }) {
   const { t, translateValue } = useLanguage();
+  const { session } = useAuth();
+  const { openBooking } = useBooking();
+  const navigate = useNavigate();
+  const location = useLocation();
   const titleId = useId();
   const [dismissed, setDismissed] = useState<ReadonlySet<string>>(() => new Set());
   const specialistLabel = t('specialist') || 'Especialista';
+  const scheduleLabel = t('scheduleBtn') || 'Agendar';
   const people = useMemo(
     () => specialists
       .map((spec) => specialistAsPerson(spec, translateValue, specialistLabel))
-      .filter((person): person is SuggestedPerson => Boolean(person))
+      .filter((person): person is SpecialistPerson => Boolean(person))
       .filter((person) => !dismissed.has(person.id)),
     [specialists, translateValue, specialistLabel, dismissed],
   );
@@ -78,6 +89,17 @@ export function SpecialistsSuggestions({
             priority={priority && index < 3}
             feedStyle="card"
             surface="home_feed_specialists"
+            primaryAction={{
+              label: scheduleLabel,
+              ariaLabel: `${scheduleLabel}: ${person.name}`,
+              onClick: () => {
+                if (!session?.user?.id) {
+                  navigate('/auth', { state: { from: location } });
+                  return;
+                }
+                openBooking(person.businessId);
+              },
+            }}
             onDismiss={(id) => {
               setDismissed((prev) => {
                 const next = new Set(prev);

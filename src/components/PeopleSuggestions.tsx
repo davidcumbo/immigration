@@ -18,8 +18,16 @@ interface SuggestionsProps {
   priority?: boolean;
 }
 
-export function SuggestedPersonCard({ person, onDismiss, dismissingId, compact = false, borderless = false, feedStyle = 'mini', surface = compact ? 'people' : 'home_feed', active = true, priority = false }: {
+/** Same tucked accent band as Acompanhar — label/action only (specialists → Agendar). */
+export type SuggestionPrimaryAction = {
+  label: string;
+  onClick: () => void;
+  ariaLabel?: string;
+};
+
+export function SuggestedPersonCard({ person, onDismiss, dismissingId, compact = false, borderless = false, feedStyle = 'mini', surface = compact ? 'people' : 'home_feed', active = true, priority = false, primaryAction }: {
   person: SuggestedPerson; compact?: boolean; borderless?: boolean; feedStyle?: 'mini' | 'card'; surface?: string; active?: boolean;
+  primaryAction?: SuggestionPrimaryAction;
 } & Omit<SuggestionsProps, 'people'>) {
   const { t } = useLanguage();
   // Optional `reasonLabel` lets specialist (and similar) rails reuse this card while
@@ -174,9 +182,12 @@ export function SuggestedPersonCard({ person, onDismiss, dismissingId, compact =
 
   // Same Acompanhar as the feed suggestion tile: face above, accent band tucked under
   // the face curve (suggestion-card-action--comment), not a flat pill floating in the card.
+  // Specialists keep this chrome and only swap the label/action via `primaryAction`.
   const faceShell = borderless
     ? 'suggestion-card-face relative z-[1] flex min-h-0 w-full flex-1 flex-col items-center px-2.5 pb-3 pt-2.5'
     : 'suggestion-card-face relative z-[1] flex min-h-0 w-full flex-1 flex-col items-center overflow-hidden rounded-[var(--ui-radius)] bg-surface-2 p-3';
+  const actionShell =
+    'suggestion-card-action suggestion-card-action--comment !block w-full min-w-0 [&>button]:border-0 [&>button]:bg-accent [&>button]:font-bold [&>button]:tracking-normal [&>button]:text-black [&>button:hover]:bg-accent-hover [&>button>svg]:hidden';
 
   return (
     <li ref={cardRef} className={railShell}>
@@ -185,8 +196,21 @@ export function SuggestedPersonCard({ person, onDismiss, dismissingId, compact =
       </div>
       <div className="suggestion-card-action-slot relative z-0 w-full shrink-0">
         {/* Same tucked accent band as community Aderir: block shell, not inline-block pill. */}
-        <AccompanyButton userId={person.id} userName={person.name} surface={surface} size="sm"
-          className="suggestion-card-action suggestion-card-action--comment !block w-full min-w-0 [&>button]:border-0 [&>button]:bg-accent [&>button]:font-bold [&>button]:tracking-normal [&>button]:text-black [&>button:hover]:bg-accent-hover [&>button>svg]:hidden" />
+        {primaryAction ? (
+          <div className={actionShell}>
+            <button
+              type="button"
+              onClick={primaryAction.onClick}
+              aria-label={primaryAction.ariaLabel || primaryAction.label}
+              className="inline-flex w-full items-center justify-center gap-1.5 rounded-sm border-0 bg-accent px-3 py-1.5 fs-11 font-bold tracking-normal text-black hover:bg-accent-hover"
+            >
+              <span>{primaryAction.label}</span>
+            </button>
+          </div>
+        ) : (
+          <AccompanyButton userId={person.id} userName={person.name} surface={surface} size="sm"
+            className={actionShell} />
+        )}
       </div>
     </li>
   );
