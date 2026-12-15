@@ -122,4 +122,40 @@ describe('JourneyMuseShell', () => {
     act(() => { menu?.dispatchEvent(new MouseEvent('click', { bubbles: true })); });
     expect(openMenuSpy).toHaveBeenCalledTimes(1);
   });
+
+  it('keeps the Muse shell viewport-bound so the body column can scroll', () => {
+    const fs = require('node:fs') as typeof import('node:fs');
+    const path = require('node:path') as typeof import('node:path');
+    const css = fs.readFileSync(path.join(process.cwd(), 'src/components/journey/journeyMuse.css'), 'utf8');
+    expect(css).toMatch(/\.journey-muse\s*\{[^}]*height:\s*100dvh/s);
+    expect(css).toMatch(/\.journey-muse__body\s*\{[^}]*overflow-y:\s*auto/s);
+    expect(css).toMatch(/\.journey-muse__main\s*\{[^}]*min-height:\s*0/s);
+  });
+
+  it('hides the Muse bottom tool strip when the Panfilo chat page fills the Painel', () => {
+    render(
+      <JourneyMuseShell
+        userId="11111111-1111-4111-8111-111111111111"
+        userName="Ana"
+        avatar={<span>A</span>}
+        conversations={[]}
+        activeConversationId={null}
+        surface="chat"
+        showEmptyHome={false}
+        hideBottomNav
+        onSurfaceChange={() => undefined}
+        onNewChat={() => undefined}
+        onOpenConversation={() => undefined}
+        onQuickStart={() => undefined}
+        onSignOut={() => undefined}
+        search=""
+        onSearchChange={() => undefined}
+        header={null}
+      >
+        <div data-testid="chat-page">chat</div>
+      </JourneyMuseShell>,
+    );
+    expect(host.querySelector('.journey-muse--chat-focus')).toBeTruthy();
+    expect(host.querySelector('.journey-muse__bottom')).toBeNull();
+  });
 });

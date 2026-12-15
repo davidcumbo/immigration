@@ -36,6 +36,8 @@ export interface JourneyMuseShellProps {
   activeConversationId: string | null;
   surface: JourneyMuseSurface;
   showEmptyHome: boolean;
+  /** When the Panfilo chat fills the Painel, hide the Muse tool strip so the composer sits at the bottom. */
+  hideBottomNav?: boolean;
   /** Platform PageHeader (or tool header) — never a second Muse chrome bar. */
   header?: ReactNode | ((api: JourneyMuseHeaderApi) => ReactNode);
   children: ReactNode;
@@ -70,6 +72,7 @@ export function JourneyMuseShell({
   activeConversationId,
   surface,
   showEmptyHome,
+  hideBottomNav = false,
   header,
   children,
   onSurfaceChange,
@@ -132,6 +135,7 @@ export function JourneyMuseShell({
     'journey-muse',
     sidebarOpen ? '' : 'journey-muse--collapsed',
     drawerOpen ? 'journey-muse--drawer-open' : '',
+    hideBottomNav ? 'journey-muse--chat-focus' : '',
   ].filter(Boolean).join(' ');
 
   const closeDrawer = () => setDrawerOpen(false);
@@ -264,28 +268,30 @@ export function JourneyMuseShell({
           {children}
         </div>
 
-        <div className="journey-muse__bottom">
-          <nav className="journey-muse__bottom-bar" aria-label={t('hubYourTools') || 'Tools'}>
-            {navItems.map((item) => {
-              const Icon = item.icon;
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  className="journey-muse__nav-btn"
-                  aria-label={item.label}
-                  aria-current={surface === item.id ? 'true' : undefined}
-                  onClick={() => {
-                    onSurfaceChange(item.id);
-                    closeDrawer();
-                  }}
-                >
-                  <Icon size={20} aria-hidden="true" />
-                </button>
-              );
-            })}
-          </nav>
-        </div>
+        {hideBottomNav ? null : (
+          <div className="journey-muse__bottom">
+            <nav className="journey-muse__bottom-bar" aria-label={t('hubYourTools') || 'Tools'}>
+              {navItems.map((item) => {
+                const Icon = item.icon;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    className="journey-muse__nav-btn"
+                    aria-label={item.label}
+                    aria-current={surface === item.id ? 'true' : undefined}
+                    onClick={() => {
+                      onSurfaceChange(item.id);
+                      closeDrawer();
+                    }}
+                  >
+                    <Icon size={20} aria-hidden="true" />
+                  </button>
+                );
+              })}
+            </nav>
+          </div>
+        )}
       </div>
     </div>
   );

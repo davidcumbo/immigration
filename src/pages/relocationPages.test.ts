@@ -149,6 +149,30 @@ describe('the panel has two chats — Panfilo.ai and the interview simulator —
     expect(proposals.match(/ui-pill--keep-label/g)).toHaveLength(2);
   });
 
+  it('opens the Travel Dashboard on the Panfilo.ai chat page (one PanfiloChatHeader, never stacked on PageHeader)', () => {
+    expect(JOURNEY_SOURCE).toContain('showPanfiloChatPage');
+    expect(JOURNEY_SOURCE).toContain('hideBottomNav={showPanfiloChatPage}');
+    expect(JOURNEY_SOURCE).toContain('if (showPanfiloChatPage) return null');
+    expect(JOURNEY_SOURCE).toContain('{showPanfiloChatPage && (');
+    expect(JOURNEY_SOURCE).toContain('<PanfiloChatHeader');
+    expect(JOURNEY_SOURCE).toContain('title="Panfilo.ai"');
+    expect(JOURNEY_SOURCE).toContain("subtitle={t('myJourney')}");
+    expect(JOURNEY_SOURCE).toContain('museHeaderMenuItems');
+  });
+
+  it('only scroll-locks the document on the Panfilo chat page — Library / Planning must stay scrollable', () => {
+    expect(JOURNEY_SOURCE).toContain('isDiscoveryExpanded && museSurface === \'chat\' && isDiscoveryChatOpen');
+    expect(JOURNEY_SOURCE).not.toContain("useScrollLock(isDiscoveryExpanded, 'MyJourneyDiscovery')");
+  });
+
+  it('keeps Muse actions on the Painel PageHeader for Library / tools (back + myJourney + right)', () => {
+    expect(JOURNEY_SOURCE).toContain('backTo="/"');
+    expect(JOURNEY_SOURCE).toContain('title={t(\'myJourney\')}');
+    expect(JOURNEY_SOURCE).toContain('journeyMuseNewChat');
+    expect(JOURNEY_SOURCE).toContain('journeyMuseConversations');
+    expect(JOURNEY_SOURCE).toContain('restartProcess');
+  });
+
   it('opens the Painel de Viagem with the profile readiness in the card that names the member, and Panfilo above the tools (owner, 2026-11-01)', () => {
     const at = (needle: string) => {
       const index = JOURNEY_SOURCE.indexOf(needle);
@@ -198,8 +222,9 @@ describe('the panel has two chats — Panfilo.ai and the interview simulator —
   });
 
   it('keeps the chat of a member with a plan on the one conversation the exploring member has', () => {
-    // No second chat card for a member with a plan: the discovery card is drawn for every stage.
-    expect(JOURNEY_SOURCE).toContain('{discoveryMessages.length > 0 && isDiscoveryChatOpen && isDiscoveryExpanded && (');
+    // No second chat card for a member with a plan: Muse Chat draws the same conversation for every stage.
+    expect(JOURNEY_SOURCE).toContain('showPanfiloChatPage');
+    expect(JOURNEY_SOURCE).toContain('{showPanfiloChatPage && (');
     expect(JOURNEY_SOURCE).not.toContain("profile?.planning_stage === 'exploring' && discoveryMessages.length > 0 && isDiscoveryChatOpen");
     // The opening shown here is the one the server stores, picked from the same stage.
     expect(JOURNEY_SOURCE).toContain("profile?.planning_stage === 'exploring' ? discoveryOpeningFor(language) : getPanelOpening(language)");
@@ -210,15 +235,16 @@ describe('the panel has two chats — Panfilo.ai and the interview simulator —
     expect(JOURNEY_SOURCE).toContain("profile?.planning_stage === 'has_plans' && panelChatAvailable && !isDiscoveryChatOpen");
   });
 
-  it('keeps the name of the chat readable on a phone: the header holds back, the name, the status and "…" — the summary is in "…"', () => {
-    const header = JOURNEY_SOURCE.slice(JOURNEY_SOURCE.indexOf('<PanfiloChatHeader'), JOURNEY_SOURCE.indexOf('ref={discoveryFollow.setList}'));
-    expect(header).toContain('title="Panfilo.ai"');
-    expect(header).toContain("onSelect: () => void handleSendDiscoveryMessage(t('relocBriefingPrompt'))");
+  it('keeps the name of the chat readable on a phone: Panfilo.ai + Travel Dashboard in PanfiloChatHeader', () => {
+    expect(JOURNEY_SOURCE).toContain('title="Panfilo.ai"');
+    expect(JOURNEY_SOURCE).toContain("subtitle={t('myJourney')}");
+    expect(JOURNEY_SOURCE).toContain('museHeaderMenuItems');
+    expect(JOURNEY_SOURCE).toContain("onSelect: () => void handleSendDiscoveryMessage(t('relocBriefingPrompt'))");
+    expect(JOURNEY_SOURCE).toContain('<PanfiloChatHeader');
     const composer = JOURNEY_SOURCE.slice(JOURNEY_SOURCE.indexOf('<PanfiloComposer'), JOURNEY_SOURCE.indexOf('<PanfiloComposer') + 900);
     expect(composer).not.toContain('plusItems');
     // The usage is a thin line left of the microphone (PanfiloUsageLine), never a figure in the header.
     expect(composer).toContain('usage={discoveryAiUsage}');
-    expect(header).not.toContain('usage');
   });
 
   it('puts the chat\'s message list at its newest line every time it mounts — it mounts again with the Início tab, when no state changed', () => {
@@ -270,17 +296,19 @@ describe('Modo PANFILO.ai in the panel: the tracker, the closed ads and the link
 
   it('keeps the Painel de Viagem as wide as the chat\'s composer on a computer, and its full-screen chats in that column, never over the platform\'s sidebar', () => {
     const css = readSource('src/panfiloChat/panfiloChat.css');
-    expect(JOURNEY_SOURCE).toContain('<main className="ui-shell ui-shell--column">');
+    expect(JOURNEY_SOURCE).toContain("'ui-shell ui-shell--column'");
+    expect(JOURNEY_SOURCE).toContain("showPanfiloChatPage ? 'flex flex-col flex-1 min-h-0'");
     expect(readSource('src/components/ui/surface.css')).toContain('.ui-shell--column { max-width: calc(48rem + 2 * var(--ui-gutter)); }');
     // The full-screen chat starts where the main column does (App.tsx's padding beside the sidebar), and is the
     // composer's 48rem plus its 24px sides, centred as the page's column is.
     expect(APP_SOURCE).toContain('"md:pl-[296px] lg:pl-[392px]"');
     expect(css).toMatch(/@media \(min-width: 768px\) \{\s*\.pf-fullscreen \{ top: 2rem; left: 296px; right: 0; bottom: 0; height: calc\(100vh - 2rem\); max-width: 51rem; margin: 0 auto; \}\s*\}/);
     expect(css).toMatch(/@media \(min-width: 1024px\) \{\s*\.pf-fullscreen \{ left: 392px; \}\s*\}/);
-    for (const source of [JOURNEY_SOURCE, PREP_SOURCE]) {
-      expect(source).toContain('"pf-fullscreen"');
-      expect(source).not.toContain('md:left-56');
-    }
+    // Interview prep still uses pf-fullscreen; Muse Chat uses the shell column instead.
+    expect(PREP_SOURCE).toContain('"pf-fullscreen"');
+    expect(JOURNEY_SOURCE).toContain('journey-muse-chat');
+    expect(JOURNEY_SOURCE).not.toContain('md:left-56');
+    expect(PREP_SOURCE).not.toContain('md:left-56');
   });
 
   it('lines the full-screen chat up on a computer: the header, the tracker and the questions in the composer\'s 48rem column', () => {

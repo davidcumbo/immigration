@@ -7,6 +7,7 @@ import {
   PanfiloComposer as SharedComposer,
   PanfiloMessageActions as SharedMessageActions,
   PanfiloUsageLine as SharedUsageLine,
+  RoundMenu,
   plainAnswerText,
   setBeforeDictation,
   type PanfiloChatText,
@@ -27,7 +28,7 @@ setBeforeDictation(() => askBeforeDevice('microphone'));
  * what is sent, stored and proposed stays in MyJourneyPage.
  */
 
-export { PanfiloAnswerHeader, PanfiloChatHeader, plainAnswerText };
+export { PanfiloAnswerHeader, PanfiloChatHeader, RoundMenu, plainAnswerText };
 export type { PanfiloMenuItem };
 
 /** immitrip.com's words for the shared chat. */

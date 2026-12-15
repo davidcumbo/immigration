@@ -3,8 +3,12 @@
 .journey-muse {
   --jm-sidebar: 260px;
   display: flex;
-  min-height: 100dvh;
+  /* Bound to the viewport so `.journey-muse__body` can scroll. `min-height` alone
+     grew with content; with document scroll-lock on /my-journey nothing moved. */
+  height: 100dvh;
+  max-height: 100dvh;
   width: 100%;
+  overflow: hidden;
   background: var(--color-background, #000);
   color: var(--color-foreground, #fff);
 }
@@ -204,9 +208,11 @@
 .journey-muse__main {
   flex: 1;
   min-width: 0;
+  min-height: 0;
   display: flex;
   flex-direction: column;
   position: relative;
+  overflow: hidden;
 }
 
 .journey-muse__top {
@@ -257,11 +263,20 @@
 .journey-muse__body {
   flex: 1;
   min-height: 0;
-  overflow: auto;
+  overflow-x: hidden;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
   display: flex;
   flex-direction: column;
-  /* Clear the sticky Muse bottom nav so the last hub rows stay readable. */
-  padding-bottom: calc(88px + env(safe-area-inset-bottom, 0px));
+  /* Space above the Muse bottom strip (flex footer sibling — not an overlay). */
+  padding-bottom: 12px;
+}
+
+/* Panfilo chat fills the Painel: messages scroll inside `.panfilo-chat`, not this body. */
+.journey-muse--chat-focus .journey-muse__body {
+  padding-bottom: 0;
+  overflow: hidden;
 }
 
 .journey-muse-chat {
@@ -269,12 +284,6 @@
   min-height: 0;
   width: 100%;
   background: var(--color-background, #000);
-}
-
-.journey-muse-chat > .pf-header {
-  position: sticky;
-  top: 0;
-  z-index: 5;
 }
 
 .journey-muse-chat > .panfilo-chat {
@@ -330,13 +339,13 @@
 }
 
 .journey-muse__bottom {
-  position: sticky;
-  bottom: 0;
+  flex-shrink: 0;
   z-index: 20;
   display: flex;
   justify-content: center;
   padding: 10px 12px calc(10px + env(safe-area-inset-bottom, 0px));
-  background: linear-gradient(to top, rgba(0, 0, 0, 0.92), rgba(0, 0, 0, 0.55), transparent);
+  background: var(--color-background, #000);
+  border-top: 1px solid var(--color-border, #2a2a2e);
   pointer-events: none;
 }
 

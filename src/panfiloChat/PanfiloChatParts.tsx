@@ -82,7 +82,7 @@ export interface PanfiloMenuItem {
 }
 
 /** A small menu under its round button; closes on a choice, a tap outside or Escape. */
-function RoundMenu({ label, icon, items, className, align = 'end', placement = 'below' }: {
+export function RoundMenu({ label, icon, items, className, align = 'end', placement = 'below' }: {
   label: string;
   icon: React.ReactNode;
   items: PanfiloMenuItem[];
