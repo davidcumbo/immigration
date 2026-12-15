@@ -228,6 +228,12 @@ describe('Notes-style publication composer', () => {
     expect(css).toContain('.notes-compose-body--cover .notes-slides-canvas');
     expect(composer).toContain('pageFill');
     expect(composer).toContain('applyEditorColor');
+    // Choose cover uses fundo do modo (not a white empty card).
+    expect(composer).toContain('coverChoosing');
+    expect(composer).toContain('modeLockedType || coverChoosing');
+    expect(css).not.toMatch(/post-cover-empty[\s\S]*?#ffffff 90%/);
+    expect(css).toMatch(/\.notes-compose-body--cover \.notes-slides-canvas--cover[\s\S]*?--notes-bg/);
+    expect(css).toMatch(/\.post-cover-empty[\s\S]*?background:\s*transparent\s*!important/);
     // Alignment lives in the shared Notes dock — no second slides tools bar.
     const slidesEditor = readSource('src/components/PostSlidesEditor.tsx');
     const notesStart = slidesEditor.indexOf("if (variant === 'notes')");
