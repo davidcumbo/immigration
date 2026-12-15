@@ -234,6 +234,12 @@ describe('Notes-style publication composer', () => {
     expect(css).not.toMatch(/post-cover-empty[\s\S]*?#ffffff 90%/);
     expect(css).toMatch(/\.notes-compose-body--cover \.notes-slides-canvas--cover[\s\S]*?--notes-bg/);
     expect(css).toMatch(/\.post-cover-empty[\s\S]*?background:\s*transparent\s*!important/);
+    // Cover title sits on the photo like the description — no inputPill capsule.
+    expect(readSource('src/components/PostCoverEditor.tsx')).toContain('post-cover-title');
+    expect(readSource('src/components/PostCoverEditor.tsx')).toContain('notes-slides-title');
+    expect(css).toContain('input.post-cover-title');
+    expect(css).toMatch(/input\.post-cover-title[\s\S]*?border-radius:\s*0\s*!important/);
+    expect(css).toMatch(/input\.post-cover-title[\s\S]*?text-shadow/);
     // Alignment lives in the shared Notes dock — no second slides tools bar.
     const slidesEditor = readSource('src/components/PostSlidesEditor.tsx');
     const notesStart = slidesEditor.indexOf("if (variant === 'notes')");
