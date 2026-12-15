@@ -83,6 +83,12 @@ describe('the Home Feed asks for a suggestion rail only when it may show one', (
     expect(FEED).toContain('feedStyle="card"');
   });
 
+  it('folds specialists into the centre column on a phone (sidebar is lg-only)', () => {
+    expect(FEED).toContain('withHomeSpecialistsRail');
+    expect(FEED).toContain('<SpecialistsSuggestions priority={priority}');
+    expect(FEED).toContain("item.type === 'specialists_suggestions'");
+  });
+
   it('wraps group topic cards in the same gutter shell as Search discovery', () => {
     expect(FEED).toContain('GROUP_TOPIC_DISCOVERY_GUTTER');
     expect(FEED).toContain('<div className={GROUP_TOPIC_DISCOVERY_GUTTER}>');

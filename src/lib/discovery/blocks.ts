@@ -27,6 +27,7 @@
  * whole first page empty forever — and with feed laps, no new positions ever arrived.
  */
 
+import { DISCOVERY_SHARE_BASE, DISCOVERY_SHARE_NEUTRAL } from './budget';
 import { DISCOVERY_KINDS, type DiscoveryAvailability, type DiscoveryBudget, type DiscoveryKind } from './types';
 
 /**
@@ -98,9 +99,12 @@ export interface BlockPlanner {
  * followed-rich / neutral budgets lean later (20 / 35 / 50). Stable for a given seed + share.
  */
 export function firstOffsetFor(seed: number, budget: DiscoveryBudget): number {
-  const band = budget.targetShare >= 0.4
+  // people_push alone is BASE+0.06 (0.38). The old 0.4 cut left that band in MID, so
+  // "aggressive" people rails often opened after post 15–28 and looked absent (owner
+  // 2026-12-15). Anything at/above the discovery base opens early.
+  const band = budget.targetShare >= DISCOVERY_SHARE_BASE
     ? FIRST_OFFSET_EARLY
-    : budget.targetShare > 0.28
+    : budget.targetShare > DISCOVERY_SHARE_NEUTRAL
       ? FIRST_OFFSET_MID
       : FIRST_OFFSET_LATE;
   return band[Math.abs(seed) % band.length]!;

@@ -31,7 +31,9 @@ import { ViralExplorersFeedCard } from './ViralExplorersFeedCard';
 import { PollFeedCard } from './PollFeedCard';
 import { AdFeedCard } from './AdFeedCard';
 import { PeopleSuggestions } from './PeopleSuggestions';
+import { SpecialistsSuggestions } from './SpecialistsSuggestions';
 import { CommunitySuggestions } from './CommunitySuggestions';
+import { withHomeSpecialistsRail } from '../lib/homeSpecialistsRail';
 import { useCommunitySuggestions } from '../hooks/useCommunitySuggestions';
 import { COMMUNITIES_PER_RAIL } from '../lib/communitySuggestions';
 import { usePeopleSuggestions } from '../hooks/usePeopleSuggestions';
@@ -207,9 +209,9 @@ export function Feed() {
    * The Home sidebar payload.
    *
    * One Worker route (worker/cache/homeSidebar.ts, edge-cached): every authenticated user gets
-   * identical bytes, so the key is not viewer-scoped, and it is not persisted. Only fetched
-   * where the sidebar is drawn — below `lg` the rail is hidden, and asking for it there was a
-   * request on every phone for nothing anyone could see.
+   * identical bytes, so the key is not viewer-scoped, and it is not persisted. Fetched for every
+   * signed-in session: desktop draws the sticky rail, and phones fold specialists into the
+   * centre column (the rail itself stays `hidden lg:flex`).
    *
    * Errors are swallowed into `null` rather than thrown: a Worker or network hiccup degrades to
    * empty rails instead of taking down the rest of Home. The token is the one supabase-js holds
@@ -228,7 +230,7 @@ export function Feed() {
       if (!response?.ok) return null;
       return response.json();
     },
-    enabled: !isAnonymous && !!session && isWide,
+    enabled: !isAnonymous && !!session,
   });
 
   // The news item being previewed in the modal, or null. Local to the Home rail: the
@@ -432,28 +434,33 @@ export function Feed() {
   }, [session, feed.status, feedPostCount, openRailsFrozen]);
 
   // Step 2: the blocks, and the sponsored cards, between the stream’s items.
+  // On a phone the specialists list has nowhere else to live (sidebar is lg-only), so fold
+  // one rail into the centre column after Shorts when the Worker answered with rows.
   const visibleItems = useMemo(
-    () => composeDiscoveryMix(prepared, {
-      budget: mix.budget,
-      planner: mix.planner,
-      availablePeople: mix.cooldownReady('people') ? suggestedPeople.people.length : 0,
-      availableCommunities: mix.cooldownReady('communities') ? suggestedCommunities.communities.length : 0,
-      availableTopics: mix.cooldownReady('topics') ? suggestedTopics.topics.length : 0,
-      availablePlaces: mix.cooldownReady('places') ? suggestedPlaces.countries.length : 0,
-      // One leaderboard card when the explorers rail has people and its own cooldown allows it.
-      availableExplorers: mix.cooldownReady('explorers') && suggestedExplorers.people.length > 0 ? 1 : 0,
-      peoplePerRail: PEOPLE_PER_RAIL,
-      communitiesPerRail: COMMUNITIES_PER_RAIL,
-      topicsPerSlot: TOPICS_PER_SLOT,
-      placesPerSlot: PLACES_PER_SLOT,
-      explorersPerSlot: 1,
-      adFor: (realCount: number) => adForFeedSlot(feedAds, realCount),
-      railsPending: railsPendingForCompose,
-      shortsPin: mix.shortsPin,
-    }),
+    () => withHomeSpecialistsRail(
+      composeDiscoveryMix(prepared, {
+        budget: mix.budget,
+        planner: mix.planner,
+        availablePeople: mix.cooldownReady('people') ? suggestedPeople.people.length : 0,
+        availableCommunities: mix.cooldownReady('communities') ? suggestedCommunities.communities.length : 0,
+        availableTopics: mix.cooldownReady('topics') ? suggestedTopics.topics.length : 0,
+        availablePlaces: mix.cooldownReady('places') ? suggestedPlaces.countries.length : 0,
+        // One leaderboard card when the explorers rail has people and its own cooldown allows it.
+        availableExplorers: mix.cooldownReady('explorers') && suggestedExplorers.people.length > 0 ? 1 : 0,
+        peoplePerRail: PEOPLE_PER_RAIL,
+        communitiesPerRail: COMMUNITIES_PER_RAIL,
+        topicsPerSlot: TOPICS_PER_SLOT,
+        placesPerSlot: PLACES_PER_SLOT,
+        explorersPerSlot: 1,
+        adFor: (realCount: number) => adForFeedSlot(feedAds, realCount),
+        railsPending: railsPendingForCompose,
+        shortsPin: mix.shortsPin,
+      }),
+      { narrow: !isWide, hasSpecialists: sidebarSpecialists.length > 0 },
+    ),
     // The planner is stable for the lifetime of this feed and the budget is memoised, so this
     // recomputes when the stream, the ads or the cadence actually change, not on every render.
-    [prepared, feedAds, mix.budget, mix.planner, mix.shortsPin, suggestedPeople.people, suggestedCommunities.communities, suggestedTopics.topics, suggestedPlaces.countries, suggestedExplorers.people, railsPendingForCompose],
+    [prepared, feedAds, mix.budget, mix.planner, mix.shortsPin, suggestedPeople.people, suggestedCommunities.communities, suggestedTopics.topics, suggestedPlaces.countries, suggestedExplorers.people, railsPendingForCompose, isWide, sidebarSpecialists.length],
   );
 
   /**
@@ -913,6 +920,13 @@ export function Feed() {
                           dismissingId={suggestedPeople.dismissingId}
                           viewerId={session?.user.id}
                         />
+                      </Reveal>
+                    );
+                  }
+                  if (item.type === 'specialists_suggestions') {
+                    return (
+                      <Reveal immediate={priority} key={item.id} className="mb-0 empty:hidden">
+                        <SpecialistsSuggestions priority={priority} specialists={sidebarSpecialists} />
                       </Reveal>
                     );
                   }

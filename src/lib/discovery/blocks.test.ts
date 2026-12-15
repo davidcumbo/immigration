@@ -46,6 +46,21 @@ describe('discovery block planner', () => {
     expect(createBlockPlanner(maxBudget(), 0).firstOffset()).toBe(early);
   });
 
+  it('opens early for the people_push baseline (share 0.38), not mid-scroll', () => {
+    // people_push alone is BASE+0.06. That used to miss the EARLY band (>= 0.4) and land
+    // in MID (first rail after post 15–28) — suggestions looked missing on Home.
+    const peoplePush = discoveryBudget({
+      profile: { ...UNKNOWN_DISCOVERY_PROFILE, resolved: true },
+      inventory: { followed: 0, discovery: 0, exhausted: false },
+      session: EMPTY_DISCOVERY_SESSION,
+      personalized: true,
+    });
+    expect(peoplePush.reasons).toContain('people_push');
+    expect(peoplePush.targetShare).toBeLessThan(0.4);
+    expect(FIRST_OFFSET_EARLY).toContain(firstOffsetFor(0, peoplePush));
+    expect(FIRST_OFFSET_EARLY).toContain(firstOffsetFor(7, peoplePush));
+  });
+
   it('never places a block before that session\'s first offset', () => {
     const planner = createBlockPlanner(maxBudget(), 0);
     const placed = place(planner, 80);
