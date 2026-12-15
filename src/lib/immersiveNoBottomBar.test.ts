@@ -57,4 +57,18 @@ describe('immersive surfaces — no pale bottom bar', () => {
     expect(messages).toContain('min-h-[100dvh] min-h-[100svh]');
     expect(messages).toContain("boxShadow: '0 100px 0 100px var(--imsg-bg)'");
   });
+
+  it('every floating bottom dock paints its continuous canvas', () => {
+    const skin = readSource('src/pages/topicChatSkin.css');
+    const imsg = readSource('src/pages/messagesIos.css');
+    const panfilo = readSource('src/panfiloChat/panfiloChat.css');
+    const biz = readSource('src/business/panfilo/panfilo.css');
+    const muse = readSource('src/components/journey/journeyMuse.css');
+    expect(skin).toMatch(/\.topic-composer \{[\s\S]*?background:\s*var\(--imsg-bg\)/);
+    expect(imsg).toMatch(/\.imsg-composer \{[^}]*background:\s*var\(--imsg-bg\)/);
+    expect(imsg).toMatch(/\.imsg-bottombar \{[\s\S]*?background:\s*var\(--imsg-bg\)/);
+    expect(panfilo).toMatch(/\.pf-fullscreen > \.pf-composer-wrap[\s\S]*?background:\s*var\(--color-background\)/);
+    expect(biz).toMatch(/\.pf-dock \{[^}]*background:\s*var\(--biz-bg\)/);
+    expect(muse).toMatch(/\.journey-muse__bottom \{[\s\S]*?background:\s*var\(--color-background/);
+  });
 });

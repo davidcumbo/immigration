@@ -170,10 +170,13 @@
   border: 1px solid var(--imsg-field-border); color: var(--imsg-fg); display: flex; align-items: center; justify-content: center; margin-right: 2px;
 }
 
-/* Bottom bar: the search pill, floating over the last rows. */
+/* Bottom bar: the search pill, floating over the last rows.
+   Opaque room canvas through the home-indicator inset — same continuous dock as
+   topic chat / Panfilo (transparent left inbox rows half-cut by a bottom strip). */
 .imsg-bottombar {
   position: absolute; z-index: 5; left: 0; right: 0; bottom: 0; padding: 10px 27px calc(env(safe-area-inset-bottom) + 20px);
   display: flex; align-items: center; pointer-events: none;
+  background: var(--imsg-bg);
 }
 .imsg-bottombar > * { pointer-events: auto; }
 .imsg-search {

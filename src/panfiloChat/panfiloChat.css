@@ -202,7 +202,10 @@ a.pf-round { text-decoration: none; }
 .pf-header :is(.pf-header-start, .pf-header-side) { pointer-events: auto; }
 .pf-fullscreen > .pf-composer-wrap,
 .journey-panel > .pf-composer-wrap {
-  position: absolute; right: 0; bottom: 0; left: 0; z-index: 5; pointer-events: none; background: transparent;
+  /* Continuous shell under the glass + home-indicator inset (same class as topic chat /
+     DM docks — transparent left answers half-cut by a visible bottom strip). */
+  position: absolute; right: 0; bottom: 0; left: 0; z-index: 5; pointer-events: none;
+  background: var(--color-background);
 }
 .pf-composer-wrap > * { pointer-events: auto; }
 .pf-fullscreen > .panfilo-chat,
