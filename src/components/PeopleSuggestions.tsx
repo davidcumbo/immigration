@@ -243,7 +243,10 @@ export function PeopleSuggestions({ people, onDismiss, dismissingId, viewerId, p
         <Link to="/people" className="shrink-0 text-sm font-bold text-accent hover:text-accent-hover">{t('seeAll')}</Link>
       </div>
       {/* Same lateral inset as Notifications page chrome (`mx-4` / FEED_SUGGESTION_INSET). */}
-      <ul className={`suggestion-rail flex snap-x snap-mandatory gap-2.5 overflow-x-auto overscroll-x-contain ${FEED_SUGGESTION_INSET_X} pb-1 sm:gap-3`}>
+      <ul
+        className={`suggestion-rail flex snap-x snap-mandatory gap-2.5 overflow-x-auto overscroll-x-contain ${FEED_SUGGESTION_INSET_X} pb-1 sm:gap-3`}
+        style={{ WebkitOverflowScrolling: 'touch', touchAction: 'pan-x pan-y' }}
+      >
         {people.map((person, index) => <SuggestedPersonCard key={person.id} person={person} priority={priority && index < 3} feedStyle={feedStyle} onDismiss={onDismiss} dismissingId={dismissingId} />)}
       </ul>
     </section>
