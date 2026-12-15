@@ -118,12 +118,12 @@ For each feature: **where**, **auth**, **holes**, answers to the brief’s cross
 | **Holes** | (1) Social is **verify-first for posts** when the kill-switch is on — opposite of brief “publish first, moderate after” for low-risk social (product tension, not a bypass). (2) Comments publish immediately; AI log only (**C3**). (3) No shadowban / `reach=0.1`. (4) Post create bypasses Worker (harder to put Redis trust middleware on the write). |
 | **Feed** | Home: Worker aggregator `GET /api/home/page` (`src/lib/homeAggregatorClient.ts`, `worker/feed/`) with Redis blend; fallback `/api/feed/page` + direct reads. **Not** a pure Postgres fan-out inbox; pools + cache-aside. Empty degraded page-0 is refused (1.0.148 lock). |
 
-### 2.2 YouTube embed
+### 2.2 External video embed
 
 | | |
 |---|---|
 | **Code** | Parse/embed: `src/lib/utils.ts` `getExternalVideoId` / `getExternalVideoEmbedUrl`. Composer: `CreatePostModal.tsx`, `ExternalVideoLinkField.tsx`. Worker also extracts id (`worker/index.ts` ~6254+). |
-| **Auth** | Client-side URL parse; store `youtube_url` (watch URL rebuilt from id in places). Rendering uses embed URL, not raw iframe HTML from user. |
+| **Auth** | Client-side URL parse; store the production external-video URL column (watch URL rebuilt from id in places). Rendering uses embed URL, not raw iframe HTML from user. |
 | **Holes** | No Worker check that the video **exists** or that title/description contains “guaranteed visa/job”. No AI validation gate for L1 links. Ads have `GUARANTEE_CLAIM` text scan; **organic posts/services do not**. Stored field is URL/id-derived — aligned with “no raw HTML”, but not full brief validation. |
 
 ### 2.3 Events
@@ -158,7 +158,7 @@ For each feature: **where**, **auth**, **holes**, answers to the brief’s cross
 | **Jobs** | `talent_jobs` + `business_talent_*`; publishing requires **organization verification** (`verify your organization before publishing jobs` in `business_talent_set_job_status`). Public listing hardened so unverified org jobs do not stay open (`20261107195100_himmih_business_talent_hardening.sql`). Plan gates via `business_plan_require`. |
 | **Legal / products** | Specialist/business services & market flows; money paths are Worker/RPC heavy. Ads scan guarantee language; organic legal copy may not. |
 | **Accommodation** | `accommodations` pending/active; `moderate_accommodation`; console `ACCOMMODATION_QUEUE`; photos bucket in variant set. |
-| **Holes** | No automatic freeze on “2× paid and did not receive”. No domain-email requirement beyond org verification model. WhatsApp payment redirect detection not found as an automated queue signal. |
+| **Holes** | No automatic freeze on “2× paid and did not receive”. No domain-email requirement beyond org verification model. Off-platform payment redirect detection not found as an automated queue signal. |
 
 ### 2.7 Groups (origin → destination) + Topics
 
@@ -176,7 +176,7 @@ For each feature: **where**, **auth**, **holes**, answers to the brief’s cross
 | **Auth** | Discovery/matches are SECURITY DEFINER RPCs; direct table reads closed in privacy migrations. Blocks/mutes excluded. |
 | **Opt-in** | **Yes — not default.** Tests assert launch does not read dating until menu open. |
 | **Location** | City / country fields on profile projection — not GPS precision in discovery (good). Solo traveler uses `countries_to_visit`. |
-| **DM after match** | UI links matched people to `/messages?type=user&id=…`. **General DMs are not match-gated** — any authenticated user can DM anyone not blocked (**C1** compounds this). WhatsApp/Instagram: UI stopped collecting/showing external handles (tests); SQL may still select columns — contact is intended on-platform. |
+| **DM after match** | UI links matched people to `/messages?type=user&id=…`. **General DMs are not match-gated** — any authenticated user can DM anyone not blocked (**C1** compounds this). External messaging handles: UI stopped collecting/showing them (tests); SQL may still select columns — contact is intended on-platform. |
 | **Holes** | No L1 gate. Specialist badge not stripped from dating cards by a dedicated rule (profile may still show professional signals depending on UI). No “DM only after mutual match” server rule. |
 
 ### 2.9 Booked consultations + ratings
@@ -185,7 +185,7 @@ For each feature: **where**, **auth**, **holes**, answers to the brief’s cross
 |---|---|
 | **Code** | Bookings in services scheduling migrations; integrity `20261005310000_bookings_integrity.sql`. Reviews: `20261024140000_verified_specialist_reviews.sql` — review only after confirmed past session; one per customer per specialist; write via `review_submit` / `review_delete`. |
 | **Auth** | Strong DB enforcement; compliance gate on related writes. |
-| **Holes** | Rating exists but **not mandatory** post-session in the brief’s sense; no automatic “avg &lt; 3 over 5 sessions → review queue”. Payment must stay on platform (product rule); automated WhatsApp-payment detection not found. |
+| **Holes** | Rating exists but **not mandatory** post-session in the brief’s sense; no automatic “avg &lt; 3 over 5 sessions → review queue”. Payment must stay on platform (product rule); automated off-platform-payment detection not found. |
 
 ### 2.10 DMs
 
@@ -193,7 +193,7 @@ For each feature: **where**, **auth**, **holes**, answers to the brief’s cross
 |---|---|
 | **Code** | Table `direct_messages`; insert RLS + block check `20260906090000_user_blocks.sql` (~277); Worker social message route also writes; rate trigger `20260903150000_rate_limit_backstop_all_high_risk_tables.sql` — **150/min**. Reports can target messages (`ReportsList` kinds). |
 | **Auth** | Sender must be `auth.uid()`; `users_are_blocked` blocks both directions for insert. History remains readable after block (evidence). |
-| **Holes** | **C1**. No per-trust hourly caps. No “no second message with link until reply”. No automated WhatsApp/Telegram link → queue. Metadata for investigation exists as rows; no dedicated trust middleware. |
+| **Holes** | **C1**. No per-trust hourly caps. No “no second message with link until reply”. No automated off-platform chat-app link → queue. Metadata for investigation exists as rows; no dedicated trust middleware. |
 
 ### 2.11 Accommodation postings
 
@@ -211,7 +211,7 @@ For each feature: **where**, **auth**, **holes**, answers to the brief’s cross
 |---|---|
 | Can a new account send 100 DMs? | **Yes, easily within a minute** (limit 150/min). |
 | Create legal/service without verification? | **Can create** (pending queue) **without verified badge**; cannot appear public until staff `moderate_service`. Jobs public listing needs org verification. |
-| Post a malicious link? | Links in text largely allowed; YouTube id parsed; **no** organic scam-phrase AI gate; comments AI-logged only. |
+| Post a malicious link? | Links in text largely allowed; external video id parsed; **no** organic scam-phrase AI gate; comments AI-logged only. |
 | Access another user’s private document via public R2 URL? | **`/media/private/...` → 404** (tested). Need valid `/private/...?exp&sig`. **TTL = 1h** if URL leaks (**C5**). |
 | Feed: Postgres or Redis fan-out? | **Hybrid:** Home aggregator + Redis cache/blend + Postgres/RPC fallback — not classic per-follower fan-out tables. |
 | DMs rate limit / block / report? | Rate limit yes but **very high**; block yes; report yes. |
@@ -254,7 +254,7 @@ Do not rewrite these while adding trust levels; **extend** or wrap:
 11. **Console moderation queues** for business/services/menus/accommodations — keep; unify later behind new queue table carefully.
 12. **Direct-DB call ceiling (711)** and Worker-first rule for new APIs.
 13. **Vocabulary / security gates** (`npm run security:check`) — do not carve exceptions for trust work.
-14. **Dating opt-in default OFF** and discovery RPC privacy (no bulk WhatsApp scrape).
+14. **Dating opt-in default OFF** and discovery RPC privacy (no bulk off-platform handle scrape).
 15. **Redis fail-open cache semantics** — trust checks that must fail closed need explicit design (do not silently allow if Redis is down).
 
 ---
