@@ -38,7 +38,10 @@ export function normalizePeopleSuggestions(items: RecItem[], viewerId: string) {
     }];
   });
 }
-export type SuggestedPerson = ReturnType<typeof normalizePeopleSuggestions>[number];
+/** Optional `reasonLabel` lets specialist (and similar) rails reuse SuggestedPersonCard. */
+export type SuggestedPerson = ReturnType<typeof normalizePeopleSuggestions>[number] & {
+  reasonLabel?: string;
+};
 
 const exposureKey = (viewerId: string) => 'people-suggestions-seen:' + viewerId;
 

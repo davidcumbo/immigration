@@ -1,9 +1,11 @@
-import React, { useId } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import React, { useId, useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useLanguage } from '../lib/LanguageContext';
 import { FEED_SUGGESTION_INSET_X } from '../lib/feedSideInset';
-import { Avatar } from './Avatar';
-import { VerifiedBadge } from './VerifiedBadge';
+import { safeHref } from '../lib/safeUrl';
+import { normalizeUserText } from '../lib/textSecurity';
+import type { SuggestedPerson } from '../lib/peopleSuggestions';
+import { SuggestedPersonCard } from './PeopleSuggestions';
 
 export interface SuggestedSpecialist {
   id: string;
@@ -14,9 +16,32 @@ export interface SuggestedSpecialist {
   is_verified: boolean | null;
 }
 
+function specialistAsPerson(
+  spec: SuggestedSpecialist,
+  translateValue: (value: string) => string,
+  specialistLabel: string,
+): SuggestedPerson | null {
+  const ownerId = normalizeUserText(spec.owner_id, 80).trim();
+  if (!ownerId) return null;
+  const name = normalizeUserText(spec.business_name ?? '', 120).trim() || specialistLabel;
+  const category = spec.categories?.[0]
+    ? translateValue(String(spec.categories[0]))
+    : specialistLabel;
+  return {
+    id: ownerId,
+    name,
+    avatarUrl: safeHref(spec.logo_url, { allowRelative: true }),
+    reason: 'discovery',
+    proofCount: 0,
+    proofAvatars: [],
+    reasonLabel: category,
+  };
+}
+
 /**
- * Phone Home strip for recommended specialists — the desktop sidebar rail is
- * `hidden lg:flex`, so without this the owner never sees specialists on mobile.
+ * Phone Home strip for recommended specialists — same suggestion card chrome as
+ * PeopleSuggestions (`feedStyle="card"`). The desktop sidebar rail is `hidden lg:flex`,
+ * so without this the owner never sees specialists on mobile.
  */
 export function SpecialistsSuggestions({
   specialists,
@@ -26,48 +51,41 @@ export function SpecialistsSuggestions({
   priority?: boolean;
 }) {
   const { t, translateValue } = useLanguage();
-  const navigate = useNavigate();
   const titleId = useId();
-  if (specialists.length === 0) return null;
+  const [dismissed, setDismissed] = useState<ReadonlySet<string>>(() => new Set());
+  const specialistLabel = t('specialist') || 'Especialista';
+  const people = useMemo(
+    () => specialists
+      .map((spec) => specialistAsPerson(spec, translateValue, specialistLabel))
+      .filter((person): person is SuggestedPerson => Boolean(person))
+      .filter((person) => !dismissed.has(person.id)),
+    [specialists, translateValue, specialistLabel, dismissed],
+  );
+  if (people.length === 0) return null;
   return (
     <section aria-labelledby={titleId} className="min-w-0 overflow-hidden rounded-xl bg-background py-3 text-foreground">
       <div className={`mb-2 flex items-center justify-between gap-3 ${FEED_SUGGESTION_INSET_X}`}>
         <h2 id={titleId} className="text-base font-bold">{t('recommendedSpecialists')}</h2>
         <Link to="/specialists" className="shrink-0 text-sm font-bold text-accent hover:text-accent-hover">
-          {t('viewAllPlural')}
+          {t('seeAll')}
         </Link>
       </div>
       <ul className={`suggestion-rail flex snap-x snap-mandatory gap-2.5 overflow-x-auto overscroll-x-contain ${FEED_SUGGESTION_INSET_X} pb-1 sm:gap-3`}>
-        {specialists.map((spec, index) => (
-          <li
-            key={spec.id}
-            className="w-[9.5rem] shrink-0 snap-start"
-          >
-            <button
-              type="button"
-              onClick={() => navigate(`/profile/${spec.owner_id}`)}
-              className="flex h-full w-full flex-col items-center gap-2 rounded-2xl border border-border bg-surface-2 px-3 py-3 text-center"
-            >
-              <div className="h-14 w-14 overflow-hidden rounded-full border border-border/50 bg-background">
-                <Avatar
-                  src={spec.logo_url}
-                  className="h-full w-full"
-                  priority={priority && index < 3}
-                />
-              </div>
-              <p className="line-clamp-2 w-full text-sm font-bold leading-snug text-foreground">
-                <span className="inline-flex max-w-full items-center justify-center gap-1">
-                  <span className="truncate">{spec.business_name || t('specialist') || 'Especialista'}</span>
-                  {spec.is_verified ? (
-                    <VerifiedBadge size={14} label={t('verified') || 'Verificado'} />
-                  ) : null}
-                </span>
-              </p>
-              <p className="line-clamp-2 w-full text-xs font-semibold text-muted-foreground">
-                {spec.categories?.[0] ? translateValue(spec.categories[0]) : (t('specialist') || 'Especialista')}
-              </p>
-            </button>
-          </li>
+        {people.map((person, index) => (
+          <SuggestedPersonCard
+            key={person.id}
+            person={person}
+            priority={priority && index < 3}
+            feedStyle="card"
+            surface="home_feed_specialists"
+            onDismiss={(id) => {
+              setDismissed((prev) => {
+                const next = new Set(prev);
+                next.add(id);
+                return next;
+              });
+            }}
+          />
         ))}
       </ul>
     </section>

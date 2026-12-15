@@ -22,8 +22,14 @@ export function SuggestedPersonCard({ person, onDismiss, dismissingId, compact =
   person: SuggestedPerson; compact?: boolean; borderless?: boolean; feedStyle?: 'mini' | 'card'; surface?: string; active?: boolean;
 } & Omit<SuggestionsProps, 'people'>) {
   const { t } = useLanguage();
-  const reason = recommendationReasonText(person.reason, t) || t('peopleSuggestionsTitle');
-  const proofLabel = recommendationProofText(person.reason, person.proofCount ?? 0, t);
+  // Optional `reasonLabel` lets specialist (and similar) rails reuse this card while
+  // keeping their own subtitle — Home must not invent a second card chrome.
+  const reason = person.reasonLabel
+    || recommendationReasonText(person.reason, t)
+    || t('peopleSuggestionsTitle');
+  const proofLabel = person.reasonLabel
+    ? null
+    : recommendationProofText(person.reason, person.proofCount ?? 0, t);
   const proofAvatars = person.proofAvatars ?? [];
   const showProof = Boolean(proofLabel && proofAvatars.length > 0);
   const dismissing = dismissingId === person.id;
