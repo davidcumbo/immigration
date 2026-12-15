@@ -26,7 +26,7 @@ describe('immersive surfaces — no pale bottom bar', () => {
     expect(page).toContain('fixed inset-0');
     expect(page).not.toContain('h-[100dvh]');
     expect(app).toContain('!isBareRoute && !isShortsRoute && "pb-[calc(1.25rem+44px+0.5rem+env(safe-area-inset-bottom))] md:pb-0"');
-    expect(app).toContain('(isBareRoute || isShortsRoute || isConversationChat) ? \'bg-transparent\' : \'bg-background\'');
+    expect(app).toContain('(isBareRoute || isShortsRoute || isConversationChat || isJourneyPanfiloStage) ? \'bg-transparent\' : \'bg-background\'');
   });
 
   it('join landing and /auth paint full-bleed over the safe area', () => {
@@ -44,7 +44,7 @@ describe('immersive surfaces — no pale bottom bar', () => {
     const skin = readSource('src/pages/topicChatSkin.css');
     const group = readSource('src/pages/ChatGroupPage.tsx');
     const messages = readSource('src/pages/MessagesPage.tsx');
-    expect(app).toContain('(isBareRoute || isShortsRoute || isConversationChat) ? \'bg-transparent\' : \'bg-background\'');
+    expect(app).toContain('(isBareRoute || isShortsRoute || isConversationChat || isJourneyPanfiloStage) ? \'bg-transparent\' : \'bg-background\'');
     expect(app).toContain("location.pathname.startsWith('/chat-group') && searchParams.has('topic')");
     expect(skin).toMatch(/\.topic-skin \{[\s\S]*?min-height:\s*100dvh/);
     expect(skin).toMatch(/\.topic-skin \{[\s\S]*?min-height:\s*100svh/);
