@@ -111,6 +111,16 @@ export function getAdaptiveSlideFontSize(
   return 6;
 }
 
+/**
+ * Notes `/compose` body size: Aa S/M/L/XL (`--notes-font-size`) as the preferred
+ * size, clamped down to the adaptive px when the slide text is long — same small
+ * sizes the canvas used before Aa wiring.
+ */
+export function notesSlideFontSizeCss(adaptivePx: number): string {
+  const px = Number.isFinite(adaptivePx) ? Math.max(6, Math.round(adaptivePx)) : 16;
+  return `min(var(--notes-font-size, 1.1875rem), ${px}px)`;
+}
+
 /** Above this many characters a single slide stops being comfortable to read. */
 export const SLIDE_LENGTH_HINT = 850;
 
