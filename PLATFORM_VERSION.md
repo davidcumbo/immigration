@@ -2,10 +2,16 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.439** |
-| **Name** | **Comment pages load while scrolling** |
+| **Version** | **1.0.440** |
+| **Name** | **Backup gate tracker + daily restore-test** |
 | **Declared** | 2026-12-15
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
+
+## 1.0.440 — Backup gate tracker + daily restore-test
+
+- Daily cron now runs restore-test after the critical dump (same as weekly)
+- `scripts/ops-backup-gate.mjs` reports Fase 3 readiness from `ops_backup_runs` (read-only)
+- Refreshed fake-backup inventory CSV; AUDIT/BACKUP_RESTORE point at the gate (still no DROP)
 
 ## 1.0.439 — Comment pages load while scrolling
 
