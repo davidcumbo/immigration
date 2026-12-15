@@ -31,8 +31,9 @@ describe('platform input pill lock', () => {
     expect(pill).not.toContain(':not(.topic-search-input)');
   });
 
-  it('leaves only Panfilo.ai\'s composer out — topics and messages follow the pill', () => {
+  it('leaves Panfilo.ai composer and the feed post comment out — topics/messages still follow the pill', () => {
     expect(pill).toContain(':not(.pf-composer-field)');
+    expect(pill).toContain(':not(.group-content-comment)');
     expect(panfilo).toMatch(/\.pf-composer-field\s*\{/);
     expect(panfilo).toContain('border-radius: 0');
     const topic = readSource('src/pages/topicChatSkin.css');
@@ -42,6 +43,10 @@ describe('platform input pill lock', () => {
     expect(messages).toContain('min-height: var(--ui-input-height, 38px)');
     expect(messages).toMatch(/\.imsg-field \{[^}]*border-radius:\s*var\(--ui-input-radius,\s*999px\)/s);
     expect(messages).toMatch(/\.imsg-search \{[^}]*height:\s*var\(--ui-input-height,\s*38px\)/s);
+    // Feed card comment stays tucked under the post face (not a search capsule).
+    expect(surface).toMatch(
+      /input\.group-content-comment \{[^}]*border-radius:\s*0 0 var\(--ui-radius\) var\(--ui-radius\)\s*!important;/s,
+    );
   });
 
   it('keeps the search filled field on the same 38px capsule', () => {

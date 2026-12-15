@@ -7,14 +7,14 @@
 }
 
 /* One lock for every text-entry control: Tailwind utilities and older per-page radii
-   lose to this unlayered rule. Only Panfilo.ai's composer, notes slides/compose, and
-   Auth's inner field (the outer `.auth-control` is the visible pill) stay out.
-   Topics and Messages use the same capsule — their wrappers (`.topic-input`,
-   `.imsg-field`, `.imsg-search`) are sized to match in their own sheets. */
+   lose to this unlayered rule. Stay out: Panfilo.ai's composer, notes slides/compose,
+   Auth's inner field (outer `.auth-control` is the pill), and the feed/group post
+   comment field (`.group-content-comment` — tucked under the card, not a search capsule).
+   Topics and Messages use the same capsule via their own wrappers. */
 :is(#root, body) :where(
   input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not([type="file"]):not([type="button"]):not([type="submit"]):not([type="reset"]):not([type="image"]):not([type="hidden"]),
   select:not([multiple])
-):not(.pf-composer-field):not(.notes-slides-title):not(.notes-compose-field):not(.auth-input) {
+):not(.pf-composer-field):not(.notes-slides-title):not(.notes-compose-field):not(.auth-input):not(.group-content-comment) {
   height: var(--ui-input-height, 38px) !important;
   min-height: var(--ui-input-height, 38px) !important;
   max-height: var(--ui-input-height, 38px) !important;

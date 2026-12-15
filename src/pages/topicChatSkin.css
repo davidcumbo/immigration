@@ -372,12 +372,14 @@ body .topic-skin .ui-liquid-dialog.ui-liquid-dialog--sheet {
    Bottom corners match the post card (--ui-radius). Fill and border use theme
    tokens so the field stays readable in dark, light, pink and high contrast. */
 #root form input.group-content-comment {
-  height: 32px;
-  min-height: 32px;
-  padding-top: 4px;
-  padding-bottom: 4px;
+  /* Not the search capsule — keep the short card-matched field under Conteúdo posts. */
+  height: 32px !important;
+  min-height: 32px !important;
+  max-height: none !important;
+  padding-top: 4px !important;
+  padding-bottom: 4px !important;
   border: 1px solid var(--color-border);
-  border-radius: var(--ui-radius);
+  border-radius: var(--ui-radius) !important;
   color: var(--color-foreground);
   background-color: var(--color-surface-2) !important;
   line-height: 1.2;
