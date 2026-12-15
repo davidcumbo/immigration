@@ -7,10 +7,9 @@ import { readSource } from '../test/readSource';
  * /compose (#691). Splash, Shorts, join landing, /auth, and open chats paint full-bleed.
  */
 describe('immersive surfaces — no pale bottom bar', () => {
-  it('splash has no foot brand strip and covers 100dvh/svh', () => {
+  it('splash has no foot brand strip and covers 100svh (stable centre)', () => {
     const html = readSource('index.html');
     expect(html).not.toContain('<p>HIMMIH TRIP</p>');
-    expect(html).toMatch(/html\[data-standalone-boot\] #boot-splash[\s\S]*?min-height:\s*100dvh/);
     expect(html).toMatch(/html\[data-standalone-boot\] #boot-splash[\s\S]*?min-height:\s*100svh/);
     // Continuous canvas through the home-indicator inset (same dock class as topic chat).
     expect(html).toMatch(/html\[data-standalone-boot\] #boot-splash[\s\S]*?box-shadow:\s*0 100px 0 100px #000000/);
