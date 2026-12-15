@@ -619,7 +619,7 @@ export function RelationshipsPage() {
         {screen === null && (
           <div className="ui-list-page">
             {/* The reference bar carries no subtitle; the description is page content instead. */}
-            <p className="text-sm font-semibold text-muted-foreground">{t('relSubtitle')}</p>
+            <p className="ui-page-lead text-sm font-semibold text-muted-foreground">{t('relSubtitle')}</p>
 
             <section className="ui-card">
               <button type="button" className="ui-list-row" onClick={() => openScreen('details')}>

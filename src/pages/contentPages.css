@@ -6,7 +6,9 @@
 /* The line under a page's bar: what the page is for. Inset like a section label, so it lines up with the
    cards' edges and their titles. */
 .content-intro {
-  margin: 0 4px 14px;
+  /* No bottom margin: these leads live inside `.ui-list-page`, whose gap owns the rhythm.
+     Extra mb here used to stack with that gap into a tall empty band under the phrase. */
+  margin: 0 4px;
   color: var(--color-muted-foreground);
   font-size: calc(var(--type-meta-size, 12) * 1px * var(--a11y-text, 1));
   font-weight: 500;

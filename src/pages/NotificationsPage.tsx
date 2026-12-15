@@ -280,7 +280,7 @@ export function NotificationsPage() {
         />
         {/* Same horizontal inset as the bar above — it's page content, not header chrome. */}
         {/* Tight under the bar: mb-6 + the first card's pt-5 left a tall empty band. */}
-        <p className="mx-4 sm:mx-6 md:mx-0 mb-2 text-sm font-semibold text-muted-foreground">{t('notificationsSubtitle')}</p>
+        <p className="ui-page-lead mx-4 sm:mx-6 md:mx-0 mb-2 text-sm font-semibold text-muted-foreground">{t('notificationsSubtitle')}</p>
 
         {loading ? <NotificationsSkeleton /> : visibleCount === 0 ? <div className="px-6 py-24 text-center">
           <div className="mx-auto mb-5 grid size-16 place-items-center rounded-full bg-surface-2 text-muted-foreground"><Bell size={30} /></div>

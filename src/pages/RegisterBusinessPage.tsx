@@ -289,7 +289,7 @@ export function RegisterBusinessPage() {
           </div>
         ) : screen === null ? (
           <div className="ui-list-page">
-            <p className="text-sm font-semibold text-muted-foreground">
+            <p className="ui-page-lead text-sm font-semibold text-muted-foreground">
               {t('specialistIntro') || 'Acrescenta ao teu perfil os serviços, a agenda, as avaliações e o selo de especialista. A equipa HIMMIH TRIP analisa o pedido antes de a página ficar pública.'}
             </p>
 
