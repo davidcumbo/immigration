@@ -1,5 +1,5 @@
 import React, { useEffect, useLayoutEffect, useMemo, useState } from 'react';
-import { Maximize2, Minimize2, Send, Loader2 } from 'lucide-react';
+import { ArrowUp, Loader2, Minimize2 } from 'lucide-react';
 import { useLanguage } from '../../lib/LanguageContext';
 import { usePanfiloChatState } from '../../lib/activePanfiloChat';
 import { useJourneyPanfiloMessages } from '../../lib/journeyPanfiloMessages';
@@ -29,8 +29,8 @@ function cardAnchor(): { right: number; bottom: number } {
 }
 
 /**
- * Panfilo.ai minimised — floating avatar over any page. A tap opens a reply card
- * (last answer + composer); Maximize opens full screen on /my-journey again.
+ * Panfilo.ai minimised — floating avatar over any page. A tap opens a glass
+ * reply card (last answer + composer); identity opens full screen on /my-journey.
  */
 export function PanfiloMini({
   busy,
@@ -55,10 +55,18 @@ export function PanfiloMini({
     return () => window.removeEventListener('resize', sync);
   }, []);
 
-  // Collapsing the mini host should close the card too.
   useEffect(() => {
     if (!chat) setCardOpen(false);
   }, [chat]);
+
+  useEffect(() => {
+    if (!cardOpen) return undefined;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setCardOpen(false);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [cardOpen]);
 
   const lastAssistant = useMemo(() => {
     for (let i = messages.length - 1; i >= 0; i -= 1) {
@@ -68,6 +76,7 @@ export function PanfiloMini({
   }, [messages]);
 
   const lastReply = lastAssistant ? plainAnswerText(lastAssistant.content) : '';
+  const placeholder = t('feedOrganizeJourneyPlaceholder') || t('typeMessage') || 'Tell Panfilo.ai…';
 
   const sendReply = () => {
     const text = draft.trim().slice(0, PANFILO_START_MAX_LENGTH);
@@ -80,67 +89,52 @@ export function PanfiloMini({
 
   if (cardOpen) {
     return (
-      <div
-        className="panfilo-mini-card"
-        data-liquid="dark"
-        role="dialog"
-        aria-label="Panfilo.ai"
-        style={{ right: anchor.right, bottom: Math.max(anchor.bottom, NAVBAR_PX) }}
-      >
-        <div className="panfilo-mini-card__head">
-          <PanfiloAvatar className="h-8 w-8 shrink-0" />
-          <p className="panfilo-mini-card__title">Panfilo.ai</p>
-          <button
-            type="button"
-            className="panfilo-mini-card__icon"
-            title={t('expand') || 'Expandir'}
-            aria-label={t('expand') || 'Expandir'}
-            onClick={onOpenFull}
-          >
-            <Maximize2 size={16} />
-          </button>
-          <button
-            type="button"
-            className="panfilo-mini-card__icon"
-            title={t('minimize') || 'Minimizar'}
-            aria-label={t('minimize') || 'Minimizar'}
-            onClick={() => setCardOpen(false)}
-          >
-            <Minimize2 size={16} />
-          </button>
-        </div>
-        <div
-          className={
-            lastReply || busy
-              ? 'panfilo-mini-card__body'
-              : 'panfilo-mini-card__body panfilo-mini-card__body--muted'
-          }
-          aria-live="polite"
-        >
-          {busy && !lastReply
-            ? (t('panfiloMiniWriting') || 'Panfilo.ai…')
-            : (lastReply || t('typeMessage') || 'Escreve uma mensagem…')}
-          {busy && lastReply ? (
-            <p className="panfilo-mini-card__body--muted mt-2 mb-0">
-              {t('panfiloMiniWriting') || 'Panfilo.ai…'}
-            </p>
-          ) : null}
-        </div>
+      <>
+        <button
+          type="button"
+          className="panfilo-mini-card__scrim"
+          aria-label={t('minimize') || 'Minimizar'}
+          onClick={() => setCardOpen(false)}
+        />
         <form
-          className="panfilo-mini-card__foot"
+          className="panfilo-mini-card"
+          data-liquid="dark"
+          role="dialog"
+          aria-label="Panfilo.ai"
+          style={{ right: anchor.right, bottom: Math.max(anchor.bottom, NAVBAR_PX) }}
           onSubmit={(event) => {
             event.preventDefault();
             sendReply();
           }}
         >
+          {(lastReply || busy) && (
+            <div
+              className={
+                lastReply
+                  ? 'panfilo-mini-card__reply'
+                  : 'panfilo-mini-card__reply panfilo-mini-card__reply--muted'
+              }
+              aria-live="polite"
+            >
+              {busy && !lastReply
+                ? (t('panfiloMiniWriting') || 'Panfilo.ai…')
+                : lastReply}
+              {busy && lastReply ? (
+                <span className="panfilo-mini-card__reply--muted block mt-2">
+                  {t('panfiloMiniWriting') || 'Panfilo.ai…'}
+                </span>
+              ) : null}
+            </div>
+          )}
           <textarea
-            className="panfilo-mini-card__input"
-            rows={1}
+            className="panfilo-mini-card__field"
+            rows={2}
             value={draft}
             maxLength={PANFILO_START_MAX_LENGTH}
-            placeholder={t('typeMessage') || 'Escreve uma mensagem…'}
-            aria-label={t('typeMessage') || 'Escreve uma mensagem…'}
+            placeholder={placeholder}
+            aria-label={placeholder}
             disabled={turn.sending}
+            autoFocus
             onChange={(event) => setDraft(event.target.value)}
             onKeyDown={(event) => {
               if (event.key === 'Enter' && !event.shiftKey) {
@@ -149,19 +143,42 @@ export function PanfiloMini({
               }
             }}
           />
-          <button
-            type="submit"
-            className="panfilo-mini-card__send"
-            disabled={!draft.trim() || turn.sending || turn.awaitingFirstToken}
-            title={t('send') || 'Enviar'}
-            aria-label={t('send') || 'Enviar'}
-          >
-            {turn.sending || turn.awaitingFirstToken
-              ? <Loader2 size={18} className="animate-spin" />
-              : <Send size={18} />}
-          </button>
+          <div className="panfilo-mini-card__bar">
+            <button
+              type="button"
+              className="panfilo-mini-card__identity"
+              title={t('expand') || 'Expandir'}
+              aria-label={t('expand') || 'Expandir'}
+              onClick={onOpenFull}
+            >
+              <PanfiloAvatar className="h-9 w-9 shrink-0" />
+              <span className="panfilo-mini-card__name">Panfilo.ai</span>
+            </button>
+            <div className="panfilo-mini-card__actions">
+              <button
+                type="button"
+                className="panfilo-mini-card__chip"
+                title={t('minimize') || 'Minimizar'}
+                aria-label={t('minimize') || 'Minimizar'}
+                onClick={() => setCardOpen(false)}
+              >
+                <Minimize2 size={18} />
+              </button>
+              <button
+                type="submit"
+                className="panfilo-mini-card__chip panfilo-mini-card__chip--send"
+                disabled={!draft.trim() || turn.sending || turn.awaitingFirstToken}
+                title={t('send') || 'Enviar'}
+                aria-label={t('send') || 'Enviar'}
+              >
+                {turn.sending || turn.awaitingFirstToken
+                  ? <Loader2 size={18} className="animate-spin" />
+                  : <ArrowUp size={20} strokeWidth={2.5} />}
+              </button>
+            </div>
+          </div>
         </form>
-      </div>
+      </>
     );
   }
 

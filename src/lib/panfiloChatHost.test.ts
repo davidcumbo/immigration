@@ -11,6 +11,9 @@ describe('minimised Panfilo.ai matches the mentoring floating window pattern', (
     expect(mini).toContain('lastAssistant');
     expect(mini).toContain('sendReply');
     expect(mini).toContain('persistJourneyDiscoveryMessage');
+    expect(mini).toContain('feedOrganizeJourneyPlaceholder');
+    expect(mini).toContain('ArrowUp');
+    expect(mini).toContain('panfilo-mini-card__scrim');
     const host = readSource('src/components/panfilo/ActivePanfiloHost.tsx');
     expect(host).toContain('expandPanfiloJourneyChat');
     expect(host).toContain("'/my-journey'");
@@ -24,7 +27,11 @@ describe('minimised Panfilo.ai matches the mentoring floating window pattern', (
     expect(callMini).toContain('const DESKTOP = { width: 176, height: 248 }');
     expect(callMini).toContain('STORY_DESKTOP_BREAKPOINT');
     expect(readSource('src/components/panfilo/PanfiloMini.tsx')).toContain('<CallMini');
-    expect(readSource('src/components/panfilo/panfiloMini.css')).toContain('.panfilo-mini-card');
+    const css = readSource('src/components/panfilo/panfiloMini.css');
+    expect(css).toContain('.panfilo-mini-card');
+    expect(css).toContain('backdrop-filter');
+    expect(css).toContain('blur(28px');
+    expect(css).toMatch(/rgba\(18,\s*18,\s*20,\s*0\.42\)/);
   });
 
 
