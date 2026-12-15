@@ -15,6 +15,10 @@
 @media (prefers-reduced-motion: reduce) { .hub-dash .ui-card { animation: none; } }
 .ui-list-page { display: flex; flex-direction: column; gap: 22px; padding-top: 12px; }
 .ui-list-page .ui-card { margin-bottom: 0; }
+/* Lead under the bar: sit close to the first card. Section gaps stay at 22px.
+   Without this, flex gap (22) + content-intro's old bottom margin stacked into a tall empty band. */
+.ui-page-lead { margin: 0; }
+.ui-list-page > :is(.content-intro, .ui-page-lead) + * { margin-top: -14px; }
 .ui-list-value--quiet { font-size: calc(var(--type-body-secondary-size, 14) * 1px * var(--a11y-text, 1)); font-weight: 500; color: var(--color-muted-foreground); }
 .settings-avatar { flex: none; width: 48px; height: 48px; overflow: hidden; border-radius: 999px; }
 .settings-name { font-weight: 700; }

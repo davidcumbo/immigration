@@ -541,7 +541,7 @@ export function CreditsPage() {
 
         {view === null && (
           <div className="ui-list-page">
-            <p className="text-sm font-semibold text-muted-foreground">{t('creditsPageSubtitle')}</p>
+            <p className="ui-page-lead text-sm font-semibold text-muted-foreground">{t('creditsPageSubtitle')}</p>
             <Link to="/panfilo" className="text-sm font-black text-accent">PANFILO.ai</Link>
 
             {(isLow || isPlanEndingSoon) && (

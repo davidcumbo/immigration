@@ -302,7 +302,7 @@ export function AdDetailPage() {
           backTo="/"
           showOnMobile
         />
-        <p className="text-sm font-semibold text-muted-foreground mb-6">{t('adDetailSubtitle')}</p>
+        <p className="ui-page-lead mb-2 text-sm font-semibold text-muted-foreground">{t('adDetailSubtitle')}</p>
 
         {shouldShowInitialSkeleton(unit, loading) ? (
           <div className="mx-auto w-full max-w-[560px] space-y-3">
