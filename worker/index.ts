@@ -919,17 +919,21 @@ async function hasExpectedFileSignature(file: File, contentType: string): Promis
 // Permissions-Policy gains display-capture=(self) for the screen-share button.
 // js.stripe.com / *.stripe.com: Stripe.js + Payment Element iframes for in-app card checkout
 // (HandyPay Connect). Settlement stays on our Worker + webhook — never trust the browser alone.
+//
+// Google Analytics 4 (gtag.js) loads only after analytics consent (src/lib/analytics/ga4.ts).
+// script-src needs googletagmanager.com; collect hits go to google-analytics.com and
+// analytics.google.com. Ads signals stay off, so googleadservices is not listed.
 const CONTENT_SECURITY_POLICY = [
   "default-src 'self'",
-  "script-src 'self' https://challenges.cloudflare.com https://js.stripe.com",
+  "script-src 'self' https://challenges.cloudflare.com https://js.stripe.com https://www.googletagmanager.com",
   "worker-src 'self' blob:",
   "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
-  "img-src 'self' data: blob: https://images.unsplash.com https://*.supabase.co https://immi7.pages.dev https://immitrip.com https://www.immitrip.com https://picsum.photos https://fastly.picsum.photos https://img.youtube.com https://i.ytimg.com https://api.maptiler.com https://upload.wikimedia.org https://thumb.wikimedia.org https://flagcdn.com https://rtk-assets.realtime.cloudflare.com https://*.stripe.com",
+  "img-src 'self' data: blob: https://images.unsplash.com https://*.supabase.co https://immi7.pages.dev https://immitrip.com https://www.immitrip.com https://picsum.photos https://fastly.picsum.photos https://img.youtube.com https://i.ytimg.com https://api.maptiler.com https://upload.wikimedia.org https://thumb.wikimedia.org https://flagcdn.com https://rtk-assets.realtime.cloudflare.com https://*.stripe.com https://www.google-analytics.com https://*.google-analytics.com https://www.googletagmanager.com",
   "font-src 'self' data: https://fonts.gstatic.com",
   "media-src 'self' blob: https://*.supabase.co https://immi7.pages.dev https://immitrip.com https://www.immitrip.com https://rtk-assets.realtime.cloudflare.com",
   // The chat hub's WebSocket is same-site, but not every browser extends 'self' to wss:, so the
   // three hosts the app is served from are named. Additive — nothing else in the policy moves.
-  "connect-src 'self' https://*.supabase.co wss://*.supabase.co wss://immitrip.com wss://www.immitrip.com wss://immi7.pages.dev https://challenges.cloudflare.com https://api.realtime.cloudflare.com https://api-silos.realtime.cloudflare.com https://da-collector.realtime.cloudflare.com https://location.realtime.cloudflare.com wss://api.realtime.cloudflare.com wss://socket-edge.realtime.cloudflare.com https://rtk-assets.realtime.cloudflare.com https://api.maptiler.com https://*.maptiler.com https://tile.openstreetmap.org https://api.stripe.com https://*.stripe.com",
+  "connect-src 'self' https://*.supabase.co wss://*.supabase.co wss://immitrip.com wss://www.immitrip.com wss://immi7.pages.dev https://challenges.cloudflare.com https://api.realtime.cloudflare.com https://api-silos.realtime.cloudflare.com https://da-collector.realtime.cloudflare.com https://location.realtime.cloudflare.com wss://api.realtime.cloudflare.com wss://socket-edge.realtime.cloudflare.com https://rtk-assets.realtime.cloudflare.com https://api.maptiler.com https://*.maptiler.com https://tile.openstreetmap.org https://api.stripe.com https://*.stripe.com https://www.google-analytics.com https://*.google-analytics.com https://analytics.google.com https://*.analytics.google.com https://www.googletagmanager.com",
   "frame-src 'self' https://challenges.cloudflare.com https://www.youtube.com https://*.supabase.co https://immi7.pages.dev https://immitrip.com https://www.immitrip.com https://js.stripe.com https://hooks.stripe.com https://*.stripe.com",
   "object-src 'none'",
   "base-uri 'self'",

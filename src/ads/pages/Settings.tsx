@@ -10,6 +10,7 @@ import { Card, EmptyState, ErrorNote, Field, Notice, PageHeader, Segmented, Spin
 import { ADS_LANGUAGES, ADS_LANGUAGE_NAMES, useAdsT, type AdsLanguage } from '../i18n';
 import { PlatformVersionFooter } from '../../lib/PlatformVersionFooter';
 import type { PlatformLocale } from '../../lib/platformVersion';
+import { CookieAnalyticsSettings } from '../../analytics/CookieAnalyticsSettings';
 
 function ActivityLog({ accountId }: { accountId: string }) {
   const { t } = useAdsT();
@@ -98,6 +99,9 @@ export function SettingsPage() {
           </Card>
           <Card title={t('looks.accessibilityTitle')} description={t('looks.accessibilityDescription')}>
             <Link to="/accessibility" className="ads-btn inline-flex items-center gap-2">{t('looks.accessibilityTitle')}</Link>
+          </Card>
+          <Card>
+            <CookieAnalyticsSettings />
           </Card>
           <Card title={t('language.label')} description={t('settings.browserOnly')}>
             <Segmented<AdsLanguage> wrap label={t('language.choose')} value={language} onChange={setLanguage}

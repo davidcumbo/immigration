@@ -4,6 +4,7 @@ import { BusinessProvider, useBusiness } from './BusinessContext';
 import { BusinessShell } from './BusinessShell';
 import { BusinessDeviceHosts } from './TransferEvidence';
 import { BusinessGuide } from './guide/BusinessGuide';
+import { CookieConsentHost } from '../analytics/CookieConsentHost';
 import { BusinessLogo, OpeningBusiness } from './Brand';
 import { ErrorNote, Spinner } from './ui';
 import { useBusinessT } from './i18n';
@@ -201,6 +202,8 @@ function BusinessAppBody() {
       <BusinessDeviceHosts />
       {/* The first-visit guide (src/guide/; docs/guia-primeira-vez.md): nothing is downloaded once it is done. */}
       <BusinessGuide />
+      {/* Same consent-gated Analytics as HIMMIH; Business never loads the social shell. */}
+      <CookieConsentHost />
       <BusinessRoutes />
     </BusinessProvider>
   );

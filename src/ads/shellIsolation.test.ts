@@ -171,6 +171,11 @@ describe('module graph isolation', () => {
       'src/lib/openSafeExternalUrl.ts',
       // Where this bundle runs (a constant on the web): the evidence photo goes through mediaSrc() like every picture.
       'src/lib/platform.ts',
+      // Consent-gated Google Analytics (config, consent store, copy): framework-free.
+      'src/lib/analytics/ga4Config.ts',
+      'src/lib/analytics/cookieConsent.ts',
+      'src/lib/analytics/cookieConsentCopy.ts',
+      'src/lib/analytics/ga4.ts',
       // Signed-out Ads landing shares the N'djili cinema scene with Business (React + CSS only).
       'src/lib/landing/LandingAirportScene.tsx',
       'src/lib/landing/sky.ts',
@@ -190,7 +195,7 @@ describe('module graph isolation', () => {
     // and the first-visit guide's engine (src/guide/: React and CSS only, words and data from each app) —
     // never its social side, src/guide/social/, which reaches the social app's client and dictionary.
     const outside = adsFiles.filter((file) => !file.startsWith('src/ads/') && !file.startsWith('src/dashboard/')
-      && !file.startsWith('src/transferEvidence/') && !file.startsWith('src/looks/') && !file.startsWith('src/guide/') && !SHARED.has(file));
+      && !file.startsWith('src/transferEvidence/') && !file.startsWith('src/looks/') && !file.startsWith('src/guide/') && !file.startsWith('src/analytics/') && !SHARED.has(file));
     expect(outside).toEqual([]);
     expect(adsFiles.filter((file) => file.startsWith('src/guide/social/'))).toEqual([]);
   });

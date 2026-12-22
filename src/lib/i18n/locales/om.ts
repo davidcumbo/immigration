@@ -3451,6 +3451,8 @@ const om: Record<string, string> = {
   "dataProtection": "Eegumsa daataa",
   "digitalInclusion": "Wal fanaaila digital",
   "termsOfUse": "Haala kan Use",
+  "cookiesTitle": "Kuukii",
+  "settingsLeadCookies": "Kuukii xiinxalaa bani yookaan dhaamsi. Google Analytics erga eeyyamtee booda qofa feʼama.",
   "cookiePolicy": "Imaammata cookie",
   "administrationLabel": "Bulchiinsa",
   "servicesLabel": "Tajaajiloota",

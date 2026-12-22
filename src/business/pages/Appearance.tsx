@@ -4,6 +4,7 @@ import { looksWords } from '../looksWords';
 import { useBusinessTheme } from '../theme';
 import { useNavigate } from 'react-router-dom';
 import { PageHeader } from '../ui';
+import { CookieAnalyticsSettings } from '../../analytics/CookieAnalyticsSettings';
 
 /**
  * Aparência (the owner, 2026-11-07): the account's look — Escuro, Claro, Pink or Preto e branco, the
@@ -18,6 +19,7 @@ export function Appearance() {
     <div className="mx-auto w-full max-w-3xl">
       <PageHeader title={t('looks.title')} description={t('looks.description')} />
       <LooksPicker theme={theme} onChoose={setTheme} words={looksWords(t)} onOpenAccessibility={() => navigate('/accessibility')} />
+      <CookieAnalyticsSettings />
     </div>
   );
 }

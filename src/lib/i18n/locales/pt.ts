@@ -3465,6 +3465,8 @@ const pt: Record<string, string> = {
   "dataProtection": "Proteção de Dados",
   "digitalInclusion": "Inclusão Digital",
   "termsOfUse": "Condições de Utilização",
+  "cookiesTitle": "Cookies",
+  "settingsLeadCookies": "Ligue ou desligue os cookies de análise. O Google Analytics só carrega depois de aceitar.",
   "cookiePolicy": "Política de Cookies",
   "administrationLabel": "Administração",
   "servicesLabel": "Serviços",

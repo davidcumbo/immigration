@@ -3451,6 +3451,8 @@ const wo: Record<string, string> = {
   "dataProtection": "Protection des données",
   "digitalInclusion": "Inclusion numérique",
   "termsOfUse": "Sàrti u Use",
+  "cookiesTitle": "Cookies",
+  "settingsLeadCookies": "Tàkk walla fay cookies yu analyse. Google Analytics dafay yeb ginnaaw ngay nangu rekk.",
   "cookiePolicy": "Politique de cookies",
   "administrationLabel": "Administraasioŋ",
   "servicesLabel": "Serwiis yi",

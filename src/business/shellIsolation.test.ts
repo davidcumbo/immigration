@@ -96,6 +96,11 @@ describe('module graph isolation', () => {
       'src/lib/noPageZoom.ts',
       // Where this bundle runs and the addresses it must use there (the native app; a constant on the web).
       'src/lib/platform.ts',
+      // Consent-gated Google Analytics (config, consent store, copy): framework-free.
+      'src/lib/analytics/ga4Config.ts',
+      'src/lib/analytics/cookieConsent.ts',
+      'src/lib/analytics/cookieConsentCopy.ts',
+      'src/lib/analytics/ga4.ts',
       'src/lib/safeUrl.ts',
       'src/lib/scrollLock.ts',
       // Pins Business/Ads dialogs to visualViewport while the soft keyboard is open.
@@ -150,7 +155,7 @@ describe('module graph isolation', () => {
     // Panfilo.ai chat every product draws (AGENTS.md, "Panfilo.ai chats": React, the router and CSS only).
     // And the first-visit guide's engine (src/guide/: React and CSS only, words and data from each app) —
     // never its social side, src/guide/social/, which reaches the social app's client and dictionary.
-    const SHARED_DIRS = ['src/business/', 'src/talentProfile/', 'src/market/', 'src/dashboard/', 'src/panfiloChat/', 'src/looks/', 'src/transferEvidence/', 'src/guide/'];
+    const SHARED_DIRS = ['src/business/', 'src/talentProfile/', 'src/market/', 'src/dashboard/', 'src/panfiloChat/', 'src/looks/', 'src/transferEvidence/', 'src/guide/', 'src/analytics/'];
     expect(business.files.filter((file) => !SHARED_DIRS.some((dir) => file.startsWith(dir)) && !SHARED.has(file))).toEqual([]);
     expect(business.files.filter((file) => file.startsWith('src/guide/social/'))).toEqual([]);
   });

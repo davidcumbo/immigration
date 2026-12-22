@@ -3451,6 +3451,8 @@ const zu: Record<string, string> = {
   "dataProtection": "Ukuvikelwa Kwedatha",
   "digitalInclusion": "Ukufakwa Kwedijithali",
   "termsOfUse": "Imigomo Yokusebenzisa",
+  "cookiesTitle": "Amakhukhi",
+  "settingsLeadCookies": "Vula noma uvale amakhukhi ezibalo. I-Google Analytics ilayisha kuphela ngemva kokuthi uvume.",
   "cookiePolicy": "Inqubomgomo Yekhukhi",
   "administrationLabel": "Ukuphatha",
   "servicesLabel": "Amasevisi",

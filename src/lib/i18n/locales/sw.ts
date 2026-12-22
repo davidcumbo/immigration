@@ -3459,6 +3459,8 @@ const sw: Record<string, string> = {
   "dataProtection": "Ulinzi wa Data",
   "digitalInclusion": "Ujumuishaji wa Kidijitali",
   "termsOfUse": "Masharti ya Matumizi",
+  "cookiesTitle": "Vidakuzi",
+  "settingsLeadCookies": "Washa au zima vidakuzi vya takwimu. Google Analytics hupakia tu baada ya kukubali.",
   "cookiePolicy": "Sera ya Vidakuzi",
   "administrationLabel": "Usimamizi",
   "servicesLabel": "Huduma",

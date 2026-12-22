@@ -9,9 +9,10 @@ import { FEATURES_UPDATED } from './featureDates';
 import type { SiteSlug } from './types';
 
 /** 2026-12-06: organization Relocação access mirrors the travel dashboard after the person grants it. */
-export const PRIVACY_UPDATED = '2026-12-06';
-/** Cookies moved on 2026-11-18 with Privacy: the card payment page may set its own cookies. */
-export const COOKIES_UPDATED = '2026-11-18';
+/** 2026-12-22: Google Analytics runs only after the visitor accepts analytics cookies. */
+export const PRIVACY_UPDATED = '2026-12-22';
+/** 2026-12-22: analytics cookies, asked before they load; advertising cookies stay unused. */
+export const COOKIES_UPDATED = '2026-12-22';
 /** About moved on 2026-11-06 (HIMMIH TRIP; Kiswahili joins the languages it is available in). */
 export const ABOUT_UPDATED = '2026-11-06';
 /** 2026-11-18: payments, refunds and the card processor. The seller and the governing law stay generic until filled in Admin. */

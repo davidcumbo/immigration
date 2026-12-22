@@ -3451,6 +3451,8 @@ const ar: Record<string, string> = {
   "dataProtection": "حماية البيانات",
   "digitalInclusion": "الشمول الرقمي",
   "termsOfUse": "شروط الاستخدام",
+  "cookiesTitle": "ملفات تعريف الارتباط",
+  "settingsLeadCookies": "شغّل أو أوقف ملفات تعريف الارتباط للتحليل. لا يُحمَّل Google Analytics إلا بعد الموافقة.",
   "cookiePolicy": "سياسة ملفات تعريف الارتباط",
   "administrationLabel": "إدارة",
   "servicesLabel": "خدمات",

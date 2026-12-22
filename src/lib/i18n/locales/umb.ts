@@ -3451,6 +3451,8 @@ const umb: Record<string, string> = {
   "dataProtection": "Ovina Protection",
   "digitalInclusion": "Inclusão Digital",
   "termsOfUse": "Ocipango lya Okulinga",
+  "cookiesTitle": "Ovikuki",
+  "settingsLeadCookies": "Pama ale pata ovikuki vyokutanga. Google Analytics yi tuala lika noke yokutambula.",
   "cookiePolicy": "Cookie Ocipango",
   "administrationLabel": "Administração",
   "servicesLabel": "Ukwañiso",

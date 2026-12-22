@@ -3451,6 +3451,8 @@ const so: Record<string, string> = {
   "dataProtection": "Ilaalinta xogta",
   "digitalInclusion": "Ka-qaybgalka Dhinaca Dijitaalka ah",
   "termsOfUse": "Shuruudaha isticmaalka",
+  "cookiesTitle": "Kukiyada",
+  "settingsLeadCookies": "Shid ama dami kukiyada falanqaynta. Google Analytics waxay soo dhacdaa oo kaliya ka dib markaad ogolaato.",
   "cookiePolicy": "Siyaasadda Kuukiyada",
   "administrationLabel": "Maamulka",
   "servicesLabel": "Adeegyo",

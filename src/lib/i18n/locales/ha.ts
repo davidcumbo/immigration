@@ -3451,6 +3451,8 @@ const ha: Record<string, string> = {
   "dataProtection": "Kariyar bayanai",
   "digitalInclusion": "Haɗin Dijital",
   "termsOfUse": "Sharuɗɗan Amfani",
+  "cookiesTitle": "Kuki",
+  "settingsLeadCookies": "Kunna ko kashe kukis na ƙidaya. Google Analytics na lodawa ne kawai bayan ka yarda.",
   "cookiePolicy": "Manufar Kuki",
   "administrationLabel": "Gudanarwa",
   "servicesLabel": "Ayyuka",

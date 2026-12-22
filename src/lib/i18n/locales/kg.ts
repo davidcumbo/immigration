@@ -3451,6 +3451,8 @@ const kg: Record<string, string> = {
   "dataProtection": "Protection des données",
   "digitalInclusion": "Inclusion numérique",
   "termsOfUse": "Mambu ya ndiku ya Use",
+  "cookiesTitle": "Ba cookies",
+  "settingsLeadCookies": "Fungula to kanga ba cookies ya kutanga. Google Analytics ke kota kaka nima ya kundima.",
   "cookiePolicy": "Politique de cookies",
   "administrationLabel": "Luyalu",
   "servicesLabel": "Bisalu",
