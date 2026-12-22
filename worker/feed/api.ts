@@ -18,7 +18,8 @@ import {
   type AggregatorEnv, type HomePagePayload,
 } from './aggregator';
 import { LeafUnavailable } from './leaves';
-import { decodeCursor } from './ranker';
+import { decodeCursor, type PoolStory } from './ranker';
+import { loadOwnShadowbannedStories, mergeOwnShadowbannedStories } from '../profile/stories';
 import { inRollout, parseRolloutPercent } from '../platform/rollout';
 
 export const HOME_PAGE_ROUTE = '/api/home/page';
@@ -263,6 +264,28 @@ export async function handleHomePage(request: Request, env: HomeApiEnv & Aggrega
       503,
       { 'Retry-After': '2' },
     );
+  }
+
+  // Shared story lists stay ready-only. The author still sees a story whose reach was limited.
+  if (!cursorRaw && payload.stories) {
+    const own = await loadOwnShadowbannedStories(userId, token, env);
+    if (own.length > 0) {
+      const stories = mergeOwnShadowbannedStories(payload.stories, own.map((row) => ({
+        ...row,
+        topics: Array.isArray(row.topics) ? row.topics : [],
+        author_groups: Array.isArray(row.author_groups) ? row.author_groups : [],
+        recent_views: typeof row.recent_views === 'number' ? row.recent_views : 0,
+        country_id: typeof row.country_id === 'string' ? row.country_id : null,
+        expires_at: typeof row.expires_at === 'string' ? row.expires_at : null,
+        created_at: typeof row.created_at === 'string' ? row.created_at : new Date(0).toISOString(),
+      }))) as PoolStory[];
+      payload = {
+        ...payload,
+        stories,
+        page: { ...payload.page, turismo: mergeOwnShadowbannedStories(payload.page.turismo, own) },
+        overlay: { ...payload.overlay, story_order: stories.map((story) => story.id) },
+      };
+    }
   }
 
   // Lite responses share cold rank — skip SHA-256 etag work on the hot path.

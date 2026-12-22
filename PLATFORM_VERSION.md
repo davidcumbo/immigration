@@ -2,10 +2,15 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.445** |
-| **Name** | **Comment AI enforcement and comment shadowban** |
+| **Version** | **1.0.446** |
+| **Name** | **Post, story, and Short shadowban** |
 | **Declared** | 2026-12-22
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
+
+## 1.0.446 — Post, story, and Short shadowban
+
+- A limited post, story, or Short stays visible to its author and drops out of shared lists
+- Shared story reads stay ready-only; the author lookup runs after those caches
 
 ## 1.0.445 — Comment AI enforcement and comment shadowban
 

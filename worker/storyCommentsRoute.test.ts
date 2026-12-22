@@ -128,6 +128,33 @@ describe('GET /api/social/story-comments — blocks', () => {
     expect(((await response.json()) as { comments: Array<{ id: string }> }).comments.map((c) => c.id)).toEqual(['c-1', 'c-2', 'c-own']);
   });
 
+  it('lets the author read comments on their own shadowbanned story', async () => {
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init: RequestInit = {}) => {
+      const url = String(input);
+      upstreamCalls.push(`${url} ${typeof init.body === 'string' ? init.body : ''}`);
+      if (url.includes('/auth/v1/user')) return Response.json({ id: USER_ID });
+      if (url.includes('/rest/v1/rpc/get_story_comments')) return Response.json([]);
+      if (url.includes('/rest/v1/turismo_posts?')) return Response.json([{ id: STORY_ID }]);
+      if (url.includes('/rest/v1/comments?') && url.includes('story_id=eq.')) {
+        return Response.json([{
+          id: 'c-story',
+          parent_id: null,
+          author_id: FRIEND,
+          content: 'ainda visível para o autor',
+          media_url: null,
+          created_at: '2026-10-16T10:03:00Z',
+          likes_count: 0,
+        }]);
+      }
+      if (url.includes('/rest/v1/comments?')) return Response.json([]);
+      if (url.includes('/rest/v1/rpc/rec_blocked_among')) return Response.json([]);
+      throw new Error(`unexpected ${url}`);
+    }));
+    const response = await get();
+    expect(response.status).toBe(200);
+    expect(((await response.json()) as { comments: Array<{ id: string }> }).comments.map((c) => c.id)).toEqual(['c-story']);
+  });
+
   it('leaves out a blocked author\'s comments', async () => {
     stubUpstream([BLOCKED]);
     const response = await get();

@@ -91,7 +91,7 @@ export interface PostProps {
    *  is the overwhelmingly common case (no reference attached). */
   referencedArticle?: ReferencedArticle | null;
   /** Moderation state. Only the author and admins ever receive a non-approved post. */
-  status?: 'pending' | 'approved' | 'rejected';
+  status?: 'pending' | 'approved' | 'rejected' | 'shadowbanned';
   /** The moderator's message with the decision: set only on a pending or rejected post, for its
    *  author or an admin (lib/postModeration.ts). */
   moderation_note?: string | null;

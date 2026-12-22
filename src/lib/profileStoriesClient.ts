@@ -19,6 +19,7 @@ export interface ProfileStory {
   created_at?: string | null;
   expires_at?: string | null;
   description?: string | null;
+  status?: string | null;
 }
 
 function asStories(value: unknown): ProfileStory[] {
