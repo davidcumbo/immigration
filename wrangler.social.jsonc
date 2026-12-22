@@ -16,6 +16,13 @@
 
   "ai": { "binding": "AI" },
 
+  // Same cache namespace as the main Worker, so a flagged comment's reach is readable
+  // on the feed and the story thread. A missing binding leaves the mirror unset;
+  // Postgres still hides the comment.
+  "kv_namespaces": [
+    { "binding": "CACHE_KV", "id": "b9d5f2e5a954497d983bb394b06c7255" }
+  ],
+
   "secrets": {
     "required": ["SUPABASE_SERVICE_ROLE_KEY"]
   },

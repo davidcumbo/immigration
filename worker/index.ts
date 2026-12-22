@@ -194,9 +194,11 @@ import { ACCOUNT_STANDING_ROUTE, handleAccountStanding } from './account/standin
 import { ACCOUNT_APPEAL_ROUTE, handleAccountAppeal } from './account/appeal';
 import { LISTING_REPORT_ROUTE, handleListingReport } from './trust/listingReport';
 import { TRUST_APPEAL_DECIDE_ROUTE, TRUST_BOARD_ROUTE, TRUST_SHADOWBAN_ROUTE, TRUST_STRIKE_ROUTE, TRUST_UNFREEZE_ROUTE, handleTrustAppealDecide, handleTrustBoard, handleTrustShadowban, handleTrustStrike, handleTrustUnfreeze } from './trust/staffBoard';
-import { parseTrustSnapshot, trustDmCaps } from './trust/dmCaps';
-import { forgetTrustStanding, trustGateSnapshotCached } from './trust/standingCache';
+import { parseTrustSnapshot, trustDmCaps, type TrustLevel } from './trust/dmCaps';
+import { forgetTrustStanding, readTrustFlag, trustGateSnapshotCached } from './trust/standingCache';
 import { setContentReach } from './trust/reach';
+import { dropLimitedReach } from './trust/reachFilter';
+import { dmSentCount, dmSentOverCap, recordDmSent } from './trust/dmSent';
 import {
   EXTERNAL_VIDEO_CHECK_ROUTE,
   externalVideoClaim,
@@ -2362,6 +2364,9 @@ async function handleCommentCreate(request: Request, env: Env, ctx: ExecutionCon
   }
   const commentId = typeof body.id === "string" && UUID_RE.test(body.id) ? body.id : crypto.randomUUID();
 
+  if (await readTrustFlag(env, cacheKeys.userCanComment(userId), "trust_can_comment") === 0) {
+    return json({ error: "Comments are restricted on this account.", code: "TRUST_RESTRICTED" }, 403);
+  }
   const trust = await trustGateSnapshotCached(env, {
     userId,
     token,
@@ -2639,23 +2644,34 @@ async function allowMessageCreate(
   userId: string,
   token: string,
   env: Env,
-): Promise<{ allowed: boolean; retryAfterSeconds: number; code?: string }> {
+): Promise<{ allowed: boolean; retryAfterSeconds: number; code?: string; level: TrustLevel }> {
+  if (await readTrustFlag(env, cacheKeys.userCanDm(userId), "trust_can_dm") === 0) {
+    const snap = await trustGateSnapshotCached(env, {
+      userId,
+      token,
+      call: (name, body, tok) => callUserRpc(name, body, tok, env),
+    });
+    return { allowed: false, retryAfterSeconds: 0, code: "TRUST_RESTRICTED", level: snap.level };
+  }
   const { level, restrictedDm } = await trustGateSnapshotCached(env, {
     userId,
     token,
     call: (name, body, tok) => callUserRpc(name, body, tok, env),
   });
   if (restrictedDm) {
-    return { allowed: false, retryAfterSeconds: 0, code: "TRUST_RESTRICTED" };
+    return { allowed: false, retryAfterSeconds: 0, code: "TRUST_RESTRICTED", level };
   }
   const caps = trustDmCaps(level);
+  if (dmSentOverCap(await dmSentCount(env, userId, level), level)) {
+    return { allowed: false, retryAfterSeconds: caps.windowSeconds, code: "TRUST_DM_CAP", level };
+  }
   if (!(await allowRateLimit(userId, "message-create-burst", caps.burstWindowSeconds, caps.burstMax, env))) {
-    return { allowed: false, retryAfterSeconds: caps.burstWindowSeconds, code: "RATE_LIMITED" };
+    return { allowed: false, retryAfterSeconds: caps.burstWindowSeconds, code: "RATE_LIMITED", level };
   }
   if (!(await allowRateLimit(userId, `message-create-trust-${caps.windowSeconds}`, caps.windowSeconds, caps.max, env))) {
-    return { allowed: false, retryAfterSeconds: caps.windowSeconds, code: "TRUST_DM_CAP" };
+    return { allowed: false, retryAfterSeconds: caps.windowSeconds, code: "TRUST_DM_CAP", level };
   }
-  return { allowed: true, retryAfterSeconds: 0 };
+  return { allowed: true, retryAfterSeconds: 0, level };
 }
 
 interface MessageTableConfig {
@@ -2960,6 +2976,8 @@ async function handleMessageCreate(request: Request, env: Env, kind: "direct" | 
   }
 
   dropReceiverPulse(env, ctx, cfg.table, receiverId);
+  // Same level the gate already read. A second snapshot on the response path is wasted work.
+  ctx.waitUntil(recordDmSent(env, userId, gate.level));
   if (hub) {
     const row = await insertedRow(r);
     if (row) ctx.waitUntil(announceChatRow(env, token, cfg.table as ChatTable, row, null));
@@ -5983,6 +6001,18 @@ async function handleFeedPage(request: Request, url: URL, env: Env): Promise<Res
   const payload = await loadFeedPage(env, token, page, turismoCursor);
   const filtered = await stripBlockedFromFeedPage(payload, token, env);
   if (!filtered) return blockCheckUnavailable();
+  filtered.posts = await dropLimitedReach(
+    filtered.posts,
+    userId,
+    (post) => typeof (post as { author_id?: unknown }).author_id === "string" ? (post as { author_id: string }).author_id : null,
+    env,
+  );
+  filtered.turismo = await dropLimitedReach(
+    filtered.turismo,
+    userId,
+    (story) => typeof (story as { user_id?: unknown }).user_id === "string" ? (story as { user_id: string }).user_id : null,
+    env,
+  );
   if (page === 0) {
     const own = await loadOwnShadowbannedStories(userId, token, env);
     filtered.turismo = mergeOwnShadowbannedStories(filtered.turismo, own);
@@ -6077,7 +6107,13 @@ async function handleStoryComments(request: Request, url: URL, env: Env): Promis
   const visible = comments.length > 0
     ? comments
     : await loadOwnShadowbannedStoryComments(storyId, userId, token, env);
-  const withOwn = await appendOwnShadowbannedStoryComments(visible, storyId, userId, token, env);
+  const shared = await dropLimitedReach(
+    visible,
+    userId,
+    (comment) => comment.author_id,
+    env,
+  );
+  const withOwn = await appendOwnShadowbannedStoryComments(shared, storyId, userId, token, env);
   const filtered = await stripBlockedFromComments(withOwn, token, env);
   if (!filtered) return blockCheckUnavailable();
   // Private, not public: gated behind a verified session on every request, same reasoning
@@ -6230,9 +6266,32 @@ async function handleProfileView(request: Request, url: URL, env: Env): Promise<
   }
 
   const payload = await loadProfileView(env, token, profileId);
+  // The shared profile entry lives for five minutes. A post limited after that entry was stored
+  // drops here, except for its author. The cached entry itself stays viewer-independent.
+  const posts = await dropLimitedReach(
+    payload.posts,
+    userId,
+    (post) => typeof post.author_id === "string" ? post.author_id : null,
+    env,
+  );
+  const reposts = [];
+  for (const repost of payload.reposts) {
+    const post = repost.post;
+    if (!post || typeof post !== "object") {
+      reposts.push(repost);
+      continue;
+    }
+    const kept = await dropLimitedReach(
+      [post as Record<string, unknown>],
+      userId,
+      (row) => typeof row.author_id === "string" ? row.author_id : null,
+      env,
+    );
+    if (kept.length > 0) reposts.push(repost);
+  }
   // Private, not public: gated behind a verified session on every request, so a shared proxy
   // must never keep a copy of it even though the payload itself carries no per-caller data.
-  return json(payload, 200, { "Cache-Control": "private, max-age=60", "Vary": "Authorization" });
+  return json({ ...payload, posts, reposts }, 200, { "Cache-Control": "private, max-age=60", "Vary": "Authorization" });
 }
 
 /**
@@ -7947,6 +8006,18 @@ async function handleStoryPublish(request: Request, env: Env): Promise<Response>
 
   const storyId = body.story_id || "";
   if (!isStoryId(storyId)) return json({ error: "Story inválido." }, 400);
+
+  if (await readTrustFlag(env, cacheKeys.userCanPost(userId), "trust_can_post") === 0) {
+    return json({ error: "Publishing is restricted on this account.", code: "TRUST_RESTRICTED" }, 403);
+  }
+  const trust = await trustGateSnapshotCached(env, {
+    userId,
+    token,
+    call: (name, args, tok) => callUserRpc(name, args, tok, env),
+  });
+  if (trust.unavailable || trust.restrictedPost) {
+    return json({ error: "Publishing is restricted on this account.", code: "TRUST_RESTRICTED" }, 403);
+  }
 
   const videoKey = storyVideoKeyFor(storyId);
 
