@@ -245,6 +245,12 @@ export const TTL = {
    * Same lifetime as BLOCKED_AMONG so a window reuse cannot outlive the among entries.
    */
   BLOCKED_VIEWER: 120,
+
+  /**
+   * Trust gate snapshot for DM caps (worker/trust/standingCache.ts). Short so a new
+   * restriction or level change catches up without a dedicated invalidate on every write.
+   */
+  TRUST_STANDING: 60,
 } as const;
 
 export type TtlName = keyof typeof TTL;
