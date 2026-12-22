@@ -45,8 +45,13 @@ create function pg_temp.request_sql(p_page text, p_tax text, p_country text defa
                                     p_registration text default null, p_website text default null,
                                     p_legal text default 'Ana Maria Silva')
 returns text language sql as $$
-  select format('select public.specialist_request_verification(%L, %L, %L, %L, %L, %L)',
-                pg_temp.id(p_page), p_legal, p_country, p_tax, p_registration, p_website)
+  select format(
+    'select public.specialist_request_verification(%L, %L, %L, %L, %L, %L, null, null, null, null, %L, %L, %L)',
+    pg_temp.id(p_page), p_legal, p_country, p_tax, p_registration, p_website,
+    'private/specialist-docs/' || (select owner_id::text from public.business_profiles where id = pg_temp.id(p_page)) || '/00000000-0000-4000-8000-000000000001.jpg',
+    'private/specialist-docs/' || (select owner_id::text from public.business_profiles where id = pg_temp.id(p_page)) || '/00000000-0000-4000-8000-000000000002.jpg',
+    'private/specialist-docs/' || (select owner_id::text from public.business_profiles where id = pg_temp.id(p_page)) || '/00000000-0000-4000-8000-000000000003.jpg'
+  )
 $$;
 -- Read as the test's superuser (security definer): the tables are closed to the roles under test.
 create function pg_temp.state_of(p_page text) returns text language sql security definer as $$
@@ -143,8 +148,13 @@ select pg_temp.expect_error(format('select public.specialist_request_verificatio
 select pg_temp.check(pg_temp.latest_request('P') is null, 'no refused request leaves a row');
 
 -- The request, with spaces and the country prefix in the number, and the device's location.
-select pg_temp.run(format('select public.specialist_request_verification(%L, %L, %L, %L, %L, %L, 38.7223, -9.1393, 15, %L)',
-  pg_temp.id('P'), '  Ana Maria Silva ', 'PT', 'PT 123 456 789', 'OA-12345', 'https://ana.pt', now()));
+select pg_temp.run(format(
+  'select public.specialist_request_verification(%L, %L, %L, %L, %L, %L, 38.7223, -9.1393, 15, %L, %L, %L, %L)',
+  pg_temp.id('P'), '  Ana Maria Silva ', 'PT', 'PT 123 456 789', 'OA-12345', 'https://ana.pt', now(),
+  'private/specialist-docs/' || pg_temp.id('OW') || '/00000000-0000-4000-8000-000000000001.jpg',
+  'private/specialist-docs/' || pg_temp.id('OW') || '/00000000-0000-4000-8000-000000000002.jpg',
+  'private/specialist-docs/' || pg_temp.id('OW') || '/00000000-0000-4000-8000-000000000003.jpg'
+));
 select pg_temp.check(pg_temp.state_of('P') = 'PENDING', 'the page is pending');
 select pg_temp.expect_error(pg_temp.request_sql('P', '123456789'), 'already_pending');
 reset role;

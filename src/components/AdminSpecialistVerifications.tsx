@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, ChevronRight, CircleAlert, ExternalLink, Loader2, MapPin } from 'lucide-react';
@@ -9,9 +9,11 @@ import { sensitiveQueryOptions } from '../lib/queryOptions';
 import { safeExternalHref } from '../lib/safeUrl';
 import { publicSiteUrl } from '../lib/publicSite';
 import { cn } from '../lib/utils';
+import { mediaSrc } from '../lib/platform';
 import { countryName } from '../talentProfile/format';
 import {
   fetchStaffDetail,
+  signSpecialistDoc,
   fetchStaffQueue,
   reviewVerification,
   revokeVerification,
@@ -264,6 +266,27 @@ function PolicyList({ policies, canChange }: { policies: VerificationPolicies; c
 }
 
 /** One fact of a request: its name over its value (a row of the card's list). */
+function SpecialistDocPreview({ label, fileKey }: { label: string; fileKey: string | null | undefined }) {
+  const [url, setUrl] = useState<string | null>(null);
+  useEffect(() => {
+    let live = true;
+    setUrl(null);
+    if (!fileKey) return;
+    void signSpecialistDoc(fileKey).then((signed) => {
+      if (live) setUrl(signed);
+    }).catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  }, [fileKey]);
+  if (!fileKey) return null;
+  return (
+    <Row name={label}>
+      {url ? <img src={mediaSrc(url)} alt="" className="dash-thumb" /> : '…'}
+    </Row>
+  );
+}
+
 function Row({ name, children, mono = false }: { name: string; children: React.ReactNode; mono?: boolean }) {
   return (
     <li className="dash-row dc-fact">
@@ -390,6 +413,9 @@ function VerificationReview({ id, onBack }: { id: string; onBack(): void }) {
           <Row name={t('verifyRegistration') || 'Registo profissional'}>{ver.registration_number}</Row>
           {/* Shown as text, never as a link. */}
           <Row name={t('verifyWebsite') || 'Site'}>{ver.website_url}</Row>
+          <SpecialistDocPreview label={t('verifyDocId') || 'Documento de identidade'} fileKey={ver.id_document_key} />
+          <SpecialistDocPreview label={t('verifyDocSelfie') || 'Selfie'} fileKey={ver.selfie_key} />
+          <SpecialistDocPreview label={t('verifyDocProfession') || 'Prova da profissão'} fileKey={ver.profession_key} />
           <Row name={t('verifyAdminSubmitted') || 'Enviado'}>{dateTime(ver.created_at)}{ver.submitted_by?.full_name ? ` · ${ver.submitted_by.full_name}` : ''}</Row>
           {ver.reviewed_at && <Row name={t('verifyAdminReviewedAt') || 'Analisado'}>{dateTime(ver.reviewed_at)}{ver.reviewed_by ? ` · ${ver.reviewed_by}` : ''}</Row>}
           {ver.review_note && <Row name={t('verifyAdminNote') || 'Nota para o especialista'}><span className="whitespace-pre-line">{ver.review_note}</span></Row>}
