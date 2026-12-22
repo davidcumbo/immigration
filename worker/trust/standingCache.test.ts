@@ -23,13 +23,13 @@ describe('trustGateSnapshotCached', () => {
     });
     const call = vi.fn(async () => ({
       ok: true,
-      data: { level: 2, restricted_dm: false, strikes: 1 },
+      data: { level: 2, restricted_dm: false, restricted_comment: false, restricted_post: false, strikes: 1 },
     }));
     const snap = await trustGateSnapshotCached(
       {} as never,
       { userId: '11111111-1111-1111-1111-111111111111', token: 'tok', call },
     );
-    expect(snap).toEqual({ level: 2, restrictedDm: false, strikes: 1 });
+    expect(snap).toEqual({ level: 2, restrictedDm: false, restrictedComment: false, restrictedPost: false, strikes: 1, unavailable: false });
     expect(call).toHaveBeenCalledWith('trust_my_snapshot', {}, 'tok');
     expect(cacheSet).toHaveBeenCalled();
   });
@@ -43,11 +43,11 @@ describe('trustGateSnapshotCached', () => {
       {} as never,
       { userId: '11111111-1111-1111-1111-111111111111', token: 'tok', call },
     );
-    expect(snap).toEqual({ level: 0, restrictedDm: false, strikes: 0 });
+    expect(snap).toEqual({ level: 0, restrictedDm: true, restrictedComment: true, restrictedPost: true, strikes: 0, unavailable: true });
   });
 
   it('treats restricted_dm true as a DM lock', async () => {
-    cacheGetOrSet.mockResolvedValue({ level: 1, restrictedDm: true, strikes: 0 });
+    cacheGetOrSet.mockResolvedValue({ level: 1, restrictedDm: true, restrictedComment: false, restrictedPost: false, strikes: 0, unavailable: false });
     const snap = await trustGateSnapshotCached(
       {} as never,
       {

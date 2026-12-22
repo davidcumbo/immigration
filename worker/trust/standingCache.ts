@@ -15,7 +15,10 @@ import { normalizeTrustLevel, parseTrustSnapshot, type TrustLevel } from './dmCa
 export type TrustGateSnapshot = {
   level: TrustLevel;
   restrictedDm: boolean;
+  restrictedComment: boolean;
+  restrictedPost: boolean;
   strikes: number;
+  unavailable: boolean;
 };
 
 export type TrustSnapshotCaller = (
@@ -33,6 +36,9 @@ function isTrustGateSnapshot(value: unknown): value is TrustGateSnapshot {
     row.level >= 0 &&
     row.level <= 4 &&
     typeof row.restrictedDm === 'boolean' &&
+    typeof row.restrictedComment === 'boolean' &&
+    typeof row.restrictedPost === 'boolean' &&
+    row.unavailable === false &&
     typeof row.strikes === 'number' &&
     Number.isInteger(row.strikes) &&
     row.strikes >= 0
@@ -50,7 +56,10 @@ function snapshotFromRpc(data: unknown): TrustGateSnapshot {
   return {
     level: normalizeTrustLevel(gate.level),
     restrictedDm: gate.restrictedDm,
+    restrictedComment: row?.restricted_comment === true,
+    restrictedPost: row?.restricted_post === true,
     strikes,
+    unavailable: false,
   };
 }
 
@@ -58,6 +67,8 @@ async function mirrorSideKeys(env: RedisEnv, userId: string, snap: TrustGateSnap
   const ttl = TTL.TRUST_STANDING;
   await Promise.all([
     cacheSet(env, cacheKeys.userCanDm(userId), snap.restrictedDm ? 0 : 1, ttl, 'trust_can_dm').catch(() => false),
+    cacheSet(env, cacheKeys.userCanPost(userId), snap.restrictedPost ? 0 : 1, ttl, 'trust_can_post').catch(() => false),
+    cacheSet(env, cacheKeys.userCanComment(userId), snap.restrictedComment ? 0 : 1, ttl, 'trust_can_comment').catch(() => false),
     cacheSet(env, cacheKeys.userStrikes(userId), snap.strikes, ttl, 'trust_strikes').catch(() => false),
   ]);
 }
@@ -89,6 +100,6 @@ export async function trustGateSnapshotCached(
     await mirrorSideKeys(env, args.userId, snap);
     return snap;
   } catch {
-    return { level: 0, restrictedDm: false, strikes: 0 };
+    return { level: 0, restrictedDm: true, restrictedComment: true, restrictedPost: true, strikes: 0, unavailable: true };
   }
 }
