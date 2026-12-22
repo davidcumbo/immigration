@@ -30,14 +30,36 @@ describe('handleAccountStanding', () => {
     const response = await handleAccountStanding(get(), d);
     expect(response.status).toBe(200);
     expect(response.headers.get('Cache-Control')).toBe('no-store');
-    expect(await response.json()).toEqual({ ok: true, standing: { removed_posts: 2, removed_posts_capped: false } });
+    expect(await response.json()).toEqual({ ok: true, standing: { removed_posts: 2, removed_posts_capped: false, trust: null } });
     expect(d.queries).toEqual([removedPostsQuery(USER)]);
     expect(removedPostsQuery(USER)).toBe(`posts?select=id&author_id=eq.${USER}&status=eq.rejected&limit=${REMOVED_POSTS_CAP}`);
   });
 
   it('says when the count hit the cap', async () => {
     const d = deps({ callUserSelect: async () => ({ ok: true, status: 200, data: Array.from({ length: REMOVED_POSTS_CAP }, (_, i) => ({ id: String(i) })) }) });
-    expect(await (await handleAccountStanding(get(), d)).json()).toEqual({ ok: true, standing: { removed_posts: REMOVED_POSTS_CAP, removed_posts_capped: true } });
+    expect(await (await handleAccountStanding(get(), d)).json()).toEqual({
+      ok: true,
+      standing: { removed_posts: REMOVED_POSTS_CAP, removed_posts_capped: true, trust: null },
+    });
+  });
+
+  it('includes the trust snapshot when the RPC is wired', async () => {
+    const d = deps({
+      callUserRpc: async () => ({
+        ok: true,
+        status: 200,
+        data: {
+          level: 1,
+          points: 10,
+          strikes: 0,
+          last_violation_at: null,
+          restricted_dm: false,
+          restrictions: [],
+        },
+      }),
+    });
+    const body = await (await handleAccountStanding(get(), d)).json() as { standing: { trust: { level: number } } };
+    expect(body.standing.trust.level).toBe(1);
   });
 
   it('needs a session with a real id, a quiet account and GET', async () => {

@@ -257,6 +257,15 @@ export const cacheKeys = {
   userSeenCount: (viewerId: string, entityId: string): string => key('feed', 'seen', 'count', viewerId, entityId),
   /** Topics the viewer cares about (SADD). */
   userInterests: (viewerId: string): string => key('user', 'interests', viewerId),
+  /** Trust level snapshot (HASH/string JSON) — TTL short; miss → trust_my_snapshot RPC. */
+  userTrustLevel: (userId: string): string => key('user', 'level', userId),
+  userCanDm: (userId: string): string => key('user', 'can_dm', userId),
+  userStrikes: (userId: string): string => key('user', 'strikes', userId),
+  /** Hourly DM counter for trust caps (INCR); day window uses a separate day key for L0. */
+  dmSentHour: (userId: string, hourBucket: string): string => key('dm_sent', userId, 'hour', hourBucket),
+  dmSentDay: (userId: string, dayBucket: string): string => key('dm_sent', userId, 'day', dayBucket),
+  /** Content reach multiplier for shadowban (1.0 normal, 0.1 restricted). */
+  contentReach: (contentId: string): string => key('content', 'reach', contentId),
   /**
    * Hydration HASH for one entity — IDs and display fields only, never media bytes.
    * TTL ~2h; miss falls back to Postgres hydrate RPCs.
