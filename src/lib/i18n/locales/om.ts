@@ -930,6 +930,7 @@ const om: Record<string, string> = {
   "errorPosting": "Dogoggora maxxansuu",
   "externalVideoMissing": "Viidiyoon sun hin jiru yookaan kan dhuunfaati.",
   "externalVideoClaim": "Viidiyoon viizaa yookaan hojii mirkanaa'e abdachiisuu hin danda'u.",
+  "externalVideoUnconfirmed": "Viidiyoo kana mirkaneessuun hin danda'amne. Irra deebi'ii yaali.",
   "serviceCreated": "Tajaajilli milkaa'inaan uumame!",
   "errorCreatingService": "Dogoggora tajaajila uumuu",
   "confirmDeleteService": "Tajaajila kana haquu akka barbaaddu mirkaneeffatteettaa?",

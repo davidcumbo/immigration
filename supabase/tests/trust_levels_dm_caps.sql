@@ -2,17 +2,17 @@
 begin;
 
 insert into auth.users (id) values
-  ('00000000-0000-0000-0000-0000000000t1'),
-  ('00000000-0000-0000-0000-0000000000t2');
+  ('00000000-0000-4000-8000-00000000a001'),
+  ('00000000-0000-4000-8000-00000000a002');
 insert into public.profiles (id, full_name, role) values
-  ('00000000-0000-0000-0000-0000000000t1', 'Trust L0', 'user'),
-  ('00000000-0000-0000-0000-0000000000t2', 'Trust Peer', 'user');
+  ('00000000-0000-4000-8000-00000000a001', 'Trust L0', 'user'),
+  ('00000000-0000-4000-8000-00000000a002', 'Trust Peer', 'user');
 
 -- Signup trigger should have created L0 for t1.
 do $$
 declare v int;
 begin
-  select level into v from public.trust_levels where user_id = '00000000-0000-0000-0000-0000000000t1';
+  select level into v from public.trust_levels where user_id = '00000000-0000-4000-8000-00000000a001';
   if v is distinct from 0 then raise exception 'new profile must start at L0, got %', v; end if;
 end $$;
 
@@ -29,17 +29,17 @@ declare
   ok boolean;
 begin
   set local role authenticated;
-  perform set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000t1', true);
-  perform set_config('request.jwt.claims', json_build_object('sub', '00000000-0000-0000-0000-0000000000t1', 'role', 'authenticated')::text, true);
+  perform set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-00000000a001', true);
+  perform set_config('request.jwt.claims', json_build_object('sub', '00000000-0000-4000-8000-00000000a001', 'role', 'authenticated')::text, true);
 
   for i in 1..3 loop
     insert into public.direct_messages (id, sender_id, receiver_id, content)
-    values (gen_random_uuid(), '00000000-0000-0000-0000-0000000000t1', '00000000-0000-0000-0000-0000000000t2', 'msg ' || i);
+    values (gen_random_uuid(), '00000000-0000-4000-8000-00000000a001', '00000000-0000-4000-8000-00000000a002', 'msg ' || i);
   end loop;
 
   begin
     insert into public.direct_messages (id, sender_id, receiver_id, content)
-    values (gen_random_uuid(), '00000000-0000-0000-0000-0000000000t1', '00000000-0000-0000-0000-0000000000t2', 'too many');
+    values (gen_random_uuid(), '00000000-0000-4000-8000-00000000a001', '00000000-0000-4000-8000-00000000a002', 'too many');
     raise exception 'L0 fourth DM should have been rate-limited';
   exception
     when sqlstate 'PGRST' then
@@ -47,18 +47,19 @@ begin
   end;
 end $$;
 
--- Active restriction blocks even under the cap.
+-- Active restriction blocks even under the cap. The previous block left the session as the member.
+reset role;
 insert into public.restrictions (user_id, feature, until, reason)
-values ('00000000-0000-0000-0000-0000000000t1', 'dm', now() + interval '1 day', 'test lock');
+values ('00000000-0000-4000-8000-00000000a001', 'dm', now() + interval '1 day', 'test lock');
 
 do $$
 begin
   set local role authenticated;
-  perform set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000t1', true);
-  perform set_config('request.jwt.claims', json_build_object('sub', '00000000-0000-0000-0000-0000000000t1', 'role', 'authenticated')::text, true);
+  perform set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-00000000a001', true);
+  perform set_config('request.jwt.claims', json_build_object('sub', '00000000-0000-4000-8000-00000000a001', 'role', 'authenticated')::text, true);
   begin
     insert into public.direct_messages (id, sender_id, receiver_id, content)
-    values (gen_random_uuid(), '00000000-0000-0000-0000-0000000000t1', '00000000-0000-0000-0000-0000000000t2', 'restricted');
+    values (gen_random_uuid(), '00000000-0000-4000-8000-00000000a001', '00000000-0000-4000-8000-00000000a002', 'restricted');
     raise exception 'restricted DM should fail';
   exception
     when sqlstate 'PGRST' then

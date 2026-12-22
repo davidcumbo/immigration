@@ -3,9 +3,18 @@
 
 begin;
 
-select case when public.trust_guarantee_claim('100% visa guaranteed') then 'claim-ok' else 'claim-miss' end;
-select case when public.business_website_host('https://www.example.org/jobs') = 'example.org' then 'host-ok' else 'host-miss' end;
-select case when public.business_website_host('https://gmail.com') is null then 'free-mail-ok' else 'free-mail-miss' end;
+do $$
+begin
+  if not public.trust_guarantee_claim('100% visa guaranteed') then
+    raise exception 'guarantee claim was not recognized';
+  end if;
+  if public.business_website_host('https://www.example.org/jobs') is distinct from 'example.org' then
+    raise exception 'website host was not read';
+  end if;
+  if public.business_website_host('https://gmail.com') is not null then
+    raise exception 'free-mail host was treated as a company site';
+  end if;
+end $$;
 
 insert into auth.users (id, email, email_confirmed_at) values
   ('10000000-0000-4000-8000-000000000001', 'jobs@example.org', now()),
@@ -103,4 +112,5 @@ update public.trust_levels set level = 3 where user_id = '10000000-0000-4000-800
 insert into public.menu_services (menu_id, name, description, price, time, includes, requirements)
 values ('60000000-0000-4000-8000-000000000001', 'Visa file', 'Prepare the file', 80, '2 weeks', array['forms'], array['travel']);
 
+do $$ begin raise notice 'PASSED trust_business_gates'; end $$;
 rollback;

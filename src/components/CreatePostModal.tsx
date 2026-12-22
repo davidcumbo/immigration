@@ -1100,6 +1100,8 @@ export function CreatePostModal({ session, avatarUrl: _avatarUrl, onClose, editP
           addToast(t('externalVideoMissing') || 'Esse vídeo não existe ou está privado.', 'error');
         } else if (err instanceof WorkerApiError && err.code === 'EXTERNAL_VIDEO_CLAIM') {
           addToast(t('externalVideoClaim') || 'Um vídeo não pode prometer visto ou emprego garantido.', 'error');
+        } else if (err instanceof WorkerApiError && err.code === 'EXTERNAL_VIDEO_UNCONFIRMED') {
+          addToast(t('externalVideoUnconfirmed') || 'Não foi possível confirmar esse vídeo. Tenta de novo.', 'error');
         } else {
           addToast(t('errorPosting'), 'error');
         }

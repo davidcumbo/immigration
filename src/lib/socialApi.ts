@@ -21,6 +21,7 @@ export type WorkerErrorCode =
   | 'CONFLICT'
   | 'EXTERNAL_VIDEO_MISSING'
   | 'EXTERNAL_VIDEO_CLAIM'
+  | 'EXTERNAL_VIDEO_UNCONFIRMED'
   | 'SERVER_ERROR';
 
 export class WorkerApiError extends Error {

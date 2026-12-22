@@ -930,6 +930,7 @@ const so: Record<string, string> = {
   "errorPosting": "Khalad dhajinta",
   "externalVideoMissing": "Fiidiyowgaas ma jiro ama waa mid gaar ah.",
   "externalVideoClaim": "Fiidiyowgu ma ballan qaadi karo fiiso ama shaqo la hubo.",
+  "externalVideoUnconfirmed": "Fiidiyowga lama xaqiijin karin. Mar kale isku day.",
   "serviceCreated": "Adeeggu si guul leh ayaa loo abuuray!",
   "errorCreatingService": "Khalad abuurista adeegga",
   "confirmDeleteService": "Ma hubtaa inaad doonayso inaad tirtirto adeegan?",

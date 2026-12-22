@@ -930,6 +930,7 @@ const zgh: Record<string, string> = {
   "errorPosting": "ⵜⴰⵏⵇⵇⵉⴹⵜ ⴳ ⵓⵙⵏⴼⵍ",
   "externalVideoMissing": "ⴰⴼⵉⵍⵎ ⴰⵏ ⵓⵔ ⵉⵍⵍⵉ ⵏⵖ ⵉⴳⴰ ⵡⵉⵏ ⵢⴰⵏ.",
   "externalVideoClaim": "ⴰⴼⵉⵍⵎ ⵓⵔ ⵉⵣⵎⵎⵔ ⴰⴷ ⵉⵙⵙⵉⵜⵎ visa ⵏⵖ ⵜⴰⵡⵓⵔⵉ ⵉⵜⵜⵓⵙⵏⵜⵏ.",
+  "externalVideoUnconfirmed": "Ur izmir ad ittwassen ufilm. Ɛreḍ tikkelt nniḍen.",
   "serviceCreated": "ⵢⵓⵙⴽⵓⴼ ⵓⵙⵙⵔⵓⴳ !",
   "errorCreatingService": "ⵜⴰⵏⵇⵇⵉⴹⵜ ⴳ ⵓⵙⵏⴼⵍ ⵏ ⵓⵙⴱⴱⴰⴱ",
   "confirmDeleteService": "ⵉⵙ ⵜⵓⴷⴷⵉⴷ ⴰⴷ ⵜⵙⵓⵜⵔⵜ ⴰⴷ ⵜⴱⴹⵓ ⵜⴰⵣⵣⴰⵏⵉⵏ ⴰⴷ ?",

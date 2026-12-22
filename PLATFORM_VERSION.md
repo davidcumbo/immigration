@@ -2,10 +2,16 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.453** |
-| **Name** | **Trust cache keys in use** |
+| **Version** | **1.0.454** |
+| **Name** | **External video insert check** |
 | **Declared** | 2026-12-22
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
+
+## 1.0.454 — External video insert check
+
+- A video post is stored only after the Worker confirmed the video and recorded that check with its signature
+- A member token alone cannot record the check
+- The composer says when the check could not be saved
 
 ## 1.0.453 — Trust cache keys in use
 

@@ -943,6 +943,7 @@ const fr: Record<string, string> = {
   "errorPosting": "Erreur lors de la publication",
   "externalVideoMissing": "Cette vidéo est introuvable ou privée.",
   "externalVideoClaim": "Une vidéo ne peut pas promettre un visa ou un emploi garanti.",
+  "externalVideoUnconfirmed": "Impossible de confirmer cette vidéo. Réessaie.",
   "serviceCreated": "Service créé avec succès !",
   "errorCreatingService": "Erreur lors de la création du service",
   "confirmDeleteService": "Êtes-vous sûr de vouloir supprimer ce service ?",
