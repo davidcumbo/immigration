@@ -744,6 +744,7 @@ const ff: Record<string, string> = {
   "groupChatRestore": "Lornugo",
   "groupActionNotAllowed": "A alaa yamiroore waɗde ɗum.",
   "groupTopicCreateFailed": "Toɓɓere ndee waawaa soseede. Tiiɗno enndu kadi.",
+  "groupTopicFrozen": "Tiitoonde ndee darii ngam yeewtaade.",
   "groupTopicDeleted": "Tiitoonde ndee momtaama.",
   "groupTopicDeleteFailed": "Tiitoonde ndee waawaa momteede. Tiiɗno enndu kadi.",
   "groupMessageSendFailed": "Mesaas oo waawaa neldeede. Tiiɗno enndu kadi.",

@@ -757,6 +757,7 @@ const fr: Record<string, string> = {
   "groupChatRestore": "Réduire",
   "groupActionNotAllowed": "Vous n'avez pas la permission de faire cela.",
   "groupTopicCreateFailed": "Le sujet n'a pas pu être créé. Réessayez.",
+  "groupTopicFrozen": "Ce sujet est gelé pour examen.",
   "groupTopicDeleted": "Sujet supprimé.",
   "groupTopicDeleteFailed": "Le sujet n'a pas pu être supprimé. Réessayez.",
   "groupMessageSendFailed": "Le message n'a pas pu être envoyé. Réessayez.",

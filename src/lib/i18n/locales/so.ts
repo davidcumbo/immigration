@@ -744,6 +744,7 @@ const so: Record<string, string> = {
   "groupChatRestore": "Soo celi",
   "groupActionNotAllowed": "Ogolaansho uma lihid inaad tan samayso.",
   "groupTopicCreateFailed": "Mawduuca lama abuuri karo Fadlan isku day mar kale",
+  "groupTopicFrozen": "Mawduucan waa la barafeeyay si loo eego.",
   "groupTopicDeleted": "Mawduuca waa la tirtiray",
   "groupTopicDeleteFailed": "Mawduuca waa la tirtiri waayay Fadlan isku day mar kale",
   "groupMessageSendFailed": "Fariinta waa la diri waayay Fadlan isku day mar kale",

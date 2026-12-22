@@ -744,6 +744,7 @@ const kg: Record<string, string> = {
   "groupChatRestore": "Kuvutula",
   "groupActionNotAllowed": "Nge kele na nswa ve ya kusala mambu yai.",
   "groupTopicCreateFailed": "Ntu-dyambu lendaka kusalama ve. Meka diaka.",
+  "groupTopicFrozen": "Tema yayi ikele ya kangama sambu na kutala.",
   "groupTopicDeleted": "Bo me katula ntu-diambu.",
   "groupTopicDeleteFailed": "Ntu-dyambu lendaka kukatuka ve. Meka diaka.",
   "groupMessageSendFailed": "Nsangu lendaka ve kutindama. Meka diaka.",

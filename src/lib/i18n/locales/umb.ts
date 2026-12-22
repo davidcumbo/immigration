@@ -744,6 +744,7 @@ const umb: Record<string, string> = {
   "groupChatRestore": "Ku vutuka",
   "groupActionNotAllowed": "Ove don't okukwete okutambula ku okulinga eci.",
   "groupTopicCreateFailed": "The onduko couldn't okukala ca panga. Nda seteka vali.",
+  "groupTopicFrozen": "O tema eyi yi ri congelada ku revisão.",
   "groupTopicDeleted": "Onduko ca tunda.",
   "groupTopicDeleteFailed": "The onduko couldn't okukala ca tunda. Nda seteka vali.",
   "groupMessageSendFailed": "The esapulo couldn't okukala ca tuma. Nda seteka vali.",

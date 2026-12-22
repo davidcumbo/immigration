@@ -744,6 +744,7 @@ const ha: Record<string, string> = {
   "groupChatRestore": "Maido",
   "groupActionNotAllowed": "Ba ku da izinin yin wannan.",
   "groupTopicCreateFailed": "Ba a iya ƙirƙirar batun ba. Da fatan za a sake gwadawa.",
+  "groupTopicFrozen": "An daskarar da wannan batu don dubawa.",
   "groupTopicDeleted": "An share batun.",
   "groupTopicDeleteFailed": "Ba a iya share batun ba. Da fatan za a sake gwadawa.",
   "groupMessageSendFailed": "Ba a iya aika saƙon ba. Da fatan za a sake gwadawa.",

@@ -744,6 +744,7 @@ const fon: Record<string, string> = {
   "groupChatRestore": "Ɖyɔ́n",
   "groupActionNotAllowed": "A ɖó acɛ bo na wà nǔ elɔ ǎ.",
   "groupTopicCreateFailed": "Topic ɔ sixu blo ă. Kɛnklɛn bo lɛ vɔ tɛnkpɔn.",
+  "groupTopicFrozen": "Nǔ e ɖò fí é wá cí céjí nú gbéjé.",
   "groupTopicDeleted": "È súnsún xota ɔ.",
   "groupTopicDeleteFailed": "È sixu súnsún xota ɔ ǎ. Kɛnklɛn bo lɛ vɔ tɛnkpɔn.",
   "groupMessageSendFailed": "È sixu sɛ́ wɛn ɔ dó ǎ. Kɛnklɛn bo lɛ vɔ tɛnkpɔn.",

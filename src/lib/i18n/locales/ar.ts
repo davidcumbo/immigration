@@ -744,6 +744,7 @@ const ar: Record<string, string> = {
   "groupChatRestore": "يعيد",
   "groupActionNotAllowed": "ليس لديك الإذن للقيام بذلك.",
   "groupTopicCreateFailed": "لا يمكن إنشاء الموضوع. يرجى المحاولة مرة أخرى.",
+  "groupTopicFrozen": "هذا الموضوع مجمّد للمراجعة.",
   "groupTopicDeleted": "تم حذف الموضوع.",
   "groupTopicDeleteFailed": "لا يمكن حذف الموضوع. يرجى المحاولة مرة أخرى.",
   "groupMessageSendFailed": "تعذر إرسال الرسالة. يرجى المحاولة مرة أخرى.",

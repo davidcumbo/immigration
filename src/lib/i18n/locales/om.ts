@@ -744,6 +744,7 @@ const om: Record<string, string> = {
   "groupChatRestore": "Deebisaa",
   "groupActionNotAllowed": "Kana gochuuf hayyama hin qabdu.",
   "groupTopicCreateFailed": "Mata dureen uumamuu hin dandeenye. Mee irra deebi'ii yaalaa.",
+  "groupTopicFrozen": "Mata dureen kun gamaaggamaaf dhaabbateera.",
   "groupTopicDeleted": "Mata dureen haqame.",
   "groupTopicDeleteFailed": "Mata dureen sun haqamuu hin dandeenye. Mee irra deebi'ii yaalaa.",
   "groupMessageSendFailed": "Ergaan ergamuu hin dandeenye. Mee irra deebi'ii yaalaa.",
