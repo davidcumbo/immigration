@@ -2,10 +2,15 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.451** |
-| **Name** | **Feed thumbs and feed images** |
+| **Version** | **1.0.452** |
+| **Name** | **Staff trust board** |
 | **Declared** | 2026-12-22
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
+
+## 1.0.452 — Staff trust board
+
+- Staff can record a strike, decide an appeal, and limit the reach of a post, story, or Short
+- The staff console is a separate deploy from Pages
 
 ## 1.0.451 — Feed thumbs and feed images
 
