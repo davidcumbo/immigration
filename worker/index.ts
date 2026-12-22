@@ -191,7 +191,8 @@ import { ACCOUNT_EXIT_HOLD_ROUTE, handleAccountExitHold } from './account/exitHo
 import { NOTIFICATION_PREFERENCES_ROUTE, handleNotificationPreferences } from './account/notifications';
 import { GUIDE_ROUTE, handleGuide } from './account/guide';
 import { ACCOUNT_STANDING_ROUTE, handleAccountStanding } from './account/standing';
-import { parseTrustSnapshot, trustDmCaps } from './trust/dmCaps';
+import { trustDmCaps } from './trust/dmCaps';
+import { trustGateSnapshotCached } from './trust/standingCache';
 import { handleAuthRequest, type AuthGatewayDeps } from './auth/gateway';
 import { denyAuthUser, isAuthDenied } from './auth/denylist';
 import { applyAuthGuard, parseAuthGuardOp, type AuthGuardOp, type AuthGuardResult, type AuthGuardState } from './auth/guard';
@@ -291,6 +292,7 @@ import { bumpCounter, markSeenWithCounts } from './cache/redisStructures';
 import { invalidateViewerVector, refreshFeedPools } from './feed/leaves';
 import { runDatabaseJobs } from './jobs/dbJobs';
 import { runSuggestionNotify } from './jobs/suggestionNotify';
+import { runTrustJobs } from './jobs/trustJobs';
 import { SHORTS_VIRAL_ROUTE, handleShortsViral } from './shortsFeed';
 import { ORG_PAGE_ROUTE, handleOrgPage } from './orgPage';
 import { GROUP_STORIES_ROUTE, handleGroupStories } from './groups/stories';
@@ -505,6 +507,8 @@ export interface Env extends EngagementEnv, ApiMetricsEnv, HomeApiEnv, DbEventsE
   DB_JOBS?: string;
   /** "off" (default) | "on": suggestion_notify_tick for people/community notices. */
   SUGGESTION_NOTIFY?: string;
+  /** "off" (default) | "on": trust_jobs_tick (expire locks, strike decay, L0→L1 / L1→L2). */
+  TRUST_JOBS?: string;
   /**
    * "off" (default) | "on": serve GET /api/shorts/viral from the edge, ranking the shared pool the
    * cron already keeps instead of letting every viewer re-run `shorts_viral_feed` in Postgres
@@ -2565,8 +2569,11 @@ async function allowMessageCreate(
   token: string,
   env: Env,
 ): Promise<{ allowed: boolean; retryAfterSeconds: number; code?: string }> {
-  const snap = await callUserRpc("trust_my_snapshot", {}, token, env).catch(() => null);
-  const { level, restrictedDm } = parseTrustSnapshot(snap?.ok ? snap.data : null);
+  const { level, restrictedDm } = await trustGateSnapshotCached(env, {
+    userId,
+    token,
+    call: (name, body, tok) => callUserRpc(name, body, tok, env),
+  });
   if (restrictedDm) {
     return { allowed: false, retryAfterSeconds: 0, code: "TRUST_RESTRICTED" };
   }
@@ -9186,6 +9193,18 @@ const handlers = {
           }
         },
         (error) => console.error("Suggestion notify failed:", (error as Error)?.name),
+      ),
+    );
+    // Trust maintenance (expire locks, strike decay, level-up). Born off until
+    // 20261215200000_trust_jobs_tick.sql is applied and TRUST_JOBS is set on.
+    ctx.waitUntil(
+      runTrustJobs(env, event.scheduledTime).then(
+        (outcome) => {
+          if (outcome.enabled && outcome.status && outcome.status >= 400) {
+            console.log(JSON.stringify({ msg: "trust_jobs", status: outcome.status }));
+          }
+        },
+        (error) => console.error("Trust jobs failed:", (error as Error)?.name),
       ),
     );
     // Video mentoring's sessions (worker/mentoring/provision.ts): materialized, given their meeting
