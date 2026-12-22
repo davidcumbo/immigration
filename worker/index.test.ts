@@ -2374,6 +2374,7 @@ describe('Social toggle writes (production hardening)', () => {
     insertBody?: unknown;
     deleteStatus?: number;
     hasPendingCompliance?: boolean;
+    trustLevel?: number;
   } = {}) {
     const calls: { url: string; method: string; body?: string }[] = [];
     vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -2387,6 +2388,9 @@ describe('Social toggle writes (production hardening)', () => {
       }
       if (url.includes('/rest/v1/rpc/has_pending_compliance')) {
         return Response.json(opts.hasPendingCompliance ?? false);
+      }
+      if (url.includes('/rest/v1/rpc/trust_my_snapshot')) {
+        return Response.json({ level: opts.trustLevel ?? 1, restricted_dm: false });
       }
       if (method === 'POST' && url.includes('/rest/v1/')) {
         return new Response(
@@ -2998,6 +3002,7 @@ describe('Comment writes (production hardening)', () => {
     insertErrorBody?: unknown;
     deleteStatus?: number;
     hasPendingCompliance?: boolean;
+    trustLevel?: number;
   } = {}) {
     const calls: { url: string; method: string; body?: string }[] = [];
     vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -3009,6 +3014,9 @@ describe('Comment writes (production hardening)', () => {
       }
       if (url.includes('/rest/v1/rpc/has_pending_compliance')) {
         return Response.json(opts.hasPendingCompliance ?? false);
+      }
+      if (url.includes('/rest/v1/rpc/trust_my_snapshot')) {
+        return Response.json({ level: opts.trustLevel ?? 1, restricted_dm: false });
       }
       if (method === 'POST' && url.includes('/rest/v1/')) {
         if (opts.insertStatus && opts.insertStatus >= 400) {
@@ -3096,6 +3104,18 @@ describe('Comment writes (production hardening)', () => {
       mediaUrl: '/media/audios/other-user/x.webm',
     });
     expect(stolen.status).toBe(400);
+  });
+
+  it('refuses a link in a comment from a new account', async () => {
+    const calls = stubCommentFetch({ userId: 'user-1', trustLevel: 0 });
+    const response = await post('/api/social/comment', {
+      postId: POST_ID,
+      content: 'vê https://example.test/x',
+    });
+    const body = await response.json() as { code: string };
+    expect(response.status).toBe(403);
+    expect(body.code).toBe('TRUST_L0_LINK');
+    expect(calls.some((c) => c.url.includes('/rest/v1/comments'))).toBe(false);
   });
 
   it('creates a comment, preserving the client-generated id and deriving the author from the session', async () => {
