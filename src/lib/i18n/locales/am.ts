@@ -758,6 +758,7 @@ const am: Record<string, string> = {
   "groupChatRestore": "መልስ",
   "groupActionNotAllowed": "ይህን ለማድረግ ፈቃድ የለዎትም።",
   "groupTopicCreateFailed": "ርዕሱን መፍጠር አልተቻለም። እንደገና ሞክሩ።",
+  "groupTopicFrozen": "ይህ ርዕስ ለግምገማ ታግዷል።",
   "groupTopicDeleted": "ርዕስ ተሰርዟል።",
   "groupTopicDeleteFailed": "ርዕሱን ማስወገድ አልተቻለም። እንደገና ሞክሩ።",
   "groupMessageSendFailed": "መልዕክት ላክ አልተቻለም። እንደገና ሞክሩ።",

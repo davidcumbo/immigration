@@ -744,6 +744,7 @@ const zgh: Record<string, string> = {
   "groupChatRestore": "ⵙⴻⵍⵀⵓ",
   "groupActionNotAllowed": "ⵓⵔ ⵜⴻⵙⵄⵉⴹ ⴰⵔⴰ ⵜⵜⴻⵙⵔⵉⵃ ⴰⴷ ⵜⵅⴻⴷⵎⴻⴹ ⴰⵢⴰ.",
   "groupTopicCreateFailed": "ⴰⵙⴻⵏⵜⴻⵍ ⵓⵔ ⵢⴻⵣⵎⵉⵔ ⴰⵔⴰ ⴰⴷ ⵢⴻⵜⵜⵡⴰⵅⵍⴻⵇ. ⵜⵜⵅⵉⵍⴽ ⵄⵔⴻⴹ ⵜⵉⴽⴽⴻⵍⵜ ⵏⵏⵉⴹⴻⵏ.",
+  "groupTopicFrozen": "ⴰⵙⵏⵜⵍ ⴰⴷ ⵉⵜⵜⵓⵙⵏⵏⵓⴱⴳ ⵉ ⵓⵙⵏⵇⴷ.",
   "groupTopicDeleted": "ⴰⵙⴻⵏⵜⴻⵍ ⵢⴻⵜⵜⵡⴰⴽⴽⴻⵙ.",
   "groupTopicDeleteFailed": "ⴰⵙⴻⵏⵜⴻⵍ ⵓⵔ ⵢⴻⵣⵎⵉⵔ ⴰⵔⴰ ⴰⴷ ⵢⴻⵜⵜⵡⴰⴽⴽⴻⵙ. ⵜⵜⵅⵉⵍⴽ ⵄⵔⴻⴹ ⵜⵉⴽⴽⴻⵍⵜ ⵏⵏⵉⴹⴻⵏ.",
   "groupMessageSendFailed": "ⵉⵣⴻⵏⵏⵏⵉ ⵓⵔ ⵢⴻⵣⵎⵉⵔ ⴰⵔⴰ ⴰⴷ ⵢⴻⵜⵜⵡⴰⵣⴻⵏ. ⵜⵜⵅⵉⵍⴽ ⵄⵔⴻⴹ ⵜⵉⴽⴽⴻⵍⵜ ⵏⵏⵉⴹⴻⵏ.",

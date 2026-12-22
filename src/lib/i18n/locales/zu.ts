@@ -744,6 +744,7 @@ const zu: Record<string, string> = {
   "groupChatRestore": "Buyisela",
   "groupActionNotAllowed": "Awunayo imvume yokwenza lokhu.",
   "groupTopicCreateFailed": "Isihloko asikwazanga ukudalwa. Sicela uzame futhi.",
+  "groupTopicFrozen": "Lesi sihloko simiswe ukuze kubuyekezwe.",
   "groupTopicDeleted": "Isihloko sisusiwe.",
   "groupTopicDeleteFailed": "Isihloko asikwazanga ukususwa. Sicela uzame futhi.",
   "groupMessageSendFailed": "Umyalezo awukwazanga ukuthunyelwa. Sicela uzame futhi.",

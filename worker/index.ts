@@ -3138,6 +3138,13 @@ async function handleGroupMessageCreate(request: Request, env: Env, ctx: Executi
     return json({ error: COMPLIANCE_LOCK_MESSAGE, code: "FORBIDDEN" }, 423);
   }
 
+  if (typeof topicId === "string") {
+    const frozen = await callUserRpc("topic_is_frozen", { p_topic_id: topicId }, token, env).catch(() => null);
+    if (frozen?.ok && frozen.data === true) {
+      return json({ error: "This topic is frozen for review.", code: "TOPIC_FROZEN" }, 423);
+    }
+  }
+
   const payload: Record<string, unknown> = {
     id: messageId,
     group_id: groupId,

@@ -744,6 +744,7 @@ const wo: Record<string, string> = {
   "groupChatRestore": "Dellu ko ni mu nekkoon",
   "groupActionNotAllowed": "Amuloo sañ-sañu def lii.",
   "groupTopicCreateFailed": "Manul a sàkk téere bi. Defal koati.",
+  "groupTopicFrozen": "Mbir mi dañu ko dëj ngir seet ko.",
   "groupTopicDeleted": "Dañoo far ci mbir mi.",
   "groupTopicDeleteFailed": "Mënulñu far ci mbir mi. Dama lay ñaan nga dellu jéem ko.",
   "groupMessageSendFailed": "Mënul yónnee bataaxal bi. Kuwma nga ko defaat.",

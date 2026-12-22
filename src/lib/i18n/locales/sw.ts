@@ -751,6 +751,7 @@ const sw: Record<string, string> = {
   "groupChatRestore": "Rejesha",
   "groupActionNotAllowed": "Huna ruhusa ya kufanya hivi.",
   "groupTopicCreateFailed": "Mada haikuweza kuundwa. Tafadhali jaribu tena.",
+  "groupTopicFrozen": "Mada hii imegandishwa kwa ukaguzi.",
   "groupTopicDeleted": "Mada imefutwa.",
   "groupTopicDeleteFailed": "Mada haikuweza kufutwa. Tafadhali jaribu tena.",
   "groupMessageSendFailed": "Ujumbe haukuweza kutumwa. Tafadhali jaribu tena.",

@@ -757,6 +757,7 @@ const pt: Record<string, string> = {
   "groupChatRestore": "Restaurar",
   "groupActionNotAllowed": "Não tem permissão para fazer isto.",
   "groupTopicCreateFailed": "Não foi possível criar o tema. Tente de novo.",
+  "groupTopicFrozen": "Este tema está congelado para revisão.",
   "groupTopicDeleted": "Tema eliminado.",
   "groupTopicDeleteFailed": "Não foi possível eliminar o tema. Tente de novo.",
   "groupMessageSendFailed": "Não foi possível enviar a mensagem. Tente de novo.",

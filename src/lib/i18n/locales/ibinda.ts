@@ -744,6 +744,7 @@ const ibinda: Record<string, string> = {
   "groupChatRestore": "Restaurar",
   "groupActionNotAllowed": "ve tem permissão sambu na fazer isto.",
   "groupTopicCreateFailed": "ve foi possível sala o tema. Tente ya ya mpa.",
+  "groupTopicFrozen": "Tema yai ikele congeladu sambu na revisão.",
   "groupTopicDeleted": "Tema eliminado.",
   "groupTopicDeleteFailed": "Sujet ka yikatulwa ko. Mêka diaka.",
   "groupMessageSendFailed": "Nsangu yayi ka yitindwa ko. Mêka diaka.",
