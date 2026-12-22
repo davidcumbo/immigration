@@ -58,6 +58,22 @@ begin
          order by created_at desc
          limit 50
       ) a
+    ), '[]'::jsonb),
+    'frozen_topics', coalesce((
+      select jsonb_agg(jsonb_build_object(
+        'id', t.id,
+        'group_id', t.group_id,
+        'name', t.name,
+        'frozen_at', t.frozen_at
+      ) order by t.frozen_at desc)
+      from (
+        select id, group_id, name, frozen_at
+          from public.group_topics
+         where frozen_at is not null
+           and deleted_at is null
+         order by frozen_at desc
+         limit 50
+      ) t
     ), '[]'::jsonb)
   );
 end;
