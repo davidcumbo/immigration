@@ -1755,6 +1755,7 @@ const zgh: Record<string, string> = {
   "postSentForApproval": "ⵉⵜⵜⵓⵙⴽⴰⵔ ⵓⵙⵙⵓⴼⵖ ⵉ ⵓⵙⵙⵓⵎⵔ ⵏ ⵜⵎⵏⴽⴰⴹⵜ.",
   "postPendingApproval": "ⵜⴰⵎⵎⴰⵜⴰⵔⵜ ⵏ ⵓⵙⵓⴷⵙ ⵏ ⵜⵎⵙⵎⵓⵏⵜ — ⴽⵓⵍⵍⵉⴽ ⵉⵖ ⵜⵣⵎⵔⵜ ⴰⴷ ⵜⵜ ⵜⵥⵕⵉⵜ.",
   "postRejected": "ⵜⵜⵓⵙⵙⵓⴼⵖ ⵜⵉⵏⴰⵡⵜ — ⴽⵓⵍⵍⵉⴽ ⵉⵖ ⵜⵣⵎⵔⵜ ⴰⴷ ⵜⵜ-ⵜⵥⵕⵉⵜ.",
+  "postShadowbanned": "This post is visible only to you.",
   "adminModerationToggleTitle": "ⴰⵙⵖⵍ ⵏ ⵓⵙⵙⵓⵖⵍ",
   "adminModerationOnDesc": "ⵉⵎⵙⵓⴳⴰⵔ — ⴽⵓ ⵢⴰⵏ ⵙⴳ ⵜⵜⵓⵖⵉⵏⵉⵏ ⵉⵙⵖⵉ ⴰⴷ ⵉⵜⵜⵓⵙⵎⵖⵓⵔ ⴷⴰⵜ ⵏ ⵓⵙⵙⵓⴼⵖ ⵏⵏⵙ ⴳ ⵓⵙⴰⵜⵉ.",
   "adminModerationOffDesc": "ⵉⵜⵜⵓⵙⵜⴰ — ⴰⴷ ⵜⵜⵓⵙⴽⴰⵔⵏⵜ ⵜⵉⵏⴰⵡⵉⵏ ⵙ ⵓⵣⴳⵣⴰⵡ ⵖⵔ ⵓⵙⴰⵜⵉ, ⵓⵍⴰ ⵢⴰⵜ ⵜⴰⵎⴰⵣⵉⴳⵜ.",

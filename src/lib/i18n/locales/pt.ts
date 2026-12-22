@@ -1768,6 +1768,7 @@ const pt: Record<string, string> = {
   "postSentForApproval": "Pedido enviado para aprovação da equipa.",
   "postPendingApproval": "Aguarda aprovação da equipa — visível só para si.",
   "postRejected": "Publicação rejeitada — visível só para si.",
+  "postShadowbanned": "Esta publicação está visível só para si.",
   "adminModerationToggleTitle": "Sistema de aprovação de publicações",
   "adminModerationOnDesc": "Ativo — cada publicação precisa de aprovação antes de aparecer no feed.",
   "adminModerationOffDesc": "Desativado — as publicações vão diretas para o feed, sem revisão.",

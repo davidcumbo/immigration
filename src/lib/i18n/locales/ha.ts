@@ -1755,6 +1755,7 @@ const ha: Record<string, string> = {
   "postSentForApproval": "An aika don amincewar ƙungiyar.",
   "postPendingApproval": "Ana jiran amincewar ƙungiyar - kai kaɗai ne za ku iya gani.",
   "postRejected": "An ƙi aikawa - kawai za ku iya gani.",
+  "postShadowbanned": "Wannan wallafa tana gani a gare ka kaɗai.",
   "adminModerationToggleTitle": "Tsarin yarda bayan bayan",
   "adminModerationOnDesc": "Aiki - kowane post yana buƙatar amincewa kafin ya bayyana a cikin ciyarwar.",
   "adminModerationOffDesc": "An kashe - posts suna tafiya kai tsaye zuwa abincin, ba tare da bita ba.",

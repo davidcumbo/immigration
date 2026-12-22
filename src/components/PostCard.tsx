@@ -936,7 +936,9 @@ const PostCardImpl: React.FC<{
                 <span className="text-xs font-semibold text-foreground">
                   {post.status === 'pending'
                     ? (t('postPendingApproval') || 'Aguarda aprovação da equipa — visível só para si.')
-                    : (t('postRejected') || 'Publicação rejeitada — visível só para si.')}
+                    : post.status === 'shadowbanned'
+                      ? t('postShadowbanned')
+                      : (t('postRejected') || 'Publicação rejeitada — visível só para si.')}
                 </span>
               </div>
               {post.moderation_note && (
