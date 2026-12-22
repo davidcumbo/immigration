@@ -2,10 +2,15 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.442** |
-| **Name** | **Trust Redis cache + level-up cron** |
+| **Version** | **1.0.443** |
+| **Name** | **Private signed URLs expire in 5 minutes** |
 | **Declared** | 2026-12-22
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
+
+## 1.0.443 — Private signed URLs expire in 5 minutes
+
+- `SIGNED_URL_TTL` 3600 → 300 for `/private/…?exp&sig` (passport/journey docs)
+- Closes trust/safety audit C5 (1-hour leak window)
 
 ## 1.0.442 — Trust Redis cache + level-up cron
 
