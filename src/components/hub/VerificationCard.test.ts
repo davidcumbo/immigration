@@ -21,6 +21,9 @@ const COPY: Record<string, string> = vi.hoisted(() => ({
 vi.mock('../../lib/supabase', () => ({ supabase: { rpc: vi.fn(), from: vi.fn() } }));
 vi.mock('../../lib/LanguageContext', () => ({ useLanguage: () => ({ t: (key: string) => COPY[key] ?? key, language: 'en' }) }));
 vi.mock('../../lib/ToastContext', () => ({ useToast: () => ({ addToast: harness.addToast }) }));
+vi.mock('../../lib/storage', () => ({
+  uploadToR2: vi.fn(async (_bucket: string, file: File) => ({ key: `private/specialist-docs/viewer/${file.name}`, url: 'https://example.test/doc' })),
+}));
 vi.mock('../../lib/specialistVerification', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../lib/specialistVerification')>()),
   fetchVerificationState: harness.fetchVerificationState,
@@ -217,6 +220,11 @@ describe('the page\'s verification, as a dashboard card', () => {
     await fill(fieldOf('verifyRegistrationRequiredLabel'), 'CP 12345');
     await submit();
     expect(host!.querySelector('[role="alert"]')?.textContent).toBe('verifyErrLocationRequired');
+    await act(async () => {
+      buttonWith('share-location').click();
+    });
+    await submit();
+    expect(host!.querySelector('[role="alert"]')?.textContent).toBe('verifyErrDocsRequired');
     expect(harness.requestVerification).not.toHaveBeenCalled();
   });
 
@@ -234,6 +242,14 @@ describe('the page\'s verification, as a dashboard card', () => {
     await act(async () => {
       buttonWith('share-location').click();
     });
+    const files = Array.from(host!.querySelectorAll<HTMLInputElement>('input[type="file"]'));
+    const photo = new File([new Uint8Array([0xff, 0xd8, 0xff])], 'doc.jpg', { type: 'image/jpeg' });
+    for (const input of files) {
+      Object.defineProperty(input, 'files', { value: [photo] });
+      await act(async () => {
+        input.dispatchEvent(new Event('change', { bubbles: true }));
+      });
+    }
     await submit();
     expect(harness.requestVerification).toHaveBeenCalledWith({
       businessId: 'b1',
@@ -243,6 +259,9 @@ describe('the page\'s verification, as a dashboard card', () => {
       registrationNumber: '',
       websiteUrl: 'https://example.com',
       location: { latitude: 38.7, longitude: -9.1, accuracy: 12, at: '2026-10-31T10:00:00.000Z' },
+      idDocumentKey: 'private/specialist-docs/viewer/doc.jpg',
+      selfieKey: 'private/specialist-docs/viewer/doc.jpg',
+      professionKey: 'private/specialist-docs/viewer/doc.jpg',
     });
     expect(harness.addToast).toHaveBeenCalledWith('verifyRequestSent', 'success');
   });
@@ -254,6 +273,14 @@ describe('the page\'s verification, as a dashboard card', () => {
     await fill(fieldOf('verifyLegalName'), 'Daniel Paulo Lda');
     await fill(fieldOf('verifyCountry'), 'PT');
     await fill(fieldOf('verifyTaxId'), '123456789');
+    const files = Array.from(host!.querySelectorAll<HTMLInputElement>('input[type="file"]'));
+    const photo = new File([new Uint8Array([0xff, 0xd8, 0xff])], 'doc.jpg', { type: 'image/jpeg' });
+    for (const input of files) {
+      Object.defineProperty(input, 'files', { value: [photo] });
+      await act(async () => {
+        input.dispatchEvent(new Event('change', { bubbles: true }));
+      });
+    }
     await submit();
     expect(host!.querySelector('[role="alert"]')?.textContent).toBe('verifyErrAlreadyPending');
     expect(host!.querySelector('[role="alert"]')?.className).toContain('text-error');

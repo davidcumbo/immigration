@@ -15,6 +15,7 @@ import {
   type VerificationStatus,
 } from '../../lib/specialistVerification';
 import type { HubBusinessProfile } from '../../lib/professionalHub';
+import { uploadToR2 } from '../../lib/storage';
 import { cn } from '../../lib/utils';
 import { DashCard } from '../../dashboard/DashKit';
 import '../../dashboard/hub-panfilo.css';
@@ -134,6 +135,9 @@ function VerificationRequestForm({ business, state }: { business: HubBusinessPro
   const [registration, setRegistration] = useState(previous?.registration_number ?? '');
   const [website, setWebsite] = useState(previous?.website_url ?? '');
   const [location, setLocation] = useState<DeviceLocation | null>(null);
+  const [idDocument, setIdDocument] = useState<File | null>(null);
+  const [selfie, setSelfie] = useState<File | null>(null);
+  const [profession, setProfession] = useState<File | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const { policies } = state;
@@ -147,6 +151,7 @@ function VerificationRequestForm({ business, state }: { business: HubBusinessPro
     if (website.trim() && !VERIFICATION_WEBSITE_RE.test(website.trim())) return 'verifyErrWebsite';
     if (policies.require_website && !website.trim()) return 'verifyErrWebsiteRequired';
     if (policies.require_location && !location) return 'verifyErrLocationRequired';
+    if (!idDocument || !selfie || !profession) return 'verifyErrDocsRequired';
     return null;
   }
 
@@ -160,6 +165,11 @@ function VerificationRequestForm({ business, state }: { business: HubBusinessPro
     setBusy(true);
     setError(null);
     try {
+      const [idDoc, selfieDoc, professionDoc] = await Promise.all([
+        uploadToR2('specialist-docs', idDocument!, { private: true }),
+        uploadToR2('specialist-docs', selfie!, { private: true }),
+        uploadToR2('specialist-docs', profession!, { private: true }),
+      ]);
       await requestVerification({
         businessId: business.id,
         legalName,
@@ -168,6 +178,9 @@ function VerificationRequestForm({ business, state }: { business: HubBusinessPro
         registrationNumber: registration,
         websiteUrl: website,
         location,
+        idDocumentKey: idDoc.key,
+        selfieKey: selfieDoc.key,
+        professionKey: professionDoc.key,
       });
       addToast(t('verifyRequestSent') || 'Pedido de verificação enviado.', 'success');
       await queryClient.invalidateQueries({ queryKey: queryKeys.business.verification(business.id) });
@@ -214,6 +227,18 @@ function VerificationRequestForm({ business, state }: { business: HubBusinessPro
           className="sm:col-span-2"
         />
       </div>
+      <label className="hubd-label">
+        {t('verifyDocId') || 'Documento de identidade'}
+        <input className="dash-input" type="file" accept="image/jpeg,image/png,image/webp" onChange={(event) => setIdDocument(event.target.files?.[0] ?? null)} />
+      </label>
+      <label className="hubd-label">
+        {t('verifyDocSelfie') || 'Selfie'}
+        <input className="dash-input" type="file" accept="image/jpeg,image/png,image/webp" onChange={(event) => setSelfie(event.target.files?.[0] ?? null)} />
+      </label>
+      <label className="hubd-label">
+        {t('verifyDocProfession') || 'Prova da profissão'}
+        <input className="dash-input" type="file" accept="image/jpeg,image/png,image/webp" onChange={(event) => setProfession(event.target.files?.[0] ?? null)} />
+      </label>
       <DeviceLocationCapture
         required={policies.require_location}
         why={t('verifyLocationWhy') || 'Enviada uma única vez, com este pedido, para ajudar o HIMMIH TRIP a confirmar que é real. Só a equipa HIMMIH TRIP a vê.'}

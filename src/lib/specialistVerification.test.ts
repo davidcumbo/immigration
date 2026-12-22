@@ -70,9 +70,17 @@ describe('what the request sends', () => {
   });
 
   it('empty optional fields are left to the database defaults, never sent as empty strings', async () => {
-    await requestVerification({ businessId: 'b1', legalName: '  Ana Silva ', countryCode: 'PT', taxId: '123456789', registrationNumber: ' ', websiteUrl: '' });
+    await requestVerification({
+      businessId: 'b1', legalName: '  Ana Silva ', countryCode: 'PT', taxId: '123456789', registrationNumber: ' ', websiteUrl: '',
+      idDocumentKey: 'private/specialist-docs/u/00000000-0000-4000-8000-000000000001.jpg',
+      selfieKey: 'private/specialist-docs/u/00000000-0000-4000-8000-000000000002.jpg',
+      professionKey: 'private/specialist-docs/u/00000000-0000-4000-8000-000000000003.jpg',
+    });
     expect(rpc).toHaveBeenCalledWith('specialist_request_verification', {
       p_business_id: 'b1', p_legal_name: 'Ana Silva', p_country_code: 'PT', p_tax_id: '123456789',
+      p_id_document_key: 'private/specialist-docs/u/00000000-0000-4000-8000-000000000001.jpg',
+      p_selfie_key: 'private/specialist-docs/u/00000000-0000-4000-8000-000000000002.jpg',
+      p_profession_key: 'private/specialist-docs/u/00000000-0000-4000-8000-000000000003.jpg',
     });
   });
 
@@ -80,6 +88,9 @@ describe('what the request sends', () => {
     await requestVerification({
       businessId: 'b1', legalName: 'Ana Silva', countryCode: 'PT', taxId: '123456789',
       location: { latitude: 38.7, longitude: -9.1, accuracy: 12, at: '2026-10-06T10:00:00.000Z' },
+      idDocumentKey: 'private/specialist-docs/u/00000000-0000-4000-8000-000000000001.jpg',
+      selfieKey: 'private/specialist-docs/u/00000000-0000-4000-8000-000000000002.jpg',
+      professionKey: 'private/specialist-docs/u/00000000-0000-4000-8000-000000000003.jpg',
     });
     expect(rpc.mock.calls[0][1]).toMatchObject({ p_latitude: 38.7, p_longitude: -9.1, p_accuracy_m: 12, p_located_at: '2026-10-06T10:00:00.000Z' });
   });
@@ -94,7 +105,12 @@ describe('what the request sends', () => {
 
   it('a refusal reaches the caller as it came', async () => {
     rpc.mockResolvedValue({ data: null, error: { hint: 'already_pending', message: '{}' } });
-    await expect(requestVerification({ businessId: 'b1', legalName: 'Ana', countryCode: 'PT', taxId: '123456789' }))
+    await expect(requestVerification({
+      businessId: 'b1', legalName: 'Ana', countryCode: 'PT', taxId: '123456789',
+      idDocumentKey: 'private/specialist-docs/u/00000000-0000-4000-8000-000000000001.jpg',
+      selfieKey: 'private/specialist-docs/u/00000000-0000-4000-8000-000000000002.jpg',
+      professionKey: 'private/specialist-docs/u/00000000-0000-4000-8000-000000000003.jpg',
+    }))
       .rejects.toMatchObject({ hint: 'already_pending' });
   });
 });

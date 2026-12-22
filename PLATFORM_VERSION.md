@@ -2,10 +2,15 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.448** |
-| **Name** | **Topic freeze and external video check** |
+| **Version** | **1.0.449** |
+| **Name** | **Service badge and private specialist documents** |
 | **Declared** | 2026-12-22
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
+
+## 1.0.449 — Service badge and private specialist documents
+
+- A new service requires the verified specialist badge
+- Badge documents stay in private storage and open only through a short signed URL
 
 ## 1.0.448 — Topic freeze and external video check
 
