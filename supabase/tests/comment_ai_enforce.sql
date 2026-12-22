@@ -55,9 +55,8 @@ begin
   end if;
 
   v := public.moderation_ai_enforce('comment', '00000000-0000-0000-0000-00000000c0b1', 'flagged', 'ai_flagged:golpe');
-  select hidden_at into v_hidden from public.comments where id = '00000000-0000-0000-0000-00000000c0b1';
-  if v_hidden is null then
-    raise exception 'flagged must hide the comment';
+  if (select reach from public.comments where id = '00000000-0000-0000-0000-00000000c0b1') <> 0.1 then
+    raise exception 'flagged must lower reach';
   end if;
 
   -- Second call must not open a second pending queue row.
@@ -76,7 +75,14 @@ begin
   perform set_config('request.jwt.claims', json_build_object('sub', '00000000-0000-0000-0000-00000000c002', 'role', 'authenticated')::text, true);
   select count(*) into v_seen from public.comments where id = '00000000-0000-0000-0000-00000000c0b1';
   if v_seen <> 0 then
-    raise exception 'viewer must not see a hidden comment';
+    raise exception 'viewer must not see a shadowbanned comment';
+  end if;
+
+  perform set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000c001', true);
+  perform set_config('request.jwt.claims', json_build_object('sub', '00000000-0000-0000-0000-00000000c001', 'role', 'authenticated')::text, true);
+  select count(*) into v_seen from public.comments where id = '00000000-0000-0000-0000-00000000c0b1';
+  if v_seen <> 1 then
+    raise exception 'author must still see their shadowbanned comment';
   end if;
 end $$;
 
