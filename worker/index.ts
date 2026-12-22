@@ -193,7 +193,7 @@ import { GUIDE_ROUTE, handleGuide } from './account/guide';
 import { ACCOUNT_STANDING_ROUTE, handleAccountStanding } from './account/standing';
 import { ACCOUNT_APPEAL_ROUTE, handleAccountAppeal } from './account/appeal';
 import { LISTING_REPORT_ROUTE, handleListingReport } from './trust/listingReport';
-import { TRUST_APPEAL_DECIDE_ROUTE, TRUST_BOARD_ROUTE, TRUST_SHADOWBAN_ROUTE, TRUST_STRIKE_ROUTE, handleTrustAppealDecide, handleTrustBoard, handleTrustShadowban, handleTrustStrike } from './trust/staffBoard';
+import { TRUST_APPEAL_DECIDE_ROUTE, TRUST_BOARD_ROUTE, TRUST_SHADOWBAN_ROUTE, TRUST_STRIKE_ROUTE, TRUST_UNFREEZE_ROUTE, handleTrustAppealDecide, handleTrustBoard, handleTrustShadowban, handleTrustStrike, handleTrustUnfreeze } from './trust/staffBoard';
 import { parseTrustSnapshot, trustDmCaps } from './trust/dmCaps';
 import { trustGateSnapshotCached } from './trust/standingCache';
 import { setContentReach } from './trust/reach';
@@ -8570,6 +8570,15 @@ const handlers = {
           callUserRpc: (fn: string, args: Record<string, unknown>, token: string) => callUserRpc(fn, args, token, env),
           json,
           mirrorReach: (contentId: string, reach: number) => setContentReach(env, contentId, reach).then(() => undefined),
+        });
+      }
+      if (pathname === TRUST_UNFREEZE_ROUTE && request.method === "POST") {
+        return await handleTrustUnfreeze(request, {
+          getBearerToken,
+          getUserId: (t: string) => getUserId(t, env),
+          allowRateLimit: (key: string, kind: string, windowSeconds: number, max: number) => allowRateLimit(key, kind, windowSeconds, max, env),
+          callUserRpc: (fn: string, args: Record<string, unknown>, token: string) => callUserRpc(fn, args, token, env),
+          json,
         });
       }
       if (pathname === TRUST_APPEAL_DECIDE_ROUTE && request.method === "POST") {

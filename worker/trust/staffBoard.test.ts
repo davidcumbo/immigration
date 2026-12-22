@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { handleTrustAppealDecide, handleTrustBoard, handleTrustShadowban, handleTrustStrike } from './staffBoard';
+import { handleTrustAppealDecide, handleTrustBoard, handleTrustShadowban, handleTrustStrike, handleTrustUnfreeze } from './staffBoard';
 
 function deps(overrides: Partial<Parameters<typeof handleTrustBoard>[1]> = {}) {
   return {
@@ -84,6 +84,21 @@ describe('trust staff board', () => {
       p_user_id: '00000000-0000-4000-8000-000000000001',
       p_accept: false,
       p_note: 'sem prova',
+    }, 'tok');
+  });
+
+  it('reopens a frozen topic', async () => {
+    const d = deps({ callUserRpc: vi.fn(async () => ({ ok: true, status: 200, data: { ok: true } })) });
+    const response = await handleTrustUnfreeze(
+      new Request('https://example.test/api/console/trust-unfreeze', {
+        method: 'POST',
+        body: JSON.stringify({ topicId: '00000000-0000-4000-8000-000000000003' }),
+      }),
+      d,
+    );
+    expect(response.status).toBe(200);
+    expect(d.callUserRpc).toHaveBeenCalledWith('trust_unfreeze_topic', {
+      p_topic_id: '00000000-0000-4000-8000-000000000003',
     }, 'tok');
   });
 });

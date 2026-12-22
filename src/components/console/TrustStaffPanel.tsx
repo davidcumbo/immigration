@@ -7,6 +7,7 @@ import { DashCard } from '../../dashboard/DashKit';
 
 type QueueRow = { id: string; content_type: string; content_id: string; reason: string; status: string };
 type AppealRow = { user_id: string; reason: string; status: string };
+type FrozenTopic = { id: string; name: string; group_id: string };
 
 async function staffFetch(path: string, init?: RequestInit): Promise<Response | null> {
   const token = await freshAccessToken();
@@ -22,6 +23,7 @@ export function TrustStaffPanel() {
   const { addToast } = useToast();
   const [queue, setQueue] = useState<QueueRow[]>([]);
   const [appeals, setAppeals] = useState<AppealRow[]>([]);
+  const [frozen, setFrozen] = useState<FrozenTopic[]>([]);
   const [userId, setUserId] = useState('');
   const [reason, setReason] = useState('');
   const [contentType, setContentType] = useState<'post' | 'story' | 'short'>('post');
@@ -30,9 +32,10 @@ export function TrustStaffPanel() {
   const reload = useCallback(async () => {
     const response = await staffFetch('/api/console/trust-board');
     if (!response?.ok) return;
-    const body = await response.json() as { queue?: QueueRow[]; appeals?: AppealRow[] };
+    const body = await response.json() as { queue?: QueueRow[]; appeals?: AppealRow[]; frozen_topics?: FrozenTopic[] };
     setQueue(Array.isArray(body.queue) ? body.queue : []);
     setAppeals(Array.isArray(body.appeals) ? body.appeals : []);
+    setFrozen(Array.isArray(body.frozen_topics) ? body.frozen_topics : []);
   }, []);
 
   useEffect(() => { void reload(); }, [reload]);
@@ -57,6 +60,15 @@ export function TrustStaffPanel() {
     addToast(response?.ok ? t('staffTrustShadowbanSaved') : t('staffTrustShadowbanFailed'), response?.ok ? 'success' : 'error');
   };
 
+  const unfreeze = async (topicId: string) => {
+    const response = await staffFetch('/api/console/trust-unfreeze', {
+      method: 'POST',
+      body: JSON.stringify({ topicId }),
+    });
+    addToast(response?.ok ? t('staffTrustUnfreezeSaved') : t('staffTrustUnfreezeFailed'), response?.ok ? 'success' : 'error');
+    if (response?.ok) void reload();
+  };
+
   const decide = async (appealUserId: string, accept: boolean) => {
     const response = await staffFetch('/api/console/trust-appeal', {
       method: 'POST',
@@ -74,6 +86,15 @@ export function TrustStaffPanel() {
         {queue.map((row) => (
           <li key={row.id} className="text-xs font-semibold text-foreground">
             {row.content_type} · {row.reason}
+          </li>
+        ))}
+      </ul>
+      <p className="ui-row-desc">{t('staffTrustFrozen')}</p>
+      <ul className="space-y-2">
+        {frozen.map((row) => (
+          <li key={row.id} className="flex items-center justify-between gap-2">
+            <p className="text-xs font-semibold text-foreground">{row.name}</p>
+            <button type="button" className="ui-pill" onClick={() => void unfreeze(row.id)}>{t('staffTrustUnfreeze')}</button>
           </li>
         ))}
       </ul>

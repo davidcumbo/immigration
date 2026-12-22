@@ -4,6 +4,7 @@ export const TRUST_BOARD_ROUTE = '/api/console/trust-board';
 export const TRUST_STRIKE_ROUTE = '/api/console/trust-strike';
 export const TRUST_APPEAL_DECIDE_ROUTE = '/api/console/trust-appeal';
 export const TRUST_SHADOWBAN_ROUTE = '/api/console/trust-shadowban';
+export const TRUST_UNFREEZE_ROUTE = '/api/console/trust-unfreeze';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -34,7 +35,7 @@ export async function handleTrustBoard(request: Request, deps: TrustStaffDeps): 
   if (session instanceof Response) return session;
   const result = await deps.callUserRpc('trust_staff_board', {}, session.token);
   if (!result.ok) return deps.json({ error: 'Forbidden.', code: 'FORBIDDEN' }, result.status === 403 ? 403 : 502);
-  return deps.json(result.data ?? { queue: [], appeals: [] });
+  return deps.json(result.data ?? { queue: [], appeals: [], frozen_topics: [] });
 }
 
 export async function handleTrustStrike(request: Request, deps: TrustStaffDeps): Promise<Response> {
@@ -97,5 +98,23 @@ export async function handleTrustShadowban(request: Request, deps: TrustStaffDep
   if (!result.ok) return deps.json({ error: 'The item could not be limited.', code: 'SHADOWBAN_FAILED' }, result.status >= 400 ? result.status : 502);
   const limited = result.data && typeof result.data === 'object' && (result.data as { ok?: unknown }).ok !== false;
   if (limited && deps.mirrorReach) await deps.mirrorReach(contentId, 0.1).catch(() => undefined);
+  return deps.json(result.data ?? { ok: true });
+}
+
+export async function handleTrustUnfreeze(request: Request, deps: TrustStaffDeps): Promise<Response> {
+  if (request.method !== 'POST') return deps.json({ error: 'Method not allowed.' }, 405, { Allow: 'POST' });
+  const session = await staffSession(request, deps);
+  if (session instanceof Response) return session;
+  const parsed = await readBoundedJson(request, 1024);
+  if (!parsed || typeof parsed !== 'object') return deps.json({ error: 'Invalid request body.', code: 'INVALID_INPUT' }, 400);
+  const body = parsed as Record<string, unknown>;
+  const topicId = typeof body.topicId === 'string' ? body.topicId : '';
+  if (!UUID_RE.test(topicId)) {
+    return deps.json({ error: 'Choose a topic.', code: 'INVALID_INPUT' }, 422);
+  }
+  const result = await deps.callUserRpc('trust_unfreeze_topic', { p_topic_id: topicId }, session.token);
+  if (!result.ok) return deps.json({ error: 'The topic could not be reopened.', code: 'UNFREEZE_FAILED' }, result.status >= 400 ? result.status : 502);
+  const cleared = result.data && typeof result.data === 'object' && (result.data as { ok?: unknown }).ok !== false;
+  if (!cleared) return deps.json({ error: 'The topic could not be reopened.', code: 'UNFREEZE_FAILED' }, 404);
   return deps.json(result.data ?? { ok: true });
 }
