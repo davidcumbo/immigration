@@ -929,7 +929,7 @@ const kg: Record<string, string> = {
   "postCreated": "Poste me salama mbote!",
   "errorPosting": "Kifu ya kutula",
   "externalVideoMissing": "Video yina kele ve to kele ya muntu mosi.",
-  "externalVideoClaim": "Video lenda ve kutuba visa to kisalu ya nene.",
+  "externalVideoClaim": "Video lenda ve kutuba nde visa to kisalu kele ya kusikama.",
   "serviceCreated": "Service me salama mbote!",
   "errorCreatingService": "Kifu na kusala kisalu",
   "confirmDeleteService": "Keti nge ke zola kufwa kisalu yai?",
