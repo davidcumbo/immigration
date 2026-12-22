@@ -3291,6 +3291,8 @@ describe('Message writes (production hardening)', () => {
     hasPendingCompliance?: boolean;
     /** Trust snapshot for DM caps; default L1 so suites are not L0 day-capped. */
     trustSnapshot?: { level?: number; restricted_dm?: boolean } | null;
+    /** dating_dm_open; default true so existing DM tests stay on the social path. */
+    datingDmOpen?: boolean | 'missing';
   } = {}) {
     const calls: { url: string; method: string; body?: string }[] = [];
     vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -3316,6 +3318,12 @@ describe('Message writes (production hardening)', () => {
       }
       if (url.includes('/rest/v1/rpc/has_pending_compliance')) {
         return Response.json(opts.hasPendingCompliance ?? false);
+      }
+      if (url.includes('/rest/v1/rpc/dating_dm_open')) {
+        if (opts.datingDmOpen === 'missing') {
+          return new Response(JSON.stringify({ message: 'missing' }), { status: 404 });
+        }
+        return Response.json(opts.datingDmOpen ?? true);
       }
       if (method === 'POST' && url.includes('/rest/v1/')) {
         if (opts.insertStatus && opts.insertStatus >= 400) {
@@ -3462,6 +3470,22 @@ describe('Message writes (production hardening)', () => {
     const calls = stubMessageFetch({ userId: 'user-1', trustSnapshot: { level: 0 } });
     await post('/api/social/message', { receiverId: RECEIVER_ID, text: 'oi' });
     expect(calls.some((c) => c.url.includes('/rest/v1/rpc/trust_my_snapshot'))).toBe(true);
+  });
+
+  it('refuses a DM when a dating like is not yet mutual', async () => {
+    const calls = stubMessageFetch({ userId: 'user-1', datingDmOpen: false });
+    const response = await post('/api/social/message', { receiverId: RECEIVER_ID, text: 'oi' });
+    const body = await response.json() as { code: string };
+    expect(response.status).toBe(403);
+    expect(body.code).toBe('DATING_MATCH_REQUIRED');
+    expect(calls.some((c) => c.url.includes('/rest/v1/direct_messages'))).toBe(false);
+  });
+
+  it('still sends a DM when dating_dm_open is not deployed yet', async () => {
+    const calls = stubMessageFetch({ userId: 'user-1', datingDmOpen: 'missing' });
+    const response = await post('/api/social/message', { receiverId: RECEIVER_ID, text: 'oi' });
+    expect(response.status).toBeLessThan(400);
+    expect(calls.some((c) => c.url.includes('/rest/v1/direct_messages'))).toBe(true);
   });
 
   it('blocks a direct message while compliance is pending, without writing', async () => {
