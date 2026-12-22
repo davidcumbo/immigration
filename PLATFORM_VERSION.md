@@ -2,10 +2,15 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.444** |
-| **Name** | **New-account gates, badge strikes, and one appeal** |
+| **Version** | **1.0.445** |
+| **Name** | **Comment AI enforcement and comment shadowban** |
 | **Declared** | 2026-12-22
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
+
+## 1.0.445 — Comment AI enforcement and comment shadowban
+
+- A flagged comment stays visible to its author and drops out of everyone else's thread
+- The shared story thread reads published stories (`ready`) and omits comments with reach below 1
 
 ## 1.0.444 — New-account gates, badge strikes, and one appeal
 

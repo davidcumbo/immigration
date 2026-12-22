@@ -5966,7 +5966,8 @@ async function handleStoryComments(request: Request, url: URL, env: Env): Promis
   if (!(await allowSharedRead(userId, SHARED_READ_LIMITS.storyComments, env))) return sharedReadTooMany();
 
   const comments = await loadStoryComments(env, token, storyId);
-  const filtered = await stripBlockedFromComments(comments, token, env);
+  const withOwn = await appendOwnShadowbannedStoryComments(comments, storyId, userId, token, env);
+  const filtered = await stripBlockedFromComments(withOwn, token, env);
   if (!filtered) return blockCheckUnavailable();
   // Private, not public: gated behind a verified session on every request, same reasoning
   // as handleFeedPage — the payload itself carries no per-caller data, but a shared proxy
@@ -5980,6 +5981,41 @@ async function handleStoryComments(request: Request, url: URL, env: Env): Promis
  * the cached payload) stripBlockedFromFeedPage applies the same rule for feed posts/stories.
  * Null when the block check is undecided.
  */
+/** The shared story thread omits shadowbanned comments. The author still sees their own. */
+async function appendOwnShadowbannedStoryComments(
+  comments: Array<{ id: string; parent_id: string | null; author_id: string; content: string; media_url?: string | null; created_at: string; likes_count: number; full_name: string | null; avatar_url: string | null }>,
+  storyId: string,
+  userId: string,
+  token: string,
+  env: Env,
+) {
+  const own = await callUserSelect(
+    `comments?story_id=eq.${storyId}&author_id=eq.${userId}&reach=lt.1&select=id,parent_id,author_id,content,media_url,created_at,likes_count&order=created_at.asc`,
+    token,
+    env,
+  ).catch(() => null);
+  if (!own?.ok || !Array.isArray(own.data)) return comments;
+  const seen = new Set(comments.map((row) => row.id));
+  const extra = [];
+  for (const row of own.data) {
+    if (!row || typeof row !== "object") continue;
+    const item = row as Record<string, unknown>;
+    if (typeof item.id !== "string" || seen.has(item.id) || typeof item.content !== "string" || typeof item.created_at !== "string") continue;
+    extra.push({
+      id: item.id,
+      parent_id: typeof item.parent_id === "string" ? item.parent_id : null,
+      author_id: userId,
+      content: item.content,
+      media_url: typeof item.media_url === "string" ? item.media_url : null,
+      created_at: item.created_at,
+      likes_count: typeof item.likes_count === "number" ? item.likes_count : 0,
+      full_name: null,
+      avatar_url: null,
+    });
+  }
+  return extra.length === 0 ? comments : [...comments, ...extra];
+}
+
 async function stripBlockedFromComments<T extends { author_id: string }>(
   comments: T[],
   token: string,
