@@ -1,0 +1,93 @@
+import { useCallback, useEffect, useState } from 'react';
+import { useLanguage } from '../../lib/LanguageContext';
+import { useToast } from '../../lib/ToastContext';
+import { freshAccessToken } from '../../lib/freshAccessToken';
+import { platformUrl } from '../../lib/platform';
+import { DashCard } from '../../dashboard/DashKit';
+
+type QueueRow = { id: string; content_type: string; content_id: string; reason: string; status: string };
+type AppealRow = { user_id: string; reason: string; status: string };
+
+async function staffFetch(path: string, init?: RequestInit): Promise<Response | null> {
+  const token = await freshAccessToken();
+  if (!token) return null;
+  return fetch(platformUrl(path), {
+    ...init,
+    headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json', ...(init?.headers ?? {}) },
+  });
+}
+
+export function TrustStaffPanel() {
+  const { t } = useLanguage();
+  const { addToast } = useToast();
+  const [queue, setQueue] = useState<QueueRow[]>([]);
+  const [appeals, setAppeals] = useState<AppealRow[]>([]);
+  const [userId, setUserId] = useState('');
+  const [reason, setReason] = useState('');
+
+  const reload = useCallback(async () => {
+    const response = await staffFetch('/api/console/trust-board');
+    if (!response?.ok) return;
+    const body = await response.json() as { queue?: QueueRow[]; appeals?: AppealRow[] };
+    setQueue(Array.isArray(body.queue) ? body.queue : []);
+    setAppeals(Array.isArray(body.appeals) ? body.appeals : []);
+  }, []);
+
+  useEffect(() => { void reload(); }, [reload]);
+
+  const strike = async () => {
+    const response = await staffFetch('/api/console/trust-strike', {
+      method: 'POST',
+      body: JSON.stringify({ userId: userId.trim(), reason: reason.trim() }),
+    });
+    addToast(response?.ok ? t('staffTrustStrikeSaved') : t('staffTrustStrikeFailed'), response?.ok ? 'success' : 'error');
+    if (response?.ok) {
+      setReason('');
+      void reload();
+    }
+  };
+
+  const decide = async (appealUserId: string, accept: boolean) => {
+    const response = await staffFetch('/api/console/trust-appeal', {
+      method: 'POST',
+      body: JSON.stringify({ userId: appealUserId, accept, note: reason.trim() }),
+    });
+    addToast(response?.ok ? t('staffTrustAppealSaved') : t('staffTrustAppealFailed'), response?.ok ? 'success' : 'error');
+    if (response?.ok) void reload();
+  };
+
+  return (
+    <DashCard>
+      <h2 className="ui-row-title">{t('staffTrustTitle')}</h2>
+      <p className="ui-row-desc">{t('staffTrustQueue')}</p>
+      <ul className="space-y-2">
+        {queue.map((row) => (
+          <li key={row.id} className="text-xs font-semibold text-foreground">
+            {row.content_type} · {row.reason}
+          </li>
+        ))}
+      </ul>
+      <p className="ui-row-desc">{t('staffTrustAppeals')}</p>
+      <ul className="space-y-2">
+        {appeals.map((row) => (
+          <li key={row.user_id} className="space-y-1">
+            <p className="text-xs font-semibold text-foreground">{row.reason}</p>
+            <div className="flex gap-2">
+              <button type="button" className="ui-pill" onClick={() => void decide(row.user_id, true)}>{t('staffTrustAccept')}</button>
+              <button type="button" className="ui-pill" onClick={() => void decide(row.user_id, false)}>{t('staffTrustReject')}</button>
+            </div>
+          </li>
+        ))}
+      </ul>
+      <label className="block text-xs font-semibold text-muted-foreground">
+        {t('staffTrustAccount')}
+        <input className="mt-1 w-full rounded-md bg-input px-3 py-2 text-sm text-foreground" value={userId} onChange={(e) => setUserId(e.target.value)} />
+      </label>
+      <label className="block text-xs font-semibold text-muted-foreground">
+        {t('staffTrustReason')}
+        <input className="mt-1 w-full rounded-md bg-input px-3 py-2 text-sm text-foreground" value={reason} onChange={(e) => setReason(e.target.value)} />
+      </label>
+      <button type="button" className="ui-pill ui-pill--primary" onClick={() => void strike()}>{t('staffTrustStrike')}</button>
+    </DashCard>
+  );
+}

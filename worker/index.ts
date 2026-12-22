@@ -193,6 +193,7 @@ import { GUIDE_ROUTE, handleGuide } from './account/guide';
 import { ACCOUNT_STANDING_ROUTE, handleAccountStanding } from './account/standing';
 import { ACCOUNT_APPEAL_ROUTE, handleAccountAppeal } from './account/appeal';
 import { LISTING_REPORT_ROUTE, handleListingReport } from './trust/listingReport';
+import { TRUST_APPEAL_DECIDE_ROUTE, TRUST_BOARD_ROUTE, TRUST_STRIKE_ROUTE, handleTrustAppealDecide, handleTrustBoard, handleTrustStrike } from './trust/staffBoard';
 import { parseTrustSnapshot, trustDmCaps } from './trust/dmCaps';
 import { trustGateSnapshotCached } from './trust/standingCache';
 import {
@@ -8535,6 +8536,33 @@ const handlers = {
       // the member, never cached.
       if (pathname === LISTING_REPORT_ROUTE && request.method === "POST") {
         return await handleListingReport(request, {
+          getBearerToken,
+          getUserId: (t: string) => getUserId(t, env),
+          allowRateLimit: (key: string, kind: string, windowSeconds: number, max: number) => allowRateLimit(key, kind, windowSeconds, max, env),
+          callUserRpc: (fn: string, args: Record<string, unknown>, token: string) => callUserRpc(fn, args, token, env),
+          json,
+        });
+      }
+      if (pathname === TRUST_BOARD_ROUTE && request.method === "GET") {
+        return await handleTrustBoard(request, {
+          getBearerToken,
+          getUserId: (t: string) => getUserId(t, env),
+          allowRateLimit: (key: string, kind: string, windowSeconds: number, max: number) => allowRateLimit(key, kind, windowSeconds, max, env),
+          callUserRpc: (fn: string, args: Record<string, unknown>, token: string) => callUserRpc(fn, args, token, env),
+          json,
+        });
+      }
+      if (pathname === TRUST_STRIKE_ROUTE && request.method === "POST") {
+        return await handleTrustStrike(request, {
+          getBearerToken,
+          getUserId: (t: string) => getUserId(t, env),
+          allowRateLimit: (key: string, kind: string, windowSeconds: number, max: number) => allowRateLimit(key, kind, windowSeconds, max, env),
+          callUserRpc: (fn: string, args: Record<string, unknown>, token: string) => callUserRpc(fn, args, token, env),
+          json,
+        });
+      }
+      if (pathname === TRUST_APPEAL_DECIDE_ROUTE && request.method === "POST") {
+        return await handleTrustAppealDecide(request, {
           getBearerToken,
           getUserId: (t: string) => getUserId(t, env),
           allowRateLimit: (key: string, kind: string, windowSeconds: number, max: number) => allowRateLimit(key, kind, windowSeconds, max, env),
