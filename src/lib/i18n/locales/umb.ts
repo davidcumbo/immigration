@@ -930,6 +930,7 @@ const umb: Record<string, string> = {
   "errorPosting": "Ciposi posting",
   "externalVideoMissing": "Ovídeu eyi ka yi ri ko ale yi ri yomunu umwe.",
   "externalVideoClaim": "Ovídeu ka yi tava okulonga visa ale upange wa koleiswa.",
+  "externalVideoUnconfirmed": "Ka ca tava okukolela ovídeu eyi. Seteka vali.",
   "serviceCreated": "Ukwañiso ca panga successfully!",
   "errorCreatingService": "Ciposi ku panga ukwañiso",
   "confirmDeleteService": "Ove wa yuka ciwa ove okuyandula ku kutunda eci ukwañiso?",

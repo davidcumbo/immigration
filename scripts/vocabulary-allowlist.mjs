@@ -57,6 +57,8 @@ const YOUTUBE_URL_COLUMN = [
   'supabase/tests/post_moderation_privacy.mjs',
   'supabase/tests/post_moderation_privacy.sql',
   'supabase/tests/posts_local_shim.sql',
+  'supabase/tests/external_video_guard.sql',
+  'supabase/tests/trust_local_shim.sql',
   'worker/cache/sharedPostProjections.test.ts',
   'worker/index.ts',
 ];
@@ -121,10 +123,11 @@ export const ALLOWLIST = [
   // ── host ────────────────────────────────────────────────────────────────────────────────────
   { file: ['worker/index.ts', 'public/_headers', 'audit/2026-09-07-live-checks.json', 'vite/appHtml.ts'], tokens: ['www.youtube.com', 'img.youtube.com'], why: 'host: CSP frame-src / img-src origins of the embedded video player and thumbnails' },
   { file: 'worker/externalVideoCheck.ts', tokens: ['www.youtube.com'], why: 'host: oEmbed lookup that proves the external video exists' },
+  { file: 'worker/externalVideoCheckRoute.test.ts', tokens: ['youtube.com/oembed'], why: 'host: the route test stubs the oEmbed lookup the checker calls' },
   { file: 'worker/console/headers.ts', tokens: ['https://img.youtube.com'], why: 'host: CSP img-src origin of video thumbnails' },
   { file: 'worker/console/index.test.ts', tokens: ['youtube\\.com'], why: 'host: asserts the console CSP leaves the video host out' },
   { file: ['src/lib/externalVideo.ts', 'src/lib/externalVideo.test.ts'], tokens: ['youtube.com', 'youtube-nocookie.com'], why: 'host: the hosts externalVideo accepts and the embed/watch URLs it builds' },
-  { file: ['src/lib/utils.test.ts', 'src/lib/postSlides.test.ts', 'src/lib/hubLatestPostPreview.test.ts', 'src/components/postWatchSecurity.test.ts', 'src/components/videos/ExternalVideoGrid.test.ts'], tokens: ['youtube.com'], why: 'host: external video link fixtures' },
+  { file: ['src/lib/utils.test.ts', 'src/lib/postSlides.test.ts', 'src/lib/hubLatestPostPreview.test.ts', 'src/components/postWatchSecurity.test.ts', 'src/components/videos/ExternalVideoGrid.test.ts', 'supabase/tests/external_video_guard.sql'], tokens: ['youtube.com'], why: 'host: external video link fixtures' },
   { file: 'src/lib/utils.ts', tokens: ['https://www.youtube.com/embed/', 'youtube\\.com'], why: 'host: the embed URL and the link pattern for external video' },
   { file: 'src/lib/paths/externalVideoId.test.ts', tokens: ['youtube.com', 'title="YouTube video player"', 'https://vimeo.com/'], why: 'host + database: verbatim production iframe values and a refused host' },
   { file: ['src/lib/savedItems.ts', 'src/lib/savedItems.test.ts'], tokens: ['https://img.youtube.com/vi/'], why: 'host: the thumbnail URL for a saved external video' },

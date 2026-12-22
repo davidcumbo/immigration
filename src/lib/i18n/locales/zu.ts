@@ -930,6 +930,7 @@ const zu: Record<string, string> = {
   "errorPosting": "Iphutha ekuthumeleni",
   "externalVideoMissing": "Leyo vidiyo ayikho noma iyimfihlo.",
   "externalVideoClaim": "Ividiyo ayikwazi ukwethembisa ivisa noma umsebenzi oqinisekisiwe.",
+  "externalVideoUnconfirmed": "Ividiyo ayikwazanga ukuqinisekiswa. Zama futhi.",
   "serviceCreated": "Isevisi idalwe ngempumelelo!",
   "errorCreatingService": "Iphutha lokudala isevisi",
   "confirmDeleteService": "Uqinisekile ukuthi ufuna ukususa le sevisi?",

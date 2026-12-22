@@ -943,6 +943,7 @@ const pt: Record<string, string> = {
   "errorPosting": "Erro ao publicar",
   "externalVideoMissing": "Esse vídeo não existe ou está privado.",
   "externalVideoClaim": "Um vídeo não pode prometer visto ou emprego garantido.",
+  "externalVideoUnconfirmed": "Não foi possível confirmar esse vídeo. Tenta de novo.",
   "serviceCreated": "Serviço criado com sucesso!",
   "errorCreatingService": "Erro ao criar serviço",
   "confirmDeleteService": "Tem certeza que deseja apagar este serviço?",

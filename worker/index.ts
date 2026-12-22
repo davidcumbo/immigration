@@ -205,6 +205,7 @@ import {
   fetchExternalVideoTitle,
   normalizeExternalVideoId,
 } from './externalVideoCheck';
+import { signExternalVideoCheck } from './externalVideoSignature';
 import { handleAuthRequest, type AuthGatewayDeps } from './auth/gateway';
 import { denyAuthUser, isAuthDenied } from './auth/denylist';
 import { applyAuthGuard, parseAuthGuardOp, type AuthGuardOp, type AuthGuardResult, type AuthGuardState } from './auth/guard';
@@ -2632,6 +2633,20 @@ async function handleExternalVideoCheck(request: Request, env: Env): Promise<Res
   }
   if (externalVideoClaim(meta.title)) {
     return json({ error: "A video post cannot promise a guaranteed visa or job.", code: "EXTERNAL_VIDEO_CLAIM" }, 422);
+  }
+  if (!env.AI_REVIEW_SIGNING_KEY || env.AI_REVIEW_SIGNING_KEY.length < 32) {
+    return json({ error: "That video could not be confirmed.", code: "EXTERNAL_VIDEO_UNCONFIRMED" }, 503);
+  }
+  const issuedAtMs = Date.now();
+  const signature = await signExternalVideoCheck(env.AI_REVIEW_SIGNING_KEY, { userId, videoId, issuedAtMs });
+  const recorded = await callUserRpc(
+    "trust_record_external_video_check",
+    { p_video_id: videoId, p_issued_at_ms: issuedAtMs, p_signature: signature },
+    token,
+    env,
+  );
+  if (!recorded.ok) {
+    return json({ error: "That video could not be confirmed.", code: "EXTERNAL_VIDEO_UNCONFIRMED" }, 503);
   }
   return json({ ok: true, title: meta.title });
 }
