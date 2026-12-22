@@ -197,6 +197,7 @@ interface Topic {
   description?: string;
   creator_name?: string;
   creator_avatar?: string;
+  frozen_at?: string | null;
 }
 
 /** Voice notes: shared path in `src/lib/voiceNote.ts` + `useVoiceNoteRecorder` (same 120s / 2MB). */
@@ -1693,6 +1694,11 @@ export function ChatGroupPage() {
 
   const handleSendMessage = async () => {
     if ((!inputText.trim() && !selectedImage) || !id) return;
+    const active = topics.find((topic) => topic.id === currentTopicId);
+    if (active?.frozen_at) {
+      addToast(t('groupTopicFrozen') || 'Este tema está congelado para revisão.', 'warning');
+      return;
+    }
 
     let userId = currentUserId;
     if (!userId) {
@@ -3125,6 +3131,12 @@ export function ChatGroupPage() {
                     />
                   ) : (
                     /* Standard Input Bar with Mic button */
+                    <>
+                    {topics.find((topic) => topic.id === currentTopicId)?.frozen_at && (
+                      <p role="status" className="px-3 py-2 text-sm text-muted-foreground">
+                        {t('groupTopicFrozen') || 'Este tema está congelado para revisão.'}
+                      </p>
+                    )}
                     <div
                       className="topic-input ui-liquid relative flex items-end gap-2"
                       data-audio={showAudio ? 'true' : undefined}
@@ -3233,6 +3245,7 @@ export function ChatGroupPage() {
                         </button>
                       </div>
                     </div>
+                    </>
                   )}
                 </div>
                 )}

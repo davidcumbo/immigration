@@ -2,10 +2,15 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.447** |
-| **Name** | **Dating match DM and second-link hold** |
+| **Version** | **1.0.448** |
+| **Name** | **Topic freeze and external video check** |
 | **Declared** | 2026-12-22
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
+
+## 1.0.448 — Topic freeze and external video check
+
+- Three distinct reports freeze a group topic until staff clear it
+- An external video post must name a real video and may not promise a guaranteed visa or job
 
 ## 1.0.447 — Dating match DM and second-link hold
 
