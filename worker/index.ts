@@ -2889,6 +2889,10 @@ async function handleMessageCreate(request: Request, env: Env, kind: "direct" | 
       return json({ error: "That recipient does not exist.", code: "INVALID_INPUT" }, 400);
     }
     console.error(`${cfg.table} insert failed:`, r.status, errBody);
+    const hint = typeof (errBody as { hint?: unknown }).hint === "string" ? (errBody as { hint: string }).hint : "";
+    if (hint === "trust_dm_link" || (typeof (errBody as { message?: unknown }).message === "string" && String((errBody as { message: string }).message).includes("trust_dm_link"))) {
+      return json({ error: "Wait for a reply before sending another link.", code: "TRUST_DM_LINK" }, 403);
+    }
     const forbidden = r.status === 403 || errBody?.code === "42501";
     return json(
       { error: forbidden ? "You cannot message this recipient." : "Could not send the message.", code: forbidden ? "FORBIDDEN" : "SERVER_ERROR" },
