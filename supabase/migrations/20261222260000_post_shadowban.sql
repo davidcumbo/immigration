@@ -176,7 +176,7 @@ begin
   from public.turismo_posts tp
   where tp.user_id = p_user_id
     and (
-      tp.status = 'ready'
+      tp.status in ('ready', 'approved')
       or (v_viewer = p_user_id and tp.status = 'shadowbanned')
     )
     and tp.created_at is not null
