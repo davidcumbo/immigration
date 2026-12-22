@@ -3,14 +3,17 @@ begin;
 
 insert into auth.users (id) values
   ('00000000-0000-0000-0000-00000000d001'),
-  ('00000000-0000-0000-0000-00000000d002');
+  ('00000000-0000-0000-0000-00000000d002'),
+  ('00000000-0000-0000-0000-00000000d003');
 insert into public.profiles (id, full_name, role) values
   ('00000000-0000-0000-0000-00000000d001', 'Sender', 'user'),
-  ('00000000-0000-0000-0000-00000000d002', 'Peer', 'user');
+  ('00000000-0000-0000-0000-00000000d002', 'Peer', 'user'),
+  ('00000000-0000-0000-0000-00000000d003', 'Other', 'user');
 insert into public.trust_levels (user_id, level, points, strikes)
 values
   ('00000000-0000-0000-0000-00000000d001', 2, 0, 0),
-  ('00000000-0000-0000-0000-00000000d002', 2, 0, 0)
+  ('00000000-0000-0000-0000-00000000d002', 2, 0, 0),
+  ('00000000-0000-0000-0000-00000000d003', 2, 0, 0)
 on conflict (user_id) do update set level = 2;
 
 do $$
@@ -32,6 +35,9 @@ begin
   exception when sqlstate 'PGRST' then
     null;
   end;
+
+  insert into public.direct_messages (id, sender_id, receiver_id, content)
+  values (gen_random_uuid(), '00000000-0000-0000-0000-00000000d001', '00000000-0000-0000-0000-00000000d003', 'see https://example.test/other');
 end $$;
 
 do $$
@@ -51,5 +57,7 @@ begin
   insert into public.direct_messages (id, sender_id, receiver_id, content)
   values (gen_random_uuid(), '00000000-0000-0000-0000-00000000d001', '00000000-0000-0000-0000-00000000d002', 'after reply https://example.test/two');
 end $$;
+
+do $$ begin raise notice 'PASSED dm_second_link'; end $$;
 
 rollback;
