@@ -930,7 +930,7 @@ const ff: Record<string, string> = {
   "errorPosting": "Juumre neldugol",
   "externalVideoMissing": "Widewoo oo alaa walla ko cuɓoraaɗo.",
   "externalVideoClaim": "Widewoo waawaa aadii wiisa walla golle teeŋtuɗe.",
-  "externalVideoUnconfirmed": "Waawaa jaɓde widewoo oo. Fuɗɗito.",
+  "externalVideoUnconfirmed": "Waawaa tabintinde wideyoo oo. Fuɗɗito.",
   "serviceCreated": "Sarwiis sosaa ko e nafoore!",
   "errorCreatingService": "Juumre sosde sarwiis",
   "confirmDeleteService": "Aɗa sikki aɗa yiɗi momtude ndee sarwiis?",

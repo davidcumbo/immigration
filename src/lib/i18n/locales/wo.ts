@@ -930,7 +930,7 @@ const wo: Record<string, string> = {
   "errorPosting": "Njuumte posting",
   "externalVideoMissing": "Widewoo bi amul walla moom kenn.",
   "externalVideoClaim": "Wideo manu la dige visa walla liggéey bu wóor.",
-  "externalVideoUnconfirmed": "Mënñu woote widewoo bi. Jéemaat.",
+  "externalVideoUnconfirmed": "Mënunu firndeel widewoo bi. Jéemaat.",
   "serviceCreated": "Service créé avec succès !",
   "errorCreatingService": "Njuumte creating service",
   "confirmDeleteService": "Are yaw sure yaw want ci far bii service?",

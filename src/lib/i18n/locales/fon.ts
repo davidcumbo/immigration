@@ -930,7 +930,7 @@ const fon: Record<string, string> = {
   "errorPosting": "Nǔ cikɔ ɖò ɖiɖe tɔ́n hwenu",
   "externalVideoMissing": "Video enɛ tin ǎ alo e nyí mɛ ɖokpo tɔn.",
   "externalVideoClaim": "Video sixú ɖɔ visa alo azɔ̌ e nyí ganjí ǎ.",
-  "externalVideoUnconfirmed": "E sixu ɖo video enɛ ɖo ǎ. Gɔ̀ yi.",
+  "externalVideoUnconfirmed": "E sixu gbéjé video enɛ kpɔ́n ǎ. Gɔ̀ yi.",
   "serviceCreated": "È ɖó sinsɛnzɔ́ ɔ ayǐ b'ɛ kpa mì!",
   "errorCreatingService": "Sinsɛnzɔ́ ɔ ɖiɖó ɔ ma ɖo yiyi wɛ ǎ",
   "confirmDeleteService": "A ɖeji ɖɔ a jló na sú xó énɛ́ ɔ́ dó a?",
