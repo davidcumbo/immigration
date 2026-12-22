@@ -2,7 +2,7 @@
  * Derived media URLs next to a canonical `/media/…` object.
  *
  * Upload (Worker) writes siblings when IMAGES is available:
- *   uuid.ext → uuid.w150.avif (or .webp), uuid.w800.avif (or .webp), uuid.blurhash
+ *   uuid.ext → uuid.w150|w400|w800|w1080 .avif (or .webp), uuid.blurhash
  *
  * Clients never invent a second DB column: they rewrite the path. Missing siblings
  * 404 — do **not** put speculative URLs in `<picture><source>`: Chromium picks the
@@ -41,6 +41,28 @@ export function mediaThumbAvifUrl(url: string | null | undefined): string | null
 export function mediaThumbWebpUrl(url: string | null | undefined): string | null {
   const path = mediaPath(url);
   return path ? mediaSrc(sibling(path, '.w150.webp')) ?? null : null;
+}
+
+/** Thumb (~400px) for data-saver feed photos. */
+export function mediaCardAvifUrl(url: string | null | undefined): string | null {
+  const path = mediaPath(url);
+  return path ? mediaSrc(sibling(path, '.w400.avif')) ?? null : null;
+}
+
+export function mediaCardWebpUrl(url: string | null | undefined): string | null {
+  const path = mediaPath(url);
+  return path ? mediaSrc(sibling(path, '.w400.webp')) ?? null : null;
+}
+
+/** Feed display (~1080px). */
+export function mediaFeedAvifUrl(url: string | null | undefined): string | null {
+  const path = mediaPath(url);
+  return path ? mediaSrc(sibling(path, '.w1080.avif')) ?? null : null;
+}
+
+export function mediaFeedWebpUrl(url: string | null | undefined): string | null {
+  const path = mediaPath(url);
+  return path ? mediaSrc(sibling(path, '.w1080.webp')) ?? null : null;
 }
 
 /** Medium display (~800px) for feed cards. */
