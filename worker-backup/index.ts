@@ -307,7 +307,13 @@ async function handleScheduled(controller: ScheduledController, env: Env, ctx: E
     );
     return;
   }
-  ctx.waitUntil(executeBackup(env, 'daily', 'cron'));
+  // Daily also runs restore-test so each night proves decrypt+checksum (weekly still does both).
+  ctx.waitUntil(
+    (async () => {
+      await executeBackup(env, 'daily', 'cron');
+      await executeRestoreTest(env, 'cron');
+    })(),
+  );
 }
 
 export default {

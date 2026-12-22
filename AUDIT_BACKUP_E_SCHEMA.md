@@ -1,15 +1,18 @@
 # AUDIT — Backup & Schema (Fase 0)
 
-**Status: FASE 0 DONE · FASE 1+2 APPROVED (2026-12-14) — implement on branch; STOP before Fase 3**  
-**Date:** 2026-12-14 (Europe/Lisbon)  
-**Platform tip audited:** `17d7ee9027ce75c6d08e313f81cf61bd238a2fb3` (`origin/main`)  
+**Status: FASE 0 DONE · FASE 1+2 SHIPPED (1.0.429, PR #713) · FASE 3 BLOCKED on gate + written approval**  
+**Date:** 2026-12-14 (Europe/Lisbon); inventory refresh 2026-12-15  
+**Platform tip audited:** `17d7ee9027ce75c6d08e313f81cf61bd238a2fb3` (`origin/main` at audit)  
 **Project:** Supabase `aqntoiismiwfjnknjhyk` (EDX IMMIGRATION, `eu-west-1`)  
-**Rule of gold obeyed:** no migration, DELETE, DROP, schema move, or backup-worker deploy in this phase.
+**Rule of gold:** no DELETE/DROP / schema move until gate green (`node scripts/ops-backup-gate.mjs`) + written approval.
 
-This document is **read-only evidence**. Phases 1–5 must not start until the owner gives **written approval** after reviewing this audit.
+Fase 0 below remains **read-only evidence**. Fase 1+2 is live (`himmih-backup`, R2, console Backups). Do **not** start Fase 3 cleanup until the gate script prints READY **and** the owner approves in writing.
 
 Companion inventory (all 345 `public` tables):  
 [`docs/ops/public_tables_inventory_2026-12-14.csv`](docs/ops/public_tables_inventory_2026-12-14.csv)
+
+Fase 3 candidates (refresh 2026-12-15, **no DROP**):  
+[`docs/ops/fake_backup_tables_inventory_2026-12-15.csv`](docs/ops/fake_backup_tables_inventory_2026-12-15.csv) · gate: `node scripts/ops-backup-gate.mjs`
 
 ---
 
@@ -20,7 +23,7 @@ Companion inventory (all 345 `public` tables):
 | Schema sprawl | **345** tables in `public` only (~8 006 MB). No domain schemas (`core`/`social`/`ads`/…). |
 | Fake “backups” in DB | **20** tables matching `%backup%` / `%rollback%`, total **~880 kB**. Not a disaster for disk, but clutter + confusion. Most hold **previous function definitions** for migration rollback, not data dumps. |
 | Native Supabase backup | **Pro** org · **WAL-G enabled** · **PITR addon `pitr_7` (7 days) active**. Physical window ~2026-12-07 → 2026-12-14. |
-| Custom backup Worker / R2 | **Absent.** No `backup-worker`, no `immitrip-backups-private`, no `ops_backup_runs`, no `/api/backup/*`, no `/admin/backups`. |
+| Custom backup Worker / R2 | **Live (post–Fase 1+2):** `himmih-backup`, R2 `immitrip-backups-private`, `ops_backup_runs`, `/api/backup/*`, console **Backups**. |
 | Trust central | **Missing:** `trust_levels`, `restrictions`, `user_reputation`, `moderation_queue`. Moderation is split across `reports`, `moderation_log`, `post_moderation`, `community_reports`, `ad_moderation_cases`. |
 | “Duplicates” | Mostly **different products**, not legacy twins. See §3. |
 
