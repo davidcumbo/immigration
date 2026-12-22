@@ -928,6 +928,8 @@ const wo: Record<string, string> = {
   "errorSavingMenu": "Njuumte saving interactive menu",
   "postCreated": "Publication créée avec succès !",
   "errorPosting": "Njuumte posting",
+  "externalVideoMissing": "Widewoo bi amul walla moom kenn.",
+  "externalVideoClaim": "Wideo manu la dige visa walla liggéey bu wóor.",
   "serviceCreated": "Service créé avec succès !",
   "errorCreatingService": "Njuumte creating service",
   "confirmDeleteService": "Are yaw sure yaw want ci far bii service?",

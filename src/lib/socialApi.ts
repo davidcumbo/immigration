@@ -19,6 +19,8 @@ export type WorkerErrorCode =
   | 'INVALID_INPUT'
   | 'RATE_LIMITED'
   | 'CONFLICT'
+  | 'EXTERNAL_VIDEO_MISSING'
+  | 'EXTERNAL_VIDEO_CLAIM'
   | 'SERVER_ERROR';
 
 export class WorkerApiError extends Error {
@@ -71,6 +73,14 @@ async function authedWorkerPost<T>(path: string, body: unknown): Promise<T> {
   const payload = await res.json().catch(() => ({}) as Record<string, unknown>);
   if (!res.ok) throw workerApiError(payload, res);
   return payload as T;
+}
+
+export async function checkExternalVideo(input: {
+  videoId: string;
+  title: string;
+  content: string;
+}): Promise<{ ok: true; title: string }> {
+  return authedWorkerPost('/api/social/external-video/check', input);
 }
 
 export async function authedWorkerGet<T>(path: string, headers: Record<string, string> = {}): Promise<T> {

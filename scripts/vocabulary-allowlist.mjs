@@ -120,6 +120,7 @@ export const ALLOWLIST = [
 
   // ── host ────────────────────────────────────────────────────────────────────────────────────
   { file: ['worker/index.ts', 'public/_headers', 'audit/2026-09-07-live-checks.json', 'vite/appHtml.ts'], tokens: ['www.youtube.com', 'img.youtube.com'], why: 'host: CSP frame-src / img-src origins of the embedded video player and thumbnails' },
+  { file: 'worker/externalVideoCheck.ts', tokens: ['www.youtube.com'], why: 'host: oEmbed lookup that proves the external video exists' },
   { file: 'worker/console/headers.ts', tokens: ['https://img.youtube.com'], why: 'host: CSP img-src origin of video thumbnails' },
   { file: 'worker/console/index.test.ts', tokens: ['youtube\\.com'], why: 'host: asserts the console CSP leaves the video host out' },
   { file: ['src/lib/externalVideo.ts', 'src/lib/externalVideo.test.ts'], tokens: ['youtube.com', 'youtube-nocookie.com'], why: 'host: the hosts externalVideo accepts and the embed/watch URLs it builds' },

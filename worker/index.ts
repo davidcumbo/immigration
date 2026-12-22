@@ -194,6 +194,12 @@ import { ACCOUNT_STANDING_ROUTE, handleAccountStanding } from './account/standin
 import { ACCOUNT_APPEAL_ROUTE, handleAccountAppeal } from './account/appeal';
 import { parseTrustSnapshot, trustDmCaps } from './trust/dmCaps';
 import { trustGateSnapshotCached } from './trust/standingCache';
+import {
+  EXTERNAL_VIDEO_CHECK_ROUTE,
+  externalVideoClaim,
+  fetchExternalVideoTitle,
+  normalizeExternalVideoId,
+} from './externalVideoCheck';
 import { handleAuthRequest, type AuthGatewayDeps } from './auth/gateway';
 import { denyAuthUser, isAuthDenied } from './auth/denylist';
 import { applyAuthGuard, parseAuthGuardOp, type AuthGuardOp, type AuthGuardResult, type AuthGuardState } from './auth/guard';
@@ -632,6 +638,7 @@ const POST_API_PATHS = new Set([
   "/api/social/comment-like",
   "/api/social/comment-dislike",
   "/api/social/comment",
+  "/api/social/external-video/check",
   "/api/social/comment-delete",
   "/api/social/audio-post",
   "/api/social/message",
@@ -2571,6 +2578,42 @@ const handleCommentDeleteRoute = (request: Request, env: Env, ctx: ExecutionCont
 // =====================================================================================
 const MESSAGE_MAX_LENGTH = 5000;      // no DB constraint exists today; same conservative default as comments
 const MESSAGE_IMAGE_URL_MAX_LENGTH = 2048;
+
+async function handleExternalVideoCheck(request: Request, env: Env): Promise<Response> {
+  const token = getBearerToken(request);
+  const userId = await getUserId(token, env);
+  if (!userId || !token) return json({ error: "Invalid or expired session.", code: "UNAUTHORIZED" }, 401);
+  if (!(await allowRateLimit(userId, "external-video-check", 60, 20, env))) {
+    return json({ error: "Too many requests.", code: "RATE_LIMITED" }, 429, { "Retry-After": "60" });
+  }
+
+  let body: Record<string, unknown>;
+  try {
+    body = await readBoundedJson<Record<string, unknown>>(request, 2048);
+  } catch (error) {
+    return json(
+      { error: error instanceof RangeError ? "Request body too large." : "Invalid request body.", code: "INVALID_INPUT" },
+      error instanceof RangeError ? 413 : 400,
+    );
+  }
+
+  const videoId = normalizeExternalVideoId(body.videoId);
+  const title = typeof body.title === "string" ? body.title : "";
+  const content = typeof body.content === "string" ? body.content : "";
+  if (!videoId) return json({ error: "Invalid video id.", code: "EXTERNAL_VIDEO_ID" }, 400);
+  if (externalVideoClaim(title) || externalVideoClaim(content)) {
+    return json({ error: "A video post cannot promise a guaranteed visa or job.", code: "EXTERNAL_VIDEO_CLAIM" }, 422);
+  }
+
+  const meta = await fetchExternalVideoTitle(videoId);
+  if (!meta.ok) {
+    return json({ error: "That video is missing or private.", code: "EXTERNAL_VIDEO_MISSING" }, 422);
+  }
+  if (externalVideoClaim(meta.title)) {
+    return json({ error: "A video post cannot promise a guaranteed visa or job.", code: "EXTERNAL_VIDEO_CLAIM" }, 422);
+  }
+  return json({ ok: true, title: meta.title });
+}
 
 /**
  * Trust-aware DM gates (Phase 1). Caps match enforce_dm_trust_rate_limit() in
@@ -8723,6 +8766,9 @@ const handlers = {
       }
       if (pathname === "/api/social/comment" && request.method === "POST") {
         return await handleComment(request, env, ctx);
+      }
+      if (pathname === EXTERNAL_VIDEO_CHECK_ROUTE && request.method === "POST") {
+        return await handleExternalVideoCheck(request, env);
       }
       if (pathname === "/api/social/comment-delete" && request.method === "POST") {
         return await handleCommentDeleteRoute(request, env, ctx);

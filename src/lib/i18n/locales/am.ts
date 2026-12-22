@@ -942,6 +942,8 @@ const am: Record<string, string> = {
   "errorSavingMenu": "ምናሌ ማስቀመጥ ስህተት",
   "postCreated": "ፖስት ተፈጠረ!",
   "errorPosting": "መለጠፍ ስህተት",
+  "externalVideoMissing": "ያ ቪዲዮ የለም ወይም የግል ነው።",
+  "externalVideoClaim": "ቪዲዮ የተረጋገጠ ቪዛ ወይም ሥራ ሊያስተማምን አይችልም።",
   "serviceCreated": "አገልግሎት ተፈጠረ!",
   "errorCreatingService": "አገልግሎት መፍጠር ስህተት",
   "confirmDeleteService": "ይህን አገልግሎት ለመሰረዝ እርግጠኛ ነዎት?",

@@ -928,6 +928,8 @@ const zu: Record<string, string> = {
   "errorSavingMenu": "Iphutha ekulondolozeni imenyu esebenzisanayo",
   "postCreated": "Okuthunyelwe kudalwe ngempumelelo!",
   "errorPosting": "Iphutha ekuthumeleni",
+  "externalVideoMissing": "Leyo vidiyo ayikho noma iyimfihlo.",
+  "externalVideoClaim": "Ividiyo ayikwazi ukwethembisa ivisa noma umsebenzi oqinisekisiwe.",
   "serviceCreated": "Isevisi idalwe ngempumelelo!",
   "errorCreatingService": "Iphutha lokudala isevisi",
   "confirmDeleteService": "Uqinisekile ukuthi ufuna ukususa le sevisi?",

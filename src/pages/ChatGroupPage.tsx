@@ -3131,6 +3131,7 @@ export function ChatGroupPage() {
                     />
                   ) : (
                     /* Standard Input Bar with Mic button */
+                    <>
                     {topics.find((topic) => topic.id === currentTopicId)?.frozen_at && (
                       <p role="status" className="px-3 py-2 text-sm text-muted-foreground">
                         {t('groupTopicFrozen') || 'Este tema está congelado para revisão.'}
@@ -3244,6 +3245,7 @@ export function ChatGroupPage() {
                         </button>
                       </div>
                     </div>
+                    </>
                   )}
                 </div>
                 )}

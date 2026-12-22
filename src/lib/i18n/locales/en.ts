@@ -941,6 +941,8 @@ const en: Record<string, string> = {
   "errorSavingMenu": "Error saving interactive menu",
   "postCreated": "Post created successfully!",
   "errorPosting": "Error posting",
+  "externalVideoMissing": "That video is missing or private.",
+  "externalVideoClaim": "A video cannot promise a guaranteed visa or job.",
   "serviceCreated": "Service created successfully!",
   "errorCreatingService": "Error creating service",
   "confirmDeleteService": "Are you sure you want to delete this service?",

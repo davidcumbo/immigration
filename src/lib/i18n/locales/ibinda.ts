@@ -928,6 +928,8 @@ const ibinda: Record<string, string> = {
   "errorSavingMenu": "Difu ao bika menu interativo",
   "postCreated": "Chapisho criada ti me lunga!",
   "errorPosting": "Difu ao basisa",
+  "externalVideoMissing": "Vídeu yai kele ko to ikele ya muntu mosi.",
+  "externalVideoClaim": "Vídeu lenda ko tanga visa to kisalu garantidu.",
   "serviceCreated": "Kisalu criado ti me lunga!",
   "errorCreatingService": "Difu ao sala kisalu",
   "confirmDeleteService": "Una zola katula service yayi kwa?",

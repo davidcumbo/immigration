@@ -928,6 +928,8 @@ const om: Record<string, string> = {
   "errorSavingMenu": "Dogoggora qusachuu menu walqunnamtii",
   "postCreated": "Post milkaa'inaan uumame!",
   "errorPosting": "Dogoggora maxxansuu",
+  "externalVideoMissing": "Viidiyoon sun hin jiru yookaan kan dhuunfaati.",
+  "externalVideoClaim": "Viidiyoon viizaa yookaan hojii mirkanaa'e abdachiisuu hin danda'u.",
   "serviceCreated": "Tajaajilli milkaa'inaan uumame!",
   "errorCreatingService": "Dogoggora tajaajila uumuu",
   "confirmDeleteService": "Tajaajila kana haquu akka barbaaddu mirkaneeffatteettaa?",

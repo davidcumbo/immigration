@@ -928,6 +928,8 @@ const ha: Record<string, string> = {
   "errorSavingMenu": "Kuskuren adana menu na mu'amala",
   "postCreated": "An ƙirƙiri rubutu cikin nasara!",
   "errorPosting": "Kuskuren aikawa",
+  "externalVideoMissing": "Bidiyon nan ba ya nan ko sirri ne.",
+  "externalVideoClaim": "Bidiyo ba zai iya yin alkawarin biza ko aiki tabbatace ba.",
   "serviceCreated": "An ƙirƙira sabis cikin nasara!",
   "errorCreatingService": "Kuskuren ƙirƙirar sabis",
   "confirmDeleteService": "Shin kun tabbata kuna son share wannan sabis ɗin?",
