@@ -75,6 +75,7 @@ function stubUpstream(blockAnswer: string[] | (() => Response)) {
     upstreamCalls.push(`${url} ${typeof init.body === 'string' ? init.body : ''}`);
     if (url.includes('/auth/v1/user')) return Response.json({ id: USER_ID });
     if (url.includes('/rest/v1/rpc/get_story_comments')) return Response.json(THREAD);
+    if (url.includes('/rest/v1/comments?')) return Response.json([]);
     if (url.includes('/rest/v1/rpc/rec_blocked_among')) {
       if (typeof blockAnswer === 'function') return blockAnswer();
       const asked = (rpcArgs(url, init).p_ids as string[] | undefined) ?? [];
@@ -102,6 +103,31 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals());
 
 describe('GET /api/social/story-comments — blocks', () => {
+  it('adds the author\'s own shadowbanned comment after the shared thread', async () => {
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init: RequestInit = {}) => {
+      const url = String(input);
+      upstreamCalls.push(`${url} ${typeof init.body === 'string' ? init.body : ''}`);
+      if (url.includes('/auth/v1/user')) return Response.json({ id: USER_ID });
+      if (url.includes('/rest/v1/rpc/get_story_comments')) return Response.json(THREAD);
+      if (url.includes('/rest/v1/comments?')) {
+        return Response.json([{
+          id: 'c-own',
+          parent_id: null,
+          author_id: USER_ID,
+          content: 'só eu vejo',
+          media_url: null,
+          created_at: '2026-10-16T10:02:00Z',
+          likes_count: 0,
+        }]);
+      }
+      if (url.includes('/rest/v1/rpc/rec_blocked_among')) return Response.json([]);
+      throw new Error(`unexpected ${url}`);
+    }));
+    const response = await get();
+    expect(response.status).toBe(200);
+    expect(((await response.json()) as { comments: Array<{ id: string }> }).comments.map((c) => c.id)).toEqual(['c-1', 'c-2', 'c-own']);
+  });
+
   it('leaves out a blocked author\'s comments', async () => {
     stubUpstream([BLOCKED]);
     const response = await get();
