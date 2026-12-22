@@ -930,6 +930,7 @@ const ha: Record<string, string> = {
   "errorPosting": "Kuskuren aikawa",
   "externalVideoMissing": "Bidiyon nan ba ya nan ko sirri ne.",
   "externalVideoClaim": "Bidiyo ba zai iya yin alkawarin biza ko aiki tabbatace ba.",
+  "externalVideoUnconfirmed": "Ba a iya tabbatar da bidiyon ba. Sake gwadawa.",
   "serviceCreated": "An ƙirƙira sabis cikin nasara!",
   "errorCreatingService": "Kuskuren ƙirƙirar sabis",
   "confirmDeleteService": "Shin kun tabbata kuna son share wannan sabis ɗin?",

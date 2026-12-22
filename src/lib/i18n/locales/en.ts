@@ -943,6 +943,7 @@ const en: Record<string, string> = {
   "errorPosting": "Error posting",
   "externalVideoMissing": "That video is missing or private.",
   "externalVideoClaim": "A video cannot promise a guaranteed visa or job.",
+  "externalVideoUnconfirmed": "The video could not be confirmed. Try again.",
   "serviceCreated": "Service created successfully!",
   "errorCreatingService": "Error creating service",
   "confirmDeleteService": "Are you sure you want to delete this service?",
