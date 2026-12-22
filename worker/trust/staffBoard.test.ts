@@ -53,6 +53,23 @@ describe('trust staff board', () => {
     }, 'tok');
   });
 
+  it('mirrors the limited reach after a shadowban', async () => {
+    const mirrorReach = vi.fn(async () => undefined);
+    const d = deps({
+      callUserRpc: vi.fn(async () => ({ ok: true, status: 200, data: { ok: true } })),
+      mirrorReach,
+    });
+    const response = await handleTrustShadowban(
+      new Request('https://example.test/api/console/trust-shadowban', {
+        method: 'POST',
+        body: JSON.stringify({ contentType: 'post', contentId: '00000000-0000-4000-8000-000000000002', reason: 'golpe' }),
+      }),
+      d,
+    );
+    expect(response.status).toBe(200);
+    expect(mirrorReach).toHaveBeenCalledWith('00000000-0000-4000-8000-000000000002', 0.1);
+  });
+
   it('decides an appeal', async () => {
     const d = deps({ callUserRpc: vi.fn(async () => ({ ok: true, status: 200, data: { ok: true } })) });
     const response = await handleTrustAppealDecide(

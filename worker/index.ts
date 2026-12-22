@@ -196,6 +196,7 @@ import { LISTING_REPORT_ROUTE, handleListingReport } from './trust/listingReport
 import { TRUST_APPEAL_DECIDE_ROUTE, TRUST_BOARD_ROUTE, TRUST_SHADOWBAN_ROUTE, TRUST_STRIKE_ROUTE, handleTrustAppealDecide, handleTrustBoard, handleTrustShadowban, handleTrustStrike } from './trust/staffBoard';
 import { parseTrustSnapshot, trustDmCaps } from './trust/dmCaps';
 import { trustGateSnapshotCached } from './trust/standingCache';
+import { setContentReach } from './trust/reach';
 import {
   EXTERNAL_VIDEO_CHECK_ROUTE,
   externalVideoClaim,
@@ -8568,6 +8569,7 @@ const handlers = {
           allowRateLimit: (key: string, kind: string, windowSeconds: number, max: number) => allowRateLimit(key, kind, windowSeconds, max, env),
           callUserRpc: (fn: string, args: Record<string, unknown>, token: string) => callUserRpc(fn, args, token, env),
           json,
+          mirrorReach: (contentId: string, reach: number) => setContentReach(env, contentId, reach).then(() => undefined),
         });
       }
       if (pathname === TRUST_APPEAL_DECIDE_ROUTE && request.method === "POST") {

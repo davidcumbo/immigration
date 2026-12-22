@@ -13,6 +13,8 @@ export interface TrustStaffDeps {
   allowRateLimit(key: string, kind: string, windowSeconds: number, max: number): Promise<boolean>;
   callUserRpc(fn: string, args: Record<string, unknown>, token: string): Promise<{ ok: boolean; status: number; data: unknown }>;
   json(data: unknown, status?: number, extra?: Record<string, string>): Response;
+  /** Best-effort Redis mirror. Postgres remains the enforcement. */
+  mirrorReach?(contentId: string, reach: number): Promise<void>;
 }
 
 async function staffSession(request: Request, deps: TrustStaffDeps): Promise<{ token: string; userId: string } | Response> {
@@ -93,5 +95,7 @@ export async function handleTrustShadowban(request: Request, deps: TrustStaffDep
     p_reason: reason || 'shadowban',
   }, session.token);
   if (!result.ok) return deps.json({ error: 'The item could not be limited.', code: 'SHADOWBAN_FAILED' }, result.status >= 400 ? result.status : 502);
+  const limited = result.data && typeof result.data === 'object' && (result.data as { ok?: unknown }).ok !== false;
+  if (limited && deps.mirrorReach) await deps.mirrorReach(contentId, 0.1).catch(() => undefined);
   return deps.json(result.data ?? { ok: true });
 }
