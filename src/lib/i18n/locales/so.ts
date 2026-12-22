@@ -1755,6 +1755,7 @@ const so: Record<string, string> = {
   "postSentForApproval": "Loo diray ogolaanshaha kooxda",
   "postPendingApproval": "Sugitaanka ogolaanshaha kooxda - kaliya adiga ayaa arki kara.",
   "postRejected": "Boostada waa la diiday - kaliya adiga ayaa arki kara",
+  "postShadowbanned": "This post is visible only to you.",
   "adminModerationToggleTitle": "Nidaamka ansixinta ka dib",
   "adminModerationOnDesc": "Firfircoon - qoraal kastaa wuxuu u baahan yahay ogolaansho ka hor intaysan ka soo bixin quudinta.",
   "adminModerationOffDesc": "Naafo ah - dhejisyadu waxay si toos ah u tagaan quudinta, iyada oo aan dib-u-eegis lagu samayn.",

@@ -1755,6 +1755,7 @@ const ar: Record<string, string> = {
   "postSentForApproval": "أرسلت لموافقة الفريق.",
   "postPendingApproval": "في انتظار موافقة الفريق - أنت وحدك من يمكنه رؤيتها.",
   "postRejected": "تم رفض المشاركة — أنت وحدك من يستطيع رؤيتها.",
+  "postShadowbanned": "هذا المنشور ظاهر لك وحدك.",
   "adminModerationToggleTitle": "نظام ما بعد الموافقة",
   "adminModerationOnDesc": "نشط — كل مشاركة تحتاج إلى موافقة قبل ظهورها في الموجز.",
   "adminModerationOffDesc": "معطل - تنتقل المشاركات مباشرة إلى الموجز، دون أي مراجعة.",

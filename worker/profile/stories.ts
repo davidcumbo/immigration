@@ -88,13 +88,14 @@ export async function loadProfileStoriesViaRest(
   limit: number,
   token: string,
   env: SupabaseRpcEnv,
+  includeOwnShadowbanned = false,
 ): Promise<unknown[] | null> {
   const now = new Date().toISOString();
   const query = [
     `turismo_posts?user_id=eq.${encodeURIComponent(profileId)}`,
-    'status=eq.ready',
+    includeOwnShadowbanned ? 'status=in.(ready,approved,shadowbanned)' : 'status=in.(ready,approved)',
     `or=(expires_at.is.null,expires_at.gt.${encodeURIComponent(now)})`,
-    'select=id,user_id,media_url,media_type,created_at,expires_at,description',
+    'select=id,user_id,media_url,media_type,created_at,expires_at,description,status',
     'order=created_at.desc',
     `limit=${limit}`,
   ].join('&');
@@ -152,7 +153,7 @@ export async function handleProfileStories(
       return deps.json({ stories: [] }, 200, okHeaders);
     }
     try {
-      const rows = await loadProfileStoriesViaRest(input.id, input.limit, token, env);
+      const rows = await loadProfileStoriesViaRest(input.id, input.limit, token, env, userId === input.id);
       if (rows && isProfileStoriesPage(rows)) {
         return deps.json({ stories: rows }, 200, okHeaders);
       }
@@ -162,4 +163,35 @@ export async function handleProfileStories(
   }
 
   return unavailable();
+}
+
+/**
+ * The author's own stories whose reach was limited. Shared story lists stay ready-only;
+ * this read runs after those lists and is never stored in a shared cache.
+ */
+export async function loadOwnShadowbannedStories(
+  userId: string,
+  token: string,
+  env: SupabaseRpcEnv,
+): Promise<Record<string, unknown>[]> {
+  try {
+    const result = await callUserRpc('profile_stories_page', { p_user_id: userId, p_limit: 24 }, token, env);
+    if (!result.ok || !Array.isArray(result.data)) return [];
+    return result.data.filter((row): row is Record<string, unknown> => (
+      !!row && typeof row === 'object' && (row as { status?: unknown }).status === 'shadowbanned'
+      && typeof (row as { id?: unknown }).id === 'string'
+    ));
+  } catch {
+    return [];
+  }
+}
+
+export function mergeOwnShadowbannedStories<T extends { id?: unknown }>(
+  shared: readonly T[],
+  own: readonly Record<string, unknown>[],
+): T[] {
+  if (own.length === 0) return shared as T[];
+  const seen = new Set(shared.map((row) => row.id));
+  const extra = own.filter((row) => !seen.has(row.id)) as unknown as T[];
+  return extra.length === 0 ? shared as T[] : [...extra, ...shared];
 }

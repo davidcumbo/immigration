@@ -19,6 +19,7 @@ export interface ProfileStory {
   created_at?: string | null;
   expires_at?: string | null;
   description?: string | null;
+  status?: string | null;
 }
 
 function asStories(value: unknown): ProfileStory[] {
@@ -38,9 +39,10 @@ function asStories(value: unknown): ProfileStory[] {
 export async function fetchProfileStories(
   userId: string,
   limit = PROFILE_STORIES_LIMIT,
+  viewerId?: string,
 ): Promise<ProfileStory[]> {
   try {
-    const token = await freshAccessToken();
+    const token = await freshAccessToken(viewerId);
     const headers: Record<string, string> = { Accept: 'application/json' };
     if (token) headers.Authorization = `Bearer ${token}`;
     const response = await fetch(

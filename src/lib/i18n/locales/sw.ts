@@ -1762,6 +1762,7 @@ const sw: Record<string, string> = {
   "postSentForApproval": "Limetumwa kwa idhini ya timu.",
   "postPendingApproval": "Linasubiri idhini ya timu — ni wewe tu unayeweza kuliona.",
   "postRejected": "Chapisho limekataliwa — ni wewe tu unayeweza kuliona.",
+  "postShadowbanned": "Chapisho hili linaonekana kwako tu.",
   "adminModerationToggleTitle": "Mfumo wa idhini ya machapisho",
   "adminModerationOnDesc": "Unatumika — kila chapisho linahitaji idhini kabla ya kuonekana kwenye mlisho.",
   "adminModerationOffDesc": "Umezimwa — machapisho huenda moja kwa moja kwenye mlisho, bila ukaguzi.",

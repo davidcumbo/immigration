@@ -1768,6 +1768,7 @@ const en: Record<string, string> = {
   "postSentForApproval": "Sent for team approval.",
   "postPendingApproval": "Awaiting team approval — only you can see it.",
   "postRejected": "Post rejected — only you can see it.",
+  "postShadowbanned": "This post is visible only to you.",
   "adminModerationToggleTitle": "Post approval system",
   "adminModerationOnDesc": "Active — every post needs approval before it appears in the feed.",
   "adminModerationOffDesc": "Disabled — posts go straight to the feed, with no review.",

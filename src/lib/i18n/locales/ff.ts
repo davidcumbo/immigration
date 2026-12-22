@@ -1755,6 +1755,7 @@ const ff: Record<string, string> = {
   "postSentForApproval": "Neldaama ngam jaɓde kippu.",
   "postPendingApproval": "Eɓɓoore jaɓgol ekipaaji — ko aan tan waawi yiyde ɗum.",
   "postRejected": "Posto jaɓaaka — ko aan tan waawi yiyde ɗum.",
+  "postShadowbanned": "This post is visible only to you.",
   "adminModerationToggleTitle": "Siistem jaɓgol posto",
   "adminModerationOnDesc": "Active — kala posto ina foti jaɓeede hade mum feeñde e feed.",
   "adminModerationOffDesc": "Disabled — binndanɗe ɗee njahata ko e feed, tawa alaa ƴeewndo.",

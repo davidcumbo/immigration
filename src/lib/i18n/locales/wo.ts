@@ -1755,6 +1755,7 @@ const wo: Record<string, string> = {
   "postSentForApproval": "Sent ngir team approval.",
   "postPendingApproval": "Awaiting team approval — only yaw can see it.",
   "postRejected": "Post rejected — only yaw can see it.",
+  "postShadowbanned": "Post bii yow rekk nga koy gis.",
   "adminModerationToggleTitle": "Système d'approbation des publications",
   "adminModerationOnDesc": "Mi ngi liggéey — every post needs approval before it appears ci the feed.",
   "adminModerationOffDesc": "Disabled — posts go straight ci the feed, ak déedéet review.",

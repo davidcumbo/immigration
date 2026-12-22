@@ -1769,6 +1769,7 @@ const am: Record<string, string> = {
   "postSentForApproval": "ለቡድን ፍቃድ ተልኳል።",
   "postPendingApproval": "የቡድን ፍቃድ በመጠባበቅ ላይ — እርስዎ ብቻ ያያሉት።",
   "postRejected": "ፖስት ተቀባይነት አላገኘም — እርስዎ ብቻ ያያሉት።",
+  "postShadowbanned": "ይህ ልጥፍ ለእርስዎ ብቻ ይታያል።",
   "adminModerationToggleTitle": "የፖስት ፍቃድ ስርዓት",
   "adminModerationOnDesc": "ንቁ — እያንዳንዱ ፖስት በፊድ ከመታየት በፊት ፍቃድ ይፈልጋል።",
   "adminModerationOffDesc": "ተዘግቷል — ፖስቶች በቀጥታ ወደ ፊድ ይሄዳሉ።",

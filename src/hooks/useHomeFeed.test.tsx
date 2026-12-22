@@ -200,8 +200,10 @@ describe('the Worker routes get the token supabase-js holds now', () => {
     mocks.from.mockImplementation(directRead([directPost('direct')]));
     mocks.rpc.mockResolvedValue({ data: [], error: null });
     mocks.overlay.mockResolvedValue({ stamped: [], reposted: [], saved: [], blocked: [], order: null, storyOrder: null });
-    vi.stubGlobal('fetch', vi.fn(async (_url: string, init?: RequestInit) => {
-      feedPageBearers.push(String((init?.headers as Record<string, string> | undefined)?.Authorization));
+    vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
+      if (String(url).includes('/api/feed/page')) {
+        feedPageBearers.push(String((init?.headers as Record<string, string> | undefined)?.Authorization));
+      }
       return new Response('{}', { status: 401 });
     }));
   });

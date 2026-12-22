@@ -1755,6 +1755,7 @@ const kg: Record<string, string> = {
   "postSentForApproval": "Sent sambu na team approval.",
   "postPendingApproval": "Awaiting team approval — only nge can see it.",
   "postRejected": "Posti rejected — only nge can see it.",
+  "postShadowbanned": "Posti yayi imonika kaka na ngeye.",
   "adminModerationToggleTitle": "Posti approval system",
   "adminModerationOnDesc": "Ke sala — every posti needs approval before it appears na the lusansu.",
   "adminModerationOffDesc": "Disabled — baposti go straight na the lusansu, na ve review.",

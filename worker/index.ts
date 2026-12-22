@@ -297,7 +297,7 @@ import { runTrustJobs } from './jobs/trustJobs';
 import { SHORTS_VIRAL_ROUTE, handleShortsViral } from './shortsFeed';
 import { ORG_PAGE_ROUTE, handleOrgPage } from './orgPage';
 import { GROUP_STORIES_ROUTE, handleGroupStories } from './groups/stories';
-import { PROFILE_STORIES_ROUTE, handleProfileStories } from './profile/stories';
+import { PROFILE_STORIES_ROUTE, handleProfileStories, loadOwnShadowbannedStories, mergeOwnShadowbannedStories } from './profile/stories';
 import {
   PROFILE_VISITS_ROUTE,
   PROFILE_VISITS_COUNT_ROUTE,
@@ -5879,6 +5879,10 @@ async function handleFeedPage(request: Request, url: URL, env: Env): Promise<Res
   const payload = await loadFeedPage(env, token, page, turismoCursor);
   const filtered = await stripBlockedFromFeedPage(payload, token, env);
   if (!filtered) return blockCheckUnavailable();
+  if (page === 0) {
+    const own = await loadOwnShadowbannedStories(userId, token, env);
+    filtered.turismo = mergeOwnShadowbannedStories(filtered.turismo, own);
+  }
   // Private, not public: gated behind a verified session on every request, so a shared proxy
   // must never keep a copy of it even though the payload itself carries no per-caller data.
   return json(filtered, 200, { "Cache-Control": "private, max-age=30", "Vary": "Authorization" });
@@ -5966,7 +5970,10 @@ async function handleStoryComments(request: Request, url: URL, env: Env): Promis
   if (!(await allowSharedRead(userId, SHARED_READ_LIMITS.storyComments, env))) return sharedReadTooMany();
 
   const comments = await loadStoryComments(env, token, storyId);
-  const withOwn = await appendOwnShadowbannedStoryComments(comments, storyId, userId, token, env);
+  const visible = comments.length > 0
+    ? comments
+    : await loadOwnShadowbannedStoryComments(storyId, userId, token, env);
+  const withOwn = await appendOwnShadowbannedStoryComments(visible, storyId, userId, token, env);
   const filtered = await stripBlockedFromComments(withOwn, token, env);
   if (!filtered) return blockCheckUnavailable();
   // Private, not public: gated behind a verified session on every request, same reasoning
@@ -5981,6 +5988,45 @@ async function handleStoryComments(request: Request, url: URL, env: Env): Promis
  * the cached payload) stripBlockedFromFeedPage applies the same rule for feed posts/stories.
  * Null when the block check is undecided.
  */
+/** A shadowbanned story is absent from the shared thread. Its author still reads the comments. */
+async function loadOwnShadowbannedStoryComments(
+  storyId: string,
+  userId: string,
+  token: string,
+  env: Env,
+) {
+  const story = await callUserSelect(
+    `turismo_posts?id=eq.${storyId}&user_id=eq.${userId}&status=eq.shadowbanned&select=id`,
+    token,
+    env,
+  ).catch(() => null);
+  if (!story?.ok || !Array.isArray(story.data) || story.data.length === 0) return [];
+  const own = await callUserSelect(
+    `comments?story_id=eq.${storyId}&select=id,parent_id,author_id,content,media_url,created_at,likes_count&order=created_at.asc`,
+    token,
+    env,
+  ).catch(() => null);
+  if (!own?.ok || !Array.isArray(own.data)) return [];
+  const rows = [];
+  for (const row of own.data) {
+    if (!row || typeof row !== "object") continue;
+    const item = row as Record<string, unknown>;
+    if (typeof item.id !== "string" || typeof item.author_id !== "string" || typeof item.content !== "string" || typeof item.created_at !== "string") continue;
+    rows.push({
+      id: item.id,
+      parent_id: typeof item.parent_id === "string" ? item.parent_id : null,
+      author_id: item.author_id,
+      content: item.content,
+      media_url: typeof item.media_url === "string" ? item.media_url : null,
+      created_at: item.created_at,
+      likes_count: typeof item.likes_count === "number" ? item.likes_count : 0,
+      full_name: null,
+      avatar_url: null,
+    });
+  }
+  return rows;
+}
+
 /** The shared story thread omits shadowbanned comments. The author still sees their own. */
 async function appendOwnShadowbannedStoryComments(
   comments: Array<{ id: string; parent_id: string | null; author_id: string; content: string; media_url?: string | null; created_at: string; likes_count: number; full_name: string | null; avatar_url: string | null }>,
@@ -7892,6 +7938,21 @@ async function handleStoryPlaybackToken(request: Request, env: Env): Promise<Res
     for (const id of ids) {
       const fact = facts.get(id);
       if (fact?.playable && fact.author) rows.push({ id, user_id: fact.author });
+    }
+    // Shared facts stay ready-only. The author of a shadowbanned video still gets a token,
+    // and that decision is never written into the shared cache.
+    const missing = ids.filter((id) => !rows!.some((row) => row.id === id));
+    if (missing.length > 0) {
+      const own = await callUserRest<Array<{ id: string; user_id: string }>>(
+        `turismo_posts?id=in.(${missing.join(",")})&user_id=eq.${userId}&status=eq.shadowbanned&media_type=eq.video` +
+          `&expires_at=gt.${new Date().toISOString()}&select=id,user_id`,
+        token, env
+      ).catch(() => null);
+      if (Array.isArray(own)) {
+        for (const row of own) {
+          if (typeof row.id === "string" && row.user_id === userId) rows.push({ id: row.id, user_id: row.user_id });
+        }
+      }
     }
   } catch {
     // Undecided means not allowed: there is no slower authority to fall back to here.
