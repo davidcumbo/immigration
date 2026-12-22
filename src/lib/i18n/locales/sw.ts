@@ -3275,6 +3275,7 @@ const sw: Record<string, string> = {
   "reportReasonFakeInfo": "Taarifa za uongo au za kupotosha",
   "reportReasonFraud": "Udanganyifu au utapeli",
   "reportReasonSuspiciousJob": "Ofa ya kazi yenye shaka",
+  "reportReasonSuspiciousListing": "Tangazo la kutiliwa shaka",
   "reportReasonSuspiciousAccommodation": "Malazi yenye shaka",
   "reportListing": "Ripoti tangazo",
   "reportPaidNotReceived": "Nililipa na sikupokea",

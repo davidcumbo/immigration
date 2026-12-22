@@ -3267,6 +3267,7 @@ const kg: Record<string, string> = {
   "reportReasonFakeInfo": "False to misleading information",
   "reportReasonFraud": "Fraud to scam",
   "reportReasonSuspiciousJob": "Suspicious kisalu offer",
+  "reportReasonSuspiciousListing": "Nsamu ya keti",
   "reportReasonSuspiciousAccommodation": "Logement suspect",
   "reportListing": "Funda nsamu",
   "reportPaidNotReceived": "Ifutidi kansi kibakidi ko",

@@ -3267,6 +3267,7 @@ const om: Record<string, string> = {
   "reportReasonFakeInfo": "False ykn misleading information",
   "reportReasonFraud": "Fraud ykn scam",
   "reportReasonSuspiciousJob": "Suspicious hojii offer",
+  "reportReasonSuspiciousListing": "Beeksisa shakkisiisaa",
   "reportReasonSuspiciousAccommodation": "Bakka jireenyaa shakkii qabu",
   "reportListing": "Beeksisa gabaasi",
   "reportPaidNotReceived": "Kaffaleera hin arganne",

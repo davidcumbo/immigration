@@ -34,7 +34,7 @@ export function ListingReportButton({
             {t('reportPaidNotReceived')}
           </button>
           <button type="button" className="ui-pill w-full justify-center" disabled={busy} onClick={() => void send('suspicious')}>
-            {t('reportReasonSuspiciousAccommodation')}
+            {t(targetType === 'accommodation' ? 'reportReasonSuspiciousAccommodation' : 'reportReasonSuspiciousListing')}
           </button>
         </div>
       ) : null}

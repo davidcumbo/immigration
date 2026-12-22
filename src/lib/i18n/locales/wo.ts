@@ -3267,6 +3267,7 @@ const wo: Record<string, string> = {
   "reportReasonFakeInfo": "False wallaa misleading information",
   "reportReasonFraud": "Fraud wallaa scam",
   "reportReasonSuspiciousJob": "Suspicious liggéey offer",
+  "reportReasonSuspiciousListing": "Annonce suspecte",
   "reportReasonSuspiciousAccommodation": "Logement suspect",
   "reportListing": "Yégle jaar-jaar bi",
   "reportPaidNotReceived": "Fey naa, jotuma ko",

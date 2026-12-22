@@ -3267,6 +3267,7 @@ const ha: Record<string, string> = {
   "reportReasonFakeInfo": "Bayanan karya ko yaudara",
   "reportReasonFraud": "Zamba ko zamba",
   "reportReasonSuspiciousJob": "tayin aiki mai tuhuma",
+  "reportReasonSuspiciousListing": "Tallace-tallace mai shakku",
   "reportReasonSuspiciousAccommodation": "masauki mai tuhuma",
   "reportListing": "Kai ƙarar talla",
   "reportPaidNotReceived": "Na biya ban karɓa ba",

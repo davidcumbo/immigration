@@ -3267,6 +3267,7 @@ const so: Record<string, string> = {
   "reportReasonFakeInfo": "War been ah ama marin habaabin ah",
   "reportReasonFraud": "Khasab ama khiyaano",
   "reportReasonSuspiciousJob": "Dalab shaqo oo laga shakisan yahay",
+  "reportReasonSuspiciousListing": "Xayeysiis shaki leh",
   "reportReasonSuspiciousAccommodation": "Hoy shaki leh",
   "reportListing": "Ka warbixi xayeysiiska",
   "reportPaidNotReceived": "Waan bixiyay mana helin",

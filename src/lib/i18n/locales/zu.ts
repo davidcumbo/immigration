@@ -3267,6 +3267,7 @@ const zu: Record<string, string> = {
   "reportReasonFakeInfo": "Imininingwane yamanga noma edukisayo",
   "reportReasonFraud": "Ukukhwabanisa noma umkhonyovu",
   "reportReasonSuspiciousJob": "Umsebenzi owuthenjisiwe ongabazekayo",
+  "reportReasonSuspiciousListing": "Isikhangiso esisolisayo",
   "reportReasonSuspiciousAccommodation": "Indawo yokuhlala esolisayo",
   "reportListing": "Bika isikhangiso",
   "reportPaidNotReceived": "Ngikhokhile angikutholanga",
