@@ -25,7 +25,7 @@ describe('the account standing client', () => {
     fetchMock.mockResolvedValue(answer(200, { ok: true, standing: { removed_posts: 3, removed_posts_capped: false, trust: null } }));
     expect(await fetchAccountStanding()).toEqual({
       status: 'ok',
-      standing: { removedPosts: 3, removedPostsCapped: false, trust: null },
+      standing: { removedPosts: 3, removedPostsCapped: false, trust: null, appealUsed: false },
     });
     const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
     expect(url).toMatch(/\/api\/account\/standing$/);
@@ -50,6 +50,7 @@ describe('the account standing client', () => {
       removedPosts: 0,
       removedPostsCapped: false,
       trust: null,
+      appealUsed: false,
     });
     expect(parseStandingAnswer({ standing: { removed_posts: -1 } })).toBeNull();
     expect(parseStandingAnswer({ standing: { removed_posts: 1.5 } })).toBeNull();
