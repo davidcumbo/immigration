@@ -87,7 +87,7 @@ export function ReflectivePhoto({
     <div className={cn('relative overflow-hidden bg-black', className)} style={transitionStyle}>
       <BlurhashPlaceholder src={safe} hash={blurhash} />
       <img
-        src={display}
+        src={mediaSrc(display)}
         alt=""
         aria-hidden
         referrerPolicy="no-referrer"
@@ -104,7 +104,7 @@ export function ReflectivePhoto({
       />
       {/* Width-first contain — same Safari-safe recipe as Shorts / mentoring TrackVideo. */}
       <img
-        src={display}
+        src={mediaSrc(display)}
         alt={alt}
         referrerPolicy="no-referrer"
         loading={load}
