@@ -15,15 +15,19 @@ function deps(overrides: Partial<Parameters<typeof handleTrustBoard>[1]> = {}) {
 describe('trust staff board', () => {
   it('reads the staff board as the signed-in worker', async () => {
     const d = deps();
-    const response = await handleTrustBoard(new Request('https://example.test/api/console/trust-board'), d);
+    const response = await handleTrustBoard(new Request('https://example.test/api/trust/staff-board'), d);
     expect(response.status).toBe(200);
     expect(d.callUserRpc).toHaveBeenCalledWith('trust_staff_board', {}, 'tok');
   });
 
-  it('records a strike', async () => {
-    const d = deps({ callUserRpc: vi.fn(async () => ({ ok: true, status: 200, data: { strikes: 1 } })) });
+  it('records a strike and forgets the cached standing', async () => {
+    const forgetStanding = vi.fn(async () => undefined);
+    const d = deps({
+      callUserRpc: vi.fn(async () => ({ ok: true, status: 200, data: { strikes: 1 } })),
+      forgetStanding,
+    });
     const response = await handleTrustStrike(
-      new Request('https://example.test/api/console/trust-strike', {
+      new Request('https://example.test/api/trust/staff-strike', {
         method: 'POST',
         body: JSON.stringify({ userId: '00000000-0000-4000-8000-000000000001', reason: 'golpe' }),
       }),
@@ -34,12 +38,13 @@ describe('trust staff board', () => {
       p_user_id: '00000000-0000-4000-8000-000000000001',
       p_reason: 'golpe',
     }, 'tok');
+    expect(forgetStanding).toHaveBeenCalledWith('00000000-0000-4000-8000-000000000001');
   });
 
   it('shadowbans a post', async () => {
     const d = deps({ callUserRpc: vi.fn(async () => ({ ok: true, status: 200, data: { ok: true } })) });
     const response = await handleTrustShadowban(
-      new Request('https://example.test/api/console/trust-shadowban', {
+      new Request('https://example.test/api/trust/staff-shadowban', {
         method: 'POST',
         body: JSON.stringify({ contentType: 'post', contentId: '00000000-0000-4000-8000-000000000002', reason: 'golpe' }),
       }),
@@ -60,7 +65,7 @@ describe('trust staff board', () => {
       mirrorReach,
     });
     const response = await handleTrustShadowban(
-      new Request('https://example.test/api/console/trust-shadowban', {
+      new Request('https://example.test/api/trust/staff-shadowban', {
         method: 'POST',
         body: JSON.stringify({ contentType: 'post', contentId: '00000000-0000-4000-8000-000000000002', reason: 'golpe' }),
       }),
@@ -71,9 +76,13 @@ describe('trust staff board', () => {
   });
 
   it('decides an appeal', async () => {
-    const d = deps({ callUserRpc: vi.fn(async () => ({ ok: true, status: 200, data: { ok: true } })) });
+    const forgetStanding = vi.fn(async () => undefined);
+    const d = deps({
+      callUserRpc: vi.fn(async () => ({ ok: true, status: 200, data: { ok: true } })),
+      forgetStanding,
+    });
     const response = await handleTrustAppealDecide(
-      new Request('https://example.test/api/console/trust-appeal', {
+      new Request('https://example.test/api/trust/staff-appeal', {
         method: 'POST',
         body: JSON.stringify({ userId: '00000000-0000-4000-8000-000000000001', accept: false, note: 'sem prova' }),
       }),
@@ -85,12 +94,47 @@ describe('trust staff board', () => {
       p_accept: false,
       p_note: 'sem prova',
     }, 'tok');
+    expect(forgetStanding).not.toHaveBeenCalled();
+  });
+
+  it('forgets standing when an appeal is accepted', async () => {
+    const forgetStanding = vi.fn(async () => undefined);
+    const d = deps({
+      callUserRpc: vi.fn(async () => ({ ok: true, status: 200, data: { ok: true } })),
+      forgetStanding,
+    });
+    const response = await handleTrustAppealDecide(
+      new Request('https://example.test/api/trust/staff-appeal', {
+        method: 'POST',
+        body: JSON.stringify({ userId: '00000000-0000-4000-8000-000000000001', accept: true, note: 'revisto' }),
+      }),
+      d,
+    );
+    expect(response.status).toBe(200);
+    expect(forgetStanding).toHaveBeenCalledWith('00000000-0000-4000-8000-000000000001');
+  });
+
+  it('refuses a shadowban the database did not apply', async () => {
+    const mirrorReach = vi.fn(async () => undefined);
+    const d = deps({
+      callUserRpc: vi.fn(async () => ({ ok: true, status: 200, data: { ok: false } })),
+      mirrorReach,
+    });
+    const response = await handleTrustShadowban(
+      new Request('https://example.test/api/trust/staff-shadowban', {
+        method: 'POST',
+        body: JSON.stringify({ contentType: 'post', contentId: '00000000-0000-4000-8000-000000000002', reason: 'golpe' }),
+      }),
+      d,
+    );
+    expect(response.status).toBe(404);
+    expect(mirrorReach).not.toHaveBeenCalled();
   });
 
   it('reopens a frozen topic', async () => {
     const d = deps({ callUserRpc: vi.fn(async () => ({ ok: true, status: 200, data: { ok: true } })) });
     const response = await handleTrustUnfreeze(
-      new Request('https://example.test/api/console/trust-unfreeze', {
+      new Request('https://example.test/api/trust/staff-unfreeze', {
         method: 'POST',
         body: JSON.stringify({ topicId: '00000000-0000-4000-8000-000000000003' }),
       }),

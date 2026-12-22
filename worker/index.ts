@@ -195,7 +195,7 @@ import { ACCOUNT_APPEAL_ROUTE, handleAccountAppeal } from './account/appeal';
 import { LISTING_REPORT_ROUTE, handleListingReport } from './trust/listingReport';
 import { TRUST_APPEAL_DECIDE_ROUTE, TRUST_BOARD_ROUTE, TRUST_SHADOWBAN_ROUTE, TRUST_STRIKE_ROUTE, TRUST_UNFREEZE_ROUTE, handleTrustAppealDecide, handleTrustBoard, handleTrustShadowban, handleTrustStrike, handleTrustUnfreeze } from './trust/staffBoard';
 import { parseTrustSnapshot, trustDmCaps } from './trust/dmCaps';
-import { trustGateSnapshotCached } from './trust/standingCache';
+import { forgetTrustStanding, trustGateSnapshotCached } from './trust/standingCache';
 import { setContentReach } from './trust/reach';
 import {
   EXTERNAL_VIDEO_CHECK_ROUTE,
@@ -676,6 +676,10 @@ const POST_API_PATHS = new Set([
   MENTORING_JOIN_ROUTE,
   PROFILE_VISITS_CHECK_IN_ROUTE,
   PROFILE_LOCATION_RESOLVE_ROUTE,
+  TRUST_STRIKE_ROUTE,
+  TRUST_SHADOWBAN_ROUTE,
+  TRUST_UNFREEZE_ROUTE,
+  TRUST_APPEAL_DECIDE_ROUTE,
 ]);
 
 /** Read-only API paths. Kept beside POST_API_PATHS so a wrong method gets a 405, not a 404. */
@@ -741,6 +745,7 @@ const GET_API_PATHS = new Set([
   "/api/social/ad-inventory-preview",
   MENTORING_UPCOMING_ROUTE,
   BOOKING_SLOTS_ROUTE,
+  TRUST_BOARD_ROUTE,
 ]);
 
 /**
@@ -8560,6 +8565,7 @@ const handlers = {
           allowRateLimit: (key: string, kind: string, windowSeconds: number, max: number) => allowRateLimit(key, kind, windowSeconds, max, env),
           callUserRpc: (fn: string, args: Record<string, unknown>, token: string) => callUserRpc(fn, args, token, env),
           json,
+          forgetStanding: (userId: string) => forgetTrustStanding(env, userId),
         });
       }
       if (pathname === TRUST_SHADOWBAN_ROUTE && request.method === "POST") {
@@ -8588,6 +8594,7 @@ const handlers = {
           allowRateLimit: (key: string, kind: string, windowSeconds: number, max: number) => allowRateLimit(key, kind, windowSeconds, max, env),
           callUserRpc: (fn: string, args: Record<string, unknown>, token: string) => callUserRpc(fn, args, token, env),
           json,
+          forgetStanding: (userId: string) => forgetTrustStanding(env, userId),
         });
       }
       if (pathname === ACCOUNT_APPEAL_ROUTE && request.method === "POST") {
