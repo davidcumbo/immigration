@@ -6,7 +6,7 @@
  * a failed load returns L0 (fail closed for privileged DM volume).
  */
 
-import { cacheDelete, cacheGetOrSet, cacheSet } from '../cache/cache';
+import { cacheDelete, cacheGet, cacheGetOrSet, cacheSet } from '../cache/cache';
 import { cacheKeys } from '../cache/keys';
 import type { RedisEnv } from '../cache/redis';
 import { TTL } from '../cache/ttl';
@@ -63,6 +63,15 @@ function snapshotFromRpc(data: unknown): TrustGateSnapshot {
   };
 }
 
+function isTrustFlag(value: unknown): value is 0 | 1 {
+  return value === 0 || value === 1;
+}
+
+/** Mirrored allow flag. Null means the mirror has no answer and the snapshot decides. */
+export async function readTrustFlag(env: RedisEnv, key: string, resource: string): Promise<0 | 1 | null> {
+  return cacheGet(env, key, isTrustFlag, resource);
+}
+
 /** Forget one member's standing keys. A miss reloads trust_my_snapshot. */
 export async function forgetTrustStanding(env: RedisEnv, userId: string): Promise<void> {
   await Promise.all([
@@ -70,6 +79,7 @@ export async function forgetTrustStanding(env: RedisEnv, userId: string): Promis
     cacheDelete(env, cacheKeys.userCanDm(userId), 'trust_can_dm'),
     cacheDelete(env, cacheKeys.userCanPost(userId), 'trust_can_post'),
     cacheDelete(env, cacheKeys.userCanComment(userId), 'trust_can_comment'),
+    cacheDelete(env, cacheKeys.userCanCreateService(userId), 'trust_can_create_service'),
     cacheDelete(env, cacheKeys.userStrikes(userId), 'trust_strikes'),
   ]);
 }
@@ -81,6 +91,7 @@ async function mirrorSideKeys(env: RedisEnv, userId: string, snap: TrustGateSnap
     cacheSet(env, cacheKeys.userCanPost(userId), snap.restrictedPost ? 0 : 1, ttl, 'trust_can_post').catch(() => false),
     cacheSet(env, cacheKeys.userCanComment(userId), snap.restrictedComment ? 0 : 1, ttl, 'trust_can_comment').catch(() => false),
     cacheSet(env, cacheKeys.userStrikes(userId), snap.strikes, ttl, 'trust_strikes').catch(() => false),
+    cacheSet(env, cacheKeys.userCanCreateService(userId), snap.level >= 1 ? 1 : 0, ttl, 'trust_can_create_service').catch(() => false),
   ]);
 }
 

@@ -3,14 +3,16 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const cacheGetOrSet = vi.fn();
 const cacheSet = vi.fn(async () => true);
 const cacheDelete = vi.fn(async () => true);
+const cacheGet = vi.fn(async () => null);
 
 vi.mock('../cache/cache', () => ({
   cacheGetOrSet: (...args: unknown[]) => cacheGetOrSet(...args),
   cacheSet: (...args: unknown[]) => cacheSet(...args),
   cacheDelete: (...args: unknown[]) => cacheDelete(...args),
+  cacheGet: (...args: unknown[]) => cacheGet(...args),
 }));
 
-import { forgetTrustStanding, trustGateSnapshotCached } from './standingCache';
+import { forgetTrustStanding, readTrustFlag, trustGateSnapshotCached } from './standingCache';
 
 describe('trustGateSnapshotCached', () => {
   beforeEach(() => {
@@ -66,6 +68,13 @@ describe('trustGateSnapshotCached', () => {
 
   it('drops the standing keys for one member', async () => {
     await forgetTrustStanding({} as never, '11111111-1111-1111-1111-111111111111');
-    expect(cacheDelete).toHaveBeenCalledTimes(5);
+    expect(cacheDelete).toHaveBeenCalledTimes(6);
+  });
+
+  it('reads a mirrored deny and treats a miss as unknown', async () => {
+    cacheGet.mockResolvedValueOnce(0);
+    await expect(readTrustFlag({} as never, 'himmi:v2:user:can_comment:u', 'trust_can_comment')).resolves.toBe(0);
+    cacheGet.mockResolvedValueOnce(null);
+    await expect(readTrustFlag({} as never, 'himmi:v2:user:can_dm:u', 'trust_can_dm')).resolves.toBeNull();
   });
 });

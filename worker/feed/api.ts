@@ -20,6 +20,8 @@ import {
 import { LeafUnavailable } from './leaves';
 import { decodeCursor, type PoolStory } from './ranker';
 import { loadOwnShadowbannedStories, mergeOwnShadowbannedStories } from '../profile/stories';
+import { filterHomeLimitedReach } from '../trust/reachFilter';
+import type { RedisEnv } from '../cache/redis';
 import { inRollout, parseRolloutPercent } from '../platform/rollout';
 
 export const HOME_PAGE_ROUTE = '/api/home/page';
@@ -128,7 +130,7 @@ async function homePageEtag(payload: HomePagePayload): Promise<string> {
   return `"${Array.from(new Uint8Array(digest).slice(0, 16)).map((b) => b.toString(16).padStart(2, '0')).join('')}"`;
 }
 
-export async function handleHomePage(request: Request, env: HomeApiEnv & AggregatorEnv, deps: HomeApiDeps): Promise<Response> {
+export async function handleHomePage(request: Request, env: HomeApiEnv & AggregatorEnv & RedisEnv, deps: HomeApiDeps): Promise<Response> {
   const token = deps.getBearerToken(request);
   const userId = await deps.getUserId(token);
   if (!userId || !token) return deps.json({ error: 'Invalid or expired session.', code: 'UNAUTHORIZED' }, 401);
@@ -153,18 +155,29 @@ export async function handleHomePage(request: Request, env: HomeApiEnv & Aggrega
     if (hit) {
       const cachedEtag = hit.headers.get('ETag');
       const ifNoneMatch = request.headers.get('If-None-Match');
-      if (cachedEtag && ifNoneMatch === cachedEtag) {
-        return new Response(null, {
-          status: 304,
-          headers: {
-            ETag: cachedEtag,
-            'Cache-Control': `private, max-age=${RESPONSE_CACHE_SECONDS}`,
-            Vary: 'Authorization',
-            'X-Home-Cache': 'colo',
-          },
+      // Reach can drop after the page was cached, so a matching ETag is not enough to answer 304.
+      const cachedPayload = await hit.clone().json().catch(() => null) as HomePagePayload | null;
+      if (cachedPayload?.page && Array.isArray(cachedPayload.page.posts) && Array.isArray(cachedPayload.stories) && cachedPayload.shorts && Array.isArray(cachedPayload.shorts.rows) && cachedPayload.overlay) {
+        const filteredHit = await filterHomeLimitedReach(cachedPayload, userId, env);
+        const hitEtag = await homePageEtag(filteredHit);
+        if (ifNoneMatch && ifNoneMatch === hitEtag) {
+          return new Response(null, {
+            status: 304,
+            headers: {
+              ETag: hitEtag,
+              'Cache-Control': `private, max-age=${RESPONSE_CACHE_SECONDS}`,
+              Vary: 'Authorization',
+              'X-Home-Cache': 'colo',
+            },
+          });
+        }
+        return deps.json(filteredHit, 200, {
+          'Cache-Control': `private, max-age=${RESPONSE_CACHE_SECONDS}`,
+          Vary: 'Authorization',
+          'X-Home-Cache': 'colo',
+          ETag: hitEtag,
         });
       }
-      // Re-marked private for the browser; the colo copy under the uid-scoped key is ours.
       return new Response(hit.body, {
         status: 200,
         headers: {
@@ -287,6 +300,8 @@ export async function handleHomePage(request: Request, env: HomeApiEnv & Aggrega
       };
     }
   }
+
+  payload = await filterHomeLimitedReach(payload, userId, env);
 
   // Lite responses share cold rank — skip SHA-256 etag work on the hot path.
   const etag = degraded === 'lite'

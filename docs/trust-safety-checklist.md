@@ -24,7 +24,8 @@ After each merge: deploy the Workers that changed, then Pages `immi7`, then the 
 | 9 | Service badge, specialist private docs | C2 and C4 |
 | 10 | Business job, legal, product, accommodation gates | tax ID, domain email, L3 legal, seller freeze |
 | 11 | R2 `w400` / `w1080` | feed and thumb siblings |
-| 12 | Staff trust board | strikes, appeals, queue, shadowban |
+| 12 | Staff trust board, including frozen topics | strikes, appeals, queue, shadowban, unfreeze |
+| 13 | Standing cache keys on sends and reads | `dm_sent`, content reach, Home refilter |
 
 ## Production proof
 
@@ -35,6 +36,6 @@ After each merge: deploy the Workers that changed, then Pages `immi7`, then the 
 - A private document URL older than 5 minutes is refused.
 - Settings account status shows the trust level and the appeal form.
 
-## Still local
+## Still open
 
-Phase 1 is pull request #755, stacked on the Vite fix. The later pieces are local branches, one slice each, ending at `cursor/staff-board-vite-fe02` (1.0.452). They are not on `origin/main` and not in production.
+`origin/main` is still the pre-trust tip. This branch is 1.0.453 and stacks on the staff trust board. The external video insert check stays on the later local branch. Nothing in this list is in production. `TRUST_JOBS` stays off until its migration is applied and the flag is turned on. `FEED_COUNTER_FLUSH` is already on.

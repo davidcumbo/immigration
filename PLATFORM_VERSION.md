@@ -2,10 +2,19 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.452** |
-| **Name** | **Staff trust board** |
+| **Version** | **1.0.453** |
+| **Name** | **Trust cache keys in use** |
 | **Declared** | 2026-12-22
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
+
+## 1.0.453 — Trust cache keys in use
+
+- The standing cache also mirrors `can_create_service`
+- A DM send is counted in `dm_sent`; a full window is refused, and a cache miss falls through to the existing caps
+- Feed, Home, story comments, profile, and Shorts drop an item whose cached reach is below 1, except for its author
+- A Home colo-cache hit reapplies that reach filter before the page is served
+- A flagged comment writes that reach from the social Worker
+- A mirrored deny refuses a comment, a message, or a story publish; a miss falls through to the standing snapshot
 
 ## 1.0.452 — Staff trust board
 

@@ -258,6 +258,29 @@ describe('GET /api/profile/view — Redis behaviour', () => {
     expect(cacheKeys.profileView(otherId)).toBe(`${CACHE_NAMESPACE_PREFIX}profile:view:v3:${otherId}`);
   });
 
+  it('drops a cached post whose reach was limited, and keeps a repost whose post is gone', async () => {
+    const limited = { id: 'post-limited', author_id: PROFILE_ID, status: 'approved' };
+    redis.get.mockImplementation(async (key: string) => {
+      if (key === cacheKeys.contentReach('post-limited')) return 0.1;
+      return {
+        profile: PROFILE,
+        posts: [limited],
+        reposts: [{ created_at: '2026-10-01T00:00:00Z', post: null }],
+        businessProfile: null,
+      };
+    });
+    stubUpstream();
+
+    const response = await get(PROFILE_ID, CACHED_ENV, authed());
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({
+      profile: PROFILE,
+      posts: [],
+      reposts: [{ created_at: '2026-10-01T00:00:00Z', post: null }],
+      businessProfile: null,
+    });
+  });
+
   it('falls back to Postgres when Redis is down (fail-open)', async () => {
     redis.get.mockRejectedValue(new Error('ECONNREFUSED'));
     redis.set.mockRejectedValue(new Error('ECONNREFUSED'));

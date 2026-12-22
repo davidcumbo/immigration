@@ -55,6 +55,7 @@ import {
   loadRankerSettings, loadShortPool, loadViewerVector, type LeavesEnv,
 } from './feed/leaves';
 import { rankViralShorts, type RankedShort } from './feed/ranker';
+import { dropLimitedReach } from './trust/reachFilter';
 
 export const SHORTS_VIRAL_ROUTE = '/api/shorts/viral';
 
@@ -169,7 +170,14 @@ export async function handleShortsViral(
     console.log(JSON.stringify({ msg: 'shorts_edge_block_check_unknown' }));
     return deps.json({ error: 'Not found.', code: 'SHORTS_EDGE_OFF' }, 404);
   }
-  const visible = shorts.filter((short) => !short.author_user_id || !blocked.has(short.author_user_id));
+  const unblocked = shorts.filter((short) => !short.author_user_id || !blocked.has(short.author_user_id));
+  // The shared pool lives for ten minutes. A Short limited after the pool was stored drops here.
+  const visible = await dropLimitedReach(
+    unblocked,
+    userId,
+    (short) => short.author_user_id ?? null,
+    env,
+  );
 
   return deps.json(visible);
 }

@@ -17,8 +17,10 @@
  */
 
 import { moderationEnforcePlan, moderationEnforceReason } from "./enforce";
+import { setContentReach } from "../worker/trust/reach";
+import type { RedisEnv } from "../worker/cache/redis";
 
-interface Env {
+interface Env extends RedisEnv {
   AI: Ai;
   SUPABASE_URL: string;
   SUPABASE_SERVICE_ROLE_KEY: string;
@@ -178,7 +180,12 @@ async function enforceVerdict(job: ModerationJobV1, result: Classification, env:
       p_reason: moderationEnforceReason(result.verdict, result.categories),
     }),
   });
-  if (res.ok) return;
+  if (res.ok) {
+    if (result.verdict === "flagged" && job.contentType === "comment") {
+      await setContentReach(env, job.targetId, 0.1).catch(() => false);
+    }
+    return;
+  }
   if (res.status === 429 || res.status >= 500) {
     throw new RetryableError(`enforce_${res.status}`);
   }
