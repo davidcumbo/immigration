@@ -17,6 +17,7 @@ import { mapPollRow, POLL_SELECT } from '../lib/pollDraft';
 import { mapReferencedArticle, POST_REFERENCE_SELECT } from '../lib/postReference';
 import { pendingModerationNote, POST_MODERATION_SELECT } from '../lib/postModeration';
 import { fetchFeedOverlay } from '../lib/feedOverlayClient';
+import { fetchProfileStories } from '../lib/profileStoriesClient';
 import { mergeFeedOverlay, rankingForGeneration, uncoveredFeedIds, type FeedOverlay } from '../lib/feedOverlay';
 import {
   beginHomeFirstPage,
@@ -517,6 +518,16 @@ export function useHomeFeed({
       turismoData = turismoRes.data;
       eventsData = eventsRes.data;
       helpData = helpRes.data;
+      // The shared story page is ready-only. On this fallback the author still sees a limited story.
+      if (page === 0 && viewerId && Array.isArray(turismoData)) {
+        const own = await fetchProfileStories(viewerId, 24, viewerId);
+        const seen = new Set(turismoData.map((story: { id?: string }) => story.id));
+        for (const story of own) {
+          if (story.status !== 'shadowbanned' || seen.has(story.id)) continue;
+          turismoData.push(story);
+          seen.add(story.id);
+        }
+      }
     }
 
     // Oldest story this page returned — the next page's turismoCursor.
