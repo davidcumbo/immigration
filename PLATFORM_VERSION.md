@@ -2,10 +2,15 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.446** |
-| **Name** | **Post, story, and Short shadowban** |
+| **Version** | **1.0.447** |
+| **Name** | **Dating match DM and second-link hold** |
 | **Declared** | 2026-12-22
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
+
+## 1.0.447 — Dating match DM and second-link hold
+
+- A dating like does not open a DM until the match is mutual
+- A second link in a DM waits until the other person replies
 
 ## 1.0.446 — Post, story, and Short shadowban
 
