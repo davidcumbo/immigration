@@ -1,0 +1,55 @@
+import { describe, expect, it, vi } from 'vitest';
+import { handleTrustAppealDecide, handleTrustBoard, handleTrustStrike } from './staffBoard';
+
+function deps(overrides: Partial<Parameters<typeof handleTrustBoard>[1]> = {}) {
+  return {
+    getBearerToken: () => 'tok',
+    getUserId: async () => 'staff-1',
+    allowRateLimit: async () => true,
+    callUserRpc: vi.fn(async () => ({ ok: true, status: 200, data: { queue: [], appeals: [] } })),
+    json: (data: unknown, status = 200) => Response.json(data, { status }),
+    ...overrides,
+  };
+}
+
+describe('trust staff board', () => {
+  it('reads the staff board as the signed-in worker', async () => {
+    const d = deps();
+    const response = await handleTrustBoard(new Request('https://example.test/api/console/trust-board'), d);
+    expect(response.status).toBe(200);
+    expect(d.callUserRpc).toHaveBeenCalledWith('trust_staff_board', {}, 'tok');
+  });
+
+  it('records a strike', async () => {
+    const d = deps({ callUserRpc: vi.fn(async () => ({ ok: true, status: 200, data: { strikes: 1 } })) });
+    const response = await handleTrustStrike(
+      new Request('https://example.test/api/console/trust-strike', {
+        method: 'POST',
+        body: JSON.stringify({ userId: '00000000-0000-4000-8000-000000000001', reason: 'golpe' }),
+      }),
+      d,
+    );
+    expect(response.status).toBe(200);
+    expect(d.callUserRpc).toHaveBeenCalledWith('trust_apply_strike', {
+      p_user_id: '00000000-0000-4000-8000-000000000001',
+      p_reason: 'golpe',
+    }, 'tok');
+  });
+
+  it('decides an appeal', async () => {
+    const d = deps({ callUserRpc: vi.fn(async () => ({ ok: true, status: 200, data: { ok: true } })) });
+    const response = await handleTrustAppealDecide(
+      new Request('https://example.test/api/console/trust-appeal', {
+        method: 'POST',
+        body: JSON.stringify({ userId: '00000000-0000-4000-8000-000000000001', accept: false, note: 'sem prova' }),
+      }),
+      d,
+    );
+    expect(response.status).toBe(200);
+    expect(d.callUserRpc).toHaveBeenCalledWith('trust_decide_appeal', {
+      p_user_id: '00000000-0000-4000-8000-000000000001',
+      p_accept: false,
+      p_note: 'sem prova',
+    }, 'tok');
+  });
+});

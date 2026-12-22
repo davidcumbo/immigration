@@ -29,6 +29,7 @@ import { PeopleList } from '../components/console/PeopleList';
 import { BusinessList } from '../components/console/BusinessList';
 import { ConversationPanel } from '../components/console/ConversationPanel';
 import { ReportsList } from '../components/console/ReportsList';
+import { TrustStaffPanel } from '../components/console/TrustStaffPanel';
 import { DashAvatar, DashCard, DashFigure, DashMeter, DashSearch, DashTabs } from '../dashboard/DashKit';
 import { fillCopy } from '../lib/bookingTime';
 import { motion, AnimatePresence } from 'motion/react';
@@ -3241,6 +3242,7 @@ export function AdminPage() {
           {activeTab === 'reports' && (
             <div className="dash-grid">
               <ReportsList />
+              <TrustStaffPanel />
             </div>
           )}
         </>
