@@ -3267,6 +3267,7 @@ const umb: Record<string, string> = {
   "reportReasonFakeInfo": "Ciwa ko ale misleading esapulo",
   "reportReasonFraud": "Fraud ale scam",
   "reportReasonSuspiciousJob": "Suspicious upange okupana",
+  "reportReasonSuspiciousListing": "Etendelo lya sola",
   "reportReasonSuspiciousAccommodation": "Suspicious onjo yokukala",
   "reportListing": "Lombolola etendelo",
   "reportPaidNotReceived": "Ndafeta, si ndatambula",

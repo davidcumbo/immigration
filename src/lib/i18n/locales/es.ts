@@ -3281,6 +3281,7 @@ const es: Record<string, string> = {
   "reportReasonFakeInfo": "Información falsa o engañosa",
   "reportReasonFraud": "Fraude o estafa",
   "reportReasonSuspiciousJob": "Oferta de empleo sospechosa",
+  "reportReasonSuspiciousListing": "Anuncio sospechoso",
   "reportReasonSuspiciousAccommodation": "Alojamiento sospechoso",
   "reportListing": "Denunciar anuncio",
   "reportPaidNotReceived": "Pagué y no lo recibí",

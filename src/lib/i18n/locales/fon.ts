@@ -3267,6 +3267,7 @@ const fon: Record<string, string> = {
   "reportReasonFakeInfo": "False àló misleading information",
   "reportReasonFraud": "Fraud àló scam",
   "reportReasonSuspiciousJob": "Suspicious azɔ̌ offer",
+  "reportReasonSuspiciousListing": "Annonce suspecte",
   "reportReasonSuspiciousAccommodation": "Logement suspect",
   "reportListing": "Ðɔ nǔ e è xlɛ́ ɔ́",
   "reportPaidNotReceived": "Un sú akwɛ́, un mɔ ǎ",

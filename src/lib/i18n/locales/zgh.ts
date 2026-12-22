@@ -3267,6 +3267,7 @@ const zgh: Record<string, string> = {
   "reportReasonFakeInfo": "False ⵏⴻⵖ misleading infⵏⴻⵖmⴷⴻⴳion",
   "reportReasonFraud": "Fraud ⵏⴻⵖ scam",
   "reportReasonSuspiciousJob": "Suspicious ⵜⴰⵡⵓⵔⵉ ⵢⴻⴼⴼⴻⵖer",
+  "reportReasonSuspiciousListing": "ⴰⵏⴰⵡⴰⵙ ⵉⵜⵜⵓⵛⴽⴰⵏ",
   "reportReasonSuspiciousAccommodation": "Suspicious accommodⴷⴻⴳion",
   "reportListing": "ⵙⵎⵜⵔ ⴰⵏⴰⵎⵓⵔ",
   "reportPaidNotReceived": "ⵅⵍⵚⵖ ⵓⵔ ⵜⵢⵉⵡⵉⵖ",

@@ -3267,6 +3267,7 @@ const ln: Record<string, string> = {
   "reportReasonFakeInfo": "False to misleading information",
   "reportReasonFraud": "Fraud to scam",
   "reportReasonSuspiciousJob": "Suspicious mosálá offer",
+  "reportReasonSuspiciousListing": "Lisakoli ya ntembe",
   "reportReasonSuspiciousAccommodation": "Hébergement ya suspect",
   "reportListing": "Funda lisolo",
   "reportPaidNotReceived": "Nafuti kasi nazwaki te",

@@ -3267,6 +3267,7 @@ const ibinda: Record<string, string> = {
   "reportReasonFakeInfo": "Informações falsas to enganosas",
   "reportReasonFraud": "Fraude to golpe",
   "reportReasonSuspiciousJob": "Oferta ya kisalu suspeita",
+  "reportReasonSuspiciousListing": "Nsamu ya keti",
   "reportReasonSuspiciousAccommodation": "Alojamento suspeito",
   "reportListing": "Funda anúnsiu",
   "reportPaidNotReceived": "Nifutele, kibakidi ko",

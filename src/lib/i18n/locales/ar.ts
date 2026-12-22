@@ -3267,6 +3267,7 @@ const ar: Record<string, string> = {
   "reportReasonFakeInfo": "معلومات كاذبة أو مضللة",
   "reportReasonFraud": "الاحتيال أو الاحتيال",
   "reportReasonSuspiciousJob": "عرض عمل مشبوه",
+  "reportReasonSuspiciousListing": "إعلان مشبوه",
   "reportReasonSuspiciousAccommodation": "السكن المشبوه",
   "reportListing": "الإبلاغ عن الإعلان",
   "reportPaidNotReceived": "دفعت ولم أستلم",

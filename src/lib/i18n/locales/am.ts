@@ -3282,6 +3282,7 @@ const am: Record<string, string> = {
   "reportReasonFakeInfo": "ሐሰት ወይም የሚጠራጠር መረጃ",
   "reportReasonFraud": "ማታለል ወይም ምክንያት",
   "reportReasonSuspiciousJob": "የሚጠራጠር የሥራ ቅርብ",
+  "reportReasonSuspiciousListing": "አጠራጣሪ ማስታወቂያ",
   "reportReasonSuspiciousAccommodation": "የሚጠራጠር አሳዳዊ ቦታ",
   "reportListing": "ማስታወቂያ ሪፖርት አድርግ",
   "reportPaidNotReceived": "ከፍያለሁ አልደረሰኝም",

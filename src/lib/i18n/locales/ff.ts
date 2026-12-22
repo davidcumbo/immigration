@@ -3267,6 +3267,7 @@ const ff: Record<string, string> = {
   "reportReasonFakeInfo": "False walla misleading information",
   "reportReasonFraud": "Fraud walla scam",
   "reportReasonSuspiciousJob": "Suspicious golle offer",
+  "reportReasonSuspiciousListing": "Annonce suspecte",
   "reportReasonSuspiciousAccommodation": "Logement suspect",
   "reportListing": "Hollitin njeeygu nguu",
   "reportPaidNotReceived": "Mi yoɓii, mi heɓaani",

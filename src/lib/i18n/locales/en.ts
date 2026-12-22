@@ -3281,6 +3281,7 @@ const en: Record<string, string> = {
   "reportReasonFakeInfo": "False or misleading information",
   "reportReasonFraud": "Fraud or scam",
   "reportReasonSuspiciousJob": "Suspicious job offer",
+  "reportReasonSuspiciousListing": "Suspicious listing",
   "reportReasonSuspiciousAccommodation": "Suspicious accommodation",
   "reportListing": "Report listing",
   "reportPaidNotReceived": "I paid and did not receive it",
