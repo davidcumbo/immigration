@@ -28,6 +28,7 @@ import {
   fetchAccommodation, fetchAccommodationsByIds, fetchAccommodationsPage, matchesType, type Accommodation,
 } from '../lib/accommodationsDirectory';
 import { mediaSrc } from '../lib/platform';
+import { ListingReportButton } from '../components/ListingReportButton';
 
 export function AccommodationsPage() {
   const { id: accId } = useParams();
@@ -492,7 +493,10 @@ function AccommodationDetailPage({ accommodation, isOwner }: { accommodation: Ac
 
           {isOwner ? (
             <div className="ui-pill w-full cursor-not-allowed justify-center">{t('yourListing')}</div>
-          ) : showChat ? (
+          ) : (
+            <>
+            <ListingReportButton targetType="accommodation" targetId={accommodation.id} />
+            {showChat ? (
             <form onSubmit={handleSendMessage} className="space-y-3">
               <div className="flex gap-3 rounded-[var(--ui-radius)] border border-border bg-surface-2 p-3">
                 <AlertTriangle className="shrink-0 text-muted-foreground" size={16} aria-hidden="true" />
@@ -520,6 +524,8 @@ function AccommodationDetailPage({ accommodation, isOwner }: { accommodation: Ac
               <MessageSquare size={18} aria-hidden="true" />
               {t('contactOwner')}
             </button>
+          )}
+            </>
           )}
         </section>
       </div>
@@ -607,6 +613,8 @@ function CreateAccommodationModal({ onClose, onSuccess }: { onClose: () => void;
       setUploading(true);
       const { data: { session } } = await supabase.auth.getSession();
       if (!session) throw new Error('Not authenticated');
+      if (selectedFiles.length === 0) throw new Error('photo');
+      if (!(parseFloat(formData.price) > 0)) throw new Error('price');
 
       // 1. Insert accommodation first to get ID
       const { data: accommodation, error } = await supabase

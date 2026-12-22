@@ -11,8 +11,10 @@ const ROOT = process.cwd();
 
 describe('Business server messages', () => {
   it('catalogues every message the Business SQL and Worker can show', () => {
-    const sql = fs.readdirSync(path.join(ROOT, 'supabase/migrations')).filter((name) => name.includes('_himmih_business_'))
-      .map((name) => fs.readFileSync(path.join(ROOT, 'supabase/migrations', name), 'utf8')).join('\n');
+    const sql = [
+      ...fs.readdirSync(path.join(ROOT, 'supabase/migrations')).filter((name) => name.includes('_himmih_business_')),
+      '20261222210000_trust_business_gates.sql',
+    ].map((name) => fs.readFileSync(path.join(ROOT, 'supabase/migrations', name), 'utf8')).join('\n');
     const fromSql = [...sql.matchAll(/raise exception 'business: ([^']+)'/g)].map((m) => m[1]);
     const worker = fs.readFileSync(path.join(ROOT, 'worker/business/api.ts'), 'utf8');
     const fromWorker = [
