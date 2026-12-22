@@ -2353,6 +2353,16 @@ async function handleCommentCreate(request: Request, env: Env, ctx: ExecutionCon
     );
   }
 
+  const trust = await callUserRpc("trust_my_snapshot", {}, token, env).catch(() => null);
+  const level = trust?.ok && trust.data && typeof trust.data === "object"
+    ? Number((trust.data as { level?: unknown }).level)
+    : 0;
+  if (!Number.isFinite(level) || level <= 0) {
+    if (/(https?:\/\/|www\.)/i.test(trimmed)) {
+      return json({ error: "New accounts cannot post links.", code: "TRUST_L0_LINK" }, 403);
+    }
+  }
+
   if (cfg.gateCompliance && (await hasPendingCompliance(token, env))) {
     return json({ error: COMPLIANCE_LOCK_MESSAGE, code: "FORBIDDEN" }, 423);
   }
