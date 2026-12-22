@@ -16,6 +16,8 @@
  * Worker touchpoint). None of that is invented here.
  */
 
+import { moderationEnforcePlan, moderationEnforceReason } from "./enforce";
+
 interface Env {
   AI: Ai;
   SUPABASE_URL: string;
@@ -159,6 +161,30 @@ async function persistVerdict(job: ModerationJobV1, result: Classification, env:
   throw new Error(`supabase_${res.status}`);
 }
 
+async function enforceVerdict(job: ModerationJobV1, result: Classification, env: Env): Promise<void> {
+  const plan = moderationEnforcePlan(result.verdict);
+  if (!plan.queue && !plan.hide) return;
+  const res = await fetch(`${env.SUPABASE_URL}/rest/v1/rpc/moderation_ai_enforce`, {
+    method: "POST",
+    headers: {
+      apikey: env.SUPABASE_SERVICE_ROLE_KEY,
+      Authorization: `Bearer ${env.SUPABASE_SERVICE_ROLE_KEY}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      p_content_type: job.contentType,
+      p_content_id: job.targetId,
+      p_verdict: result.verdict,
+      p_reason: moderationEnforceReason(result.verdict, result.categories),
+    }),
+  });
+  if (res.ok) return;
+  if (res.status === 429 || res.status >= 500) {
+    throw new RetryableError(`enforce_${res.status}`);
+  }
+  throw new Error(`enforce_${res.status}`);
+}
+
 export default {
   async queue(batch: MessageBatch<unknown>, env: Env): Promise<void> {
     const queueName = batch.queue;
@@ -176,6 +202,7 @@ export default {
           }
           const result = await classify(msg.body.content, env);
           await persistVerdict(msg.body, result, env);
+          await enforceVerdict(msg.body, result, env);
           console.log(JSON.stringify({
             event: "queue_job_completed",
             queue: queueName,
