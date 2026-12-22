@@ -3386,6 +3386,20 @@ describe('Message writes (production hardening)', () => {
     expect(payload).toEqual({ id: MESSAGE_ID, sender_id: 'user-1', receiver_id: RECEIVER_ID, content: 'Olá!' });
   });
 
+  it('refuses a second link until the other person replies', async () => {
+    stubMessageFetch({
+      userId: 'user-1',
+      insertStatus: 403,
+      insertErrorBody: { code: 'PGRST', hint: 'trust_dm_link', message: 'Wait for a reply before sending another link.' },
+    });
+    const response = await post('/api/social/message', {
+      receiverId: RECEIVER_ID,
+      text: 'again https://example.test/two',
+    });
+    expect(response.status).toBe(403);
+    expect(await response.json()).toMatchObject({ code: 'TRUST_DM_LINK' });
+  });
+
   it('strips reply_to_id/image_url from a direct message — direct_messages has neither column', async () => {
     const calls = stubMessageFetch({ userId: 'user-1' });
     await post('/api/social/message', {
