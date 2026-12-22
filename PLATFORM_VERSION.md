@@ -2,10 +2,16 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.443** |
-| **Name** | **Private signed URLs expire in 5 minutes** |
+| **Version** | **1.0.444** |
+| **Name** | **New-account gates, badge strikes, and one appeal** |
 | **Declared** | 2026-12-22
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
+
+## 1.0.444 — New-account gates, badge strikes, and one appeal
+
+- Level 0 cannot create a service, open a job, or post a link
+- Two strikes withdraw the verified badge for 30 days
+- Settings › Estado da conta accepts one appeal
 
 ## 1.0.443 — Private signed URLs expire in 5 minutes
 
