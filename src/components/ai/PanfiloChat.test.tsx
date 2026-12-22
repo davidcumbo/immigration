@@ -25,17 +25,14 @@ const render = (node: React.ReactNode) => act(() => root.render(<MemoryRouter>{n
 describe('the header: back, the name, the status and "…"', () => {
   it('goes back, shows a spinner while Panfilo.ai writes, and keeps the rest under "…"', () => {
     const onBack = vi.fn();
-    const onMenu = vi.fn();
     const restart = vi.fn();
-    render(<PanfiloChatHeader title="Panfilo.ai" subtitle="Painel de Viagem" busy onBack={onBack} backLabel="close" onMenu={onMenu} menuOpenLabel="open-menu" menuLabel="moreOptions" floating
+    render(<PanfiloChatHeader title="Panfilo.ai" subtitle="Painel de Viagem" busy onBack={onBack} backLabel="close" menuLabel="moreOptions" floating
       menuItems={[{ key: 'restart', label: 'restartConversation', icon: null, onSelect: restart }]} />);
     expect(host.querySelector('.pf-header-name')?.textContent).toBe('Panfilo.ai');
     expect(host.querySelector('.pf-header-subtitle')?.textContent).toBe('Painel de Viagem');
     expect(host.querySelector('.pf-round--busy .pf-spin')).not.toBeNull();
     act(() => (host.querySelector('[aria-label="close"]') as HTMLButtonElement).click());
     expect(onBack).toHaveBeenCalledTimes(1);
-    act(() => (host.querySelector('[aria-label="open-menu"]') as HTMLButtonElement).click());
-    expect(onMenu).toHaveBeenCalledTimes(1);
     expect(host.querySelector('[role="menu"]')).toBeNull();
     act(() => (host.querySelector('[aria-label="moreOptions"]') as HTMLButtonElement).click());
     act(() => (host.querySelector('[role="menu"] button') as HTMLButtonElement).click());

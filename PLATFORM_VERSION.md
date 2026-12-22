@@ -2,10 +2,16 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.439** |
-| **Name** | **Comment pages load while scrolling** |
-| **Declared** | 2026-12-15
+| **Version** | **1.0.440** |
+| **Name** | **Travel Dashboard restored** |
+| **Declared** | 2026-12-22
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
+
+## 1.0.440 — Travel Dashboard restored
+
+- `/my-journey` opens the Painel de Viagem overview again: PageHeader, profile card, Panfilo, process and tools
+- Muse chat-first shell (sidebar, conversation history, bottom Chat / Ideas / Goals / Library) is off this page
+- Site Navbar and BottomNav stay on the dashboard, as before the Muse shell
 
 ## 1.0.439 — Comment pages load while scrolling
 
