@@ -928,6 +928,8 @@ const ln: Record<string, string> = {
   "errorSavingMenu": "Erreur ya kobomba menu interactif",
   "postCreated": "Poste esalemi na malonga!",
   "errorPosting": "Erreur ya ko poster",
+  "externalVideoMissing": "Video wana ezali te to ezali ya moto moko.",
+  "externalVideoClaim": "Video ekoki te kopesa visa to mosala ya solo.",
   "serviceCreated": "Service esalemi na malonga!",
   "errorCreatingService": "Libunga na kosala service",
   "confirmDeleteService": "Ozali sûr que olingi kolongola service oyo?",

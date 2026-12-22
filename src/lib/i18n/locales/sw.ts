@@ -935,6 +935,8 @@ const sw: Record<string, string> = {
   "errorSavingMenu": "Hitilafu wakati wa kuhifadhi menyu shirikishi",
   "postCreated": "Chapisho limeundwa kikamilifu!",
   "errorPosting": "Hitilafu wakati wa kuchapisha",
+  "externalVideoMissing": "Video hiyo haipo au ni ya faragha.",
+  "externalVideoClaim": "Video haiwezi kuahidi visa au kazi ya uhakika.",
   "serviceCreated": "Huduma imeundwa kikamilifu!",
   "errorCreatingService": "Hitilafu wakati wa kuunda huduma",
   "confirmDeleteService": "Una uhakika unataka kufuta huduma hii?",

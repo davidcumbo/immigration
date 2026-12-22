@@ -928,6 +928,8 @@ const so: Record<string, string> = {
   "errorSavingMenu": "Khalad kaydinta liiska dhex galka",
   "postCreated": "Boostada si guul leh ayaa loo sameeyay!",
   "errorPosting": "Khalad dhajinta",
+  "externalVideoMissing": "Fiidiyowgaas ma jiro ama waa mid gaar ah.",
+  "externalVideoClaim": "Fiidiyowgu ma ballan qaadi karo fiiso ama shaqo la hubo.",
   "serviceCreated": "Adeeggu si guul leh ayaa loo abuuray!",
   "errorCreatingService": "Khalad abuurista adeegga",
   "confirmDeleteService": "Ma hubtaa inaad doonayso inaad tirtirto adeegan?",

@@ -928,6 +928,8 @@ const ff: Record<string, string> = {
   "errorSavingMenu": "Juumre hisnude menyu jokkondirɗo",
   "postCreated": "Posto sosaa ko e nafoore!",
   "errorPosting": "Juumre neldugol",
+  "externalVideoMissing": "Widewoo oo alaa walla ko cuɓoraaɗo.",
+  "externalVideoClaim": "Widewoo waawaa aadii wiisa walla golle teeŋtuɗe.",
   "serviceCreated": "Sarwiis sosaa ko e nafoore!",
   "errorCreatingService": "Juumre sosde sarwiis",
   "confirmDeleteService": "Aɗa sikki aɗa yiɗi momtude ndee sarwiis?",

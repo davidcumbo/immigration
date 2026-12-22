@@ -928,6 +928,8 @@ const zgh: Record<string, string> = {
   "errorSavingMenu": "ⵜⴰⵏⵇⵇⵉⵟⵜ ⴳ ⵓⵃⵟⵟⵓ ⵏ ⵓⵎⴰⴳⵔⴰⵡ ⴰⵎⵢⴰⵡⴰⴹ",
   "postCreated": "ⵢⵓⵙⴽⵔ ⵓⵣⵔⵉⴳ ⵙ ⵓⵖⴰⵡⴰⵙ!",
   "errorPosting": "ⵜⴰⵏⵇⵇⵉⴹⵜ ⴳ ⵓⵙⵏⴼⵍ",
+  "externalVideoMissing": "ⴰⴼⵉⵍⵎ ⴰⵏ ⵓⵔ ⵉⵍⵍⵉ ⵏⵖ ⵉⴳⴰ ⵡⵉⵏ ⵢⴰⵏ.",
+  "externalVideoClaim": "ⴰⴼⵉⵍⵎ ⵓⵔ ⵉⵣⵎⵎⵔ ⴰⴷ ⵉⵙⵙⵉⵜⵎ visa ⵏⵖ ⵜⴰⵡⵓⵔⵉ ⵉⵜⵜⵓⵙⵏⵜⵏ.",
   "serviceCreated": "ⵢⵓⵙⴽⵓⴼ ⵓⵙⵙⵔⵓⴳ !",
   "errorCreatingService": "ⵜⴰⵏⵇⵇⵉⴹⵜ ⴳ ⵓⵙⵏⴼⵍ ⵏ ⵓⵙⴱⴱⴰⴱ",
   "confirmDeleteService": "ⵉⵙ ⵜⵓⴷⴷⵉⴷ ⴰⴷ ⵜⵙⵓⵜⵔⵜ ⴰⴷ ⵜⴱⴹⵓ ⵜⴰⵣⵣⴰⵏⵉⵏ ⴰⴷ ?",

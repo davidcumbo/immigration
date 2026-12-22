@@ -941,6 +941,8 @@ const es: Record<string, string> = {
   "errorSavingMenu": "Error al guardar el menú interactivo",
   "postCreated": "¡Publicación creada con éxito!",
   "errorPosting": "Error al publicar",
+  "externalVideoMissing": "Ese vídeo no existe o es privado.",
+  "externalVideoClaim": "Un vídeo no puede prometer un visado o un empleo garantizado.",
   "serviceCreated": "¡Servicio creado con éxito!",
   "errorCreatingService": "Error al crear el servicio",
   "confirmDeleteService": "¿Estás seguro de que deseas eliminar este servicio?",
