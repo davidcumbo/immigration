@@ -5,7 +5,7 @@ This is the order for landing the local trust stack. Nothing in this list is on 
 ## Gate before any trust pull request
 
 1. Merge the Vite 6.4.6 fix. `origin/main` currently fails Static checks on the Vite 6.4.5 advisory.
-2. Do not push the trust branches while that advisory is still on `main`.
+2. A trust pull request may sit on that Vite branch so its own Static checks use 6.4.6. Retarget it to `main` only after the Vite fix is on `main`.
 
 ## Land one piece at a time
 
@@ -37,4 +37,4 @@ After each merge: deploy the Workers that changed, then Pages `immi7`, then the 
 
 ## Still local
 
-The integration branch `cursor/trust-integrate-fe02` holds the pieces above. It is not pushed while the Vite advisory is still on `main`.
+Phase 1 is pull request #755, stacked on the Vite fix. The later pieces are local branches, one slice each, ending at `cursor/staff-board-vite-fe02` (1.0.452). They are not on `origin/main` and not in production.
