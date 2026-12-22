@@ -2,10 +2,16 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.449** |
-| **Name** | **Service badge and private specialist documents** |
+| **Version** | **1.0.450** |
+| **Name** | **Business listing gates** |
 | **Declared** | 2026-12-22
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
+
+## 1.0.450 — Business listing gates
+
+- An open job needs a tax ID and a member email on the website domain
+- A legal service needs trust level 3, a price, and a session length, and may not promise a guaranteed visa or job
+- Two distinct paid-not-received reports freeze the seller
 
 ## 1.0.449 — Service badge and private specialist documents
 

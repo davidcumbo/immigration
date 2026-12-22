@@ -36,6 +36,7 @@ import { MarketDeliveryRows, MarketDetailRows, MarketPrice, MarketRating, Market
 import { organizationPath } from '../lib/organizationPage';
 import '../components/market/market.css';
 import { mediaSrc } from '../lib/platform';
+import { ListingReportButton } from '../components/ListingReportButton';
 import { SEARCH_MAX_QUERY_LENGTH } from '../lib/searchClient';
 
 /**
@@ -520,6 +521,7 @@ export function MarketPage() {
             <section className="ui-card ui-card--padded">
               <p className="market-description">{item.description}</p>
             </section>
+            {!item.isMine && myId ? <ListingReportButton targetType="product" targetId={item.id} /> : null}
           </div>
 
           {/* Below everything on a phone; on a computer under the photo, beside the product's
