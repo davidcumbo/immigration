@@ -27,6 +27,7 @@ After each merge: deploy the Workers that changed, then Pages `immi7`, then the 
 | 12 | Staff trust board, including frozen topics | strikes, appeals, queue, shadowban, unfreeze |
 | 13 | Standing cache keys on sends and reads (#768) | `dm_sent`, content reach, Home refilter |
 | 14 | External video insert requires the signed Worker check (#769) | a direct post insert cannot skip the existence check |
+| 15 | Appeal form hides after the one appeal (#770) | account status |
 
 ## Production proof
 
@@ -35,8 +36,8 @@ After each merge: deploy the Workers that changed, then Pages `immi7`, then the 
 - `node scripts/verify-turnstile-published.mjs --live` exits 0.
 - `#root` mounts on immitrip.com.
 - A private document URL older than 5 minutes is refused.
-- Settings account status shows the trust level and the appeal form.
+- Settings account status shows the trust level and the appeal form, and hides the form after the one appeal is used.
 
 ## Still open
 
-`origin/main` is still the pre-trust tip. Pull request #769 stacks the signed external video insert check on the standing cache keys. The appeal-form hide stays on the later local branch. Nothing in this list is in production. `TRUST_JOBS` stays off until its migration is applied and the flag is turned on. `FEED_COUNTER_FLUSH` is already on.
+`origin/main` is still the pre-trust tip. Pull request #770 stacks the appeal-form hide on the signed video check. Nothing in this list is in production. `TRUST_JOBS` stays off until its migration is applied and the flag is turned on. `FEED_COUNTER_FLUSH` is already on.
