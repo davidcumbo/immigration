@@ -125,6 +125,25 @@ begin
      and content_id = p_user_id
      and status in ('pending', 'assigned');
 
+  -- Accepting the one appeal lifts the feature locks the member contested.
+  -- A ban on the account itself stays with the existing ban tools.
+  if p_accept then
+    delete from public.restrictions
+     where user_id = p_user_id
+       and until > now();
+  end if;
+
+  insert into public.moderation_actions (user_id, target_type, target_id, action, reason, points, created_by)
+  values (
+    p_user_id,
+    'account',
+    p_user_id,
+    case when p_accept then 'appeal_accepted' else 'appeal_rejected' end,
+    coalesce(v_note, case when p_accept then 'appeal accepted' else 'appeal rejected' end),
+    0,
+    auth.uid()
+  );
+
   return jsonb_build_object('ok', true, 'status', case when p_accept then 'accepted' else 'rejected' end);
 end;
 $$;

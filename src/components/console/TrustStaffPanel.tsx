@@ -30,7 +30,7 @@ export function TrustStaffPanel() {
   const [contentId, setContentId] = useState('');
 
   const reload = useCallback(async () => {
-    const response = await staffFetch('/api/console/trust-board');
+    const response = await staffFetch('/api/trust/staff-board');
     if (!response?.ok) return;
     const body = await response.json() as { queue?: QueueRow[]; appeals?: AppealRow[]; frozen_topics?: FrozenTopic[] };
     setQueue(Array.isArray(body.queue) ? body.queue : []);
@@ -41,7 +41,7 @@ export function TrustStaffPanel() {
   useEffect(() => { void reload(); }, [reload]);
 
   const strike = async () => {
-    const response = await staffFetch('/api/console/trust-strike', {
+    const response = await staffFetch('/api/trust/staff-strike', {
       method: 'POST',
       body: JSON.stringify({ userId: userId.trim(), reason: reason.trim() }),
     });
@@ -52,16 +52,17 @@ export function TrustStaffPanel() {
     }
   };
 
-  const shadowban = async () => {
-    const response = await staffFetch('/api/console/trust-shadowban', {
+  const shadowban = async (type = contentType, id = contentId.trim(), why = reason.trim()) => {
+    const response = await staffFetch('/api/trust/staff-shadowban', {
       method: 'POST',
-      body: JSON.stringify({ contentType, contentId: contentId.trim(), reason: reason.trim() }),
+      body: JSON.stringify({ contentType: type, contentId: id, reason: why }),
     });
     addToast(response?.ok ? t('staffTrustShadowbanSaved') : t('staffTrustShadowbanFailed'), response?.ok ? 'success' : 'error');
+    if (response?.ok) void reload();
   };
 
   const unfreeze = async (topicId: string) => {
-    const response = await staffFetch('/api/console/trust-unfreeze', {
+    const response = await staffFetch('/api/trust/staff-unfreeze', {
       method: 'POST',
       body: JSON.stringify({ topicId }),
     });
@@ -70,7 +71,7 @@ export function TrustStaffPanel() {
   };
 
   const decide = async (appealUserId: string, accept: boolean) => {
-    const response = await staffFetch('/api/console/trust-appeal', {
+    const response = await staffFetch('/api/trust/staff-appeal', {
       method: 'POST',
       body: JSON.stringify({ userId: appealUserId, accept, note: reason.trim() }),
     });
@@ -84,8 +85,19 @@ export function TrustStaffPanel() {
       <p className="ui-row-desc">{t('staffTrustQueue')}</p>
       <ul className="space-y-2">
         {queue.map((row) => (
-          <li key={row.id} className="text-xs font-semibold text-foreground">
-            {row.content_type} · {row.reason}
+          <li key={row.id} className="flex items-center justify-between gap-2">
+            <p className="text-xs font-semibold text-foreground">
+              {row.content_type} · {row.reason}
+            </p>
+            {(row.content_type === 'post' || row.content_type === 'story' || row.content_type === 'short') && (
+              <button
+                type="button"
+                className="ui-pill"
+                onClick={() => void shadowban(row.content_type as 'post' | 'story' | 'short', row.content_id, row.reason)}
+              >
+                {t('staffTrustShadowban')}
+              </button>
+            )}
           </li>
         ))}
       </ul>

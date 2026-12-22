@@ -6,7 +6,7 @@
  * a failed load returns L0 (fail closed for privileged DM volume).
  */
 
-import { cacheGetOrSet, cacheSet } from '../cache/cache';
+import { cacheDelete, cacheGetOrSet, cacheSet } from '../cache/cache';
 import { cacheKeys } from '../cache/keys';
 import type { RedisEnv } from '../cache/redis';
 import { TTL } from '../cache/ttl';
@@ -61,6 +61,17 @@ function snapshotFromRpc(data: unknown): TrustGateSnapshot {
     strikes,
     unavailable: false,
   };
+}
+
+/** Forget one member's standing keys. A miss reloads trust_my_snapshot. */
+export async function forgetTrustStanding(env: RedisEnv, userId: string): Promise<void> {
+  await Promise.all([
+    cacheDelete(env, cacheKeys.userTrustLevel(userId), 'trust_standing'),
+    cacheDelete(env, cacheKeys.userCanDm(userId), 'trust_can_dm'),
+    cacheDelete(env, cacheKeys.userCanPost(userId), 'trust_can_post'),
+    cacheDelete(env, cacheKeys.userCanComment(userId), 'trust_can_comment'),
+    cacheDelete(env, cacheKeys.userStrikes(userId), 'trust_strikes'),
+  ]);
 }
 
 async function mirrorSideKeys(env: RedisEnv, userId: string, snap: TrustGateSnapshot): Promise<void> {

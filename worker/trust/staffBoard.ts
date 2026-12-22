@@ -1,10 +1,12 @@
 import { readBoundedJson } from '../realtime/body';
 
-export const TRUST_BOARD_ROUTE = '/api/console/trust-board';
-export const TRUST_STRIKE_ROUTE = '/api/console/trust-strike';
-export const TRUST_APPEAL_DECIDE_ROUTE = '/api/console/trust-appeal';
-export const TRUST_SHADOWBAN_ROUTE = '/api/console/trust-shadowban';
-export const TRUST_UNFREEZE_ROUTE = '/api/console/trust-unfreeze';
+// Under /api/trust/, not /api/console/. The console Worker answers 404 for every
+// other /api/console/ path and forwards /api/ to the platform API.
+export const TRUST_BOARD_ROUTE = '/api/trust/staff-board';
+export const TRUST_STRIKE_ROUTE = '/api/trust/staff-strike';
+export const TRUST_APPEAL_DECIDE_ROUTE = '/api/trust/staff-appeal';
+export const TRUST_SHADOWBAN_ROUTE = '/api/trust/staff-shadowban';
+export const TRUST_UNFREEZE_ROUTE = '/api/trust/staff-unfreeze';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -16,6 +18,8 @@ export interface TrustStaffDeps {
   json(data: unknown, status?: number, extra?: Record<string, string>): Response;
   /** Best-effort Redis mirror. Postgres remains the enforcement. */
   mirrorReach?(contentId: string, reach: number): Promise<void>;
+  /** Drop the member's cached standing so a strike or an accepted appeal applies on the next request. */
+  forgetStanding?(userId: string): Promise<void>;
 }
 
 async function staffSession(request: Request, deps: TrustStaffDeps): Promise<{ token: string; userId: string } | Response> {
@@ -52,6 +56,7 @@ export async function handleTrustStrike(request: Request, deps: TrustStaffDeps):
   }
   const result = await deps.callUserRpc('trust_apply_strike', { p_user_id: userId, p_reason: reason }, session.token);
   if (!result.ok) return deps.json({ error: 'The strike could not be recorded.', code: 'STRIKE_FAILED' }, result.status >= 400 ? result.status : 502);
+  if (deps.forgetStanding) await deps.forgetStanding(userId).catch(() => undefined);
   return deps.json(result.data ?? { ok: true });
 }
 
@@ -74,6 +79,7 @@ export async function handleTrustAppealDecide(request: Request, deps: TrustStaff
     p_note: note || null,
   }, session.token);
   if (!result.ok) return deps.json({ error: 'The appeal could not be decided.', code: 'APPEAL_FAILED' }, result.status >= 400 ? result.status : 502);
+  if (accept && deps.forgetStanding) await deps.forgetStanding(userId).catch(() => undefined);
   return deps.json(result.data ?? { ok: true });
 }
 
@@ -97,7 +103,8 @@ export async function handleTrustShadowban(request: Request, deps: TrustStaffDep
   }, session.token);
   if (!result.ok) return deps.json({ error: 'The item could not be limited.', code: 'SHADOWBAN_FAILED' }, result.status >= 400 ? result.status : 502);
   const limited = result.data && typeof result.data === 'object' && (result.data as { ok?: unknown }).ok !== false;
-  if (limited && deps.mirrorReach) await deps.mirrorReach(contentId, 0.1).catch(() => undefined);
+  if (!limited) return deps.json({ error: 'The item could not be limited.', code: 'SHADOWBAN_FAILED' }, 404);
+  if (deps.mirrorReach) await deps.mirrorReach(contentId, 0.1).catch(() => undefined);
   return deps.json(result.data ?? { ok: true });
 }
 
