@@ -5746,7 +5746,9 @@ async function handleSpecialistDocSign(request: Request, env: Env, origin: strin
   }
   if (!key || !SPECIALIST_DOC_KEY.test(key)) return json({ error: "Missing key." }, 400);
   const staff = await callUserRpc("specialist_verification_is_staff", {}, token, env).catch(() => null);
-  const owns = key.includes(`/${userId}/`);
+  // The owner is the folder after the bucket. A file name that repeats another
+  // account id must not open that account's document.
+  const owns = key.toLowerCase().startsWith(`private/specialist-docs/${userId.toLowerCase()}/`);
   if (!(staff?.ok && staff.data === true) && !owns) {
     return json({ error: "Forbidden." }, 403);
   }
