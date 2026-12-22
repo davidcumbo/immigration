@@ -5657,7 +5657,7 @@ async function handleUploadInner(request: Request, env: Env, origin: string): Pr
     });
   }
 
-  // Feed / avatar delivery siblings: BlurHash text + w150 / w800 AVIF (WebP fallback).
+  // Feed / avatar delivery siblings: BlurHash text + w150 / w400 / w800 / w1080 AVIF (WebP fallback).
   // Same best-effort contract as chat LQIP — never fails the canonical put.
   if (!isPrivate && body instanceof Uint8Array && VARIANT_BUCKETS.has(bucket)) {
     const blurhash = sanitizeBlurhashHeader(request.headers.get("X-Upload-Blurhash"));
@@ -5774,7 +5774,7 @@ async function handleDelete(request: Request, env: Env): Promise<Response> {
   // which also records the deletion.
   if (key.startsWith(TRANSFER_EVIDENCE_KEY_PREFIX)) return json({ error: "Forbidden." }, 403);
   await env.MEDIA.delete(key);
-  // Delivery siblings (LQIP / BlurHash / w150 / w800) — best-effort with the full object.
+  // Delivery siblings (LQIP / BlurHash / w150 / w400 / w800 / w1080) — best-effort with the full object.
   await deleteImageDerivatives(env, key).catch(() => {});
 
   // Also drop the edge copy serveMedia keeps, so a deleted image stops being served from this
