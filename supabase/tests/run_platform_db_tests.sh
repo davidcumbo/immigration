@@ -186,6 +186,9 @@ echo "applying 20261023101000_specialist_follow_unification.sql"
 "${PSQL[@]}" "$PLATFORM_TEST_DATABASE_URL" -f "$MIG/20261023101000_specialist_follow_unification.sql" >/dev/null
 echo "applying 20261023102000_specialist_public_profile.sql"
 "${PSQL[@]}" "$PLATFORM_TEST_DATABASE_URL" -f "$MIG/20261023102000_specialist_public_profile.sql" >/dev/null
+# Private identity documents are required before a verification request is stored.
+echo "applying 20261222160000_specialist_private_docs.sql"
+"${PSQL[@]}" "$PLATFORM_TEST_DATABASE_URL" -f "$MIG/20261222160000_specialist_private_docs.sql" >/dev/null
 run_suite bookings_integrity.sql "ALL BOOKINGS INTEGRITY TESTS PASSED"
 run_suite specialist_verification.sql "ALL SPECIALIST VERIFICATION TESTS PASSED"
 run_suite search_directory_text.sql "ALL SEARCH DIRECTORY TEXT TESTS PASSED"
