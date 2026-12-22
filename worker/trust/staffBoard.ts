@@ -3,6 +3,7 @@ import { readBoundedJson } from '../realtime/body';
 export const TRUST_BOARD_ROUTE = '/api/console/trust-board';
 export const TRUST_STRIKE_ROUTE = '/api/console/trust-strike';
 export const TRUST_APPEAL_DECIDE_ROUTE = '/api/console/trust-appeal';
+export const TRUST_SHADOWBAN_ROUTE = '/api/console/trust-shadowban';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -70,5 +71,27 @@ export async function handleTrustAppealDecide(request: Request, deps: TrustStaff
     p_note: note || null,
   }, session.token);
   if (!result.ok) return deps.json({ error: 'The appeal could not be decided.', code: 'APPEAL_FAILED' }, result.status >= 400 ? result.status : 502);
+  return deps.json(result.data ?? { ok: true });
+}
+
+export async function handleTrustShadowban(request: Request, deps: TrustStaffDeps): Promise<Response> {
+  if (request.method !== 'POST') return deps.json({ error: 'Method not allowed.' }, 405, { Allow: 'POST' });
+  const session = await staffSession(request, deps);
+  if (session instanceof Response) return session;
+  const parsed = await readBoundedJson(request, 1024);
+  if (!parsed || typeof parsed !== 'object') return deps.json({ error: 'Invalid request body.', code: 'INVALID_INPUT' }, 400);
+  const body = parsed as Record<string, unknown>;
+  const contentType = typeof body.contentType === 'string' ? body.contentType : '';
+  const contentId = typeof body.contentId === 'string' ? body.contentId : '';
+  const reason = typeof body.reason === 'string' ? body.reason.trim() : '';
+  if (!['post', 'story', 'short'].includes(contentType) || !UUID_RE.test(contentId)) {
+    return deps.json({ error: 'Choose a post, story, or Short.', code: 'INVALID_INPUT' }, 422);
+  }
+  const result = await deps.callUserRpc('trust_shadowban_content', {
+    p_content_type: contentType,
+    p_content_id: contentId,
+    p_reason: reason || 'shadowban',
+  }, session.token);
+  if (!result.ok) return deps.json({ error: 'The item could not be limited.', code: 'SHADOWBAN_FAILED' }, result.status >= 400 ? result.status : 502);
   return deps.json(result.data ?? { ok: true });
 }

@@ -24,6 +24,8 @@ export function TrustStaffPanel() {
   const [appeals, setAppeals] = useState<AppealRow[]>([]);
   const [userId, setUserId] = useState('');
   const [reason, setReason] = useState('');
+  const [contentType, setContentType] = useState<'post' | 'story' | 'short'>('post');
+  const [contentId, setContentId] = useState('');
 
   const reload = useCallback(async () => {
     const response = await staffFetch('/api/console/trust-board');
@@ -45,6 +47,14 @@ export function TrustStaffPanel() {
       setReason('');
       void reload();
     }
+  };
+
+  const shadowban = async () => {
+    const response = await staffFetch('/api/console/trust-shadowban', {
+      method: 'POST',
+      body: JSON.stringify({ contentType, contentId: contentId.trim(), reason: reason.trim() }),
+    });
+    addToast(response?.ok ? t('staffTrustShadowbanSaved') : t('staffTrustShadowbanFailed'), response?.ok ? 'success' : 'error');
   };
 
   const decide = async (appealUserId: string, accept: boolean) => {
@@ -88,6 +98,19 @@ export function TrustStaffPanel() {
         <input className="mt-1 w-full rounded-md bg-input px-3 py-2 text-sm text-foreground" value={reason} onChange={(e) => setReason(e.target.value)} />
       </label>
       <button type="button" className="ui-pill ui-pill--primary" onClick={() => void strike()}>{t('staffTrustStrike')}</button>
+      <label className="block text-xs font-semibold text-muted-foreground">
+        {t('staffTrustContentType')}
+        <select className="mt-1 w-full rounded-md bg-input px-3 py-2 text-sm text-foreground" value={contentType} onChange={(e) => setContentType(e.target.value as 'post' | 'story' | 'short')}>
+          <option value="post">post</option>
+          <option value="story">story</option>
+          <option value="short">short</option>
+        </select>
+      </label>
+      <label className="block text-xs font-semibold text-muted-foreground">
+        {t('staffTrustContentId')}
+        <input className="mt-1 w-full rounded-md bg-input px-3 py-2 text-sm text-foreground" value={contentId} onChange={(e) => setContentId(e.target.value)} />
+      </label>
+      <button type="button" className="ui-pill" onClick={() => void shadowban()}>{t('staffTrustShadowban')}</button>
     </DashCard>
   );
 }
