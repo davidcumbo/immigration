@@ -1,7 +1,7 @@
 /**
  * Feed / avatar image siblings written at upload time (best-effort).
  *
- *   uuid.ext → uuid.w150.avif|webp, uuid.w800.avif|webp
+ *   uuid.ext → uuid.w150|w400|w800|w1080 .avif|webp
  *
  * BlurHash text is stored when the client sends `X-Upload-Blurhash` (encoded on device).
  * Missing IMAGES or a transform failure must never fail the main upload.
@@ -55,7 +55,7 @@ async function storeSized(
   fullKey: string,
   bytes: Uint8Array,
   side: number,
-  label: 'w150' | 'w800',
+  label: 'w150' | 'w400' | 'w800' | 'w1080',
   quality: number,
 ): Promise<void> {
   if (!env.IMAGES || !env.MEDIA) return;
@@ -97,12 +97,18 @@ export async function storePublicImageDerivatives(
     }
   }
   await storeSized(env, fullKey, bytes, 150, 'w150', 60);
+  await storeSized(env, fullKey, bytes, 400, 'w400', 62);
   await storeSized(env, fullKey, bytes, 800, 'w800', 70);
+  await storeSized(env, fullKey, bytes, 1080, 'w1080', 72);
 }
 
 export async function deleteImageDerivatives(env: EnvLike, fullKey: string): Promise<void> {
   if (!env.MEDIA) return;
-  const stems = ['.w150.avif', '.w150.webp', '.w800.avif', '.w800.webp', '.blurhash', '.lqip.webp'];
+  const stems = [
+    '.w150.avif', '.w150.webp', '.w400.avif', '.w400.webp',
+    '.w800.avif', '.w800.webp', '.w1080.avif', '.w1080.webp',
+    '.blurhash', '.lqip.webp',
+  ];
   await Promise.all(stems.map(async (suffix) => {
     const key = fullKey.replace(/\.[a-z0-9]+$/i, suffix);
     if (key !== fullKey) await env.MEDIA!.delete(key).catch(() => {});
