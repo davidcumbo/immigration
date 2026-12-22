@@ -2,10 +2,16 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.440** |
-| **Name** | **Trust levels + DM caps (Phase 1)** |
-| **Declared** | 2026-12-15
+| **Version** | **1.0.442** |
+| **Name** | **Trust Redis cache + level-up cron** |
+| **Declared** | 2026-12-22
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
+
+## 1.0.442 — Trust Redis cache + level-up cron
+
+- DM gates read `trust_my_snapshot` through a 60s cache (`himmi:v2:user:level|can_dm|strikes`); miss or Redis down falls back to Postgres and L0 if that read fails
+- Worker cron `TRUST_JOBS` (born off) calls `trust_jobs_tick`: expire restrictions, clear strikes after 90 days, promote L0→L1 (confirmed email + photo) and L1→L2 (30 days + 10 approved posts)
+- Signup does not store a phone, so L1 does not require one
 
 ## 1.0.440 — Trust levels + DM caps (Phase 1)
 

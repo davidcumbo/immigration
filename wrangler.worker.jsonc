@@ -491,6 +491,11 @@
     // applied; then set "on" and redeploy vars. At most one of each type per member per UTC day.
     "SUGGESTION_NOTIFY": "on",
 
+    // Trust maintenance (worker/jobs/trustJobs.ts): expire restrictions, clear 90-day-old
+    // strikes, promote L0→L1 and L1→L2. Born off until 20261215200000_trust_jobs_tick.sql
+    // is applied; then set "on" and redeploy vars. At most once per UTC hour.
+    "TRUST_JOBS": "off",
+
     // GET /api/shorts/viral served from the edge (worker/shortsFeed.ts): the shared pool the cron
     // already refreshes, ranked with the viewer's own cached vector, instead of every viewer
     // re-running `shorts_viral_feed` in Postgres. Measured reason, 2026-10-09: that function is
