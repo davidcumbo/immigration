@@ -5830,6 +5830,7 @@ const ha: Record<string, string> = {
   "specialistCompanionsLinkCopied": "An kwafi hanyar haɗin yanar gizo.",
   "specialistCompanionsCopyFailed": "An kasa kwafe hanyar haɗin yanar gizo.",
   "serviceErrorCompanionsInsufficient": "Kuna buƙatar aƙalla abokan hulɗa 100 don ƙirƙirar sabis.",
+  "serviceErrorBadgeRequired": "Kana buƙatar bajin ƙwararre da aka tabbatar don ƙirƙirar sabis.",
   "specialistErrAlreadyRegistered": "An riga an yi muku rajista a matsayin ƙwararre.",
   "specialistErrCategories": "Zaɓi rukuni ɗaya zuwa biyar.",
   "specialistErrLocation": "Ba da nahiyar, ƙasar da adireshin har haruffa 200.",

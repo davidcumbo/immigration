@@ -5830,6 +5830,7 @@ const umb: Record<string, string> = {
   "specialistCompanionsLinkCopied": "Ocikalelo onjila ca kopa.",
   "specialistCompanionsCopyFailed": "Nda ka kukopa the onjila.",
   "serviceErrorCompanionsInsufficient": "Ove okusungulu cite 100 ovakuãyi ku kupanga a ukwañiso.",
+  "serviceErrorBadgeRequired": "Ove okusungulu o selo y ukwañiso wa tava ku kupanga a ukwañiso.",
   "specialistErrAlreadyRegistered": "Ove vi cilo registered oku a osonehi.",
   "specialistErrCategories": "Okusola one ku five categories.",
   "specialistErrLocation": "Indique continente, Ofeka la cimoxi Ekalo até 200 caracteres.",

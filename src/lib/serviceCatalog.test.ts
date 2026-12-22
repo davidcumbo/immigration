@@ -317,6 +317,7 @@ describe('error mapping', () => {
 
   it('maps the service hints and falls back to the generic message', () => {
     expect(serviceErrorMessageKey({ code: '404', hint: 'service_unavailable' })).toEqual({ key: 'serviceErrorUnavailable' });
+    expect(serviceErrorMessageKey({ code: '403', hint: 'service_badge_required' })).toEqual({ key: 'serviceErrorBadgeRequired' });
     expect(serviceErrorMessageKey({ code: '409', hint: 'service_has_upcoming_bookings', details: '3' })).toEqual({ key: 'serviceErrorHasUpcoming' });
     expect(serviceErrorMessageKey({ code: '422', hint: 'service_payload_invalid' })).toEqual({ key: 'serviceErrorGeneric' });
     expect(serviceErrorMessageKey({ code: '500', hint: 'something_new' })).toEqual({ key: 'serviceErrorGeneric' });

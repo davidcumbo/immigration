@@ -5850,6 +5850,7 @@ const fr: Record<string, string> = {
   "specialistCompanionsLinkCopied": "Lien du profil copié.",
   "specialistCompanionsCopyFailed": "Impossible de copier le lien.",
   "serviceErrorCompanionsInsufficient": "Il te faut au moins 100 compagnons pour créer un service.",
+  "serviceErrorBadgeRequired": "Il te faut le badge spécialiste vérifié pour créer un service.",
   "specialistErrAlreadyRegistered": "Vous êtes déjà inscrit comme spécialiste.",
   "specialistErrCategories": "Choisissez de une à cinq catégories.",
   "specialistErrLocation": "Indiquez le continent, le pays et une adresse de 200 caractères au plus.",

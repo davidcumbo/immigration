@@ -5830,6 +5830,7 @@ const kg: Record<string, string> = {
   "specialistCompanionsLinkCopied": "Profili link copied.",
   "specialistCompanionsCopyFailed": "Could not kopia the link.",
   "serviceErrorCompanionsInsufficient": "Nge need at least 100 companions na sala a service.",
+  "serviceErrorBadgeRequired": "Nge fwete kuzwa badge ya spécialiste ya me verifica sambu na kusala service.",
   "specialistErrAlreadyRegistered": "Nge are already registered as a specialist.",
   "specialistErrCategories": "Choose one na five categories.",
   "specialistErrLocation": "Give the continent, the nsi na an address ya up na 200 characters.",

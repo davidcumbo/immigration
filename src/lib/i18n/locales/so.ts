@@ -5830,6 +5830,7 @@ const so: Record<string, string> = {
   "specialistCompanionsLinkCopied": "Xidhiidhiyaha xogta waa la guuriyay",
   "specialistCompanionsCopyFailed": "Waa koobi kari waayay isku xidhka",
   "serviceErrorCompanionsInsufficient": "Waxaad u baahan tahay ugu yaraan 100 wehel si aad u abuurto adeeg.",
+  "serviceErrorBadgeRequired": "Waxaad u baahan tahay astaanta khabiirka la xaqiijiyay si aad u abuurto adeeg.",
   "specialistErrAlreadyRegistered": "Waxa aad hore uga diwaangashanayd takhasusle ahaan.",
   "specialistErrCategories": "Dooro hal ilaa shan qaybood.",
   "specialistErrLocation": "Sii qaaradda, dalka iyo ciwaanka ilaa 200 oo xaraf.",

@@ -5830,6 +5830,7 @@ const wo: Record<string, string> = {
   "specialistCompanionsLinkCopied": "Profil link copied.",
   "specialistCompanionsCopyFailed": "Impossible de copier le lien.",
   "serviceErrorCompanionsInsufficient": "Yaw need at least 100 companions ci sos a service.",
+  "serviceErrorBadgeRequired": "Danga soxla badge spécialiste buñu dëggal ngir sos ab service.",
   "specialistErrAlreadyRegistered": "Yaw are already registered as a specialist.",
   "specialistErrCategories": "Choose one ci five categories.",
   "specialistErrLocation": "Give the continent, the réew ak an address u up ci 200 characters.",

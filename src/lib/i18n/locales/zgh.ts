@@ -5830,6 +5830,7 @@ const zgh: Record<string, string> = {
   "specialistCompanionsLinkCopied": "ⴰⵎⴰⴳⵔⴰⴷ ⴰⵙⴰⵜⵉ ⵉⵜⵜⵓⵙⵏⴼⵍ.",
   "specialistCompanionsCopyFailed": "Could not ⵙⴽⵛⵎ the ⴰⵙⴰⵜⵉ.",
   "serviceErrorCompanionsInsufficient": "ⴽⵓⵏⵜⵉ need ⴷⴻⴳ least 100 ⵉⵎⴷⴷⵓⴽⴽⴰⵍ to creⴷⴻⴳe a ⵜⴰⵙⵏⵉⵔⵜ.",
+  "serviceErrorBadgeRequired": "ⵜⵃⵡⴰⵊⴷ badge ⵏ spécialiste ⵉⵜⵜⵓⵙⵏⵜⵏ ⴱⴰⵛ ⴰⴷ ⵜⵙⴽⵔⴷ service.",
   "specialistErrAlreadyRegistered": "ⴽⵓⵏⵜⵉ are already registered as a ⵜⴰⵎⴰⵙⵙⴰⵢⵜ.",
   "specialistErrCategories": "ⴰⵙⵜⴰⵢ one to five cⴷⴻⴳegⵏⴻⵖies.",
   "specialistErrLocation": "Give the ⵜⴰⵙⴳⴰ, the ⵜⴰⵎⵓⵔⵜ and an ⵜⴰⴷⵔⵉⵎⵜ of up to 200 ⵉⵙⴽⴽⵉⵍⵏ.",

@@ -5830,6 +5830,7 @@ const zu: Record<string, string> = {
   "specialistCompanionsLinkCopied": "Isixhumanisi sephrofayela sikopishiwe.",
   "specialistCompanionsCopyFailed": "Ayikwazanga ukukopisha isixhumanisi.",
   "serviceErrorCompanionsInsufficient": "Udinga okungenani abangani abayi-100 ukuze udale isevisi.",
+  "serviceErrorBadgeRequired": "Udinga ibheji lochwepheshe oqinisekisiwe ukuze udale isevisi.",
   "specialistErrAlreadyRegistered": "Usuvele ubhalisiwe njengochwepheshe.",
   "specialistErrCategories": "Khetha isigaba esisodwa kuya kwezinhlanu.",
   "specialistErrLocation": "Nikeza izwekazi, izwe kanye nekheli elinezinhlamvu ezingafika ku-200.",

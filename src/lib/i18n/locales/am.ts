@@ -5851,6 +5851,7 @@ const am: Record<string, string> = {
   "specialistCompanionsLinkCopied": "የመገለጫ አገናኝ ተቀድቷል።",
   "specialistCompanionsCopyFailed": "አገናኙ ተቀድቶ አልተቀመጠም።",
   "serviceErrorCompanionsInsufficient": "አገልግሎት ለመፍጠር ቢያንስ 100 ተጋሮች ያስፈልጉዎታል።",
+  "serviceErrorBadgeRequired": "አገልግሎት ለመፍጠር የተረጋገጠ የባለሙያ ባጅ ያስፈልግዎታል።",
   "specialistErrAlreadyRegistered": "እንደ ስፔሻሊስት ቀድሞውኑ ተመዝግበዋል።",
   "specialistErrCategories": "1 እስከ 5 ምድቦች ይምረጡ።",
   "specialistErrLocation": "ዓለም፣ አገር እና እስከ 200 ቁምፊ አድራሻ ይስጡ።",

@@ -5830,6 +5830,7 @@ const om: Record<string, string> = {
   "specialistCompanionsLinkCopied": "Ibsa link copied.",
   "specialistCompanionsCopyFailed": "Linkii garagalchuu hin dandeenye.",
   "serviceErrorCompanionsInsufficient": "Ati need at least 100 companions gara uumi a service.",
+  "serviceErrorBadgeRequired": "Tajaajila uumuuf mallattoo ogeessa mirkanaa'e si barbaachisa.",
   "specialistErrAlreadyRegistered": "Ati are already registered as a specialist.",
   "specialistErrCategories": "Choose one gara five categories.",
   "specialistErrLocation": "Give the continent, the biyya fi an address kan up gara 200 characters.",
