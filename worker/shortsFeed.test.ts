@@ -19,6 +19,7 @@ vi.mock('./db/hyperdrive', () => ({
 
 import { clearIsolateSharedLeavesForTests } from './feed/leaves';
 import { SHORTS_VIRAL_ROUTE, handleShortsViral, shortsEdgeServes } from './shortsFeed';
+import { setContentReach } from './trust/reach';
 import { resetEdgeTransportForTests } from './db/transport';
 import { rolloutBucket } from './platform/rollout';
 
@@ -182,6 +183,28 @@ describe('the feed it serves', () => {
     expect(liked).toBeDefined();
     expect(liked.viewer_liked).toBe(true);
     for (const item of items.filter((i) => i.id !== LIKED)) expect(item.viewer_liked).toBe(false);
+  });
+
+  it('drops a Short whose reach was limited, and keeps it for its author', async () => {
+    const kv = fakeKv();
+    const { fetchMock } = fakeSupabase();
+    vi.stubGlobal('fetch', fetchMock);
+    const limitedId = uuid(702);
+    await setContentReach(makeEnv(kv), limitedId, 0.1);
+
+    const viewer = await handleShortsViral(get('?limit=10'), makeEnv(kv), deps());
+    const viewerIds = (await viewer.json() as Array<{ id: string }>).map((item) => item.id);
+    expect(viewerIds).not.toContain(limitedId);
+
+    const authorId = uuid(4002);
+    const authorDeps = {
+      getBearerToken: () => 'token',
+      getUserId: async () => authorId,
+      json: (body: unknown, status = 200) => Response.json(body, { status }),
+    };
+    const author = await handleShortsViral(get('?limit=10'), makeEnv(kv), authorDeps);
+    const authorIds = (await author.json() as Array<{ id: string }>).map((item) => item.id);
+    expect(authorIds).toContain(limitedId);
   });
 
   it('drops a blocked author, and an author the vector excludes (blocks AND mutes)', async () => {

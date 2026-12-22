@@ -3588,10 +3588,12 @@ describe('Message writes (production hardening)', () => {
     it('does nothing while the pulse edge is off (no KV write is spent)', async () => {
       vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
       stubMessageFetch({ userId: 'user-1' });
-      const { response, kv, waits } = await send('/api/social/message', { receiverId: RECEIVER_ID, text: 'oi' }, { SESSION_PULSE_EDGE: undefined });
+      const { response, kv } = await send('/api/social/message', { receiverId: RECEIVER_ID, text: 'oi' }, { SESSION_PULSE_EDGE: undefined });
       expect(response.status).toBe(200);
       expect(kv.delete).not.toHaveBeenCalled();
-      expect(waits).toHaveLength(0);
+      // The DM window counter may write its own key. The pulse entry stays untouched.
+      expect(kv.put.mock.calls.map((call) => call[0]).filter((key) => String(key).includes('pulse'))).toEqual([]);
+      expect(kv.store.has(pulseKey(RECEIVER_ID))).toBe(true);
     });
   });
 });
