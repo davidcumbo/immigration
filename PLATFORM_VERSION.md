@@ -2,10 +2,14 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.450** |
-| **Name** | **Business listing gates** |
+| **Version** | **1.0.451** |
+| **Name** | **Feed thumbs and feed images** |
 | **Declared** | 2026-12-22
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
+
+## 1.0.451 — Feed thumbs and feed images
+
+- Uploads also store a 400px thumb and a 1080px feed image
 
 ## 1.0.450 — Business listing gates
 
