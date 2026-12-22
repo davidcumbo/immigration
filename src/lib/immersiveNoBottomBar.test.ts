@@ -29,7 +29,7 @@ describe('immersive surfaces — no pale bottom bar', () => {
     expect(page).toContain('fixed inset-0');
     expect(page).not.toContain('h-[100dvh]');
     expect(app).toContain('!isBareRoute && !isShortsRoute && "pb-[calc(1.25rem+44px+0.5rem+env(safe-area-inset-bottom))] md:pb-0"');
-    expect(app).toContain('(isBareRoute || isShortsRoute || isConversationChat || isJourneyPanfiloStage) ? \'bg-transparent\' : \'bg-background\'');
+    expect(app).toContain('(isBareRoute || isShortsRoute || isConversationChat) ? \'bg-transparent\' : \'bg-background\'');
   });
 
   it('join landing and /auth paint full-bleed over the safe area', () => {
@@ -47,7 +47,7 @@ describe('immersive surfaces — no pale bottom bar', () => {
     const skin = readSource('src/pages/topicChatSkin.css');
     const group = readSource('src/pages/ChatGroupPage.tsx');
     const messages = readSource('src/pages/MessagesPage.tsx');
-    expect(app).toContain('(isBareRoute || isShortsRoute || isConversationChat || isJourneyPanfiloStage) ? \'bg-transparent\' : \'bg-background\'');
+    expect(app).toContain('(isBareRoute || isShortsRoute || isConversationChat) ? \'bg-transparent\' : \'bg-background\'');
     expect(app).toContain("location.pathname.startsWith('/chat-group') && searchParams.has('topic')");
     expect(skin).toMatch(/\.topic-skin \{[\s\S]*?min-height:\s*100dvh/);
     expect(skin).toMatch(/\.topic-skin \{[\s\S]*?min-height:\s*100svh/);
@@ -66,12 +66,10 @@ describe('immersive surfaces — no pale bottom bar', () => {
     const imsg = readSource('src/pages/messagesIos.css');
     const panfilo = readSource('src/panfiloChat/panfiloChat.css');
     const biz = readSource('src/business/panfilo/panfilo.css');
-    const muse = readSource('src/components/journey/journeyMuse.css');
     expect(skin).toMatch(/\.topic-composer \{[\s\S]*?background:\s*var\(--imsg-bg\)/);
     expect(imsg).toMatch(/\.imsg-composer \{[^}]*background:\s*var\(--imsg-bg\)/);
     expect(imsg).toMatch(/\.imsg-bottombar \{[\s\S]*?background:\s*var\(--imsg-bg\)/);
     expect(panfilo).toMatch(/\.pf-fullscreen > \.pf-composer-wrap[\s\S]*?background:\s*var\(--color-background\)/);
     expect(biz).toMatch(/\.pf-dock \{[^}]*background:\s*var\(--biz-bg\)/);
-    expect(muse).toMatch(/\.journey-muse__bottom \{[\s\S]*?background:\s*var\(--color-background/);
   });
 });

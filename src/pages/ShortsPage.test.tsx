@@ -96,7 +96,7 @@ describe('Shorts page', () => {
     expect(page).not.toContain('h-[100dvh]');
     // Main must not reserve FAB clearance on Shorts (that padding was the pale strip).
     expect(app).toContain('!isBareRoute && !isShortsRoute && "pb-[calc(1.25rem+44px+0.5rem+env(safe-area-inset-bottom))] md:pb-0"');
-    expect(app).toContain('(isBareRoute || isShortsRoute || isConversationChat || isJourneyPanfiloStage) ? \'bg-transparent\' : \'bg-background\'');
+    expect(app).toContain('(isBareRoute || isShortsRoute || isConversationChat) ? \'bg-transparent\' : \'bg-background\'');
   });
 
   it('keeps the feed being watched when the tab already showing is tapped', () => {
