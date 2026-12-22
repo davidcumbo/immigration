@@ -45,6 +45,7 @@ export function AccountStatus() {
   const [standing, setStanding] = useState<AccountStanding | null | 'failed'>(null);
   const [appealReason, setAppealReason] = useState('');
   const [appealNote, setAppealNote] = useState<string | null>(null);
+  const [appealUsed, setAppealUsed] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -54,7 +55,13 @@ export function AccountStatus() {
       setTwoFactor(error ? null : factors.some((factor) => factor.status === 'verified'));
     });
     void fetchAccountStanding().then((outcome) => {
-      if (!cancelled) setStanding(outcome.status === 'ok' ? outcome.standing : 'failed');
+      if (cancelled) return;
+      if (outcome.status === 'ok') {
+        setStanding(outcome.standing);
+        setAppealUsed(outcome.standing.appealUsed);
+      } else {
+        setStanding('failed');
+      }
     });
     return () => {
       cancelled = true;
@@ -154,28 +161,35 @@ export function AccountStatus() {
       </UiCard>
 
       <div className="settings-actions-end">
-        <label className="settings-hero-lead">
-          {t('accountStatusAppeal')}
-          <textarea
-            className="ui-input"
-            rows={3}
-            maxLength={500}
-            value={appealReason}
-            onChange={(event) => setAppealReason(event.target.value)}
-          />
-        </label>
-        <button
-          type="button"
-          className="ui-pill ui-pill--keep-label"
-          onClick={() => {
-            void submitAccountAppeal(appealReason).then((outcome) => {
-              setAppealNote(outcome === 'ok' ? t('accountStatusAppealSent') : outcome === 'used' ? t('accountStatusAppealUsed') : t('accountStatusAppealFailed'));
-            });
-          }}
-        >
-          {t('accountStatusAppealSend')}
-        </button>
-        {appealNote && <p className="settings-hero-lead">{appealNote}</p>}
+        {appealUsed ? (
+          <p className="settings-hero-lead">{t('accountStatusAppealUsed')}</p>
+        ) : (
+          <>
+            <label className="settings-hero-lead">
+              {t('accountStatusAppeal')}
+              <textarea
+                className="ui-input"
+                rows={3}
+                maxLength={500}
+                value={appealReason}
+                onChange={(event) => setAppealReason(event.target.value)}
+              />
+            </label>
+            <button
+              type="button"
+              className="ui-pill ui-pill--keep-label"
+              onClick={() => {
+                void submitAccountAppeal(appealReason).then((outcome) => {
+                  if (outcome === 'ok' || outcome === 'used') setAppealUsed(true);
+                  setAppealNote(outcome === 'ok' ? t('accountStatusAppealSent') : outcome === 'used' ? t('accountStatusAppealUsed') : t('accountStatusAppealFailed'));
+                });
+              }}
+            >
+              {t('accountStatusAppealSend')}
+            </button>
+            {appealNote && <p className="settings-hero-lead">{appealNote}</p>}
+          </>
+        )}
         <button type="button" className="ui-pill ui-pill--keep-label" onClick={() => navigate('/settings?section=help')}>
           {t('accountStatusGetSupport')}
         </button>

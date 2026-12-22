@@ -25,6 +25,8 @@ export interface AccountStanding {
   /** True when the count hit the cap: there are at least that many. */
   removed_posts_capped: boolean;
   trust?: TrustStanding | null;
+  /** True when this account already sent its one appeal. */
+  appeal_used: boolean;
 }
 
 export interface AccountStandingDeps {
@@ -41,6 +43,11 @@ export interface AccountStandingDeps {
 /** The member's own posts that moderation refused; the id only, up to the cap. */
 export function removedPostsQuery(userId: string): string {
   return `posts?select=id&author_id=eq.${userId}&status=eq.rejected&limit=${REMOVED_POSTS_CAP}`;
+}
+
+/** The member's own appeal row, if the one appeal was already used. */
+export function appealUsedQuery(userId: string): string {
+  return `trust_appeals?select=status&user_id=eq.${userId}&limit=1`;
 }
 
 export function parseTrustStanding(data: unknown): TrustStanding | null {
@@ -86,10 +93,13 @@ export async function handleAccountStanding(request: Request, deps: AccountStand
     const snap = await deps.callUserRpc('trust_my_snapshot', {}, token).catch(() => null);
     if (snap?.ok) trust = parseTrustStanding(snap.data);
   }
+  const appeal = await deps.callUserSelect(appealUsedQuery(userId), token).catch(() => null);
   const standing: AccountStanding = {
     removed_posts: result.data.length,
     removed_posts_capped: result.data.length >= REMOVED_POSTS_CAP,
     trust,
+    // A failed read leaves the form open. The submit path still refuses a second appeal.
+    appeal_used: Boolean(appeal?.ok && Array.isArray(appeal.data) && appeal.data.length > 0),
   };
   return deps.json({ ok: true, standing }, 200, { 'Cache-Control': 'no-store' });
 }

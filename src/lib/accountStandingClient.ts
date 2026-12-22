@@ -22,6 +22,7 @@ export interface AccountStanding {
   /** At least this many: the Worker stopped counting. */
   removedPostsCapped: boolean;
   trust: TrustStandingView | null;
+  appealUsed: boolean;
 }
 
 export type AccountStandingOutcome = { status: 'ok'; standing: AccountStanding } | { status: 'failed' };
@@ -51,16 +52,18 @@ function parseTrust(raw: unknown): TrustStandingView | null {
 export function parseStandingAnswer(payload: unknown): AccountStanding | null {
   const standing = (payload as { standing?: unknown } | null)?.standing;
   if (!standing || typeof standing !== 'object') return null;
-  const { removed_posts, removed_posts_capped, trust } = standing as {
+  const { removed_posts, removed_posts_capped, trust, appeal_used } = standing as {
     removed_posts?: unknown;
     removed_posts_capped?: unknown;
     trust?: unknown;
+    appeal_used?: unknown;
   };
   if (typeof removed_posts !== 'number' || !Number.isInteger(removed_posts) || removed_posts < 0) return null;
   return {
     removedPosts: removed_posts,
     removedPostsCapped: removed_posts_capped === true,
     trust: parseTrust(trust),
+    appealUsed: appeal_used === true,
   };
 }
 

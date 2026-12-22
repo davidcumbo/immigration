@@ -2,10 +2,14 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.454** |
-| **Name** | **External video insert check** |
+| **Version** | **1.0.455** |
+| **Name** | **Appeal form after one appeal** |
 | **Declared** | 2026-12-22
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
+
+## 1.0.455 — Appeal form after one appeal
+
+- Settings account status hides the appeal form after the one appeal is used
 
 ## 1.0.454 — External video insert check
 
