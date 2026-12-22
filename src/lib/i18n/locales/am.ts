@@ -3466,6 +3466,8 @@ const am: Record<string, string> = {
   "dataProtection": "የውሂብ ጥበቃ",
   "digitalInclusion": "ዲጂታል ተሳትፎ",
   "termsOfUse": "የመጠቀም ውሎች",
+  "cookiesTitle": "ኩኪዎች",
+  "settingsLeadCookies": "የትንታኔ ኩኪዎችን ያብሩ ወይም ያጥፉ። ጉግል አናሊቲክስ ከተቀበሉ በኋላ ብቻ ይጫናል።",
   "cookiePolicy": "የኩኪ ፖሊሲ",
   "administrationLabel": "አስተዳደር",
   "servicesLabel": "አገልግሎቶች",

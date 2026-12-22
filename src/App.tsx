@@ -155,6 +155,7 @@ import { InstallPromptSheet } from './components/InstallPromptSheet';
 import { DataSaverOffer } from './components/DataSaverOffer';
 import { AppSoundAlerts } from './components/AppSoundAlerts';
 import { PermissionAskDialog } from './components/PermissionAskDialog';
+import { CookieConsentHost } from './analytics/CookieConsentHost';
 import { TransferSelfieHost } from './components/TransferSelfieHost';
 import { NATIVE_BUILD } from './lib/platform';
 import { NativeShell } from './components/native/NativeShell';
@@ -787,6 +788,8 @@ export default function App() {
             <DataSaverOffer />
             {/* HIMMIH TRIP asks before the browser does (lib/permissionAsk.ts). */}
             <PermissionAskDialog />
+            {/* GA4 loads only after analytics consent; page views follow the SPA router. */}
+            <CookieConsentHost />
             {/* The bank-transfer selfie, always seen: a preview with a 3-2-1 countdown (lib/transferEvidenceCapture.ts). */}
             <TransferSelfieHost />
             <AuthProvider>

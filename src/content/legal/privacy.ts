@@ -20,7 +20,7 @@ const pt: SitePage = {
     title: 'Em resumo',
     points: [
       'Tratamos os dados de que precisamos para criar a sua conta, ligá-lo a especialistas, empregos, alojamento e comunidades, e manter a plataforma segura.',
-      'Não vendemos os seus dados pessoais. Em immitrip.com não usamos ferramentas de análise de terceiros nem cookies de publicidade.',
+      'Não vendemos os seus dados pessoais. Em immitrip.com não usamos cookies de publicidade. O Google Analytics só corre se aceitar cookies de análise.',
       'As mensagens que envia ao Panfilo.ai são processadas por fornecedores de IA. Não escreva aí o que não quer partilhar.',
       'Pode aceder aos seus dados, corrigi-los, pedir a sua cópia ou eliminação, opor-se a certos usos e retirar o consentimento. Respondemos no prazo legal, em regra até um mês.',
       'Nas Definições pode desligar a personalização com base na sua atividade: ao desligar, apagamos o que foi aprendido.',
@@ -131,6 +131,7 @@ const pt: SitePage = {
             ['HandyPay e Stripe', 'Pagamentos', 'Valor, estado e referência do pagamento; os dados do cartão são tratados pela HandyPay e pela Stripe, segundo as políticas delas'],
             ['Resend', 'Envio de e-mails da conta', 'Endereço de e-mail e conteúdo da mensagem'],
             ['Google Fonts, YouTube, OpenStreetMap, MapTiler e FlagCDN', 'Tipos de letra, vídeos incorporados, mapas e bandeiras, pedidos pelo seu navegador', 'Endereço IP e dados técnicos do pedido'],
+            ['Google Analytics', 'Contar visitas e páginas vistas, só depois de aceitar cookies de análise', 'Identificador de cookie, páginas vistas, endereço IP e dados técnicos do pedido'],
           ],
         },
       ],
@@ -213,7 +214,7 @@ const pt: SitePage = {
       id: 'cookies',
       heading: 'Cookies e armazenamento local',
       blocks: [
-        { type: 'p', text: 'Em immitrip.com não usamos cookies de publicidade nem de análise. Guardamos no navegador apenas o necessário para manter a sessão e lembrar as suas escolhas: o idioma, o tema, a acessibilidade e os passos do guia que já concluiu. Os pormenores estão na [Política de Cookies](/cookies).' },
+        { type: 'p', text: 'Em immitrip.com não usamos cookies de publicidade. Guardamos no navegador o necessário para manter a sessão e lembrar as suas escolhas: o idioma, o tema, a acessibilidade e os passos do guia que já concluiu. Os cookies de análise do Google Analytics só entram se aceitar, e pode retirar o consentimento em Definições › Cookies. Os pormenores estão na [Política de Cookies](/cookies).' },
       ],
     },
     {
@@ -252,7 +253,7 @@ const en: SitePage = {
     title: 'In short',
     points: [
       'We handle the data we need to create your account, connect you with specialists, jobs, housing and communities, and keep the platform safe.',
-      'We do not sell your personal data. On immitrip.com we use no third-party analytics and no advertising cookies.',
+      'We do not sell your personal data. On immitrip.com we use no advertising cookies. Google Analytics runs only if you accept analytics cookies.',
       'Messages you send to Panfilo.ai are processed by AI providers. Do not type anything there that you do not want shared.',
       'You can access and correct your data, ask for a copy or for erasure, object to some uses and withdraw consent. We answer within the legal deadline, usually one month.',
       'In Settings you can turn off personalization based on your activity; when you do, what was learned is erased.',
@@ -363,6 +364,7 @@ const en: SitePage = {
             ['HandyPay and Stripe', 'Payments', 'Amount, status and reference of the payment; card details are handled by HandyPay and Stripe under their own policies'],
             ['Resend', 'Sending account emails', 'Email address and message content'],
             ['Google Fonts, YouTube, OpenStreetMap, MapTiler and FlagCDN', 'Fonts, embedded videos, maps and flags, requested by your browser', 'IP address and technical data of the request'],
+            ['Google Analytics', 'Count visits and page views, only after you accept analytics cookies', 'Cookie identifier, pages viewed, IP address and technical data of the request'],
           ],
         },
       ],
@@ -445,7 +447,7 @@ const en: SitePage = {
       id: 'cookies',
       heading: 'Cookies and local storage',
       blocks: [
-        { type: 'p', text: 'On immitrip.com we use no advertising or analytics cookies. We store in the browser only what is needed to keep you signed in and to remember your choices: your language, theme, accessibility settings and the guide steps you have finished. The details are in the [Cookie Policy](/cookies).' },
+        { type: 'p', text: 'On immitrip.com we use no advertising cookies. We store in the browser what is needed to keep you signed in and to remember your choices: your language, theme, accessibility settings and the guide steps you have finished. Google Analytics cookies load only if you accept, and you can withdraw consent in Settings › Cookies. The details are in the [Cookie Policy](/cookies).' },
       ],
     },
     {
@@ -484,7 +486,7 @@ const fr: SitePage = {
     title: 'En bref',
     points: [
       "Nous traitons les données dont nous avons besoin pour créer votre compte, vous mettre en relation avec des spécialistes, des emplois, des logements et des communautés, et garder la plateforme sûre.",
-      "Nous ne vendons pas vos données personnelles. Sur immitrip.com, nous n'utilisons ni outil d'analyse tiers ni cookie publicitaire.",
+      "Nous ne vendons pas vos données personnelles. Sur immitrip.com, nous n'utilisons pas de cookies publicitaires. Google Analytics ne fonctionne que si vous acceptez les cookies d'analyse.",
       "Les messages envoyés à Panfilo.ai sont traités par des fournisseurs d'IA. N'y écrivez pas ce que vous ne voulez pas partager.",
       "Vous pouvez accéder à vos données, les corriger, en demander une copie ou l'effacement, vous opposer à certains usages et retirer votre consentement. Nous répondons dans le délai légal, en règle générale un mois.",
       "Dans les Paramètres, vous pouvez désactiver la personnalisation fondée sur votre activité : en la désactivant, nous effaçons ce qui a été appris.",
@@ -595,6 +597,7 @@ const fr: SitePage = {
             ['HandyPay et Stripe', 'Paiements', 'Montant, état et référence du paiement ; les données de carte sont traitées par HandyPay et Stripe, selon leurs politiques'],
             ['Resend', "Envoi des e-mails du compte", "Adresse e-mail et contenu du message"],
             ['Google Fonts, YouTube, OpenStreetMap, MapTiler et FlagCDN', 'Polices, vidéos intégrées, cartes et drapeaux, demandés par votre navigateur', 'Adresse IP et données techniques de la requête'],
+            ['Google Analytics', "Compter les visites et les pages vues, seulement après acceptation des cookies d'analyse", "Identifiant de cookie, pages vues, adresse IP et données techniques de la requête"],
           ],
         },
       ],
@@ -677,7 +680,7 @@ const fr: SitePage = {
       id: 'cookies',
       heading: 'Cookies et stockage local',
       blocks: [
-        { type: 'p', text: "Sur immitrip.com, nous n'utilisons ni cookies publicitaires ni cookies d'analyse. Nous ne conservons dans le navigateur que ce qui est nécessaire pour maintenir votre session et retenir vos choix : votre langue, votre thème, vos réglages d'accessibilité et les étapes du guide que vous avez terminées. Les détails figurent dans la [Politique de cookies](/cookies)." },
+        { type: 'p', text: "Sur immitrip.com, nous n'utilisons pas de cookies publicitaires. Nous conservons dans le navigateur ce qui est nécessaire pour maintenir votre session et retenir vos choix : votre langue, votre thème, vos réglages d'accessibilité et les étapes du guide que vous avez terminées. Les cookies d'analyse de Google Analytics ne se chargent que si vous acceptez, et vous pouvez retirer ce consentement dans Paramètres › Cookies. Les détails figurent dans la [Politique de cookies](/cookies)." },
       ],
     },
     {
@@ -716,7 +719,7 @@ const es: SitePage = {
     title: 'En resumen',
     points: [
       'Tratamos los datos que necesitamos para crear su cuenta, conectarle con especialistas, empleos, alojamiento y comunidades, y mantener la plataforma segura.',
-      'No vendemos sus datos personales. En immitrip.com no usamos herramientas de análisis de terceros ni cookies de publicidad.',
+      'No vendemos sus datos personales. En immitrip.com no usamos cookies de publicidad. Google Analytics solo funciona si acepta las cookies de análisis.',
       'Los mensajes que envía a Panfilo.ai los procesan proveedores de IA. No escriba ahí lo que no quiera compartir.',
       'Puede acceder a sus datos, corregirlos, pedir una copia o su supresión, oponerse a ciertos usos y retirar el consentimiento. Respondemos dentro del plazo legal, por regla general un mes.',
       'En Ajustes puede desactivar la personalización basada en su actividad: al desactivarla, borramos lo aprendido.',
@@ -827,6 +830,7 @@ const es: SitePage = {
             ['HandyPay y Stripe', 'Pagos', 'Importe, estado y referencia del pago; los datos de la tarjeta los tratan HandyPay y Stripe, según sus políticas'],
             ['Resend', 'Envío de correos de la cuenta', 'Dirección de correo y contenido del mensaje'],
             ['Google Fonts, YouTube, OpenStreetMap, MapTiler y FlagCDN', 'Tipos de letra, vídeos incrustados, mapas y banderas, solicitados por su navegador', 'Dirección IP y datos técnicos de la solicitud'],
+            ['Google Analytics', 'Contar visitas y páginas vistas, solo después de aceptar cookies de análisis', 'Identificador de cookie, páginas vistas, dirección IP y datos técnicos de la solicitud'],
           ],
         },
       ],
@@ -909,7 +913,7 @@ const es: SitePage = {
       id: 'cookies',
       heading: 'Cookies y almacenamiento local',
       blocks: [
-        { type: 'p', text: 'En immitrip.com no usamos cookies de publicidad ni de análisis. Guardamos en el navegador solo lo necesario para mantener la sesión y recordar sus elecciones: el idioma, el tema, la accesibilidad y los pasos de la guía que ya completó. Los detalles están en la [Política de cookies](/cookies).' },
+        { type: 'p', text: 'En immitrip.com no usamos cookies de publicidad. Guardamos en el navegador lo necesario para mantener la sesión y recordar sus elecciones: el idioma, el tema, la accesibilidad y los pasos de la guía que ya completó. Las cookies de análisis de Google Analytics solo entran si acepta, y puede retirar el consentimiento en Ajustes › Cookies. Los detalles están en la [Política de cookies](/cookies).' },
       ],
     },
     {
@@ -948,7 +952,7 @@ const sw: SitePage = {
     title: 'Kwa ufupi',
     points: [
       'Tunashughulikia data tunazohitaji ili kufungua akaunti yako, kukuunganisha na wataalamu, nafasi za kazi, makazi na jumuiya, na kuweka jukwaa salama.',
-      'Hatuuzi data yako binafsi. Kwenye immitrip.com hatutumii takwimu za wahusika wengine wala vidakuzi vya matangazo.',
+      'Hatuuzi data yako binafsi. Kwenye immitrip.com hatutumii vidakuzi vya matangazo. Google Analytics hufanya kazi tu ukikubali vidakuzi vya takwimu.',
       'Ujumbe unaoutuma kwa Panfilo.ai unachakatwa na watoa huduma wa AI. Usiandike humo chochote ambacho hutaki kishirikiwe.',
       'Unaweza kufikia na kusahihisha data yako, kuomba nakala au kufutwa kwake, kupinga baadhi ya matumizi na kuondoa ridhaa. Tunajibu ndani ya muda wa kisheria, kwa kawaida mwezi mmoja.',
       'Katika Mipangilio unaweza kuzima ubinafsishaji unaotokana na shughuli zako; ukifanya hivyo, kilichojifunzwa kinafutwa.',
@@ -1059,6 +1063,7 @@ const sw: SitePage = {
             ['HandyPay na Stripe', 'Malipo', 'Kiasi, hali na kumbukumbu ya malipo; maelezo ya kadi yanashughulikiwa na HandyPay na Stripe chini ya sera zao'],
             ['Resend', 'Kutuma barua pepe za akaunti', 'Anwani ya barua pepe na maudhui ya ujumbe'],
             ['Google Fonts, YouTube, OpenStreetMap, MapTiler na FlagCDN', 'Fonti, video zilizopachikwa, ramani na bendera, zinazoombwa na kivinjari chako', 'Anwani ya IP na data za kiufundi za ombi'],
+            ['Google Analytics', 'Kuhesabu ziara na kurasa zilizoonekana, tu baada ya kukubali vidakuzi vya takwimu', 'Kitambulisho cha kidakuzi, kurasa zilizoonekana, anwani ya IP na data za kiufundi za ombi'],
           ],
         },
       ],
@@ -1141,7 +1146,7 @@ const sw: SitePage = {
       id: 'cookies',
       heading: 'Vidakuzi na hifadhi ya ndani',
       blocks: [
-        { type: 'p', text: 'Kwenye immitrip.com hatutumii vidakuzi vya matangazo wala vya takwimu. Tunahifadhi kwenye kivinjari kile kinachohitajika tu ili ubaki umeingia na tukumbuke machaguo yako: lugha, mandhari, mipangilio ya ufikivu na hatua za mwongozo ulizokamilisha. Maelezo yako katika [Sera ya Vidakuzi](/cookies).' },
+        { type: 'p', text: 'Kwenye immitrip.com hatutumii vidakuzi vya matangazo. Tunahifadhi kwenye kivinjari kile kinachohitajika ili ubaki umeingia na tukumbuke machaguo yako: lugha, mandhari, mipangilio ya ufikivu na hatua za mwongozo ulizokamilisha. Vidakuzi vya takwimu vya Google Analytics huingia tu ukikubali, na unaweza kuondoa ridhaa katika Mipangilio › Vidakuzi. Maelezo yako katika [Sera ya Vidakuzi](/cookies).' },
       ],
     },
     {

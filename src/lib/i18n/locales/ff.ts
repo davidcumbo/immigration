@@ -3451,6 +3451,8 @@ const ff: Record<string, string> = {
   "dataProtection": "Protection des données",
   "digitalInclusion": "Inclusion numérique",
   "termsOfUse": "Sarɗiiji Use",
+  "cookiesTitle": "Cookies",
+  "settingsLeadCookies": "Huɓɓu walla ɗaannu cookies ƴeewndo. Google Analytics loowoto tan caggal nde a jaɓi.",
   "cookiePolicy": "Politique de cookies",
   "administrationLabel": "Njuɓɓudi",
   "servicesLabel": "Golle",

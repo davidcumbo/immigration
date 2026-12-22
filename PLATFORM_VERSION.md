@@ -2,10 +2,15 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.439** |
-| **Name** | **Comment pages load while scrolling** |
-| **Declared** | 2026-12-15
+| **Version** | **1.0.440** |
+| **Name** | **Google Analytics after cookie consent** |
+| **Declared** | 2026-12-22
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
+
+## 1.0.440 — Google Analytics after cookie consent
+
+- GA4 loads only after the visitor accepts analytics cookies
+- SPA page views and a shared `trackEvent` helper; measurement ID in `src/lib/analytics/ga4Config.ts`
 
 ## 1.0.439 — Comment pages load while scrolling
 

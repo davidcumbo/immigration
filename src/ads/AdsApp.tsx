@@ -13,6 +13,7 @@ import { Campaigns } from './pages/Campaigns';
 import { PlatformMotionProvider } from './motion';
 import { AdsDeviceHosts } from './components/TransferEvidence';
 import { AdsGuide } from './guide/AdsGuide';
+import { CookieConsentHost } from '../analytics/CookieConsentHost';
 
 // The first screens a signed-in advertiser sees ship in the Ads chunk; everything heavier
 // (builder, admin, billing, reports) loads on first visit.
@@ -101,6 +102,8 @@ export function AdsApp() {
         <AdsDeviceHosts />
         {/* The first-visit guide (src/guide/; docs/guia-primeira-vez.md): nothing is downloaded once it is done. */}
         <AdsGuide />
+        {/* Same consent-gated Analytics as HIMMIH; Ads never loads the social shell. */}
+        <CookieConsentHost />
         <AdsRoutes />
       </AdsProvider>
     </PlatformMotionProvider>

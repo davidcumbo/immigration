@@ -3451,6 +3451,8 @@ const fon: Record<string, string> = {
   "dataProtection": "Protection des données",
   "digitalInclusion": "Inclusion numérique",
   "termsOfUse": "Nǔ e è ɖɔ́ ɖó tɔn Use",
+  "cookiesTitle": "Cookies",
+  "settingsLeadCookies": "Hun alọ sú cookies analytics tɔn. Google Analytics nɔ́ wá kpowun nú a yí gbe.",
   "cookiePolicy": "Politique de cookies",
   "administrationLabel": "Acɛkpikpa",
   "servicesLabel": "Service lɛ",

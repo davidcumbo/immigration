@@ -3451,6 +3451,8 @@ const ln: Record<string, string> = {
   "dataProtection": "Protection des données",
   "digitalInclusion": "Inclusion numérique",
   "termsOfUse": "Mibeko ya Use",
+  "cookiesTitle": "Ba cookies",
+  "settingsLeadCookies": "Fungola to kanga ba cookies ya botangi. Google Analytics ekoti kaka nsima ya kondima.",
   "cookiePolicy": "Politique de cookies",
   "administrationLabel": "Bokambi ya misala",
   "servicesLabel": "Misala ya kosala",

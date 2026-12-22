@@ -3451,6 +3451,8 @@ const zgh: Record<string, string> = {
   "dataProtection": "Dⴷⴻⴳa Protection",
   "digitalInclusion": "« Digital Inclusion »",
   "termsOfUse": "ⵜⵉⴼⴰⴷⵉⵡⵉⵏ of Use",
+  "cookiesTitle": "ⵉⴽⵓⴽⵉⵢⵏ",
+  "settingsLeadCookies": "Rmed neɣ sens ikukiyen n uselḍen. Google Analytics ittali kan deffir n uqbal.",
   "cookiePolicy": "« Cookie Policy »",
   "administrationLabel": "ⵜⴰⴷⴱⴻⵍⵜ",
   "servicesLabel": "ⵉⵎⴻⵥⵍⴰ",

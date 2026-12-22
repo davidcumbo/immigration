@@ -787,6 +787,8 @@ requireText('worker/botDefense.ts', ['if (pathname === "/api/internal/db-event")
   for (const file of ['worker/index.ts', 'public/_headers']) {
     const text = fs.readFileSync(path.join(ROOT, file), 'utf8');
     if (!/wss:\/\/immitrip\.com wss:\/\/www\.immitrip\.com wss:\/\/immi7\.pages\.dev/.test(text)) fail(`${file}: connect-src must name the chat hub's wss origins`);
+    // GA4 is consent-gated in the app; the policy must still allow the tag host or a grant cannot load it.
+    if (!text.includes('https://www.googletagmanager.com')) fail(`${file}: CSP must name www.googletagmanager.com for Google Analytics`);
   }
 }
 

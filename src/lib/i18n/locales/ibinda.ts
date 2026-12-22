@@ -3451,6 +3451,8 @@ const ibinda: Record<string, string> = {
   "dataProtection": "Proteção ya Dados",
   "digitalInclusion": "Inclusão Digital",
   "termsOfUse": "Condições ya Utilização",
+  "cookiesTitle": "Cookies",
+  "settingsLeadCookies": "Yula kana kuzima cookies ya kutanga. Google Analytics ikota kaka na nima ya kundima.",
   "cookiePolicy": "Política ya Cookies",
   "administrationLabel": "Administração",
   "servicesLabel": "Serviços",

@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import {
-  Accessibility, AlertCircle, Bell, Bookmark, Briefcase, Building2, ChevronRight, CreditCard, Download, Eye, FileText, Gauge, Globe, Heart, IdCard, Info, KeyRound, Volume2,
+  Accessibility, AlertCircle, Bell, Bookmark, Briefcase, Building2, ChevronRight, Cookie, CreditCard, Download, Eye, FileText, Gauge, Globe, Heart, IdCard, Info, KeyRound, Volume2,
   Contrast, LayoutDashboard, LifeBuoy, LogOut, Megaphone, Moon, Search, ShieldCheck, Sun, SlidersHorizontal, Smartphone, Sparkles, Tags, Trash2, UserPlus, UserRound, UserX, Wallet,
 } from 'lucide-react';
 import { Avatar } from '../components/Avatar';
@@ -42,6 +42,7 @@ import { AboutSettings } from '../components/settings/AboutSettings';
 import { DevicePermissions } from '../components/settings/DevicePermissions';
 import { DataUsageSettings } from '../components/settings/DataUsageSettings';
 import { PlaybackSettings } from '../components/settings/PlaybackSettings';
+import { CookieAnalyticsSettings } from '../analytics/CookieAnalyticsSettings';
 import { dataSaverOn, subscribeDataUsage } from '../lib/dataUsage';
 import { settingsRowMatches } from '../lib/settingsSearch';
 
@@ -86,6 +87,7 @@ const SETTINGS_SCREENS = {
   permissions: { labelKey: 'permissionsTitle', hero: { icon: Smartphone, leadKey: 'settingsLeadPermissions' } },
   data: { labelKey: 'dataUsageTitle', hero: { icon: Gauge, leadKey: 'settingsLeadDataUsage' } },
   playback: { labelKey: 'playbackTitle', hero: { icon: Volume2, leadKey: 'settingsLeadPlayback' } },
+  cookies: { labelKey: 'cookiesTitle', hero: { icon: Cookie, leadKey: 'settingsLeadCookies' } },
   // Também da HIMMIH: a page that explains each product, with Continue to it.
   business: { labelKey: 'productBusinessName' },
   ads: { labelKey: 'productAdsName' },
@@ -320,6 +322,12 @@ export function SettingsPage() {
           value: t(THEME_LABEL_KEY[theme]),
           searchExtra: t(THEME_LABEL_KEY[theme]),
           onClick: () => openView('appearance'),
+        },
+        {
+          id: 'cookies',
+          icon: Cookie,
+          label: t('cookiesTitle'),
+          onClick: () => openView('cookies'),
         },
         {
           id: 'install',
@@ -596,6 +604,8 @@ export function SettingsPage() {
         {view === 'data' && <DataUsageSettings />}
 
         {view === 'playback' && <PlaybackSettings />}
+
+        {view === 'cookies' && <CookieAnalyticsSettings />}
 
         {view === 'relationship' && (
           <div className="ui-list-page">

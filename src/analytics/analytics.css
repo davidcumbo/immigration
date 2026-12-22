@@ -1,0 +1,111 @@
+/* Analytics consent banner and settings switch. Tokens fall back so HIMMIH, Ads
+   and Business each paint with their own look without sharing a stylesheet. */
+.ga4-consent {
+  position: fixed;
+  z-index: 80;
+  left: max(12px, env(safe-area-inset-left));
+  right: max(12px, env(safe-area-inset-right));
+  /* Top placement keeps the landing actions ("Get started", "I already have an account") tappable. */
+  top: max(12px, env(safe-area-inset-top));
+  max-width: 440px;
+  margin-inline: auto;
+  padding: 16px;
+  border-radius: 16px;
+  border: 1px solid var(--theme-border, var(--ads-border, var(--biz-border, #2a2a2e)));
+  background: var(--theme-surface, var(--ads-surface, var(--biz-surface, #0a0a0b)));
+  color: var(--theme-foreground, var(--ads-text, var(--biz-text, #ffffff)));
+  box-shadow: 0 8px 28px rgb(0 0 0 / 0.35);
+  font-size: calc(14px * var(--a11y-text, 1));
+  line-height: calc(1.45 * var(--a11y-leading, 1));
+}
+
+.ga4-consent h2 {
+  margin: 0 0 8px;
+  font-size: calc(16px * var(--a11y-text, 1));
+  font-weight: 700;
+}
+
+.ga4-consent p {
+  margin: 0 0 12px;
+  color: var(--theme-muted, var(--ads-muted, var(--biz-muted, #d7dadc)));
+}
+
+.ga4-consent a {
+  color: var(--theme-accent-text, var(--ads-accent, var(--biz-accent, #1d9bf0)));
+  font-weight: 700;
+}
+
+.ga4-consent-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.ga4-consent-actions button {
+  min-height: 40px;
+  padding: 0 14px;
+  border-radius: 999px;
+  font-weight: 700;
+  font-size: calc(14px * var(--a11y-text, 1));
+  cursor: pointer;
+}
+
+.ga4-consent-accept {
+  border: 0;
+  background: var(--theme-accent, var(--ads-accent, var(--biz-accent, #1d9bf0)));
+  color: #000000;
+}
+
+.ga4-consent-reject {
+  border: 1px solid var(--theme-border, var(--ads-border, var(--biz-border, #2a2a2e)));
+  background: transparent;
+  color: inherit;
+}
+
+.ga4-settings {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 0;
+}
+
+.ga4-settings h2 {
+  margin: 0 0 4px;
+  font-size: calc(16px * var(--a11y-text, 1));
+}
+
+.ga4-settings p {
+  margin: 0;
+  color: var(--theme-muted, var(--ads-muted, var(--biz-muted, #818384)));
+  font-size: calc(13px * var(--a11y-text, 1));
+}
+
+.ga4-settings button[role='switch'] {
+  position: relative;
+  flex: none;
+  width: 48px;
+  height: 24px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--theme-border, #2a2a2e);
+  cursor: pointer;
+}
+
+.ga4-settings button[role='switch'][aria-checked='true'] {
+  background: var(--theme-accent, var(--ads-accent, var(--biz-accent, #1d9bf0)));
+}
+
+.ga4-settings button[role='switch'] span {
+  position: absolute;
+  top: 4px;
+  left: 4px;
+  width: 16px;
+  height: 16px;
+  border-radius: 999px;
+  background: #ffffff;
+}
+
+.ga4-settings button[role='switch'][aria-checked='true'] span {
+  left: 28px;
+}
