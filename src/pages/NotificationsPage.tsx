@@ -279,22 +279,23 @@ export function NotificationsPage() {
           </FilterDialog>}
         />
         {/* Same horizontal inset as the bar above — it's page content, not header chrome. */}
-        {/* Tight under the bar: mb-6 + the first card's pt-5 left a tall empty band. */}
-        <p className="ui-page-lead mx-4 sm:mx-6 md:mx-0 mb-2 text-sm font-semibold text-muted-foreground">{t('notificationsSubtitle')}</p>
+        {/* Lead → first card: mb-4 (~16px). mb-6 + pt-5 was a tall empty band; mb-2 read glued. */}
+        <p className="ui-page-lead mx-4 sm:mx-6 md:mx-0 mb-4 text-sm font-semibold text-muted-foreground">{t('notificationsSubtitle')}</p>
 
         {loading ? <NotificationsSkeleton /> : visibleCount === 0 ? <div className="px-6 py-24 text-center">
           <div className="mx-auto mb-5 grid size-16 place-items-center rounded-full bg-surface-2 text-muted-foreground"><Bell size={30} /></div>
           <h2 className="mb-2 text-lg font-bold text-foreground">{filter === 'unread' ? labels.emptyFiltered : (t('noNotifications') || 'Sem notificações')}</h2>
           <p className="mx-auto max-w-sm text-sm text-muted-foreground">{t('noNotificationsDesc')}</p>
-        </div> : <div className="px-1 sm:px-4 md:px-0">
+        </div> : <div className="flex flex-col gap-5 px-1 sm:px-4 md:px-0">
           {/* Sponsored IMAGE card from the delivery engine (placement NOTIFICATIONS). */}
           {notificationAd && (
             <div>
               <CompactAdCard choice={notificationAd} viewerId={userId ?? null} />
             </div>
           )}
-          {/* Each period one list, like the platform's other lists (the owner, 2026-10-24). */}
-          {(['today', 'recent', 'older'] as Period[]).map(period => grouped[period].length > 0 && <section key={period} className="pt-5" aria-labelledby={`notifications-${period}`}>
+          {/* Each period one list, like the platform's other lists (the owner, 2026-10-24).
+              gap-5 owns the air between the ad and the first period (and between periods). */}
+          {(['today', 'recent', 'older'] as Period[]).map(period => grouped[period].length > 0 && <section key={period} aria-labelledby={`notifications-${period}`}>
             <h2 id={`notifications-${period}`} className="ui-list-heading">{labels[period]}</h2>
             <div className="ui-card divide-y divide-border"><AnimatePresence initial={false} mode="popLayout">
               {grouped[period].map(item => <NotificationRow key={item.id} notification={item} locale={locale} removeLabel={labels.remove} expandLabel={labels.expand} collapseLabel={labels.collapse} onOpen={() => item.link_path && navigate(item.link_path)} onDelete={() => void deleteNotification(item.id)} />)}
@@ -317,7 +318,7 @@ export function NotificationsPage() {
 
 /** One row while it loads: the round icon, two lines of text and the time, in the row's own box. */
 function NotificationRowSkeleton() {
-  return <div className="flex min-h-24 gap-3 py-4 sm:gap-4">
+  return <div className="flex min-h-24 gap-3 px-4 py-5 sm:gap-4">
     <Skeleton className="size-12 shrink-0 rounded-full sm:size-14" />
     <div className="min-w-0 flex-1 space-y-2 self-center">
       <Skeleton className="h-4 w-4/5" />
@@ -329,8 +330,8 @@ function NotificationRowSkeleton() {
 
 /** The list before its first page: a section heading and rows, where the loaded ones will be. */
 function NotificationsSkeleton() {
-  return <div className="px-4 sm:px-6 md:px-0" aria-busy="true">
-    <section className="pt-2" aria-hidden="true">
+  return <div className="flex flex-col gap-5 px-4 sm:px-6 md:px-0" aria-busy="true">
+    <section aria-hidden="true">
       <div className="mb-2 flex h-7 items-center"><Skeleton className="h-5 w-24" /></div>
       <div className="divide-y divide-border/70">
         {Array.from({ length: 6 }, (_, index) => <NotificationRowSkeleton key={index} />)}
@@ -416,9 +417,9 @@ function NotificationRow({ notification, locale, removeLabel, expandLabel, colla
     }
   };
 
-  return <motion.article layout exit={{ opacity: 0, x: 20 }} className={cn('group relative flex min-h-24 gap-3 px-4 py-4 sm:gap-4', notification.link_path && 'cursor-pointer')} onClick={onOpen}>
+  return <motion.article layout exit={{ opacity: 0, x: 20 }} className={cn('group relative flex min-h-24 gap-3 px-4 py-5 sm:gap-4', notification.link_path && 'cursor-pointer')} onClick={onOpen}>
     {/* The delete button sits under the avatar (the owner, 2026-10-24). */}
-    <div className="flex shrink-0 flex-col items-center gap-1">
+    <div className="flex shrink-0 flex-col items-center gap-2">
       <div className="relative grid size-12 place-items-center rounded-full bg-surface-2 text-foreground sm:size-14"><Icon size={24} strokeWidth={1.8} />{!notification.is_read && <span className="absolute -right-0.5 -top-0.5 size-3 rounded-full border-2 border-background bg-accent" />}</div>
       <button type="button" aria-label={removeLabel} onClick={event => { event.stopPropagation(); onDelete(); }} className="grid size-9 place-items-center rounded-full text-muted-foreground opacity-70 transition-all hover:bg-surface-2 hover:text-foreground sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100"><Trash2 size={17} /></button>
     </div>

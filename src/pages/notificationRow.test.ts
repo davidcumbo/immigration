@@ -5,7 +5,7 @@ describe('notification row', () => {
   // The owner, 2026-10-24: "o botão de apagar deve ficar abaixo do avatar da notificação".
   it('puts the delete button under the avatar, in the avatar column', () => {
     const page = readSource('src/pages/NotificationsPage.tsx');
-    const column = page.slice(page.indexOf('<div className="flex shrink-0 flex-col items-center gap-1">'));
+    const column = page.slice(page.indexOf('<div className="flex shrink-0 flex-col items-center gap-2">'));
     const avatar = column.indexOf('<Icon size={24}');
     const remove = column.indexOf('aria-label={removeLabel}');
     const text = column.indexOf('min-w-0 flex-1 self-center');

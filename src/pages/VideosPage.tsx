@@ -31,7 +31,7 @@ export function VideosPage() {
           backTo="/"
           title={t('shorts') || 'Shorts'}
         />
-        <p className="ui-page-lead mb-2 text-sm font-semibold text-muted-foreground">{t('shortsGridPageDesc') || 'Os Shorts da comunidade num só lugar'}</p>
+        <p className="ui-page-lead mb-4 text-sm font-semibold text-muted-foreground">{t('shortsGridPageDesc') || 'Os Shorts da comunidade num só lugar'}</p>
 
         <ShortsBrowseGrid
           enabled={Boolean(session)}
