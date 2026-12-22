@@ -1755,6 +1755,7 @@ const zu: Record<string, string> = {
   "postSentForApproval": "Ithunyelwe ukuze ithole imvume yeqembu.",
   "postPendingApproval": "Ilinde ukugunyazwa kwethimba — uwena kuphela ongakubona.",
   "postRejected": "Okuthunyelwe kunqatshiwe — uwena kuphela ongakubona.",
+  "postShadowbanned": "Lokhu okuthunyelwe kubonakala kuwe kuphela.",
   "adminModerationToggleTitle": "Isistimu yokugunyazwa kokuthunyelwe",
   "adminModerationOnDesc": "Kuyasebenza — konke okuthunyelwe kudinga ukugunyazwa ngaphambi kokuthi kuvele ekuphakeleni.",
   "adminModerationOffDesc": "Kukhutshaziwe — okuthunyelwe kuya ngqo esiphakelini, ngaphandle kokubuyekezwa.",

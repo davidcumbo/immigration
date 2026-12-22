@@ -1755,6 +1755,7 @@ const fon: Record<string, string> = {
   "postSentForApproval": "Sent nú team approval.",
   "postPendingApproval": "Awaiting team approval — only à can see it.",
   "postRejected": "Nǔ e è ɖó rejected — only à can see it.",
+  "postShadowbanned": "This post is visible only to you.",
   "adminModerationToggleTitle": "Nǔ e è ɖó approval system",
   "adminModerationOnDesc": "É ɖò azɔ̌ wɛ — every nǔɖó needs approval before it appears mɛ̀ the nǔɖó.",
   "adminModerationOffDesc": "Disabled — nǔɖó lɛ́ go straight nú the nǔɖó, kpó ǎo review.",

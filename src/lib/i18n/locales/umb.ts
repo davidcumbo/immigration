@@ -1755,6 +1755,7 @@ const umb: Record<string, string> = {
   "postSentForApproval": "Ca tuma co team approval.",
   "postPendingApproval": "Awaiting team approval — cimoxi ove nda kutala it.",
   "postRejected": "Okusoneha ca sula — cimoxi ove nda kutala it.",
+  "postShadowbanned": "Ocitumalo eci cimoneka lika kokuove.",
   "adminModerationToggleTitle": "Okusoneha approval osoma",
   "adminModerationOnDesc": "Ku linga — cosi okusoneha needs approval kotetekelo it appears pokati the ocitanga.",
   "adminModerationOffDesc": "Ka ku linga — ovosoneho okuenda straight ku the ocitanga, la noke okutala.",

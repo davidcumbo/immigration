@@ -1755,6 +1755,7 @@ const ibinda: Record<string, string> = {
   "postSentForApproval": "Pedido enviado sambu na aprovação ya equipa.",
   "postPendingApproval": "Aguarda aprovação ya equipa — visível só sambu na si.",
   "postRejected": "Chapisho rejeitada — visível só sambu na si.",
+  "postShadowbanned": "Posti yayi imonika kaka na ngeye.",
   "adminModerationToggleTitle": "Sistema ya aprovação ya bachapisho",
   "adminModerationOnDesc": "ke sala — cada chapisho precisa ya aprovação antes ya aparecer na mambu ya mpa.",
   "adminModerationOffDesc": "Desativado — as bachapisho vão diretas sambu na o mambu ya mpa, ve ti revisão.",
