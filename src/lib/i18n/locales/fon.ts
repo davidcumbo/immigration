@@ -5830,6 +5830,7 @@ const fon: Record<string, string> = {
   "specialistCompanionsLinkCopied": "Nǔ e è nɔ́ ɖɔ́ dó wǔ link copied.",
   "specialistCompanionsCopyFailed": "Could not wlí ɖokpó the link.",
   "serviceErrorCompanionsInsufficient": "À need at least 100 companions nú bló a service.",
+  "serviceErrorBadgeRequired": "A ɖó badge spécialiste e verify nú a sixú bló service.",
   "specialistErrAlreadyRegistered": "À are already registered as a specialist.",
   "specialistErrCategories": "Choose one nú five categories.",
   "specialistErrLocation": "Give the continent, the tò kpó an address tɔn up nú 200 characters.",

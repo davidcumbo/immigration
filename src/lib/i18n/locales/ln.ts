@@ -5830,6 +5830,7 @@ const ln: Record<string, string> = {
   "specialistCompanionsLinkCopied": "Profili link copied.",
   "specialistCompanionsCopyFailed": "Impossible de copier le lien.",
   "serviceErrorCompanionsInsufficient": "Yo need at least 100 companions na sálisa a service.",
+  "serviceErrorBadgeRequired": "Osengeli badge ya spécialiste oyo ba vérifier mpo na kosála service.",
   "specialistErrAlreadyRegistered": "Yo are already registered as a specialist.",
   "specialistErrCategories": "Choose one na five categories.",
   "specialistErrLocation": "Give the continent, the ekólo mpe an address ya up na 200 characters.",

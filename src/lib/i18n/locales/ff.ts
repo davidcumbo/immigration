@@ -5830,6 +5830,7 @@ const ff: Record<string, string> = {
   "specialistCompanionsLinkCopied": "Heftinirde link copied.",
   "specialistCompanionsCopyFailed": "Impossible de copier le lien.",
   "serviceErrorCompanionsInsufficient": "Aan need at least 100 companions to sos a service.",
+  "serviceErrorBadgeRequired": "Aɗa haani badge spécialiste teeŋtinaaɗo ngam sosde sarwis.",
   "specialistErrAlreadyRegistered": "Aan are already registered as a specialist.",
   "specialistErrCategories": "Choisissez de une à cinq catégories.",
   "specialistErrLocation": "Give the continent, the leydi e an address up to 200 characters.",

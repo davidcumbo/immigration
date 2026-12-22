@@ -5830,6 +5830,7 @@ const ibinda: Record<string, string> = {
   "specialistCompanionsLinkCopied": "Nzila ya profili copiado.",
   "specialistCompanionsCopyFailed": "ve foi possível kopia o nzila.",
   "serviceErrorCompanionsInsufficient": "Precisas ya pelo fyoti 100 banduku sambu na criares mosi kisalu.",
+  "serviceErrorBadgeRequired": "Precisas ya selo ya muntu ya mayele verificadu sambu na criares mosi kisalu.",
   "specialistErrAlreadyRegistered": "Já está registado como muntu ya mayele.",
   "specialistErrCategories": "Escolha ya mosi a cinco categorias.",
   "specialistErrLocation": "Indique o continente, o insi mpe mosi morada até 200 caracteres.",

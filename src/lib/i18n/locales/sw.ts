@@ -5838,6 +5838,7 @@ const sw: Record<string, string> = {
   "specialistCompanionsLinkCopied": "Kiungo cha wasifu kimenakiliwa.",
   "specialistCompanionsCopyFailed": "Imeshindikana kunakili kiungo.",
   "serviceErrorCompanionsInsufficient": "Unahitaji angalau wandani 100 ili kuunda huduma.",
+  "serviceErrorBadgeRequired": "Unahitaji beji ya mtaalamu aliyethibitishwa ili kuunda huduma.",
   "specialistErrAlreadyRegistered": "Tayari umesajiliwa kama mtaalamu.",
   "specialistErrCategories": "Chagua kategoria moja hadi tano.",
   "specialistErrLocation": "Weka bara, nchi na anwani ya hadi herufi 200.",

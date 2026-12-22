@@ -5830,6 +5830,7 @@ const ar: Record<string, string> = {
   "specialistCompanionsLinkCopied": "وصلة ملفوفة",
   "specialistCompanionsCopyFailed": "لا يمكن نسخ الرابط.",
   "serviceErrorCompanionsInsufficient": "تحتاج ما لا يقل عن 100 رفيق لخلق خدمة.",
+  "serviceErrorBadgeRequired": "تحتاج شارة الأخصائي الموثّق لإنشاء خدمة.",
   "specialistErrAlreadyRegistered": "أنت مسجل بالفعل كخبير",
   "specialistErrCategories": "اختر واحدة إلى خمس فئات.",
   "specialistErrLocation": "أعط القارة والبلد وعنوان يصل إلى 200 شخص.",
