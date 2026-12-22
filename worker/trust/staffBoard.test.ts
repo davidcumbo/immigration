@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { handleTrustAppealDecide, handleTrustBoard, handleTrustStrike } from './staffBoard';
+import { handleTrustAppealDecide, handleTrustBoard, handleTrustShadowban, handleTrustStrike } from './staffBoard';
 
 function deps(overrides: Partial<Parameters<typeof handleTrustBoard>[1]> = {}) {
   return {
@@ -32,6 +32,23 @@ describe('trust staff board', () => {
     expect(response.status).toBe(200);
     expect(d.callUserRpc).toHaveBeenCalledWith('trust_apply_strike', {
       p_user_id: '00000000-0000-4000-8000-000000000001',
+      p_reason: 'golpe',
+    }, 'tok');
+  });
+
+  it('shadowbans a post', async () => {
+    const d = deps({ callUserRpc: vi.fn(async () => ({ ok: true, status: 200, data: { ok: true } })) });
+    const response = await handleTrustShadowban(
+      new Request('https://example.test/api/console/trust-shadowban', {
+        method: 'POST',
+        body: JSON.stringify({ contentType: 'post', contentId: '00000000-0000-4000-8000-000000000002', reason: 'golpe' }),
+      }),
+      d,
+    );
+    expect(response.status).toBe(200);
+    expect(d.callUserRpc).toHaveBeenCalledWith('trust_shadowban_content', {
+      p_content_type: 'post',
+      p_content_id: '00000000-0000-4000-8000-000000000002',
       p_reason: 'golpe',
     }, 'tok');
   });
