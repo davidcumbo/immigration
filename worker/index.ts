@@ -2355,6 +2355,15 @@ async function handleCommentCreate(request: Request, env: Env, ctx: ExecutionCon
   }
   const commentId = typeof body.id === "string" && UUID_RE.test(body.id) ? body.id : crypto.randomUUID();
 
+  const trust = await trustGateSnapshotCached(env, {
+    userId,
+    token,
+    call: (name, body, tok) => callUserRpc(name, body, tok, env),
+  });
+  if (trust.unavailable || trust.restrictedComment) {
+    return json({ error: "Comments are restricted on this account.", code: "TRUST_RESTRICTED" }, 403);
+  }
+
   const { allowed, retryAfterSeconds } = await allowCommentCreate(userId, env);
   if (!allowed) {
     return json(
@@ -2364,10 +2373,7 @@ async function handleCommentCreate(request: Request, env: Env, ctx: ExecutionCon
     );
   }
 
-  const trust = await callUserRpc("trust_my_snapshot", {}, token, env).catch(() => null);
-  const level = trust?.ok && trust.data && typeof trust.data === "object"
-    ? Number((trust.data as { level?: unknown }).level)
-    : 0;
+  const level = trust.level;
   if (!Number.isFinite(level) || level <= 0) {
     if (/(https?:\/\/|www\.)/i.test(trimmed)) {
       return json({ error: "New accounts cannot post links.", code: "TRUST_L0_LINK" }, 403);
