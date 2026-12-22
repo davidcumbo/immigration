@@ -64,6 +64,22 @@ export function parseStandingAnswer(payload: unknown): AccountStanding | null {
   };
 }
 
+export async function submitAccountAppeal(reason: string): Promise<'ok' | 'used' | 'failed'> {
+  const token = await freshAccessToken();
+  if (!token) return 'failed';
+  try {
+    const response = await fetch(platformUrl('/api/account/appeal'), {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ reason }),
+    });
+    if (response.status === 409) return 'used';
+    return response.ok ? 'ok' : 'failed';
+  } catch {
+    return 'failed';
+  }
+}
+
 export async function fetchAccountStanding(): Promise<AccountStandingOutcome> {
   const token = await freshAccessToken();
   if (!token) return { status: 'failed' };

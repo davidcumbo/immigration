@@ -4,7 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import { supabase } from '../../lib/supabase';
 import { useAuth } from '../../lib/AuthContext';
 import { useLanguage } from '../../lib/LanguageContext';
-import { fetchAccountStanding, type AccountStanding } from '../../lib/accountStandingClient';
+import { fetchAccountStanding, submitAccountAppeal, type AccountStanding } from '../../lib/accountStandingClient';
 import { useHubBusinessProfile } from '../../lib/professionalHub';
 import { cn } from '../../lib/utils';
 import { Avatar } from '../Avatar';
@@ -43,6 +43,8 @@ export function AccountStatus() {
   const { data: page } = useHubBusinessProfile();
   const [twoFactor, setTwoFactor] = useState<boolean | null>(null);
   const [standing, setStanding] = useState<AccountStanding | null | 'failed'>(null);
+  const [appealReason, setAppealReason] = useState('');
+  const [appealNote, setAppealNote] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -152,6 +154,28 @@ export function AccountStatus() {
       </UiCard>
 
       <div className="settings-actions-end">
+        <label className="settings-hero-lead">
+          {t('accountStatusAppeal')}
+          <textarea
+            className="ui-input"
+            rows={3}
+            maxLength={500}
+            value={appealReason}
+            onChange={(event) => setAppealReason(event.target.value)}
+          />
+        </label>
+        <button
+          type="button"
+          className="ui-pill ui-pill--keep-label"
+          onClick={() => {
+            void submitAccountAppeal(appealReason).then((outcome) => {
+              setAppealNote(outcome === 'ok' ? t('accountStatusAppealSent') : outcome === 'used' ? t('accountStatusAppealUsed') : t('accountStatusAppealFailed'));
+            });
+          }}
+        >
+          {t('accountStatusAppealSend')}
+        </button>
+        {appealNote && <p className="settings-hero-lead">{appealNote}</p>}
         <button type="button" className="ui-pill ui-pill--keep-label" onClick={() => navigate('/settings?section=help')}>
           {t('accountStatusGetSupport')}
         </button>
