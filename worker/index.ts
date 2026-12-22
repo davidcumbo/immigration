@@ -2829,6 +2829,14 @@ async function handleMessageCreate(request: Request, env: Env, kind: "direct" | 
     return json({ error: COMPLIANCE_LOCK_MESSAGE, code: "FORBIDDEN" }, 423);
   }
 
+  if (kind === "direct") {
+    const dating = await callUserRpc("dating_dm_open", { p_receiver: receiverId }, token, env).catch(() => null);
+    // Missing function (migration not applied yet) must not take messaging down.
+    if (dating?.ok && dating.data === false) {
+      return json({ error: "Messaging opens after a mutual match.", code: "DATING_MATCH_REQUIRED" }, 403);
+    }
+  }
+
   const payload: Record<string, unknown> = {
     id: messageId,
     sender_id: userId,
