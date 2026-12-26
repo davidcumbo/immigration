@@ -1,0 +1,132 @@
+{
+  // immigration-feed-fanout: build-only side of the feed (fan-out on write).
+  //
+  //   POST /api/internal/db-event   (feed part only; other kinds are forwarded
+  //                                  to `immigration` over a service binding)
+  //   queue himmih-feed-events     (worker/events/feedConsumer.ts)
+  //   crons */2 and */5            (feed Redis jobs + pool refresh — GATED, see below)
+  //   Durable Object FeedPoolRefresher (worker/feed/refresher.ts, one global object)
+  //
+  // Deploy: npm run cf:deploy:feed-fanout
+  //   wrangler deploy --config wrangler.feed-fanout.jsonc
+  //
+  // The queue himmih-feed-events and its DLQ already exist (created 2026-10-08,
+  // retention 7 days) — do NOT create them again. A queue has one consumer: deploying
+  // this Worker reassigns the consumer from `immigration` to this Worker. Verify in
+  // the Cloudflare dashboard after the first deploy (Workers & Pages >
+  // immigration-feed-fanout > Settings > Queues, and the queue's own page).
+  //
+  // CUTOVER GATE. The cron jobs are gated by FEED_FANOUT_OWNER (default "off"):
+  // while it is off, the scheduled handler does nothing and the feed jobs keep
+  // running only in `immigration`. Flip it to "on" ONLY in the same change that
+  // removes the feed jobs from immigration's scheduled() — running them in both
+  // Workers would double-run FYP/flush. See ADR 0001 §7.
+  //
+  // Secrets (values via `wrangler secret put <NAME> --config wrangler.feed-fanout.jsonc`):
+  //   SUPABASE_SERVICE_ROLE_KEY    fan-out RPCs + counter flush (service role)
+  //   DB_EVENT_SECRET              HMAC for POST /api/internal/db-event (min 32 chars)
+  //   UPSTASH_REDIS_REST_URL / UPSTASH_REDIS_REST_TOKEN   feed lists (Redis)
+  //
+  // Bindings below are copied verbatim from wrangler.worker.jsonc (same account,
+  // same KV namespace, same Hyperdrive config, same queue settings as the current
+  // consumer in immigration: batch 20, timeout 5, retries 20, concurrency 5,
+  // retry_delay 60, DLQ himmih-feed-events-dlq).
+  "name": "immigration-feed-fanout",
+  "main": "worker-feed-fanout/index.ts",
+  "compatibility_date": "2026-08-31",
+  "compatibility_flags": ["nodejs_compat"],
+  "account_id": "17c5b1e08e1e88ce1d6490ab28ddc4a3",
+  "keep_vars": true,
+
+  // No public *.workers.dev URL. Only reachable via the Pages project
+  // (wrangler.jsonc service binding FEED_FANOUT) and the queue, like the main Worker.
+  "workers_dev": false,
+  "preview_urls": false,
+
+  "secrets": {
+    "required": [
+      "SUPABASE_SERVICE_ROLE_KEY",
+      "DB_EVENT_SECRET",
+      "UPSTASH_REDIS_REST_URL",
+      "UPSTASH_REDIS_REST_TOKEN"
+    ]
+  },
+  "vars": {
+    "SUPABASE_URL": "https://aqntoiismiwfjnknjhyk.supabase.co",
+    // Cutover gate for the cron jobs (see header). "off" until the cutover PR.
+    "FEED_FANOUT_OWNER": "off",
+    // Feed-job flags — same values as wrangler.worker.jsonc. They only take effect
+    // once FEED_FANOUT_OWNER is "on".
+    "HOME_AGGREGATOR": "on",
+    "FEED_FYP_BUILDER": "on",
+    "FEED_COUNTER_FLUSH": "on",
+    // FEED_CLASSIFY_BATCH is deliberately NOT set here in Phase 1: the Level-3 glm
+    // classify prompt builder lives inline in worker/index.ts's scheduled() and
+    // has not been extracted yet (ADR 0001). Without runClassifyPrompt, feedJobs
+    // reports classify as "noop" and classify keeps running in immigration.
+    "FEED_REDIS_BLEND": "on",
+    // Edge transport for the fan-out path (worker/db/transport.ts).
+    "EDGE_DB": "on",
+    "EDGE_DB_PATHS": "pools,maintenance,fanout,engagement",
+    "EDGE_DB_PERCENT": "100"
+  },
+
+  "kv_namespaces": [
+    { "binding": "CACHE_KV", "id": "b9d5f2e5a954497d983bb394b06c7255" }
+  ],
+
+  "hyperdrive": [
+    { "binding": "HYPERDRIVE", "id": "238796b940fa4dcdadd6b5995153e476" }
+  ],
+
+  // Service binding back to the main Worker: the fan-out Worker forwards the
+  // non-feed db-event kinds (unread_bump, push, auth_deny, session_pulse) to it
+  // unchanged, and the Pages proxy does the same for the db-event path when this
+  // Worker is not bound yet. Worker-to-workers.dev fetch is blocked in-zone —
+  // service bindings are the only path (repo convention, see wrangler.ai.jsonc).
+  "services": [
+    { "binding": "API", "service": "immigration" }
+  ],
+
+  "durable_objects": {
+    "bindings": [
+      { "name": "FEED_REFRESHER", "class_name": "FeedPoolRefresher" }
+    ]
+  },
+  "migrations": [
+    { "tag": "v3-feed-refresher", "new_sqlite_classes": ["FeedPoolRefresher"] }
+  ],
+
+  "queues": {
+    "producers": [
+      { "queue": "himmih-feed-events", "binding": "FEED_QUEUE" }
+    ],
+    "consumers": [
+      {
+        "queue": "himmih-feed-events",
+        "max_batch_size": 20,
+        "max_batch_timeout": 5,
+        "max_retries": 20,
+        "max_concurrency": 5,
+        "retry_delay": 60,
+        "dead_letter_queue": "himmih-feed-events-dlq"
+      }
+    ]
+  },
+
+  // */5 = Home pools refresh + feed Redis jobs; */2 = feed Redis jobs only.
+  // Same schedules as immigration today; gated by FEED_FANOUT_OWNER (see header).
+  "triggers": {
+    "crons": ["*/5 * * * *", "*/2 * * * *"]
+  },
+
+  "analytics_engine_datasets": [
+    { "binding": "DB_METRICS", "dataset": "himmih_db" }
+  ],
+
+  "observability": {
+    "enabled": true,
+    "logs": { "enabled": true, "head_sampling_rate": 1, "invocation_logs": false, "persist": true },
+    "traces": { "enabled": true, "head_sampling_rate": 0.05, "persist": true }
+  }
+}
