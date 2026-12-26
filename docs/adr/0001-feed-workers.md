@@ -122,7 +122,7 @@
   remains the safety net.
 - `FEED_CLASSIFY_BATCH` (Level-3 glm classify) is **not** moved in Phase 1:
   `runFeedRedisJobs` in the fan-out Worker runs without `runClassifyPrompt`
-  (classify → "noop", per `feedJobs.ts`), because the prompt builder lives inline
+  (classify → `noop`, per `feedJobs.ts`), because the prompt builder lives inline
   in `worker/index.ts`'s `scheduled()` twice. Classify keeps running in
   `immigration` until the prompt is extracted into a shared module (Phase 2).
 - No staging exists, so the first deploy of each Worker must be verified with
