@@ -13,7 +13,7 @@ concurrency:
 jobs:
   deploy:
     if: github.ref == 'refs/heads/main'
-    name: Preflight and deploy four Workers
+    name: Preflight and deploy six Workers
     runs-on: ubuntu-latest
     timeout-minutes: 60
     env:
@@ -94,7 +94,7 @@ jobs:
           npm run build:web
           node scripts/verify-turnstile-published.mjs
 
-      - name: Preflight all four Worker targets
+      - name: Preflight all six Worker targets
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
         run: |
@@ -103,7 +103,7 @@ jobs:
           test -n "$CLOUDFLARE_ACCOUNT_ID"
 
           api="https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts"
-          for worker in immigration immigration-ai immigration-social immigration-chatbot; do
+          for worker in immigration immigration-ai immigration-social immigration-chatbot immigration-feed immigration-feed-fanout; do
             response="$(curl --fail --silent --show-error \
               -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
               "$api/$worker/settings")"
@@ -115,10 +115,12 @@ jobs:
           npx wrangler deploy --dry-run --config wrangler.ai.jsonc
           npx wrangler deploy --dry-run --config wrangler.social.jsonc
           npx wrangler deploy --dry-run --config wrangler.chatbot.jsonc
+          npx wrangler deploy --dry-run --config wrangler.feed.jsonc
+          npx wrangler deploy --dry-run --config wrangler.feed-fanout.jsonc
 
       # Same path that already ships production: build:web once above, then wrangler
       # per Worker (not npm run cf:deploy — that rebuilds and re-runs security:check).
-      - name: Deploy four Workers
+      - name: Deploy six Workers
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
         run: |
@@ -128,6 +130,8 @@ jobs:
           npm run cf:deploy:ai
           npm run cf:deploy:social
           npm run cf:deploy:chatbot
+          npm run cf:deploy:feed
+          npm run cf:deploy:feed-fanout
 
       - name: Verify active Worker settings
         env:
@@ -136,7 +140,7 @@ jobs:
           set -euo pipefail
           api="https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts"
           expected="https://aqntoiismiwfjnknjhyk.supabase.co"
-          for worker in immigration immigration-ai immigration-social immigration-chatbot; do
+          for worker in immigration immigration-ai immigration-social immigration-chatbot immigration-feed immigration-feed-fanout; do
             response="$(curl --fail --silent --show-error \
               -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
               "$api/$worker/settings")"
