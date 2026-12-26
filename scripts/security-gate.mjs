@@ -1463,6 +1463,15 @@ export const SERVICE_KEY_READERS = [
   // 'worker/', so this entry documents the reviewer decision rather than
   // satisfying the check — the gate should also scan worker-feed*/ (follow-up).
   'worker-feed-fanout/index.ts',
+  // Ads and Business Workers (ADR 0002, 2026-12-26): the gateways need the
+  // service key for their service RPCs (ads_sso_redeem and media asset
+  // registration in Ads; platform_sso_redeem and media asset registration in
+  // Business), as they already did inside worker/index.ts. Same NOTE as above:
+  // the check only scans 'worker/', so these entries document the reviewer
+  // decision — the gate should also scan worker-ads/ and worker-business/
+  // (follow-up).
+  'worker-ads/index.ts',
+  'worker-business/index.ts',
 ];
 /** The regenerated database types list every function of the schema, the payment ones included. */
 const PAYMENT_RPC_NAMED_IN = new Set(['src/lib/database.types.ts']);

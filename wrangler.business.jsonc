@@ -1,0 +1,106 @@
+{
+  // immigration-business: HIMMIH Business only (ADR 0002).
+  //
+  //   business.immitrip.com/api/biz/*   Business backend (worker/business/api.ts — handleBusinessRequest)
+  //   immitrip.com/api/biz/sso/start    the one Business route on the social host
+  //
+  // Deploy: npm run cf:deploy:business
+  //   wrangler deploy --config wrangler.business.jsonc
+  //
+  // This Worker OWNS the Business routes (see ADR 0002). The code lives in
+  // worker/business/ and is imported from worker-business/index.ts (shared, single
+  // source of truth — not copied). The helpers the gateway needs live in
+  // worker/sharedWorkerDeps.ts, shared with immigration-ads — extracted from
+  // worker/index.ts, not re-implemented.
+  //
+  // Business is NOT just an advertiser panel: products (business_market_*),
+  // jobs (business_talent_*), travel cases — legal and work
+  // (business_relocation_*) — partners, plans and the Panfilo desk all run
+  // through this Worker. The prefix is /api/biz/, not /api/business/:
+  // /api/business/suggestions is an unrelated social route that stays in
+  // `immigration`.
+  //
+  // Panfilo.ai for business is OFF in Phase 1 (deps.panfilo is undefined; the
+  // gateway answers 503 on those routes by design). The Pages proxy routes
+  // /api/biz/panfilo/* to `immigration` instead. CASE_SESSION is already bound
+  // here (cross-script, to `immigration`) so the Phase 2 Panfilo move needs no
+  // wrangler change; the AI_ASSISTANT Durable Object and the Panfilo queues stay
+  // unbound until that move (ADR 0002 §6).
+  //
+  // Auth: local ES256 verification only (worker-feed/auth.ts, the production
+  // AUTH_REMOTE_CHECK=local mode) + getUserIdFresh for the card-payment seam.
+  // The service-role key IS present here: businessServiceRpc needs it for
+  // platform_sso_redeem and ads_register_media_asset — the same calls the
+  // monolith already made with it. It is never handed to the browser and never
+  // used for a user RPC.
+  //
+  // Secrets (values via `wrangler secret put <NAME> --config wrangler.business.jsonc`):
+  //   SUPABASE_ANON_KEY          user RPCs (callUserRpc)
+  //   SUPABASE_SERVICE_ROLE_KEY  platform_sso_redeem + media asset registration only
+  //   SIGNING_SECRET             Business session seal (separate cookie from Social/Ads)
+  // Optional (card payments for plans and Panfilo credits fail CLOSED without them):
+  //   HIMMIH_PAY, HIMMIH_PAY_WEBHOOK_SECRET, HIMMIH_PAY_WEBHOOK_SECRET_PREVIOUS
+  //
+  // Bindings below are copied verbatim from wrangler.worker.jsonc (same account,
+  // same KV namespace, same R2 bucket, same Images binding, same Durable Object
+  // classes): the two Workers read and write the SAME sessions, caches and objects.
+  // No Hyperdrive binding: nothing in the Business closure uses EDGE_DB (verified
+  // in the audit). No queues, no crons: the payment sweep still runs in
+  // `immigration` in Phase 1 (ADR 0002 §6).
+  "name": "immigration-business",
+  "main": "worker-business/index.ts",
+  "compatibility_date": "2026-08-31",
+  "compatibility_flags": ["nodejs_compat"],
+  "account_id": "17c5b1e08e1e88ce1d6490ab28ddc4a3",
+  "keep_vars": true,
+
+  // No public *.workers.dev URL. Only reachable via the Pages project
+  // (wrangler.jsonc service binding BUSINESS), like the main Worker.
+  "workers_dev": false,
+  "preview_urls": false,
+
+  "secrets": {
+    "required": [
+      "SUPABASE_ANON_KEY",
+      "SUPABASE_SERVICE_ROLE_KEY",
+      "SIGNING_SECRET"
+    ]
+  },
+  "vars": {
+    "SUPABASE_URL": "https://aqntoiismiwfjnknjhyk.supabase.co"
+  },
+
+  "kv_namespaces": [
+    { "binding": "CACHE_KV", "id": "b9d5f2e5a954497d983bb394b06c7255" }
+  ],
+
+  "r2_buckets": [
+    { "binding": "MEDIA", "bucket_name": "immigration-media" }
+  ],
+
+  "images": { "binding": "IMAGES" },
+
+  // Cross-script bindings to the main Worker's Durable Objects. The classes live
+  // in `immigration` (wrangler.worker.jsonc); this Worker only references them.
+  // RATE_LIMITER: the per-category rate limits (BUSINESS_RATE_LIMITS) call the
+  // same counter the monolith used, so no budget resets on the split.
+  // CASE_SESSION: the Panfilo case desk (worker/business/api.ts ~634) — unused
+  // while Panfilo is off in Phase 1, bound now so the Phase 2 move needs no
+  // wrangler change.
+  "durable_objects": {
+    "bindings": [
+      { "name": "RATE_LIMITER", "class_name": "RateLimiter", "script_name": "immigration" },
+      { "name": "CASE_SESSION", "class_name": "CaseSessionDO", "script_name": "immigration" }
+    ]
+  },
+
+  "analytics_engine_datasets": [
+    { "binding": "DB_METRICS", "dataset": "himmih_db" }
+  ],
+
+  "observability": {
+    "enabled": true,
+    "logs": { "enabled": true, "head_sampling_rate": 1, "invocation_logs": false, "persist": true },
+    "traces": { "enabled": true, "head_sampling_rate": 0.05, "persist": true }
+  }
+}

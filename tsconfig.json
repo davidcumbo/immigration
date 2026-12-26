@@ -40,6 +40,8 @@
     "worker-backup",
     "worker-feed",
     "worker-feed-fanout",
+    "worker-ads",
+    "worker-business",
     "scripts",
     "functions",
     "worker_full.ts",

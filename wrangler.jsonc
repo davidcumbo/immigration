@@ -30,11 +30,19 @@
   // back to API when a binding is absent. DEPLOY ORDER: deploy immigration-feed and
   // immigration-feed-fanout FIRST (secrets set beforehand) — binding Pages to a
   // Worker that does not exist yet fails the Pages deploy.
+  // ADS / BUSINESS are the Ads and Business Workers (ADR 0002, wrangler.ads.jsonc
+  // and wrangler.business.jsonc): functions/api/[[path]].ts forwards /api/ads/* to
+  // ADS and /api/biz/* (except /api/biz/panfilo/*, which stays on API in Phase 1)
+  // to BUSINESS — but only when the ADS_OWNER / BUSINESS_OWNER gate below is "on".
+  // Same deploy order: deploy immigration-ads and immigration-business FIRST
+  // (secrets set beforehand), or the Pages deploy fails on the missing binding.
   "services": [
     { "binding": "API", "service": "immigration" },
     { "binding": "REALTIME", "service": "immigration-realtime" },
     { "binding": "FEED", "service": "immigration-feed" },
-    { "binding": "FEED_FANOUT", "service": "immigration-feed-fanout" }
+    { "binding": "FEED_FANOUT", "service": "immigration-feed-fanout" },
+    { "binding": "ADS", "service": "immigration-ads" },
+    { "binding": "BUSINESS", "service": "immigration-business" }
   ],
 
   // Cross-script binding to the backend Worker's RateLimiter Durable Object, so functions/api
@@ -51,6 +59,13 @@
   // in the client bundle (import.meta.env.VITE_SUPABASE_ANON_KEY) — not a secret.
   "vars": {
     "SUPABASE_URL": "https://aqntoiismiwfjnknjhyk.supabase.co",
-    "SUPABASE_ANON_KEY": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImFxbnRvaWlzbWl3Zmpua25qaHlrIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzQyOTk1MDAsImV4cCI6MjA4OTg3NTUwMH0.yWZqsWLknP6PyijZj8ieYMxrHzEJFm-HzCXeptMz_kg"
+    "SUPABASE_ANON_KEY": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImFxbnRvaWlzbWl3Zmpua25qaHlrIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzQyOTk1MDAsImV4cCI6MjA4OTg3NTUwMH0.yWZqsWLknP6PyijZj8ieYMxrHzEJFm-HzCXeptMz_kg",
+    // Cutover gates (ADR 0002): the Pages proxy routes /api/ads/* to ADS and
+    // /api/biz/* to BUSINESS only when the matching gate is "on". Both ship
+    // "off" — the new Workers take no traffic until a cutover PR flips one gate
+    // at a time (after deploy + secrets + verification). Flipping a gate needs
+    // only a Pages redeploy.
+    "ADS_OWNER": "off",
+    "BUSINESS_OWNER": "off"
   }
 }
