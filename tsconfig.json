@@ -38,6 +38,8 @@
     "worker-soak",
     "worker-social",
     "worker-backup",
+    "worker-feed",
+    "worker-feed-fanout",
     "scripts",
     "functions",
     "worker_full.ts",

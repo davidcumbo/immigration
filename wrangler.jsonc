@@ -24,9 +24,17 @@
   // REALTIME is the chat hub's own Worker (wrangler.realtime.jsonc): functions/api/[[path]].ts
   // forwards only the WebSocket upgrade /api/realtime/connect to it; everything else stays on API.
   // Bind it only after immigration-realtime has been deployed once.
+  // FEED / FEED_FANOUT are the two feed Workers (ADR 0001, wrangler.feed.jsonc and
+  // wrangler.feed-fanout.jsonc): functions/api/[[path]].ts forwards /api/home/page and
+  // /api/shorts/viral to FEED, and POST /api/internal/db-event to FEED_FANOUT, falling
+  // back to API when a binding is absent. DEPLOY ORDER: deploy immigration-feed and
+  // immigration-feed-fanout FIRST (secrets set beforehand) — binding Pages to a
+  // Worker that does not exist yet fails the Pages deploy.
   "services": [
     { "binding": "API", "service": "immigration" },
-    { "binding": "REALTIME", "service": "immigration-realtime" }
+    { "binding": "REALTIME", "service": "immigration-realtime" },
+    { "binding": "FEED", "service": "immigration-feed" },
+    { "binding": "FEED_FANOUT", "service": "immigration-feed-fanout" }
   ],
 
   // Cross-script binding to the backend Worker's RateLimiter Durable Object, so functions/api

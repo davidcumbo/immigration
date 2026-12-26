@@ -1457,6 +1457,12 @@ export const SERVICE_KEY_READERS = [
   'worker/transferEvidence.ts',
   // Weekly public-source base (20261113203000): claim and store only, through its own allowlist.
   'worker/ai/sourceRefresh.ts',
+  // Feed fan-out Worker (ADR 0001, 2026-12-26): the fan-out RPCs and the counter
+  // flush need the service key, as they already did inside worker/index.ts and
+  // worker/events/fanout.ts. NOTE: the check below only scans paths under
+  // 'worker/', so this entry documents the reviewer decision rather than
+  // satisfying the check — the gate should also scan worker-feed*/ (follow-up).
+  'worker-feed-fanout/index.ts',
 ];
 /** The regenerated database types list every function of the schema, the payment ones included. */
 const PAYMENT_RPC_NAMED_IN = new Set(['src/lib/database.types.ts']);

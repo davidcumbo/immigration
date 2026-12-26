@@ -31,12 +31,28 @@ interface Env {
   API: Fetcher;
   /** Service binding to the chat hub Worker; only the WebSocket upgrade goes there (optional until it is deployed). */
   REALTIME?: Fetcher;
+  /**
+   * Service binding to the feed read Worker (wrangler.feed.jsonc, ADR 0001):
+   * /api/home/page and /api/shorts/viral go there when bound, with fallback to
+   * API on a missing binding or a 5xx — never on a 404, which the client treats
+   * as "aggregator off" and falls back to /api/feed/page and then the direct RPC.
+   */
+  FEED?: Fetcher;
+  /**
+   * Service binding to the feed fan-out Worker (wrangler.feed-fanout.jsonc,
+   * ADR 0001): POST /api/internal/db-event goes there when bound, else to API.
+   * No 5xx fallback here — re-applying a db-event could double-enqueue fan-out.
+   */
+  FEED_FANOUT?: Fetcher;
   /** Cross-script binding to the Worker's RateLimiter DO (optional — limiter fails open without it). */
   RATE_LIMITER?: DurableObjectNamespace;
 }
 
 /** The one path served by the realtime Worker: the chat socket upgrade (worker/realtime/index.ts). */
 const REALTIME_CONNECT_PATH = '/api/realtime/connect';
+
+/** Feed read routes served by the feed Worker (worker-feed/index.ts, ADR 0001). */
+const FEED_PATHS = new Set(['/api/home/page', '/api/shorts/viral']);
 
 // Generous by design: a real user (or a whole CGNAT sharing one IP) never approaches this on the
 // low-frequency /api surface, while a single-source flood blows past it in seconds.
@@ -121,5 +137,21 @@ export const onRequest: PagesFunction<Env> = async ({ request, env }) => {
   }
   // The chat socket upgrade is served by the realtime Worker; the 101 passes through the binding.
   if (new URL(request.url).pathname === REALTIME_CONNECT_PATH && env.REALTIME) return env.REALTIME.fetch(request);
+  // The database's change events are served by the feed fan-out Worker (ADR 0001);
+  // it forwards the non-feed kinds to the main Worker itself. No 5xx fallback.
+  if (new URL(request.url).pathname === DB_EVENT_PATH && env.FEED_FANOUT) return env.FEED_FANOUT.fetch(request);
+  // Feed reads are served by the feed Worker (ADR 0001). A 5xx there falls back to
+  // the main Worker, which still serves the same routes; a 404 (AGGREGATOR_OFF /
+  // SHORTS_EDGE_OFF) is passed through untouched — the client treats it as
+  // "aggregator off" and falls back to /api/feed/page and then the direct RPC.
+  if (FEED_PATHS.has(new URL(request.url).pathname) && env.FEED) {
+    try {
+      const feedResponse = await env.FEED.fetch(request);
+      if (feedResponse.status >= 500) return env.API.fetch(request);
+      return feedResponse;
+    } catch {
+      return env.API.fetch(request);
+    }
+  }
   return env.API.fetch(request);
 };

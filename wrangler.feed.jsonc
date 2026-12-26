@@ -1,0 +1,90 @@
+{
+  // immigration-feed: read-only Home + Shorts viral feed.
+  //
+  //   GET /api/home/page    (worker/feed/api.ts — handleHomePage)
+  //   GET /api/shorts/viral (worker/shortsFeed.ts — handleShortsViral)
+  //
+  // Deploy: npm run cf:deploy:feed
+  //   wrangler deploy --config wrangler.feed.jsonc
+  //
+  // This Worker OWNS the two read routes (see ADR 0001). The code lives in
+  // worker/feed/ and worker/shortsFeed.ts and is imported from worker-feed/index.ts
+  // (shared, single source of truth — not copied). The only files physically moved
+  // here in Phase 1 are the two pure modules worker-feed/ranker.ts and
+  // worker-feed/edgeCache.ts; worker/feed/ranker.ts and worker/feed/edgeCache.ts
+  // stay as re-export shims so existing imports keep working.
+  //
+  // Auth: local ES256 verification only (worker-feed/auth.ts, extracted from
+  // worker/index.ts — production runs AUTH_REMOTE_CHECK=local). No service-role
+  // key in this Worker: every database call is made AS THE USER with their JWT
+  // (callUserRpc), exactly as the aggregator already does.
+  //
+  // Secrets (values via `wrangler secret put <NAME> --config wrangler.feed.jsonc`):
+  //   SUPABASE_ANON_KEY        user RPCs (callUserRpc)
+  //   SIGNING_SECRET           playback tokens (aggregator via worker/shorts.ts)
+  //   UPSTASH_REDIS_REST_URL / UPSTASH_REDIS_REST_TOKEN   feed lists (Redis)
+  //
+  // Bindings below are copied verbatim from wrangler.worker.jsonc (same account,
+  // same KV namespace, same Hyperdrive config, same HOME_RATE_LIMIT namespace):
+  // the two Workers read and write the SAME feed caches and lists.
+  "name": "immigration-feed",
+  "main": "worker-feed/index.ts",
+  "compatibility_date": "2026-08-31",
+  "compatibility_flags": ["nodejs_compat"],
+  "account_id": "17c5b1e08e1e88ce1d6490ab28ddc4a3",
+  "keep_vars": true,
+
+  // No public *.workers.dev URL. Only reachable via the Pages project
+  // (wrangler.jsonc service binding FEED), like the main Worker.
+  "workers_dev": false,
+  "preview_urls": false,
+
+  "secrets": {
+    "required": [
+      "SUPABASE_ANON_KEY",
+      "SIGNING_SECRET",
+      "UPSTASH_REDIS_REST_URL",
+      "UPSTASH_REDIS_REST_TOKEN"
+    ]
+  },
+  "vars": {
+    "SUPABASE_URL": "https://aqntoiismiwfjnknjhyk.supabase.co",
+    // Rollout flags — same values as wrangler.worker.jsonc. The Pages proxy only
+    // routes here when this Worker is deployed; these flags still decide per
+    // account who is served (404 AGGREGATOR_OFF / SHORTS_EDGE_OFF otherwise).
+    "HOME_AGGREGATOR": "on",
+    "HOME_AGGREGATOR_PERCENT": "100",
+    "FEED_FOLLOWING_LIST": "on",
+    "FEED_FOLLOWING_LIST_PERCENT": "10",
+    "FEED_REDIS_BLEND": "on",
+    "SHORTS_EDGE": "on",
+    "SHORTS_EDGE_PERCENT": "100",
+    // Edge transport for the pool / fan-out paths (worker/db/transport.ts).
+    // "on" with the paths below, as in the main Worker; "off" falls back to PostgREST.
+    "EDGE_DB": "on",
+    "EDGE_DB_PATHS": "pools,maintenance,fanout,engagement",
+    "EDGE_DB_PERCENT": "100"
+  },
+
+  "kv_namespaces": [
+    { "binding": "CACHE_KV", "id": "b9d5f2e5a954497d983bb394b06c7255" }
+  ],
+
+  "hyperdrive": [
+    { "binding": "HYPERDRIVE", "id": "238796b940fa4dcdadd6b5995153e476" }
+  ],
+
+  "ratelimits": [
+    { "name": "HOME_RATE_LIMIT", "namespace_id": "7302", "simple": { "limit": 60, "period": 60 } }
+  ],
+
+  "analytics_engine_datasets": [
+    { "binding": "DB_METRICS", "dataset": "himmih_db" }
+  ],
+
+  "observability": {
+    "enabled": true,
+    "logs": { "enabled": true, "head_sampling_rate": 1, "invocation_logs": false, "persist": true },
+    "traces": { "enabled": true, "head_sampling_rate": 0.05, "persist": true }
+  }
+}
