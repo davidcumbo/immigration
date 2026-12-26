@@ -13,7 +13,7 @@ concurrency:
 jobs:
   deploy:
     if: github.ref == 'refs/heads/main'
-    name: Preflight and deploy six Workers
+    name: Preflight and deploy eight Workers
     runs-on: ubuntu-latest
     timeout-minutes: 60
     env:
@@ -103,7 +103,7 @@ jobs:
           test -n "$CLOUDFLARE_ACCOUNT_ID"
 
           api="https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts"
-          for worker in immigration immigration-ai immigration-social immigration-chatbot immigration-feed immigration-feed-fanout; do
+          for worker in immigration immigration-ai immigration-social immigration-chatbot immigration-feed immigration-feed-fanout immigration-ads immigration-business; do
             response="$(curl --fail --silent --show-error \
               -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
               "$api/$worker/settings")"
@@ -117,10 +117,12 @@ jobs:
           npx wrangler deploy --dry-run --config wrangler.chatbot.jsonc
           npx wrangler deploy --dry-run --config wrangler.feed.jsonc
           npx wrangler deploy --dry-run --config wrangler.feed-fanout.jsonc
+          npx wrangler deploy --dry-run --config wrangler.ads.jsonc
+          npx wrangler deploy --dry-run --config wrangler.business.jsonc
 
       # Same path that already ships production: build:web once above, then wrangler
       # per Worker (not npm run cf:deploy — that rebuilds and re-runs security:check).
-      - name: Deploy six Workers
+      - name: Deploy eight Workers
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
         run: |
@@ -132,6 +134,8 @@ jobs:
           npm run cf:deploy:chatbot
           npm run cf:deploy:feed
           npm run cf:deploy:feed-fanout
+          npm run cf:deploy:ads
+          npm run cf:deploy:business
 
       - name: Verify active Worker settings
         env:
@@ -140,7 +144,7 @@ jobs:
           set -euo pipefail
           api="https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts"
           expected="https://aqntoiismiwfjnknjhyk.supabase.co"
-          for worker in immigration immigration-ai immigration-social immigration-chatbot immigration-feed immigration-feed-fanout; do
+          for worker in immigration immigration-ai immigration-social immigration-chatbot immigration-feed immigration-feed-fanout immigration-ads immigration-business; do
             response="$(curl --fail --silent --show-error \
               -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
               "$api/$worker/settings")"
