@@ -1,0 +1,91 @@
+{
+  // immigration-ads: HIMMIH Ads only (ADR 0002).
+  //
+  //   ads.immitrip.com/api/ads/*   Ads Manager backend (worker/ads/api.ts — handleAdsRequest)
+  //   immitrip.com/api/ads/sso/start   the one Ads route on the social host
+  //
+  // Deploy: npm run cf:deploy:ads
+  //   wrangler deploy --config wrangler.ads.jsonc
+  //
+  // This Worker OWNS the Ads routes (see ADR 0002). The code lives in worker/ads/
+  // and is imported from worker-ads/index.ts (shared, single source of truth — not
+  // copied). The helpers the gateway needs (security headers, bounded body readers,
+  // the RateLimiter call, the payments seam, local ES256 auth + the fresh
+  // confirmation for money routes) live in worker/sharedWorkerDeps.ts, shared with
+  // immigration-business — extracted from worker/index.ts, not re-implemented.
+  //
+  // Auth: local ES256 verification only (worker-feed/auth.ts, the production
+  // AUTH_REMOTE_CHECK=local mode) + getUserIdFresh for the card-payment seam.
+  // The service-role key IS present here: adsServiceRpc needs it for
+  // ads_sso_redeem and ads_register_media_asset / ads_register_video_asset — the
+  // same calls the monolith already made with it. It is never handed to the
+  // browser and never used for a user RPC.
+  //
+  // Secrets (values via `wrangler secret put <NAME> --config wrangler.ads.jsonc`):
+  //   SUPABASE_ANON_KEY          user RPCs (callUserRpc)
+  //   SUPABASE_SERVICE_ROLE_KEY  ads_sso_redeem + media asset registration only
+  //   SIGNING_SECRET             Ads session seal (separate cookie from Social/Business)
+  // Optional (card deposits fail CLOSED without them — see worker/billing/handypay/config.ts):
+  //   HIMMIH_PAY, HIMMIH_PAY_WEBHOOK_SECRET, HIMMIH_PAY_WEBHOOK_SECRET_PREVIOUS
+  //
+  // Bindings below are copied verbatim from wrangler.worker.jsonc (same account,
+  // same KV namespace, same R2 bucket, same Images binding, same RateLimiter class):
+  // the two Workers read and write the SAME sessions, caches and objects.
+  // No Hyperdrive binding: nothing in the Ads closure uses EDGE_DB (verified in
+  // the audit — worker/ads/api.ts, worker/transferEvidence.ts, worker/sso/core.ts,
+  // worker/imageProfile.ts, worker/shorts.ts and worker/billing/payments/* never
+  // touch env.HYPERDRIVE). No queues, no crons: the payment sweep still runs in
+  // `immigration` in Phase 1 (ADR 0002 §6).
+  "name": "immigration-ads",
+  "main": "worker-ads/index.ts",
+  "compatibility_date": "2026-08-31",
+  "compatibility_flags": ["nodejs_compat"],
+  "account_id": "17c5b1e08e1e88ce1d6490ab28ddc4a3",
+  "keep_vars": true,
+
+  // No public *.workers.dev URL. Only reachable via the Pages project
+  // (wrangler.jsonc service binding ADS), like the main Worker.
+  "workers_dev": false,
+  "preview_urls": false,
+
+  "secrets": {
+    "required": [
+      "SUPABASE_ANON_KEY",
+      "SUPABASE_SERVICE_ROLE_KEY",
+      "SIGNING_SECRET"
+    ]
+  },
+  "vars": {
+    "SUPABASE_URL": "https://aqntoiismiwfjnknjhyk.supabase.co"
+  },
+
+  "kv_namespaces": [
+    { "binding": "CACHE_KV", "id": "b9d5f2e5a954497d983bb394b06c7255" }
+  ],
+
+  "r2_buckets": [
+    { "binding": "MEDIA", "bucket_name": "immigration-media" }
+  ],
+
+  "images": { "binding": "IMAGES" },
+
+  // Cross-script binding to the main Worker's RateLimiter Durable Object: the
+  // per-category rate limits (ADS_RATE_LIMITS) call the same counter the monolith
+  // used, so no budget resets on the split. The class lives in `immigration`
+  // (wrangler.worker.jsonc); this Worker only references it.
+  "durable_objects": {
+    "bindings": [
+      { "name": "RATE_LIMITER", "class_name": "RateLimiter", "script_name": "immigration" }
+    ]
+  },
+
+  "analytics_engine_datasets": [
+    { "binding": "DB_METRICS", "dataset": "himmih_db" }
+  ],
+
+  "observability": {
+    "enabled": true,
+    "logs": { "enabled": true, "head_sampling_rate": 1, "invocation_logs": false, "persist": true },
+    "traces": { "enabled": true, "head_sampling_rate": 0.05, "persist": true }
+  }
+}

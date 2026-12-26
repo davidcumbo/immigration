@@ -44,6 +44,18 @@ interface Env {
    * No 5xx fallback here — re-applying a db-event could double-enqueue fan-out.
    */
   FEED_FANOUT?: Fetcher;
+  /**
+   * Service bindings to the Ads and Business Workers (wrangler.ads.jsonc and
+   * wrangler.business.jsonc, ADR 0002): /api/ads/* goes to ADS and /api/biz/*
+   * (except /api/biz/panfilo/*) to BUSINESS — but only when the matching owner
+   * gate below is "on". A 5xx there falls back to API, which still serves the
+   * same routes; a 404 is passed through untouched.
+   */
+  ADS?: Fetcher;
+  BUSINESS?: Fetcher;
+  /** Cutover gates (ADR 0002, wrangler.jsonc vars): "on" routes to the new Worker, anything else stays on API. */
+  ADS_OWNER?: string;
+  BUSINESS_OWNER?: string;
   /** Cross-script binding to the Worker's RateLimiter DO (optional — limiter fails open without it). */
   RATE_LIMITER?: DurableObjectNamespace;
 }
@@ -53,6 +65,13 @@ const REALTIME_CONNECT_PATH = '/api/realtime/connect';
 
 /** Feed read routes served by the feed Worker (worker-feed/index.ts, ADR 0001). */
 const FEED_PATHS = new Set(['/api/home/page', '/api/shorts/viral']);
+
+/** Ads routes served by the Ads Worker (worker-ads/index.ts, ADR 0002). */
+const ADS_PREFIX = '/api/ads/';
+/** Business routes served by the Business Worker (worker-business/index.ts, ADR 0002). */
+const BIZ_PREFIX = '/api/biz/';
+/** Business Panfilo stays on the main Worker in Phase 1 (ADR 0002 §4): the model chain, the AI Durable Object and the queues have not moved yet. */
+const BIZ_PANFILO_PREFIX = '/api/biz/panfilo/';
 
 // Generous by design: a real user (or a whole CGNAT sharing one IP) never approaches this on the
 // low-frequency /api surface, while a single-source flood blows past it in seconds.
@@ -149,6 +168,33 @@ export const onRequest: PagesFunction<Env> = async ({ request, env }) => {
       const feedResponse = await env.FEED.fetch(request);
       if (feedResponse.status >= 500) return env.API.fetch(request);
       return feedResponse;
+    } catch {
+      return env.API.fetch(request);
+    }
+  }
+  // Ads routes are served by the Ads Worker (ADR 0002) — only when the
+  // ADS_OWNER gate is on. A 5xx there falls back to the main Worker, which
+  // still serves the same routes; a 404 is passed through untouched.
+  const pathname = new URL(request.url).pathname;
+  if (pathname.startsWith(ADS_PREFIX) && env.ADS_OWNER === 'on' && env.ADS) {
+    try {
+      const adsResponse = await env.ADS.fetch(request);
+      if (adsResponse.status >= 500) return env.API.fetch(request);
+      return adsResponse;
+    } catch {
+      return env.API.fetch(request);
+    }
+  }
+  // Business routes are served by the Business Worker (ADR 0002) — only when
+  // the BUSINESS_OWNER gate is on, and never the Panfilo routes (they stay on
+  // API in Phase 1). Same 5xx fallback, same 404 pass-through as Ads.
+  // /api/business/suggestions is an unrelated social route: it does not start
+  // with /api/biz/, so it never reaches this branch and stays on API.
+  if (pathname.startsWith(BIZ_PREFIX) && !pathname.startsWith(BIZ_PANFILO_PREFIX) && env.BUSINESS_OWNER === 'on' && env.BUSINESS) {
+    try {
+      const businessResponse = await env.BUSINESS.fetch(request);
+      if (businessResponse.status >= 500) return env.API.fetch(request);
+      return businessResponse;
     } catch {
       return env.API.fetch(request);
     }
