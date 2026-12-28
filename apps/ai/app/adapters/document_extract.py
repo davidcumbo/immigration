@@ -1,7 +1,14 @@
-"""Assisted document validation — metadata + optional PDF text layer.
+"""Assisted document validation — metadata + PDF text layer + real OCR.
 
 Fetches bytes through the immigration-ai Worker R2 proxy when configured.
 Never trusts client MIME alone; never claims OCR completeness without a provider.
+
+Fase 1: an OCR provider (Azure Document Intelligence, see
+``app.adapters.azure_ocr``) is tried for images and for PDFs without a text
+layer, with pypdf kept as the cheap first path for PDFs that have one. A
+successful OCR read returns the text and fields with ``requires_human_review``
+False (except passports, which always stay human-checked); a failed provider
+keeps the old fail-closed escalation.
 """
 
 from __future__ import annotations
@@ -30,11 +37,14 @@ class AssistedDocumentExtractAdapter:
         service_role_key: str,
         document_bytes_base_url: str = "",
         shared_secret: str = "",
+        ocr_provider: Any | None = None,
     ) -> None:
         self._base = supabase_url.rstrip("/")
         self._key = service_role_key
         self._bytes_base = document_bytes_base_url.rstrip("/")
         self._secret = shared_secret
+        # Provider with .configured and async .analyze(bytes, mime) -> dict | None.
+        self._ocr = ocr_provider
 
     def _headers(self) -> dict[str, str]:
         return {
@@ -56,6 +66,7 @@ class AssistedDocumentExtractAdapter:
         fields: dict[str, Any] = {"r2_key_present": bool(r2_key)}
         doc_type: str | None = None
         mime: str | None = None
+        ocr_adapter = "assisted_metadata_pdf"
 
         if tenant_id is None or case_id is None:
             non_conformities.append(
@@ -73,6 +84,7 @@ class AssistedDocumentExtractAdapter:
                 ConfidenceLevel.UNKNOWN,
                 non_conformities,
                 requires_human_review=True,
+                ocr_adapter=ocr_adapter,
             )
 
         row = await self._load_document(document_id, tenant_id, case_id)
@@ -92,6 +104,7 @@ class AssistedDocumentExtractAdapter:
                 ConfidenceLevel.UNKNOWN,
                 non_conformities,
                 requires_human_review=True,
+                ocr_adapter=ocr_adapter,
             )
 
         doc_type = (row.get("document_type") or None) and str(row.get("document_type"))
@@ -142,33 +155,50 @@ class AssistedDocumentExtractAdapter:
 
         text_layer = ""
         bytes_fetched = False
+        ocr_used = False
         if object_key and self._bytes_base:
             blob = await self._fetch_bytes(object_key)
             if blob is not None:
                 bytes_fetched = True
                 fields["bytes_fetched"] = True
                 fields["byte_length"] = len(blob)
-                if blob.startswith(_PDF_MAGIC) or (mime or "").startswith("application/pdf"):
+                is_pdf = blob.startswith(_PDF_MAGIC) or (mime or "").startswith("application/pdf")
+                if is_pdf:
                     text_layer = self._pdf_text(blob)
                     fields["pdf_text_chars"] = len(text_layer)
                     if not text_layer.strip():
+                        # Scanned PDF: try the OCR provider before escalating.
+                        ocr_text = await self._try_ocr(blob, mime or "application/pdf")
+                        if ocr_text:
+                            text_layer = ocr_text
+                            ocr_used = True
+                            ocr_adapter = "azure_document_intelligence"
+                            fields["ocr_text_chars"] = len(text_layer)
+                        else:
+                            non_conformities.append(
+                                NonConformity(
+                                    code="pdf_text_layer_empty",
+                                    field=None,
+                                    detail="PDF has no extractable text layer; human review / OCR provider required.",
+                                    severity="warning",
+                                )
+                            )
+                elif (mime or "").startswith("image/"):
+                    ocr_text = await self._try_ocr(blob, mime or "image/jpeg")
+                    if ocr_text:
+                        text_layer = ocr_text
+                        ocr_used = True
+                        ocr_adapter = "azure_document_intelligence"
+                        fields["ocr_text_chars"] = len(text_layer)
+                    else:
                         non_conformities.append(
                             NonConformity(
-                                code="pdf_text_layer_empty",
+                                code="image_ocr_provider_required",
                                 field=None,
-                                detail="PDF has no extractable text layer; human review / OCR provider required.",
+                                detail="Image bytes available but no OCR provider configured; escalate for human review.",
                                 severity="warning",
                             )
                         )
-                elif (mime or "").startswith("image/"):
-                    non_conformities.append(
-                        NonConformity(
-                            code="image_ocr_provider_required",
-                            field=None,
-                            detail="Image bytes available but no OCR provider configured; escalate for human review.",
-                            severity="warning",
-                        )
-                    )
                 else:
                     non_conformities.append(
                         NonConformity(
@@ -219,14 +249,20 @@ class AssistedDocumentExtractAdapter:
                         )
                     )
 
-        # Assisted path always keeps a human in the loop until a production OCR provider is wired.
+        # Human review stays mandatory for passports and whenever anything is
+        # wrong; a successful OCR read clears it for ordinary documents.
+        is_passport = bool(doc_type and "passport" in doc_type.lower())
+        has_error = any(n.severity == "error" for n in non_conformities)
         requires_human = True
         confidence = (
             ConfidenceLevel.LOW
             if bytes_fetched and text_layer.strip()
             else ConfidenceLevel.UNKNOWN
         )
-        if any(n.severity == "error" for n in non_conformities):
+        if ocr_used and not has_error and not is_passport:
+            requires_human = False
+            confidence = ConfidenceLevel.MEDIUM
+        if has_error:
             confidence = ConfidenceLevel.UNKNOWN
 
         result = self._result(
@@ -236,9 +272,24 @@ class AssistedDocumentExtractAdapter:
             confidence,
             non_conformities,
             requires_human_review=requires_human,
+            ocr_adapter=ocr_adapter,
         )
         await self._persist_extraction(document_id, tenant_id, case_id, result)
         return result
+
+    async def _try_ocr(self, blob: bytes, mime: str) -> str:
+        """OCR bytes via the configured provider. Empty string on any failure."""
+        provider = self._ocr
+        if provider is None or not getattr(provider, "configured", False):
+            return ""
+        try:
+            outcome = await provider.analyze(blob, mime)
+        except Exception:
+            return ""
+        if not isinstance(outcome, dict):
+            return ""
+        text = outcome.get("text") or ""
+        return text if isinstance(text, str) else ""
 
     async def _load_document(self, document_id: UUID, tenant_id: UUID, case_id: UUID) -> dict[str, Any] | None:
         if not self._base or not self._key:
@@ -337,6 +388,7 @@ class AssistedDocumentExtractAdapter:
         non_conformities: list[NonConformity],
         *,
         requires_human_review: bool,
+        ocr_adapter: str = "assisted_metadata_pdf",
     ) -> DocumentExtractionResult:
         return DocumentExtractionResult(
             document_id=document_id,
@@ -345,5 +397,5 @@ class AssistedDocumentExtractAdapter:
             confidence=confidence,
             non_conformities=non_conformities,
             requires_human_review=requires_human_review,
-            ocr_adapter="assisted_metadata_pdf",
+            ocr_adapter=ocr_adapter,
         )

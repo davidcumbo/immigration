@@ -1,7 +1,12 @@
 """Regulation search against active panfilo_regulatory_* rows.
 
-MVP: metadata filter + lexical match on section heading/body when embeddings
-are unavailable. Never invents sources — empty result means unknown_source.
+Lexical fallback path (used when embeddings are unavailable): metadata filter
++ lexical match on section heading/body. Never invents sources — empty result
+means unknown_source.
+
+``load_sections`` enriches section ids with source/version metadata and the
+section ``body_text`` — the vector path (``vector_regulations.py``) uses it
+so the model finally receives the content of the rule, not just its citation.
 """
 
 from __future__ import annotations
@@ -43,6 +48,57 @@ class PgvectorRegulationSearch:
             "Content-Type": "application/json",
         }
 
+    async def _get(self, path: str, params: dict[str, str]) -> list[dict[str, Any]] | None:
+        async with http_session() as client:
+            response = await client.get(
+                f"{self._base}/rest/v1/{path}",
+                headers=self._headers(),
+                params=params,
+            )
+        if response.status_code >= 400:
+            return None
+        rows = response.json() or []
+        return rows if isinstance(rows, list) else []
+
+    async def load_sections(self, section_ids: list[str]) -> list[dict[str, Any]]:
+        """Enrich section ids with source/version metadata + body_text."""
+        clean = [s for s in section_ids if _UUID.fullmatch(s)]
+        if not clean or not self._base or not self._key:
+            return []
+        sections = await self._get(
+            "panfilo_regulatory_sections",
+            {
+                "select": "id,version_id,section_anchor,heading,body_hash,body_text",
+                "id": uuid_list(clean) or "",
+                "limit": str(len(clean)),
+            },
+        )
+        if not sections:
+            return []
+        version_ids = sorted({str(s["version_id"]) for s in sections if s.get("version_id")})
+        versions = await self._get(
+            "panfilo_regulatory_versions",
+            {
+                "select": "id,source_id,version_label,effective_from,effective_to,status",
+                "id": uuid_list(version_ids) or "",
+                "limit": str(max(len(version_ids), 1)),
+            },
+        )
+        if not versions:
+            return []
+        source_ids = sorted({str(v["source_id"]) for v in versions if v.get("source_id")})
+        sources = await self._get(
+            "panfilo_regulatory_sources",
+            {
+                "select": "id,country,authority,official_url",
+                "id": uuid_list(source_ids) or "",
+                "limit": str(max(len(source_ids), 1)),
+            },
+        )
+        if sources is None:
+            return []
+        return _enrich(sections, versions, sources, jurisdiction="")
+
     async def similarity_search(
         self,
         *,
@@ -60,66 +116,50 @@ class PgvectorRegulationSearch:
             return []
 
         # Active versions for the jurisdiction (country code / name stored on source).
-        async with http_session() as client:
-            sources = await client.get(
-                f"{self._base}/rest/v1/panfilo_regulatory_sources",
-                headers=self._headers(),
-                params={
-                    "select": "id,country,authority,official_url",
-                    "country": country,
-                    "limit": "20",
-                },
-            )
-            if sources.status_code >= 400:
-                return []
-            source_rows = sources.json() or []
-            if not source_rows:
-                return []
+        sources = await self._get(
+            "panfilo_regulatory_sources",
+            {
+                "select": "id,country,authority,official_url",
+                "country": country,
+                "limit": "20",
+            },
+        )
+        if not sources:
+            return []
+        source_filter = uuid_list([str(s["id"]) for s in sources])
+        if source_filter is None:
+            return []
+        versions = await self._get(
+            "panfilo_regulatory_versions",
+            {
+                "select": "id,source_id,version_label,effective_from,effective_to,status",
+                "status": "eq.active",
+                "source_id": source_filter,
+                "limit": "50",
+            },
+        )
+        if not versions:
+            return []
+        version_filter = uuid_list([str(v["id"]) for v in versions])
+        if version_filter is None:
+            return []
+        sections = await self._get(
+            "panfilo_regulatory_sections",
+            {
+                "select": "id,version_id,section_anchor,heading,body_hash,body_text",
+                "version_id": version_filter,
+                "limit": str(max(limit * 5, 20)),
+            },
+        )
+        if not sections:
+            return []
 
-            source_ids = [str(s["id"]) for s in source_rows]
-            source_filter = uuid_list(source_ids)
-            if source_filter is None:
-                return []
-            versions = await client.get(
-                f"{self._base}/rest/v1/panfilo_regulatory_versions",
-                headers=self._headers(),
-                params={
-                    "select": "id,source_id,version_label,effective_from,effective_to,status",
-                    "status": "eq.active",
-                    "source_id": source_filter,
-                    "limit": "50",
-                },
-            )
-            if versions.status_code >= 400:
-                return []
-            version_rows = versions.json() or []
-            if not version_rows:
-                return []
-
-            version_ids = [str(v["id"]) for v in version_rows]
-            version_filter = uuid_list(version_ids)
-            if version_filter is None:
-                return []
-            sections = await client.get(
-                f"{self._base}/rest/v1/panfilo_regulatory_sections",
-                headers=self._headers(),
-                params={
-                    "select": "id,version_id,section_anchor,heading,body_hash,body_text",
-                    "version_id": version_filter,
-                    "limit": str(max(limit * 5, 20)),
-                },
-            )
-            if sections.status_code >= 400:
-                return []
-            section_rows = sections.json() or []
-
-        source_by_id = {str(s["id"]): s for s in source_rows}
-        version_by_id = {str(v["id"]): v for v in version_rows}
         q = query.lower()
         visa = (visa_category or "").lower()
         scored: list[tuple[float, dict[str, Any]]] = []
-        for section in section_rows:
-            text = f"{section.get('heading') or ''} {section.get('body_text') or ''}".lower()
+        enriched = _enrich(sections, versions, sources, jurisdiction=jurisdiction)
+        for section in enriched:
+            text = f"{section.get('title') or ''} {section.get('body_text') or ''}".lower()
             score = 0.0
             for token in q.split():
                 if len(token) > 2 and token in text:
@@ -128,32 +168,49 @@ class PgvectorRegulationSearch:
                 score += 1.5
             if score <= 0:
                 continue
-            version = version_by_id.get(str(section["version_id"]), {})
-            source = source_by_id.get(str(version.get("source_id")), {})
-            scored.append(
-                (
-                    score,
-                    {
-                        "section_id": section.get("id"),
-                        "source_id": version.get("source_id"),
-                        "jurisdiction": source.get("country") or jurisdiction,
-                        "authority": source.get("authority"),
-                        "title": section.get("heading") or "Regulatory section",
-                        "version": version.get("version_label") or "",
-                        "effective_from": version.get("effective_from"),
-                        "effective_to": version.get("effective_to"),
-                        "official_url": source.get("official_url"),
-                        "section_anchor": section.get("section_anchor"),
-                        "excerpt_hash": section.get("body_hash"),
-                        "score": score,
-                    },
-                )
-            )
+            section["score"] = score
+            scored.append((score, section))
 
         scored.sort(key=lambda item: item[0], reverse=True)
         return [item for _, item in scored[:limit]]
 
 
+def _enrich(
+    sections: list[dict[str, Any]],
+    versions: list[dict[str, Any]],
+    sources: list[dict[str, Any]],
+    *,
+    jurisdiction: str,
+) -> list[dict[str, Any]]:
+    """Join sections -> active versions -> sources into citation-ready hits."""
+    source_by_id = {str(s["id"]): s for s in sources}
+    version_by_id = {str(v["id"]): v for v in versions}
+    out: list[dict[str, Any]] = []
+    for section in sections:
+        version = version_by_id.get(str(section.get("version_id")), {})
+        source = source_by_id.get(str(version.get("source_id")), {})
+        out.append(
+            {
+                "section_id": section.get("id"),
+                "source_id": version.get("source_id"),
+                "jurisdiction": source.get("country") or jurisdiction,
+                "authority": source.get("authority"),
+                "title": section.get("heading") or "Regulatory section",
+                "version": version.get("version_label") or "",
+                "effective_from": version.get("effective_from"),
+                "effective_to": version.get("effective_to"),
+                "official_url": source.get("official_url"),
+                "section_anchor": section.get("section_anchor"),
+                "excerpt_hash": section.get("body_hash"),
+                "body_text": section.get("body_text") or "",
+            }
+        )
+    return out
+
+
 class EmptyRegulationSearch:
     async def similarity_search(self, **_: Any) -> list[dict[str, Any]]:
+        return []
+
+    async def load_sections(self, section_ids: list[str]) -> list[dict[str, Any]]:
         return []
