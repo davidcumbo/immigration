@@ -62,9 +62,10 @@ npm run ios         # iOS (só num Mac)
 ## Projetos nativos (iOS + Android)
 
 `ios/` e `android/` são gerados por `npx expo prebuild` (Continuous Native
-Generation) e **estão no git de propósito**, para as duas targets existirem
-e o CI as compilar. Nunca se editam à mão: muda-se o `app.json` ou os
-config plugins e corre-se o prebuild outra vez. Bundle id / package:
+Generation) e **nunca estão no git**: o CI regenera-os com
+`expo prebuild --clean` antes de cada build, e o Expo Go recusa projetos
+com pastas nativas guardadas. Nunca se editam à mão: muda-se o `app.json`
+ou os config plugins e corre-se o prebuild outra vez. Bundle id / package:
 `com.immitrip.himmih` (o mesmo da app Capacitor, para a loja continuar
 a reconhecer a app).
 

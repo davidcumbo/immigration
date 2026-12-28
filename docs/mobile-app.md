@@ -14,9 +14,10 @@ Esta nota diz como está feita, como se constrói, o que só o dono pode fazer
    (`src/app/`, navegação por ficheiros), TypeScript estrito e os mesmos
    tokens de design do site (Inter; fundo preto; acento `#1D9BF0`). Os
    projetos nativos `apps/mobile/ios/` e `apps/mobile/android/` são
-   gerados por `npx expo prebuild` e estão no git de propósito, para as
-   duas targets existirem e o CI as compilar. Nunca se editam à mão:
-   muda-se o `app.json` e corre-se o prebuild outra vez. Bundle id /
+   gerados por `npx expo prebuild` e **nunca estão no git**: o CI
+   regenera-os com `expo prebuild --clean` antes de cada build, e o
+   Expo Go recusa projetos com pastas nativas guardadas. Nunca se
+   editam à mão: muda-se o `app.json` e corre-se o prebuild outra vez. Bundle id /
    package: `com.immitrip.himmih` — o mesmo da app Capacitor, para a
    loja continuar a reconhecer a app.
 2. **Só o Social.** A app leva só o HIMMIH (feed, Shorts, Panfilo, chat,
@@ -45,7 +46,7 @@ Esta nota diz como está feita, como se constrói, o que só o dono pode fazer
 | `apps/mobile/src/lib/` | Cliente da API, Supabase Auth, validação. |
 | `apps/mobile/src/offline/` | SQLite (migrações), outbox, sincronização. |
 | `apps/mobile/src/state/` | Auth e conectividade. |
-| `apps/mobile/ios/`, `apps/mobile/android/` | Projetos nativos gerados (prebuild). |
+| `apps/mobile/ios/`, `apps/mobile/android/` | Projetos nativos gerados por `npx expo prebuild` — **nunca no git** (ver §1). |
 | `.github/workflows/mobile.yml` | CI: typecheck + testes, build Android (debug) e build iOS (simulador). |
 
 ## 3. Construir e correr

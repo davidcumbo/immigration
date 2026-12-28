@@ -36,10 +36,11 @@ yarn-error.*
 # typescript
 *.tsbuildinfo
 
-# NOTE: the generated native projects ios/ and android/ ARE committed in this
-# repo on purpose (Continuous Native Generation output, via `expo prebuild`).
-# Both targets must be present so CI builds iOS and Android from the same code.
-# Never edit them by hand: change app.json / config plugins and re-run prebuild.
-ios/build/
-ios/Pods/
-android/app/build/
+# Native projects — GENERATED, NEVER COMMITTED (Continuous Native Generation).
+# `npx expo prebuild` regenerates ios/ and android/ from app.json / config
+# plugins; the CI does this with `expo prebuild --clean` before every build.
+# Never edit them by hand, and never commit them: Expo Go refuses projects
+# with checked-in native folders. See MEMORY.md ("NATIVE FOLDERS ARE
+# GENERATED") and docs/mobile-app.md.
+ios/
+android/
