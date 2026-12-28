@@ -15,7 +15,7 @@
  *
  * Unset: nothing is written, and the build is the same as before the app existed. The files carry
  * no secret (Apple's and Google's servers read them, and so can anyone), only which signed app may
- * claim links to the site. The paths excluded here are the same the app refuses (src/native/paths.ts).
+ * claim links to the site. The paths excluded here are the paths that are not screens of the app.
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -36,10 +36,10 @@ function loadEnvFile() {
 }
 loadEnvFile();
 
-/** capacitor.config.ts: appId. A test keeps the two in step. */
+/** apps/mobile/app.json: android.package / ios.bundleIdentifier. A test keeps the two in step. */
 export const APP_ID = 'com.immitrip.himmih';
 
-/** The site's paths that are not screens of the app — the same list as src/native/paths.ts NOT_A_SCREEN. */
+/** The site's paths that are not screens of the app. This list is the single source of truth. */
 export const NOT_A_SCREEN = Object.freeze([
   '/api/', '/media/', '/private/', '/shorts-media/', '/story-media/',
   '/auth/', '/ads-sso', '/business-sso', '/sitemap.xml', '/.well-known/', '/blog/feed',

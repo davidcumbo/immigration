@@ -4,20 +4,23 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { APP_ID, NOT_A_SCREEN, appleAppSiteAssociation, assetLinks, wellKnownFiles, writeWellKnown } from './mobile-well-known.mjs';
-import { NOT_A_SCREEN as APP_NOT_A_SCREEN } from '../src/native/paths.ts';
 
 // fileURLToPath, not URL.pathname: on Windows the latter is "/C:/…" and joins into "C:\C:\…".
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const FINGERPRINT = Array.from({ length: 32 }, (_, i) => (i * 7 % 256).toString(16).padStart(2, '0').toUpperCase()).join(':');
 
 describe('the association files', () => {
-  it('name the same app as capacitor.config.ts', () => {
-    const config = fs.readFileSync(path.join(ROOT, 'capacitor.config.ts'), 'utf8');
-    expect(config).toContain(`appId: '${APP_ID}'`);
+  it('name the same app as the React Native app (apps/mobile/app.json)', () => {
+    const appJson = JSON.parse(fs.readFileSync(path.join(ROOT, 'apps/mobile/app.json'), 'utf8'));
+    expect(appJson.android.package).toBe(APP_ID);
+    expect(appJson.ios.bundleIdentifier).toBe(APP_ID);
   });
 
-  it('exclude exactly the paths the app itself refuses', () => {
-    expect([...NOT_A_SCREEN]).toEqual([...APP_NOT_A_SCREEN]);
+  it('exclude exactly the documented non-screen paths', () => {
+    expect([...NOT_A_SCREEN]).toEqual([
+      '/api/', '/media/', '/private/', '/shorts-media/', '/story-media/',
+      '/auth/', '/ads-sso', '/business-sso', '/sitemap.xml', '/.well-known/', '/blog/feed',
+    ]);
   });
 
   it('write Apple\'s file for every path but the excluded ones, with the Team ID', () => {
