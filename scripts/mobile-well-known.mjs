@@ -36,7 +36,7 @@ function loadEnvFile() {
 }
 loadEnvFile();
 
-/** apps/mobile/app.json: android.package / ios.bundleIdentifier. A test keeps the two in step. */
+/** apps/mobile/app.json: expo.android.package / expo.ios.bundleIdentifier. A test keeps the two in step. */
 export const APP_ID = 'com.immitrip.himmih';
 
 /** The site's paths that are not screens of the app. This list is the single source of truth. */

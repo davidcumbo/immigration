@@ -12,8 +12,8 @@ const FINGERPRINT = Array.from({ length: 32 }, (_, i) => (i * 7 % 256).toString(
 describe('the association files', () => {
   it('name the same app as the React Native app (apps/mobile/app.json)', () => {
     const appJson = JSON.parse(fs.readFileSync(path.join(ROOT, 'apps/mobile/app.json'), 'utf8'));
-    expect(appJson.android.package).toBe(APP_ID);
-    expect(appJson.ios.bundleIdentifier).toBe(APP_ID);
+    expect(appJson.expo.android.package).toBe(APP_ID);
+    expect(appJson.expo.ios.bundleIdentifier).toBe(APP_ID);
   });
 
   it('exclude exactly the documented non-screen paths', () => {
