@@ -11,13 +11,7 @@
     "build": "vite build && npm run build:seo && esbuild server.ts --bundle --platform=node --format=cjs --packages=external --sourcemap --outfile=dist/server.cjs && npm run build:sw && npm run mobile:well-known && node scripts/third-party-notices.mjs dist",
     "build:sw": "esbuild src/sw.ts --bundle --format=iife --target=es2020 --outfile=dist/sw.js",
     "build:seo": "tsx scripts/prerender-static-pages.ts dist",
-    "build:app": "vite build --config vite.app.config.ts && node scripts/console-isolation.mjs dist-app && node scripts/app-bundle-check.mjs dist-app",
-    "cap:sync": "npm run build:app && cap sync",
-    "mobile:assets": "node scripts/mobile-assets.mjs && capacitor-assets generate --assetPath resources/mobile --iconBackgroundColor '#ffffff' --iconBackgroundColorDark '#ffffff' --splashBackgroundColor '#000000' --splashBackgroundColorDark '#000000' --ios --android",
     "mobile:well-known": "node scripts/mobile-well-known.mjs dist",
-    "mobile:readiness": "node scripts/mobile-readiness.mjs",
-    "mobile:apply-secrets": "node scripts/mobile-apply-secrets.mjs",
-    "mobile:put-fcm": "node scripts/mobile-put-fcm.mjs",
     "start": "node dist/server.cjs",
     "preview": "vite preview",
     "clean": "rm -rf dist",
@@ -53,7 +47,9 @@
     "bundle:budget": "node scripts/bundle-budget.mjs",
     "canvas:build": "node scripts/canvas-build.mjs",
     "canvas:build:clean": "node scripts/canvas-build.mjs --clean",
-    "ui:audit": "node scripts/ui-audit.cjs"
+    "ui:audit": "node scripts/ui-audit.cjs",
+    "mobile:typecheck": "npm --prefix apps/mobile run typecheck",
+    "mobile:test": "npm --prefix apps/mobile test"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.3.0",
