@@ -23,9 +23,12 @@ pagar, e a app não vende nada.
 - **React Native com Expo SDK 58 + TypeScript estrito**, em
   `apps/mobile/` (o repo já tem `apps/ai`, por isso `apps/` é a
   convenção). Navegação com Expo Router (`src/app/`).
-- **As duas targets no git**: `apps/mobile/ios/` e
+- **As duas targets geradas, nunca no git**: `apps/mobile/ios/` e
   `apps/mobile/android/`, gerados por `npx expo prebuild` (Continuous
-  Native Generation). Nunca se editam à mão. Bundle id / package
+  Native Generation) — o CI regenera-as com `expo prebuild --clean`
+  antes de cada build. Nunca se editam à mão, nunca se guardam no repo:
+  o Expo Go recusa projetos com pastas nativas guardadas (decisão do
+  Davi, Opção A, 2026-12-28 — ver "Follow-up" no fim). Bundle id / package
   `com.immitrip.himmih` — o mesmo da app Capacitor, para a loja
   continuar a reconhecer a app.
 - **Design do site, adaptado**: tokens de `src/index.css` e
@@ -94,5 +97,16 @@ commit do lockfile.
 
 ## Estado
 
-PR #774 (draft, sem merge). CI: typecheck + testes, build Android
-(debug) e build iOS (simulador). Sem publicação nas lojas.
+PR #774 merged para `main` em 2026-12-28 (merge commit `3071d8d`,
+CI 8/8 verde). CI: typecheck + testes, build Android (debug) e build
+iOS (simulador). Sem publicação nas lojas.
+
+## Follow-up 2026-12-28 — pastas nativas fora do git (Opção A, Expo Go)
+
+Decisão do Davi: tirar `apps/mobile/ios/` e `apps/mobile/android/` do
+repo, para a app correr no Expo Go no iPhone dele. Regra, guardada em
+MEMORY.md: **as pastas nativas são GERADAS, nunca guardadas** —
+`npx expo prebuild` regenera-as, o CI já o faz com `--clean`, e o Expo
+Go recusa projetos com pastas nativas guardadas. A rota paga (Apple
+Developer, 99 USD/ano, EAS development build) fica só para o
+TestFlight / lojas, mais tarde.
