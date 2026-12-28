@@ -155,8 +155,6 @@ import { DataSaverOffer } from './components/DataSaverOffer';
 import { AppSoundAlerts } from './components/AppSoundAlerts';
 import { PermissionAskDialog } from './components/PermissionAskDialog';
 import { TransferSelfieHost } from './components/TransferSelfieHost';
-import { NATIVE_BUILD } from './lib/platform';
-import { NativeShell } from './components/native/NativeShell';
 import { RoutePerformanceProbe } from './lib/performance/RoutePerformanceProbe';
 import { DesktopMessagesDock } from './components/DesktopMessagesDock';
 import { isFirstSignIn } from './lib/welcomeStamp';
@@ -769,9 +767,6 @@ export default function App() {
     <QueryProvider>
       <ThemeProvider>
         <LanguageProvider>
-          {/* The native app only (folded away on the web): the paths the OS asks it to open, and
-              the update screen the Worker can require — inside the language provider it speaks with. */}
-          {NATIVE_BUILD && <NativeShell />}
           {/* Install recommendation sheet — global.
               Provider owns the beforeinstallprompt capture + session-scoped
               visibility (see InstallPromptContext.tsx); needs no auth/session
