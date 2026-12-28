@@ -1,0 +1,68 @@
+{
+  "expo": {
+    "android": {
+      "adaptiveIcon": {
+        "backgroundColor": "#000000",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png"
+      },
+      "package": "com.immitrip.himmih",
+      "permissions": [
+        "CAMERA",
+        "READ_MEDIA_IMAGES",
+        "READ_MEDIA_VIDEO",
+        "RECORD_AUDIO",
+        "POST_NOTIFICATIONS",
+        "RECEIVE_BOOT_COMPLETED",
+        "VIBRATE"
+      ]
+    },
+    "extra": {
+      "apiBaseUrl": "https://immitrip.com",
+      "eas": {
+        "projectId": "00000000-0000-0000-0000-000000000000"
+      }
+    },
+    "icon": "./assets/icon.png",
+    "ios": {
+      "bundleIdentifier": "com.immitrip.himmih",
+      "infoPlist": {
+        "NSCameraUsageDescription": "A Himmih usa a câmara para tirares fotos dos teus posts e dos documentos dos teus casos.",
+        "NSMicrophoneUsageDescription": "A Himmih usa o microfone para as tuas notas de voz no chat.",
+        "NSPhotoLibraryAddUsageDescription": "A Himmih guarda as fotos que crias na tua galeria.",
+        "NSPhotoLibraryUsageDescription": "A Himmih usa as tuas fotos para os teus posts e para os documentos dos teus casos.",
+        "NSUserNotificationUsageDescription": "A Himmih avisa-te de mensagens, casos e vagas."
+      },
+      "supportsTablet": true
+    },
+    "name": "HIMMIH TRIP",
+    "newArchEnabled": true,
+    "orientation": "portrait",
+    "plugins": [
+      "expo-router",
+      "expo-sqlite",
+      "expo-secure-store",
+      [
+        "expo-notifications",
+        {
+          "color": "#1D9BF0",
+          "icon": "./assets/icon.png"
+        }
+      ],
+      "expo-image-picker",
+      "expo-video"
+    ],
+    "scheme": "himmih-trip",
+    "slug": "himmih-trip",
+    "splash": {
+      "backgroundColor": "#000000",
+      "image": "./assets/splash-icon.png",
+      "resizeMode": "contain"
+    },
+    "userInterfaceStyle": "dark",
+    "version": "1.0.0",
+    "web": {
+      "favicon": "./assets/favicon.png"
+    }
+  }
+}

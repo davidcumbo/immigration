@@ -46,6 +46,7 @@
     "functions",
     "worker_full.ts",
     "src/sw.ts",
-    "cloudflare-pro-setup"
+    "cloudflare-pro-setup",
+    "apps/mobile"
   ]
 }

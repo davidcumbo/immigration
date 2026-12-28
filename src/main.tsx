@@ -19,50 +19,30 @@ import { installTextInputSecurity } from './lib/installTextInputSecurity';
 import { hideBootSplash } from './lib/bootSplash';
 import { installChunkRecovery } from './lib/chunkRecovery';
 import { installNoPageZoom } from './lib/noPageZoom';
-import { NATIVE_BUILD, isNativeApp } from './lib/platform';
+import { NATIVE_BUILD } from './lib/platform';
 import { loadSurface, surfaceForHostname, type Surface, type SurfaceLoaders } from './surface';
 
 installChunkRecovery();
 installTextInputSecurity();
 installNoPageZoom();
 
-// The native app is HIMMIH only (startSurface below), so its build carries neither Ads Manager nor
-// HIMMIH Business: both are sold and paid for on their own web hosts, never in the app (AGENTS.md,
-// "The app sells nothing"; scripts/app-bundle-check.mjs verifies dist-app). NATIVE_BUILD is a
-// build-time constant: each build keeps only its own branch.
+// The native app is React Native (apps/mobile/) and carries neither Ads Manager nor HIMMIH
+// Business: both are sold and paid for on their own web hosts, never in the app (AGENTS.md,
+// "The app sells nothing"). NATIVE_BUILD is a build-time constant: each build keeps only its
+// own branch.
 const loaders: SurfaceLoaders = {
   social: () => import('./socialMain'),
   ads: NATIVE_BUILD ? () => import('./socialMain') : () => import('./ads/main').then(({ startAdsApp }) => startAdsApp()),
   business: NATIVE_BUILD ? () => import('./socialMain') : () => import('./business/main').then(({ startBusinessApp }) => startBusinessApp()),
 };
 
-/** A plugin that never answers must not hold the first screen: past this, the app starts without the bridge. */
-const NATIVE_START_TIMEOUT_MS = 4000;
-
 /**
- * The native app (docs/mobile-app.md) is always HIMMIH, whatever name its WebView gives its own
- * origin, and its bridge — the session's keychain storage above all — is installed before any
- * application module loads. The web build folds this away: NATIVE_BUILD is a constant false.
+ * The native app is React Native now (apps/mobile/, docs/mobile-app.md) — this entry is the
+ * web only. The old WebView app (src/native/) was removed; NATIVE_BUILD stays as a
+ * build-time constant (false on the web) so the surface router below keeps one branch.
  */
 async function startSurface(): Promise<unknown> {
-  let surface: Surface = surfaceForHostname(window.location.hostname);
-  if (NATIVE_BUILD && isNativeApp()) {
-    surface = 'social';
-    await new Promise<void>((resolve) => {
-      const timer = window.setTimeout(() => {
-        console.warn('HIMMIH native bridge: not ready after %d ms; starting without it', NATIVE_START_TIMEOUT_MS);
-        resolve();
-      }, NATIVE_START_TIMEOUT_MS);
-      import('./native')
-        .then((native) => native.startNative())
-        // The app still starts, as the web does: the bridge's features are what is missing, not the page.
-        .catch((error: unknown) => console.error('HIMMIH native bridge failed to start:', error))
-        .finally(() => {
-          window.clearTimeout(timer);
-          resolve();
-        });
-    });
-  }
+  const surface: Surface = surfaceForHostname(window.location.hostname);
   return loadSurface(surface, loaders);
 }
 

@@ -77,8 +77,6 @@ const SHARE_CARD_TAGS = [
   'src/lib/pageSeo.ts',
   'src/lib/staticPages.test.ts',
   'src/lib/staticPages.ts',
-  'src/native/appHtml.test.ts',
-  'vite/appHtml.ts',
 ];
 
 const DEPLOY_PROMPTS = [
@@ -119,7 +117,7 @@ export const ALLOWLIST = [
   { file: 'docs/runbooks/services-v2-rollback.sql', tokens: ["'video videos youtube'"], why: 'database: verbatim copy of the production search function being rolled back' },
 
   // ── host ────────────────────────────────────────────────────────────────────────────────────
-  { file: ['worker/index.ts', 'worker/sharedWorkerDeps.ts', 'public/_headers', 'audit/2026-09-07-live-checks.json', 'vite/appHtml.ts'], tokens: ['www.youtube.com', 'img.youtube.com'], why: 'host: CSP frame-src / img-src origins of the embedded video player and thumbnails' },
+  { file: ['worker/index.ts', 'worker/sharedWorkerDeps.ts', 'public/_headers', 'audit/2026-09-07-live-checks.json'], tokens: ['www.youtube.com', 'img.youtube.com'], why: 'host: CSP frame-src / img-src origins of the embedded video player and thumbnails' },
   { file: 'worker/console/headers.ts', tokens: ['https://img.youtube.com'], why: 'host: CSP img-src origin of video thumbnails' },
   { file: 'worker/console/index.test.ts', tokens: ['youtube\\.com'], why: 'host: asserts the console CSP leaves the video host out' },
   { file: ['src/lib/externalVideo.ts', 'src/lib/externalVideo.test.ts'], tokens: ['youtube.com', 'youtube-nocookie.com'], why: 'host: the hosts externalVideo accepts and the embed/watch URLs it builds' },
@@ -159,6 +157,7 @@ export const ALLOWLIST = [
   { file: ['worker/index.ts', 'worker/index.test.ts'], tokens: ['ANTHROPIC_API_KEY'], why: 'vendor: deployed secret name of the premium chat provider key' },
   { file: 'docs/adr/001-panfilo-agent-architecture.md', tokens: ['OpenAI', 'WhatsApp'], why: 'vendor: adapter names the Panfilo architecture ADR must list as integration points' },
   { file: 'worker/feed/whisperTranscript.ts', tokens: ['@cf/openai/whisper'], why: 'vendor: Workers AI Whisper model id required by the Cloudflare AI binding' },
+  { file: ['apps/mobile/android/app/build.gradle', 'apps/mobile/android/app/proguard-rules.pro', 'apps/mobile/android/app/src/main/java/com/immitrip/himmih/MainActivity.kt', 'apps/mobile/android/app/src/main/java/com/immitrip/himmih/MainApplication.kt', 'apps/mobile/android/build.gradle', 'apps/mobile/android/settings.gradle'], tokens: ['com.facebook'], why: 'vendor: React Native Android SDK package names (com.facebook.react, com.facebook.fresco, com.facebook.hermes) — the Maven coordinates the Gradle build requires, in Expo prebuild output (regenerated, never hand-edited)' },
 
   // ── label ───────────────────────────────────────────────────────────────────────────────────
   { file: MEMBER_LOCALES, tokens: ['YouTube', 'youtube.com', 'WhatsApp', 'Instagram', 'LinkedIn', 'https://linkedin.com'], why: 'label: fields and buttons that link to those services' },
