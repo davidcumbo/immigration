@@ -5707,6 +5707,8 @@ const umb: Record<string, string> = {
   "serviceErrorConfirmation": "Okusola nyehi okusoneha vi ca sinsinika.",
   "serviceErrorCurrency": "Escolha cimoxi moeda lya lista.",
   "serviceErrorDescription": "The esapulo okukwete ko calua 2000 ovilongiso.",
+  "serviceErrorIncludes": "Soneha ovyo ukwañiso okukwete.",
+  "serviceErrorRequirements": "Soneha ovyo omunu okutuala.",
   "serviceErrorGeneric": "The ukwañiso nda ka okukala ca soka. Seteka vali.",
   "serviceErrorHasUpcoming": "Eci ukwañiso okukwete {count} ci ya okusoneha. Kusula them kotetekelo ku tunda it.",
   "serviceErrorPaused": "Okuti whether the ukwañiso ci ca teleka.",

@@ -159,6 +159,27 @@ export function ServiceEditor({ service, myServices, onClose }: {
           </OfferField>
           <p className="hubd-offer-hint">{t('serviceDescriptionCount').replace('{count}', String(descriptionLength)).replace('{max}', String(DESCRIPTION_MAX))}</p>
           <FormError message={messageFor('description')} />
+          <OfferField label={t('serviceIncludes')}>
+            <textarea
+              className="dash-textarea"
+              rows={3}
+              aria-invalid={messageFor('includes') ? true : undefined}
+              value={draft.includesText}
+              onChange={(event) => edit({ includesText: event.target.value })}
+            />
+          </OfferField>
+          <p className="hubd-offer-hint">{t('helpIncludes')}</p>
+          <FormError message={messageFor('includes')} />
+          <OfferField label={t('requirements')}>
+            <textarea
+              className="dash-textarea"
+              rows={3}
+              aria-invalid={messageFor('requirements') ? true : undefined}
+              value={draft.requirementsText}
+              onChange={(event) => edit({ requirementsText: event.target.value })}
+            />
+          </OfferField>
+          <FormError message={messageFor('requirements')} />
         </OfferSection>
 
         <ServiceTermsFields draft={draft} onEdit={edit} onFree={setPriceFree} currencies={currencies} messageFor={messageFor} locale={locale} />

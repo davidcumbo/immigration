@@ -5707,6 +5707,8 @@ const ibinda: Record<string, string> = {
   "serviceErrorConfirmation": "Escolha como as marcações são confirmadas.",
   "serviceErrorCurrency": "Escolha mosi moeda ya lista.",
   "serviceErrorDescription": "A descrição tem na máximo 2000 caracteres.",
+  "serviceErrorIncludes": "Sonika o que o kisalu inclui.",
+  "serviceErrorRequirements": "Sonika o que o cliente deve nata.",
   "serviceErrorGeneric": "ve foi possível bika o kisalu. Tente ya ya mpa.",
   "serviceErrorHasUpcoming": "Este kisalu tem {count} marcações futuras. Cancele-as antes ya o katula.",
   "serviceErrorPaused": "Indique se o kisalu está pausado.",

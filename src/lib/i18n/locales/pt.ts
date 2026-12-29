@@ -5726,6 +5726,8 @@ const pt: Record<string, string> = {
   "serviceErrorConfirmation": "Escolha como as marcações são confirmadas.",
   "serviceErrorCurrency": "Escolha uma moeda da lista.",
   "serviceErrorDescription": "A descrição tem no máximo 2000 caracteres.",
+  "serviceErrorIncludes": "Indique o que o serviço inclui.",
+  "serviceErrorRequirements": "Indique o que o cliente deve levar.",
   "serviceErrorGeneric": "Não foi possível guardar o serviço. Tente de novo.",
   "serviceErrorHasUpcoming": "Este serviço tem {count} marcações futuras. Cancele-as antes de o remover.",
   "serviceErrorPaused": "Indique se o serviço está pausado.",

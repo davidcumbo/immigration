@@ -5707,6 +5707,8 @@ const fon: Record<string, string> = {
   "serviceErrorConfirmation": "Choisissez comment les réservations sont confirmées.",
   "serviceErrorCurrency": "Choose a currency sín the list.",
   "serviceErrorDescription": "La description compte au plus 2000 caractères.",
+  "serviceErrorIncludes": "List what the service includes.",
+  "serviceErrorRequirements": "List what the client must bring.",
   "serviceErrorGeneric": "The service could not be saved. Bló ɖěvo.",
   "serviceErrorHasUpcoming": "É lɔ́ service has {count} upcoming bookings. Súnsún them before removing it.",
   "serviceErrorPaused": "Indiquez si le service est en pause.",

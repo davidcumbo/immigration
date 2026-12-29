@@ -5726,6 +5726,8 @@ const es: Record<string, string> = {
   "serviceErrorConfirmation": "Elija cómo se confirman las reservas.",
   "serviceErrorCurrency": "Elija una moneda de la lista.",
   "serviceErrorDescription": "La descripción tiene como máximo 2000 caracteres.",
+  "serviceErrorIncludes": "Indica lo que incluye el servicio.",
+  "serviceErrorRequirements": "Indica lo que el cliente debe llevar.",
   "serviceErrorGeneric": "No se pudo guardar el servicio. Inténtelo de nuevo.",
   "serviceErrorHasUpcoming": "Este servicio tiene {count} reservas futuras. Cancélelas antes de quitarlo.",
   "serviceErrorPaused": "Indique si el servicio está en pausa.",

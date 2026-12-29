@@ -5715,6 +5715,8 @@ const sw: Record<string, string> = {
   "serviceErrorConfirmation": "Chagua jinsi nafasi zinavyothibitishwa.",
   "serviceErrorCurrency": "Chagua sarafu kutoka kwenye orodha.",
   "serviceErrorDescription": "Maelezo yana herufi 2000 kwa juu kabisa.",
+  "serviceErrorIncludes": "Orodhesha huduma inajumuisha nini.",
+  "serviceErrorRequirements": "Orodhesha mteja anapaswa kuleta nini.",
   "serviceErrorGeneric": "Huduma haikuweza kuhifadhiwa. Jaribu tena.",
   "serviceErrorHasUpcoming": "Huduma hii ina nafasi {count} zijazo. Zighairi kabla ya kuiondoa.",
   "serviceErrorPaused": "Sema kama huduma imesitishwa.",

@@ -5707,6 +5707,8 @@ const ln: Record<string, string> = {
   "serviceErrorConfirmation": "Choisissez comment les réservations sont confirmées.",
   "serviceErrorCurrency": "Choose a currency útá the list.",
   "serviceErrorDescription": "La description compte au plus 2000 caractères.",
+  "serviceErrorIncludes": "Tángá oyo service ezali na yango.",
+  "serviceErrorRequirements": "Tángá oyo client asengeli komema.",
   "serviceErrorGeneric": "The service could not be saved. Meka lisusu.",
   "serviceErrorHasUpcoming": "Oyo service has {count} upcoming bookings. Tika them before removing it.",
   "serviceErrorPaused": "Indiquez si le service est en pause.",

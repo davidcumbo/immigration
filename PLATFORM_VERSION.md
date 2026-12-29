@@ -2,10 +2,14 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.465** |
-| **Name** | **Topic owner can delete a message** |
+| **Version** | **1.0.466** |
+| **Name** | **Legal services name what they include** |
 | **Declared** | 2026-12-29
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
+
+## 1.0.466 — Legal services name what they include
+
+- A legal bookable service lists what it includes and what the client must bring
 
 ## 1.0.465 — Topic owner can delete a message
 

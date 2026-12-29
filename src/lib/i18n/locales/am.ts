@@ -5727,6 +5727,8 @@ const am: Record<string, string> = {
   "serviceErrorConfirmation": "ቦታ ማስያዝ እንዴት እንደሚረጋገጥ ይምረጡ።",
   "serviceErrorCurrency": "ከዝርዝሩ ምንዛሬ ይምረጡ።",
   "serviceErrorDescription": "መግለጫው ቢያዘር 2000 ቁምፊ።",
+  "serviceErrorIncludes": "አገልግሎቱ የሚያካትተውን ዘርዝር።",
+  "serviceErrorRequirements": "ደንበኛው ማምጣት ያለበትን ዘርዝር።",
   "serviceErrorGeneric": "አገልግሎቱ ተቀምጦ አልተቀመጠም። እንደገና ሞክር።",
   "serviceErrorHasUpcoming": "በዚህ አገልግሎት {count} ቀጣይ ቦታ ማስያዞች አሉ። ከማስወገድዎ በፊት ይሰርዙ።",
   "serviceErrorPaused": "አገልግሎቱ ባለበት ሁኔታ ይገልጹ።",

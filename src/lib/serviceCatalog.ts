@@ -26,6 +26,8 @@ export { SESSION_MINUTE_OPTIONS, type SessionMinutes, type TurnaroundUnit };
 export interface ServiceFields {
   title: string;
   description: string;
+  includes: string[];
+  requirements: string[];
   sessionMinutes: SessionMinutes;
   turnaroundValue: number | null;
   turnaroundUnit: TurnaroundUnit | null;
@@ -82,6 +84,8 @@ const PRICE_CEILING = 1e10;
 const PAYLOAD_KEYS: Record<keyof ServiceFields, string> = {
   title: 'title',
   description: 'description',
+  includes: 'includes',
+  requirements: 'requirements',
   sessionMinutes: 'session_minutes',
   turnaroundValue: 'turnaround_value',
   turnaroundUnit: 'turnaround_unit',
@@ -92,7 +96,7 @@ const PAYLOAD_KEYS: Record<keyof ServiceFields, string> = {
   paused: 'paused',
 };
 export const SERVICE_FIELDS: readonly (keyof ServiceFields)[] = [
-  'title', 'description', 'sessionMinutes', 'turnaroundValue', 'turnaroundUnit',
+  'title', 'description', 'includes', 'requirements', 'sessionMinutes', 'turnaroundValue', 'turnaroundUnit',
   'price', 'currency', 'confirmation', 'videoMode', 'paused',
 ];
 
@@ -103,6 +107,8 @@ export const SERVICE_FIELDS: readonly (keyof ServiceFields)[] = [
 export const SERVICE_FIELD_ERROR_KEYS: Record<keyof ServiceFields, string> = {
   title: 'serviceErrorTitle',
   description: 'serviceErrorDescription',
+  includes: 'serviceErrorIncludes',
+  requirements: 'serviceErrorRequirements',
   sessionMinutes: 'serviceErrorSession',
   turnaroundValue: 'serviceErrorTurnaround',
   turnaroundUnit: 'serviceErrorTurnaround',
@@ -125,6 +131,8 @@ export function parseServicePublic(raw: unknown): ServicePublic {
   const name = 'parseServicePublic';
   if (!isWireRecord(raw)) throw wireShapeError(name, 'row');
   const { id, title, description, session_minutes: sessionMinutes, turnaround_value: turnaroundValue, price, currency, paused, bookable } = raw;
+  const includes = raw.includes === undefined ? [] : raw.includes;
+  const requirements = raw.requirements === undefined ? [] : raw.requirements;
   const turnaroundUnit = raw.turnaround_unit === null ? null : wireOneOf(TURNAROUND_UNITS, raw.turnaround_unit);
   const confirmation = wireOneOf(CONFIRMATIONS, raw.confirmation);
   const videoMode = wireOneOf(VIDEO_MODES, raw.video_mode);
@@ -132,6 +140,8 @@ export function parseServicePublic(raw: unknown): ServicePublic {
   if (typeof id !== 'string') throw wireShapeError(name, 'id');
   if (typeof title !== 'string') throw wireShapeError(name, 'title');
   if (typeof description !== 'string') throw wireShapeError(name, 'description');
+  if (!Array.isArray(includes) || includes.some((item) => typeof item !== 'string')) throw wireShapeError(name, 'includes');
+  if (!Array.isArray(requirements) || requirements.some((item) => typeof item !== 'string')) throw wireShapeError(name, 'requirements');
   if (!isSessionMinutes(sessionMinutes)) throw wireShapeError(name, 'session_minutes');
   if (!isWireIntegerOrNull(turnaroundValue)) throw wireShapeError(name, 'turnaround_value');
   if (turnaroundUnit === undefined) throw wireShapeError(name, 'turnaround_unit');
@@ -145,7 +155,7 @@ export function parseServicePublic(raw: unknown): ServicePublic {
   // Directory rows are read straight from the table and carry no `bookable`: absent means unknown.
   if (bookable !== undefined && bookable !== null && typeof bookable !== 'boolean') throw wireShapeError(name, 'bookable');
   return {
-    id, title, description, sessionMinutes,
+    id, title, description, includes: includes as string[], requirements: requirements as string[], sessionMinutes,
     turnaroundValue, turnaroundUnit, price, currency, confirmation, videoMode, status, paused,
     bookable: typeof bookable === 'boolean' ? bookable : null,
   };
@@ -290,6 +300,13 @@ export function parsePriceInput(text: string, minorUnits: number): number | null
   return Number.isFinite(value) ? value : null;
 }
 
+function serviceTextListOk(items: string[]): boolean {
+  return items.length <= 20 && items.every((item) => {
+    const text = item.trim();
+    return text.length > 0 && codePointLength(text) <= 120 && !/[\u0000-\u001f\u007f]/.test(text);
+  });
+}
+
 function hasAtMostDecimals(value: number, decimals: number): boolean {
   return Number(value.toFixed(decimals)) === value;
 }
@@ -313,6 +330,12 @@ export function validateServiceInput(
   }
   if (input.description !== undefined && codePointLength(input.description.trim()) > DESCRIPTION_MAX) {
     errors.description = SERVICE_FIELD_ERROR_KEYS.description;
+  }
+  if (input.includes !== undefined && !serviceTextListOk(input.includes)) {
+    errors.includes = SERVICE_FIELD_ERROR_KEYS.includes;
+  }
+  if (input.requirements !== undefined && !serviceTextListOk(input.requirements)) {
+    errors.requirements = SERVICE_FIELD_ERROR_KEYS.requirements;
   }
   if (input.sessionMinutes !== undefined && !isSessionMinutes(input.sessionMinutes)) {
     errors.sessionMinutes = SERVICE_FIELD_ERROR_KEYS.sessionMinutes;

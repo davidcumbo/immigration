@@ -96,6 +96,8 @@ function service(overrides: Partial<ServicePublic> = {}): ServicePublic {
     id: 'svc-1',
     title: 'Consulta',
     description: '',
+    includes: [],
+    requirements: [],
     sessionMinutes: 60,
     turnaroundValue: null,
     turnaroundUnit: null,

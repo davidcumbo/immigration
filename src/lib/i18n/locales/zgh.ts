@@ -5707,6 +5707,8 @@ const zgh: Record<string, string> = {
   "serviceErrorConfirmation": "ⴰⵙⵜⴰⵢ how ⵜⵉⵙⵖⵉⵡⵉⵏ are ⵉⵜⵜⵓⵙⵜⵉⴳ.",
   "serviceErrorCurrency": "ⴰⵙⵜⴰⵢ a ⵜⴰⴷⴰⴳⴰⴼⵜ from the ⵜⴰⵍⴳⴰⵎⵜ.",
   "serviceErrorDescription": "The ⴰⵙⵏⵎⴰⵍⴰ has ⴷⴻⴳ most 2000 ⵉⵙⴽⴽⵉⵍⵏ.",
+  "serviceErrorIncludes": "List what the service includes.",
+  "serviceErrorRequirements": "List what the client must bring.",
   "serviceErrorGeneric": "The ⵜⴰⵙⵏⵉⵔⵜ ⵓⵔ ⵢⵣⵎⵔ be ⵉⵜⵜⵓⵜⵜⵉⵏ. ⴰⵔⵎ ⴷⴰⵖ.",
   "serviceErrorHasUpcoming": "This ⵜⴰⵙⵏⵉⵔⵜ has {count} upcoming ⵜⵉⵙⵖⵉⵡⵉⵏ. ⵙⵙⵔ them befⵏⴻⵖe removing it.",
   "serviceErrorPaused": "Say whether the ⵜⴰⵙⵏⵉⵔⵜ is paused.",

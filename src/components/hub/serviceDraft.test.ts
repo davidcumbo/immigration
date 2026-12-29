@@ -17,6 +17,8 @@ function service(overrides: Partial<ServiceOwner> = {}): ServiceOwner {
     id: '11111111-1111-4111-8111-111111111111',
     title: 'Consulta de vistos',
     description: 'Análise do processo',
+    includes: [],
+    requirements: [],
     sessionMinutes: 60,
     turnaroundValue: null,
     turnaroundUnit: null,
@@ -112,7 +114,7 @@ describe('reviewDraft for a create', () => {
   it('sends every field with the server defaults, and asks for a title', () => {
     const review = reviewDraft({ ...blankDraft(), title: '  Consulta  ' }, null, CURRENCIES);
     expect(review.input).toEqual({
-      title: 'Consulta', description: '', sessionMinutes: 60, turnaroundValue: null, turnaroundUnit: null,
+      title: 'Consulta', description: '', includes: [], requirements: [], sessionMinutes: 60, turnaroundValue: null, turnaroundUnit: null,
       price: 0, currency: null, confirmation: 'manual', videoMode: 'off', paused: false,
     });
     expect(review.errors).toEqual({});

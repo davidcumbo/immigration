@@ -5707,6 +5707,8 @@ const so: Record<string, string> = {
   "serviceErrorConfirmation": "Dooro sida boosaska loo xaqiijiyo.",
   "serviceErrorCurrency": "Ka dooro lacag liiska",
   "serviceErrorDescription": "Sharaxaaddu waxay leedahay ugu badnaan 2000 oo xaraf.",
+  "serviceErrorIncludes": "List what the service includes.",
+  "serviceErrorRequirements": "List what the client must bring.",
   "serviceErrorGeneric": "Adeegga waa la badbaadin kari waayay Isku day mar kale",
   "serviceErrorHasUpcoming": "Adeegani waxa uu leeyahay {count} boosaska soo socda. Jooji ka hor inta aanad saarin.",
   "serviceErrorPaused": "Sheeg in adeeggu hakad ku jiro iyo in kale.",

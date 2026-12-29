@@ -5707,6 +5707,8 @@ const zu: Record<string, string> = {
   "serviceErrorConfirmation": "Khetha ukuthi ukubhuka kuqinisekiswa kanjani.",
   "serviceErrorCurrency": "Khetha uhlobo lwemali ohlwini.",
   "serviceErrorDescription": "Incazelo inezinhlamvu okungenani ezingu-2000.",
+  "serviceErrorIncludes": "Bhala lokho okuhlanganisa isevisi.",
+  "serviceErrorRequirements": "Bhala lokho okufanele ikhasimende iliphathe.",
   "serviceErrorGeneric": "Isevisi ayikwazanga ukulondolozwa. Zama futhi.",
   "serviceErrorHasUpcoming": "Le sevisi inokubhukha okuzayo {count}. Ikhansele ngaphambi kokuyisusa.",
   "serviceErrorPaused": "Isho ukuthi isevisi imisiwe yini.",

@@ -5707,6 +5707,8 @@ const ar: Record<string, string> = {
   "serviceErrorConfirmation": "اختر كيف يتم تأكيد الحجز",
   "serviceErrorCurrency": "اختر عملة من القائمة",
   "serviceErrorDescription": "والوصف له على الأكثر عام 2000 شخصيات.",
+  "serviceErrorIncludes": "اذكر ما تشمله الخدمة.",
+  "serviceErrorRequirements": "اذكر ما يجب أن يحضره العميل.",
   "serviceErrorGeneric": "لا يمكن إنقاذ الخدمة حاول مرة أخرى.",
   "serviceErrorHasUpcoming": "لهذه الخدمة {count} حجوزات قادمة. ألغِها قبل حذفها.",
   "serviceErrorPaused": "قل ما إذا كانت الخدمة متوقفة",

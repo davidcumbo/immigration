@@ -72,6 +72,8 @@ function owner(overrides: Partial<ServiceOwner> = {}): ServiceOwner {
     id: 'svc-1',
     title: 'Consulta de vistos',
     description: '',
+    includes: [],
+    requirements: [],
     sessionMinutes: 60,
     turnaroundValue: null,
     turnaroundUnit: null,
