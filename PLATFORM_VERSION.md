@@ -2,10 +2,15 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.468** |
-| **Name** | **Topic owner can mute a member in the topic** |
+| **Version** | **1.0.469** |
+| **Name** | **A post with a link goes through review** |
 | **Declared** | 2026-12-29
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
+
+## 1.0.469 — A post with a link goes through review
+
+- A post that carries a link is queued and classified
+- A certain flag limits the post, and the author still sees it
 
 ## 1.0.468 — Topic owner can mute a member in the topic
 

@@ -60,6 +60,13 @@ create table public.posts (
   youtube_url text,
   moderation_note text
 );
+create table public.moderation_log (
+  event_id uuid primary key default gen_random_uuid(),
+  target_id uuid,
+  user_id uuid,
+  content_type text,
+  verdict text
+);
 create table public.direct_messages (
   id uuid primary key,
   sender_id uuid references public.profiles(id),

@@ -81,6 +81,10 @@ async function authedWorkerPost<T>(path: string, body: unknown): Promise<T> {
   return payload as T;
 }
 
+export async function requestPostLinkReview(postId: string): Promise<void> {
+  await authedWorkerPost('/api/social/post-link-review', { postId });
+}
+
 export async function checkExternalVideo(input: {
   videoId: string;
   title: string;

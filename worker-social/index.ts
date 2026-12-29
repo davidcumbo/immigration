@@ -28,7 +28,7 @@ interface Env extends RedisEnv {
 
 // Mirrors ModerationContentType/ModerationJobV1 in worker/index.ts. Duplicated rather than
 // shared because the two Workers deploy independently.
-type ModerationContentType = "comment" | "journey_comment";
+type ModerationContentType = "comment" | "journey_comment" | "post";
 
 interface ModerationJobV1 {
   version: 1;
@@ -44,7 +44,7 @@ type ModerationVerdict = "safe" | "flagged" | "review_required";
 
 const MAX_CONTENT_CHARS = 5000; // matches COMMENT_MAX_LENGTH in worker/index.ts
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const CONTENT_TYPES = new Set(["comment", "journey_comment"]);
+const CONTENT_TYPES = new Set(["comment", "journey_comment", "post"]);
 const VERDICTS = new Set(["safe", "flagged", "review_required"]);
 // A small, current, non-reasoning instruct model — deliberately not GLM-4.7-Flash (used by
 // the main chatbot): that model spends its token budget on hidden chain-of-thought even at
@@ -181,7 +181,7 @@ async function enforceVerdict(job: ModerationJobV1, result: Classification, env:
     }),
   });
   if (res.ok) {
-    if (result.verdict === "flagged" && job.contentType === "comment") {
+    if (result.verdict === "flagged" && (job.contentType === "comment" || job.contentType === "post")) {
       await setContentReach(env, job.targetId, 0.1).catch(() => false);
     }
     return;
