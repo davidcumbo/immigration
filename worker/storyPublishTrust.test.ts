@@ -21,6 +21,7 @@ function stubPublishFetch(snapshot: Record<string, unknown> | null) {
     const url = String(input);
     calls.push(url);
     if (url.includes('/auth/v1/user')) return Response.json({ id: 'user-1' });
+    if (url.includes('/rest/v1/rpc/has_pending_compliance')) return Response.json(false);
     if (url.includes('/rest/v1/rpc/trust_my_snapshot')) {
       if (snapshot === null) return new Response(JSON.stringify({ message: 'missing' }), { status: 500 });
       return Response.json(snapshot);
@@ -46,6 +47,55 @@ async function publish() {
     { waitUntil: vi.fn() } as any,
   );
 }
+
+async function initUpload() {
+  return worker.fetch(
+    new Request('https://example.test/api/stories/upload/init', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${TEST_JWT}` },
+      body: JSON.stringify({ size_bytes: 1024 }),
+    }),
+    {
+      SUPABASE_URL: 'https://db.test',
+      SUPABASE_ANON_KEY: 'anon-key',
+      RATE_LIMITER: allowingRateLimiter,
+      MEDIA: { createMultipartUpload: async () => { throw new Error('storage must not open before the trust gate'); } },
+    } as any,
+    { waitUntil: vi.fn() } as any,
+  );
+}
+
+describe('story upload trust gate', () => {
+  it('refuses a new account before opening storage', async () => {
+    const calls = stubPublishFetch({
+      level: 0,
+      restricted_dm: false,
+      restricted_comment: false,
+      restricted_post: false,
+      strikes: 0,
+    });
+    const response = await initUpload();
+    const body = await response.json() as { code: string };
+    expect(response.status).toBe(403);
+    expect(body.code).toBe('TRUST_L0_PUBLISH');
+    expect(calls.some((url) => url.includes('story_video_begin_upload'))).toBe(false);
+  });
+
+  it('refuses a restricted account before opening storage', async () => {
+    const calls = stubPublishFetch({
+      level: 2,
+      restricted_dm: false,
+      restricted_comment: false,
+      restricted_post: true,
+      strikes: 0,
+    });
+    const response = await initUpload();
+    const body = await response.json() as { code: string };
+    expect(response.status).toBe(403);
+    expect(body.code).toBe('TRUST_RESTRICTED');
+    expect(calls.some((url) => url.includes('story_video_begin_upload'))).toBe(false);
+  });
+});
 
 describe('story publish trust gate', () => {
   it('refuses a restricted account before reading the video', async () => {
