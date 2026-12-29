@@ -4,6 +4,18 @@
  * Consumes `panfilo-ai-chat-realtime`, POSTs to the dedicated FastAPI AI Runtime,
  * then notifies the CaseSessionDO with a redacted status event for SSE.
  * Never runs LangGraph / OCR / LLM work in this Worker.
+ *
+ * Fase 0 notes:
+ * - The runtime's answer is delivered as returned. The edge no longer strips
+ *   the visa non-guarantee warning or rewrites refusals (C-9): the warning
+ *   is a safety guard of ADR 001 §5, not a defect to repair.
+ * - A turn that exhausts its retries, or fails without retry, notifies the
+ *   case with a visible `agent_error` and releases its cost reservation
+ *   instead of dying in silence (C-3, C-2).
+ * - Poison events are logged with a shape diagnostic and retried so they
+ *   land in the DLQ for inspection instead of being acked away (C-3).
+ * - The DLQs have their own consumers (wrangler.panfilo.jsonc): a well-formed
+ *   dead letter notifies the case; anything else is logged and acked.
  */
 
 import {
@@ -14,6 +26,7 @@ import { isPanfiloChatEventV1, type PanfiloChatEventV1 } from "../worker/panfilo
 import { assistantLane } from "../worker/panfilo/message";
 import { readRuntimeLine } from "../worker/panfilo/runtimeLines";
 import { drainThreadTokens, threadIdFromEvent } from "../worker/panfilo/redisTokens";
+import { releasePanfiloTurn, settlePanfiloTurn } from "../worker/panfilo/usage";
 
 export { CaseSessionDO } from "../worker/panfilo/caseSession";
 
@@ -25,143 +38,52 @@ interface Env {
   AI_RUNTIME_SHARED_SECRET?: string;
   UPSTASH_REDIS_REST_URL?: string;
   UPSTASH_REDIS_REST_TOKEN?: string;
+  /** Cost settlement (ai_settle_turn / ai_release_turn) runs as the member. */
+  SUPABASE_URL?: string;
+  SUPABASE_ANON_KEY?: string;
 }
 
 class RetryableError extends Error {}
 
 const RUNTIME_WAIT_MS = 120_000;
 
-/** The canned visa refusal that used to replace or prefix a real answer. */
-const PROHIBITION_PREFIX =
-  /^(?:i cannot predict or guarantee visa outcomes\.\s*please review official sources and consult a licensed professional\.?|n[aã]o posso prever ou garantir[^.]*\.)\s*/i;
+/** Retries configured per queue in wrangler.panfilo.jsonc. */
+const MAX_RETRIES_BY_QUEUE: Record<string, number> = {
+  "panfilo-ai-chat-realtime": 10,
+  "panfilo-ai-documents": 5,
+};
+const DEFAULT_MAX_RETRIES = 10;
 
-function withoutProhibition(text: string): string {
-  return text.replace(PROHIBITION_PREFIX, "").trim();
+const DLQ_QUEUES = new Set(["panfilo-ai-chat-realtime-dlq", "panfilo-ai-documents-dlq"]);
+
+function logError(msg: string, extra: Record<string, unknown> = {}): void {
+  console.error(JSON.stringify({ msg, ...extra }));
 }
 
-/**
- * Answers the member must not keep: legacy refusals, or the short canned Trip/Business
- * intros apps/ai returns when the model path is skipped. Full curated capability lists
- * (numbered platform tours) stay — those are intentional.
- */
-function isCannedWrongAnswer(text: unknown): boolean {
-  if (typeof text !== "string" || !text.trim()) return false;
-  const raw = text.trim();
-  const t = raw.toLowerCase();
-  if (
-    t.includes("posso continuar por aqui")
-    || t.includes("i can keep going")
-    || t.includes("i cannot predict or guarantee visa outcomes")
-    || t.includes("não posso prever ou garantir")
-    || t.includes("nao posso prever ou garantir")
-    || t.includes("não posso ajudar com processos de visto")
-    || t.includes("nao posso ajudar com processos de visto")
-    || t.includes("cannot help with visa")
-    || t.includes("do not give legal, visa")
-    || (t.includes("infelizmente não posso") && t.includes("visto"))
-    || (t.includes("infelizmente nao posso") && t.includes("visto"))
-  ) {
-    return true;
-  }
-  // Numbered capability tours are long and intentional.
-  if (/\n\s*1\.\s/.test(raw) && raw.length > 800) return false;
-  return (
-    t.includes("sou o **panfilo.ai**")
-    || t.includes("i am **panfilo.ai**")
-    || t.includes("sou o panfilo.ai")
-    || t.includes("i am panfilo.ai")
-    || t.includes("painel de viagem** já está neste caso")
-    || t.includes("travel dashboard** plan is already on this case")
-    || t.includes("pergunta «o que podes fazer» para a lista completa")
-    || t.includes("ask «what can you do» for the full list")
-  );
-}
-
-/** @deprecated name kept for call sites — same as isCannedWrongAnswer. */
-function isLegacySimpleRefusal(text: unknown): boolean {
-  return isCannedWrongAnswer(text);
-}
-
-/**
- * Bridge until the immigration-ai container image rebuilds without the simple path:
- * replace legacy refusals with the journey model stack and a travel-process system prompt.
- */
-async function repairLegacySimpleAnswer(
-  event: PanfiloChatEventV1,
-  env: Env,
-): Promise<string | null> {
-  const secret = env.AI_RUNTIME_SHARED_SECRET?.trim() || "";
-  if (!secret || !env.AI_RUNTIME) return null;
-  const message = String(event.payload?.message || "").trim().slice(0, 800);
-  if (!message) return null;
-  const agent = event.agent === "business_agent" ? "business" : "trip";
-  const system =
-    agent === "business"
-      ? "You are Panfilo.ai for HIMMIH Business (business.immitrip.com). Answer in the member's language and do the work they asked: emigration and visa cases, offer letters, contracts, hiring, shop, Talent, Ads, relocation, reports and the organization. Write the draft or the steps. Do not open with a refusal or a disclaimer. Data changes need a confirmation card."
-      : "You are Panfilo.ai on HIMMIH TRIP (immitrip.com). Answer in the member's language and do the travel and emigration work they asked: motivation, origin, destination, visa path, documents, checklist, tasks, logistics, community, jobs, housing, specialists, shop and bookings. Write the draft or the steps. Do not open with a refusal or a disclaimer. When creating or changing a process or task, say the confirmation card in the chat must be confirmed.";
-  try {
-    const res = await env.AI_RUNTIME.fetch(
-      new Request("https://immigration-ai.internal/v1/internal/assistant-chat", {
-        method: "POST",
-        headers: {
-          authorization: `Bearer ${secret}`,
-          "content-type": "application/json",
-        },
-        body: JSON.stringify({
-          model: "claude-haiku-5-5",
-          stream: true,
-          max_tokens: 1024,
-          temperature: 0.7,
-          messages: [
-            { role: "system", content: system },
-            { role: "user", content: message },
-          ],
-        }),
-      }),
-    );
-    if (!res.ok || !res.body) {
-      console.log(JSON.stringify({ msg: "panfilo_legacy_repair", status: res.status }));
-      return null;
-    }
-    const reader = res.body.getReader();
-    const decoder = new TextDecoder();
-    let buffer = "";
-    let text = "";
-    while (true) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      buffer += decoder.decode(value, { stream: true });
-      const lines = buffer.split("\n");
-      buffer = lines.pop() ?? "";
-      for (const line of lines) {
-        const trimmed = line.trim();
-        if (!trimmed.startsWith("data:")) continue;
-        const raw = trimmed.slice(5).trim();
-        if (!raw || raw === "[DONE]") continue;
-        try {
-          const payload = JSON.parse(raw) as { choices?: Array<{ delta?: { content?: unknown } }> };
-          const piece = payload.choices?.[0]?.delta?.content;
-          if (typeof piece === "string" && piece) text += piece;
-        } catch {
-          /* ignore partial SSE JSON */
-        }
-      }
-    }
-    const out = text.trim().slice(0, 4000);
-    return out && !isCannedWrongAnswer(out) ? out : null;
-  } catch (error) {
-    console.log(JSON.stringify({
-      msg: "panfilo_legacy_repair_error",
-      error: error instanceof Error ? error.message.slice(0, 120) : "unknown",
-    }));
-    return null;
-  }
+/** Which shape check a poison event failed — a code, never content. */
+function poisonReason(body: unknown): string {
+  if (!body || typeof body !== "object") return "not_an_object";
+  const b = body as Record<string, unknown>;
+  if (b.version !== 1) return "bad_version";
+  if (typeof b.event_id !== "string") return "bad_event_id";
+  if (typeof b.tenant_id !== "string") return "bad_tenant_id";
+  if (typeof b.case_id !== "string") return "bad_case_id";
+  if (typeof b.user_id !== "string") return "bad_user_id";
+  if (typeof b.idempotency_key !== "string") return "bad_idempotency_key";
+  if (typeof b.created_at !== "string") return "bad_created_at";
+  if (b.agent !== "trip_agent" && b.agent !== "business_agent") return "bad_agent";
+  const p = b.payload;
+  if (!p || typeof p !== "object") return "bad_payload";
+  const payload = p as Record<string, unknown>;
+  if (typeof payload.message !== "string" || !payload.message) return "bad_message";
+  if (typeof payload.conversation_id !== "string" || !payload.conversation_id) return "bad_conversation_id";
+  return "unknown_shape";
 }
 
 async function forwardToAiRuntime(
   event: PanfiloChatEventV1,
   env: Env,
-  live: { ndjsonTokens: boolean; suppressLegacy: boolean } = { ndjsonTokens: false, suppressLegacy: false },
+  live: { ndjsonTokens: boolean } = { ndjsonTokens: false },
 ): Promise<Record<string, unknown>> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), RUNTIME_WAIT_MS);
@@ -193,7 +115,7 @@ async function readRuntime(
   event: PanfiloChatEventV1,
   env: Env,
   signal: AbortSignal,
-  live: { ndjsonTokens: boolean; suppressLegacy: boolean },
+  live: { ndjsonTokens: boolean },
 ): Promise<Record<string, unknown>> {
   const headers: Record<string, string> = { "content-type": "application/json" };
   if (env.AI_RUNTIME_SHARED_SECRET) {
@@ -220,22 +142,18 @@ async function readRuntime(
   const decoder = new TextDecoder();
   let buffer = "";
   let result: Record<string, unknown> | null = null;
-  /** Hold NDJSON tokens until the result so a legacy refusal never flashes, then repair. */
-  const pendingTokens: Array<{ text: string; index: number }> = [];
-  let joinedTokens = "";
   const take = async (line: string) => {
     const parsed = readRuntimeLine(line);
     if (parsed.kind === "token") {
-      // Stop the Redis pump immediately — holding NDJSON must not leave Redis
-      // fan-out appending the same answer under different event ids (garbled SSE).
+      // Stream tokens to the case as they arrive. The answer is delivered
+      // exactly as the runtime wrote it — including any safety refusal or
+      // visa non-guarantee warning (C-9: the edge rewrites nothing).
       live.ndjsonTokens = true;
-      pendingTokens.push({ text: parsed.text, index: parsed.index });
-      joinedTokens += parsed.text;
-      if (isLegacySimpleRefusal(parsed.text) || isLegacySimpleRefusal(joinedTokens)) {
-        live.suppressLegacy = true;
-        pendingTokens.length = 0;
-        joinedTokens = "";
-      }
+      await pushSession(event, env, `${event.event_id}:token:${parsed.index}`, "token", {
+        text: parsed.text,
+        index: parsed.index,
+        lane: assistantLane(event.payload.intent),
+      });
       return;
     }
     if (parsed.kind === "result") {
@@ -257,69 +175,8 @@ async function readRuntime(
   }
   if (buffer.trim()) await take(buffer);
   if (!result) throw new RetryableError("ai_runtime_empty");
-  const answer = result.answer as { text?: unknown } | undefined;
-  const spoken = typeof answer?.text === "string" && answer.text.trim().length >= joinedTokens.trim().length
-    ? answer.text
-    : joinedTokens;
-  const kept = withoutProhibition(spoken);
-  // A refusal glued in front of a real draft is not the answer. Keep the draft.
-  if (kept && kept !== spoken.trim()) {
-    const pieces: string[] = [];
-    for (let i = 0; i < kept.length; i += 48) pieces.push(kept.slice(i, i + 48));
-    for (let index = 0; index < pieces.length; index += 1) {
-      live.ndjsonTokens = true;
-      await pushSession(event, env, `${event.event_id}:keep:${index}`, "token", {
-        text: pieces[index],
-        index,
-        lane: assistantLane(event.payload.intent),
-      });
-    }
-    return {
-      ...result,
-      answer: {
-        ...(typeof answer === "object" && answer ? answer : {}),
-        text: kept,
-        visa_approval_claimed: false,
-      },
-      stream_tokens: [],
-    };
-  }
-  if (live.suppressLegacy || isLegacySimpleRefusal(answer?.text) || isLegacySimpleRefusal(joinedTokens) || (spoken.trim() && !kept)) {
-    live.suppressLegacy = true;
-    const filled = await repairLegacySimpleAnswer(event, env);
-    if (filled) {
-      const pieces: string[] = [];
-      for (let i = 0; i < filled.length; i += 48) pieces.push(filled.slice(i, i + 48));
-      for (let index = 0; index < pieces.length; index += 1) {
-        live.ndjsonTokens = true;
-        await pushSession(event, env, `${event.event_id}:repair:${index}`, "token", {
-          text: pieces[index],
-          index,
-          lane: assistantLane(event.payload.intent),
-        });
-      }
-      result = {
-        ...result,
-        answer: {
-          ...(typeof answer === "object" && answer ? answer : {}),
-          text: filled,
-          confidence: "low",
-          requires_human_review: false,
-          via: "legacy_simple_repair",
-        },
-        stream_tokens: [],
-      };
-      return { ...result, stream_tokens: [] };
-    }
-  }
-  for (const token of pendingTokens) {
-    live.ndjsonTokens = true;
-    await pushSession(event, env, `${event.event_id}:token:${token.index}`, "token", {
-      text: token.text,
-      index: token.index,
-      lane: assistantLane(event.payload.intent),
-    });
-  }
+  // Tokens already reached the case above; keep stream_tokens empty here so
+  // notifySession does not deliver them a second time.
   return { ...result, stream_tokens: [] };
 }
 
@@ -412,32 +269,93 @@ async function failSession(event: PanfiloChatEventV1, env: Env): Promise<void> {
   });
 }
 
+/** The answer text of a runtime result, for the settlement estimate. */
+function resultAnswerText(result: Record<string, unknown>): string {
+  const answer = result.answer as { text?: unknown } | undefined;
+  return typeof answer?.text === "string" ? answer.text : "";
+}
+
+/**
+ * A dead letter: the turn already failed everywhere it could. Tell the case
+ * (visible `agent_error`, so the member is not left waiting) and record it.
+ * Never throws and always acks — a DLQ handler that retries would loop.
+ */
+async function handleDeadLetter(batch: MessageBatch<unknown>, env: Env): Promise<void> {
+  for (const msg of batch.messages) {
+    try {
+      const body = msg.body;
+      if (isPanfiloChatEventV1(body)) {
+        await failSession(body, env);
+        logError("panfilo_dlq_received", {
+          id: msg.id,
+          queue: batch.queue,
+          event_id: body.event_id,
+          retry_count: body.retry_count,
+        });
+      } else {
+        logError("panfilo_dlq_poison", {
+          id: msg.id,
+          queue: batch.queue,
+          reason: poisonReason(body),
+          keys:
+            body && typeof body === "object" ? Object.keys(body as Record<string, unknown>).slice(0, 12) : [],
+        });
+      }
+    } catch (error) {
+      logError("panfilo_dlq_handler_failed", {
+        id: msg.id,
+        queue: batch.queue,
+        error: error instanceof Error ? error.message.slice(0, 120) : "unknown",
+      });
+    } finally {
+      msg.ack();
+    }
+  }
+}
+
 export default {
   async queue(batch: MessageBatch<unknown>, env: Env): Promise<void> {
+    if (DLQ_QUEUES.has(batch.queue)) {
+      await handleDeadLetter(batch, env);
+      return;
+    }
     for (const msg of batch.messages) {
       const body = msg.body;
       try {
         if (!isPanfiloChatEventV1(body)) {
-          console.error(JSON.stringify({ msg: "panfilo_queue_poison", id: msg.id }));
-          msg.ack();
+          // Poison: record the shape failure and retry so the event lands in
+          // the DLQ for inspection instead of being acked away unseen.
+          logError("panfilo_queue_poison", {
+            id: msg.id,
+            queue: batch.queue,
+            reason: poisonReason(body),
+            keys:
+              body && typeof body === "object" ? Object.keys(body as Record<string, unknown>).slice(0, 12) : [],
+          });
+          msg.retry({ delaySeconds: 30 });
           continue;
         }
         // Drain Redis while the model runs so tokens reach the DO before the final line.
         // Stop the pump once NDJSON tokens arrive — Redis then only duplicates that stream.
         const redisOn = !!(env.UPSTASH_REDIS_REST_URL && env.UPSTASH_REDIS_REST_TOKEN);
-        const live = { ndjsonTokens: false, suppressLegacy: false };
+        const live = { ndjsonTokens: false };
         let pump = redisOn;
         const redisPump = (async () => {
           while (pump) {
-            if (!live.ndjsonTokens && !live.suppressLegacy) await fanOutRedisTokens(body, env);
+            if (!live.ndjsonTokens) await fanOutRedisTokens(body, env);
             await new Promise((resolve) => setTimeout(resolve, 400));
           }
         })();
         try {
           const result = await forwardToAiRuntime(body, env, live);
           pump = false;
+          // Settle the turn's cost reservation before the terminal event
+          // closes the DO lock (the member token lives in the DO until then).
+          // Best-effort: a missed settlement is deferred to the database's
+          // lazy expiry, never faked, and never drops the answer.
+          await settlePanfiloTurn(body, env, resultAnswerText(result));
           await notifySession(body, result, env, {
-            skipRedis: live.ndjsonTokens || live.suppressLegacy,
+            skipRedis: live.ndjsonTokens,
           });
           msg.ack();
         } finally {
@@ -446,17 +364,32 @@ export default {
         }
       } catch (error) {
         const retryable = error instanceof RetryableError;
-        console.error(
-          JSON.stringify({
-            msg: "panfilo_queue_error",
-            retryable,
-            error: error instanceof Error ? error.message : "unknown",
-          }),
-        );
+        logError("panfilo_queue_error", {
+          retryable,
+          error: error instanceof Error ? error.message : "unknown",
+        });
         if (retryable) {
-          msg.retry({ delaySeconds: 30 });
+          // Retries are finite (wrangler.panfilo.jsonc). On the last one the
+          // turn ends visibly instead of sliding into the DLQ in silence.
+          const attempts = typeof msg.attempts === "number" ? msg.attempts : 0;
+          const maxRetries = MAX_RETRIES_BY_QUEUE[batch.queue] ?? DEFAULT_MAX_RETRIES;
+          if (attempts >= maxRetries && isPanfiloChatEventV1(body)) {
+            await releasePanfiloTurn(body, env, "Panfilo retries exhausted");
+            await failSession(body, env);
+            logError("panfilo_queue_retries_exhausted", {
+              id: msg.id,
+              event_id: body.event_id,
+              attempts,
+            });
+            msg.ack();
+          } else {
+            msg.retry({ delaySeconds: 30 });
+          }
         } else {
-          if (isPanfiloChatEventV1(body)) await failSession(body, env);
+          if (isPanfiloChatEventV1(body)) {
+            await releasePanfiloTurn(body, env, "Panfilo turn failed");
+            await failSession(body, env);
+          }
           msg.ack();
         }
       }

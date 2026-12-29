@@ -15,6 +15,7 @@ import {
   type PanfiloAgentName,
   type PanfiloChatEventV1,
 } from "./types";
+import { panfiloLimitResponse, releasePanfiloTurn, reservePanfiloTurn } from "./usage";
 
 export interface PanfiloMessageEnv {
   CASE_SESSION?: DurableObjectNamespace;
@@ -129,7 +130,15 @@ export async function releaseQueuedTurn(
       type: "agent_error",
       payload: { lane: assistantLane(event.payload.intent), text: null },
     }),
-  }).catch(() => undefined);
+  }).catch((error) => {
+    // A failed release used to be swallowed: the lock then stayed held for
+    // 3 minutes with no record. Log it — the member can still retry.
+    console.error(JSON.stringify({
+      msg: "panfilo_release_queued_turn_failed",
+      event_id: event.event_id,
+      error: error instanceof Error ? error.message.slice(0, 120) : "unknown",
+    }));
+  });
 }
 
 /** RLS hides a case this member cannot read. Missing config refuses the stream. */
@@ -268,9 +277,18 @@ export async function handlePanfiloCaseMessage(
       hint: "AI queue not bound; message coordinated on edge only. Checklist/docs remain available.",
     });
   }
+  // Fase 0, C-2: reserve the turn's cost BEFORE the model can run. No
+  // reservation, no enqueue — the same gate the v2 chat applies.
+  const opened = await reservePanfiloTurn(token, env, { message });
+  if (!opened.ok) {
+    await releaseQueuedTurn(stub, event);
+    return panfiloLimitResponse(opened);
+  }
+  event.reservation_id = opened.reservationId;
   try {
     await queue.send(event);
   } catch {
+    await releasePanfiloTurn(event, env, "Panfilo queue unavailable");
     await releaseQueuedTurn(stub, event);
     return json(503, { error: "ASSISTANT_QUEUE_UNAVAILABLE", degraded: true });
   }

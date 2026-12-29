@@ -7,6 +7,7 @@ import { CASE_SESSION_TENANT_HEADER, CASE_SESSION_TOOL_AUTH_HEADER, CASE_SESSION
 import { contextForQueue, memberContextSnapshot } from "./memberContext";
 import { queueForIntent, releaseQueuedTurn } from "./message";
 import { isUuid, type PanfiloAgentName, type PanfiloChatEventV1 } from "./types";
+import { panfiloLimitResponse, releasePanfiloTurn, reservePanfiloTurn } from "./usage";
 
 export interface RuntimeEnv {
   PANFILO_RUNTIME?: string;
@@ -206,9 +207,22 @@ export async function delegateAgentTurn(input: {
     await releaseQueuedTurn(stub, event);
     return json(503, { error: "ASSISTANT_QUEUE_UNAVAILABLE", degraded: true });
   }
+  // Fase 0, C-2: reserve the turn's cost BEFORE the model can run. No
+  // reservation, no enqueue — the same gate the v2 chat applies. The member
+  // context is part of the priced prompt.
+  const opened = await reservePanfiloTurn(input.token, input.env, {
+    message: input.message,
+    memberContext,
+  });
+  if (!opened.ok) {
+    await releaseQueuedTurn(stub, event);
+    return panfiloLimitResponse(opened);
+  }
+  event.reservation_id = opened.reservationId;
   try {
     await queue.send(event);
   } catch {
+    await releasePanfiloTurn(event, input.env, "Panfilo queue unavailable");
     await releaseQueuedTurn(stub, event);
     return json(503, { error: "ASSISTANT_QUEUE_UNAVAILABLE", degraded: true });
   }
