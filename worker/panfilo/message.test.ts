@@ -117,7 +117,11 @@ describe("case stream membership", () => {
 describe("case message cost reservation (Fase 0, C-2)", () => {
   const caseId = "22222222-2222-4222-8222-222222222222";
   const tenantId = "11111111-1111-4111-8111-111111111111";
-  const deps = { getBearerToken: () => "token", getUserId: async () => "user" };
+  // A real member id is a UUID (auth.uid()). isPanfiloChatEventV1 requires
+  // user_id to be one, so a placeholder like "user" fails the event-shape
+  // check with 400 EVENT_SHAPE before the reservation is ever attempted.
+  const userId = "33333333-3333-4333-8333-333333333333";
+  const deps = { getBearerToken: () => "token", getUserId: async () => userId };
 
   function messageEnv(queueSend: ReturnType<typeof vi.fn>) {
     return {
