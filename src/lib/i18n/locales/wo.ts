@@ -3303,7 +3303,7 @@ const wo: Record<string, string> = {
   "reportsCountLabel": "signalements",
   "staffTrustTitle": "Téereb wóolu",
   "staffTrustQueue": "Mbir yi ubbeeku ci toppatoo",
-  "staffTrustServiceReview": "This service stays in review until staff decide it in the service approvals.",
+  "staffTrustServiceReview": "Liggéey bii dina des ci seetlu ba liggéeykat yi dogal ko ci nangu liggéey yi.",
   "staffTrustAppeals": "Laaj yi ñuy xaar",
   "staffTrustAccept": "Nangu",
   "staffTrustReject": "Bañ",

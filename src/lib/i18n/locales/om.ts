@@ -3303,7 +3303,7 @@ const om: Record<string, string> = {
   "reportsCountLabel": "gabaasa",
   "staffTrustTitle": "Tarree amanamummaa",
   "staffTrustQueue": "Wantoota too'annoo banaman",
-  "staffTrustServiceReview": "This service stays in review until staff decide it in the service approvals.",
+  "staffTrustServiceReview": "Tajaajilli kun hanga hojjettoonni hayyama tajaajilaa irratti murteessanitti sakatta'iinsa keessa tura.",
   "staffTrustAppeals": "Iyyannoo eeggachaa jiran",
   "staffTrustAccept": "Fudhadhu",
   "staffTrustReject": "Did",

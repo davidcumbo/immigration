@@ -3303,7 +3303,7 @@ const so: Record<string, string> = {
   "reportsCountLabel": "warbixino",
   "staffTrustTitle": "Safka kalsoonida",
   "staffTrustQueue": "Waxyaabaha kormeerka ee furan",
-  "staffTrustServiceReview": "This service stays in review until staff decide it in the service approvals.",
+  "staffTrustServiceReview": "Adeeggan wuxuu ku sii jirayaa dib-u-eegis ilaa shaqaaluhu ka go'aamiyaan ansixinta adeegyada.",
   "staffTrustAppeals": "Racfaanada sugaya",
   "staffTrustAccept": "Aqbal",
   "staffTrustReject": "Diid",

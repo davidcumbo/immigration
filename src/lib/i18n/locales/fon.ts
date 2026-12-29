@@ -3303,7 +3303,7 @@ const fon: Record<string, string> = {
   "reportsCountLabel": "signalements",
   "staffTrustTitle": "Nǔ e ɖò nùɖíɖó mɛ",
   "staffTrustQueue": "Nǔ e è ɖó na kpɔ́n",
-  "staffTrustServiceReview": "This service stays in review until staff decide it in the service approvals.",
+  "staffTrustServiceReview": "Azɔ̌ elɔ nɔ nɔ kpɔ́n mɛ kaka bɔ azɔ̌watɔ́ lɛ́ na ɖó gbesisɔ to azɔ̌ yíyí mɛ.",
   "staffTrustAppeals": "Byɔ e ɖò nùte",
   "staffTrustAccept": "Yi",
   "staffTrustReject": "Gbɛ",
