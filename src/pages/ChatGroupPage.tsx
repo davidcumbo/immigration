@@ -52,6 +52,7 @@ import {
   Mic,
   Send,
   Trash2,
+  UserMinus,
   Reply,
   CircleEllipsis,
   UserRound,
@@ -81,7 +82,7 @@ import { ConfirmDialog } from '../components/ui/ConfirmDialog';
 import { useLanguage } from '../lib/LanguageContext';
 import { formatCount } from '../lib/formatCount';
 import { supabase } from '../lib/supabase';
-import { groupMessageApi } from '../lib/socialApi';
+import { WorkerApiError, groupMessageApi, topicExclusionApi } from '../lib/socialApi';
 import { getNationalityLabel } from '../lib/communityGeo';
 import { communityGroupDisplayName } from '../lib/communityGroupLabel';
 import { flagEmojiToCountryCode } from '../lib/flagEmoji';
@@ -173,7 +174,8 @@ type PendingConfirm =
   | { kind: 'deleteTopic'; topic: { id: string; name: string } }
   | { kind: 'deleteMessage'; message: Message }
   | { kind: 'reportMessage'; message: Message }
-  | { kind: 'removeMember'; userId: string; name: string };
+  | { kind: 'removeMember'; userId: string; name: string }
+  | { kind: 'kickFromTopic'; userId: string; name: string };
 
 /** One page of member posts for the group's Conteúdo tab. The database caps this at 24. */
 const GROUP_CONTENT_PAGE = 12;
@@ -1793,7 +1795,11 @@ export function ChatGroupPage() {
       clearMentionSuggest();
     } catch (err) {
       console.error('Error sending message:', err);
-      addToast(t('groupMessageSendFailed') || 'Não foi possível enviar a mensagem. Tente de novo.', 'error');
+      if (err instanceof WorkerApiError && err.code === 'TOPIC_EXCLUDED') {
+        addToast(t('groupTopicExcluded'), 'error');
+      } else {
+        addToast(t('groupMessageSendFailed') || 'Não foi possível enviar a mensagem. Tente de novo.', 'error');
+      }
     } finally {
       setIsUploading(false);
     }
@@ -1864,6 +1870,17 @@ export function ChatGroupPage() {
    * messages_delete_authenticated, messages_delete_group_message_by_admin). The bubble goes only
    * when the database confirms the delete.
    */
+  const handleKickFromTopic = async (memberId: string) => {
+    if (!currentTopicId || currentTopicId === 'general') return;
+    try {
+      await topicExclusionApi.set(currentTopicId, memberId, true);
+      addToast(t('groupKickTopicDone'), 'success');
+    } catch (err) {
+      console.error('Error removing a member from the topic:', err);
+      addToast(t('groupActionNotAllowed') || 'Não tem permissão para fazer isto.', 'error');
+    }
+  };
+
   const handleDeleteMessage = async (messageId: string) => {
     try {
       const { data, error } = await supabase
@@ -2004,6 +2021,7 @@ export function ChatGroupPage() {
         case 'deleteMessage': await handleDeleteMessage(pendingConfirm.message.id); break;
         case 'reportMessage': await handleReportMessage(pendingConfirm.message); break;
         case 'removeMember': await handleRemoveMember(pendingConfirm.userId, pendingConfirm.name); break;
+        case 'kickFromTopic': await handleKickFromTopic(pendingConfirm.userId); break;
       }
     } finally {
       setConfirmBusy(false);
@@ -2024,6 +2042,8 @@ export function ChatGroupPage() {
         return { title: t('groupReportMessageTitle') || 'Denunciar a mensagem?', message: t('groupReportMessageBody') || 'A equipa da plataforma revê a mensagem. Quem a escreveu não sabe quem a denunciou.', confirm: t('report') || 'Denunciar', destructive: false };
       case 'removeMember':
         return { title: (t('groupRemoveMemberTitle') || 'Remover {name}?').replace('{name}', pending.name), message: t('groupRemoveMemberBody') || 'A pessoa deixa de ser membro do grupo e de ver as conversas dos temas.', confirm: t('remove') || 'Remover', destructive: true };
+      case 'kickFromTopic':
+        return { title: t('groupKickTopicTitle').replace('{name}', pending.name), message: t('groupKickTopicBody'), confirm: t('groupKickTopic'), destructive: true };
     }
   };
 
@@ -3022,6 +3042,22 @@ export function ChatGroupPage() {
                                   setActiveMessageMenuId(null);
                                   setPendingConfirm({ kind: 'reportMessage', message: msg });
                                 },
+                              });
+                            }
+                            if ((isAdmin || activeTopic.created_by === currentUserId) && !isOwner && currentTopicId && currentTopicId !== 'general' && msg.senderId) {
+                              focusActions.push({
+                                key: 'kick',
+                                label: t('groupKickTopic'),
+                                icon: <UserMinus size={20} strokeWidth={1.75} />,
+                                onClick: () => {
+                                  setActiveMessageMenuId(null);
+                                  setPendingConfirm({
+                                    kind: 'kickFromTopic',
+                                    userId: msg.senderId,
+                                    name: msg.senderName || t('userSingular'),
+                                  });
+                                },
+                                danger: true,
                               });
                             }
                             if (canDelete) {

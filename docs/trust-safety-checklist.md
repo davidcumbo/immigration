@@ -38,6 +38,7 @@ After each merge: deploy the Workers that changed, then Pages `immi7`, then the 
 | 24 | A level 0 direct message cannot carry a link | L0 no link |
 | 25 | A topic owner can delete a message in that topic | topic moderation |
 | 26 | A legal bookable service lists what it includes and what the client brings | legal service terms |
+| 27 | A topic owner can remove a member from that topic | topic kick |
 
 ## Production proof
 

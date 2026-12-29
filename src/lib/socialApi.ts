@@ -24,6 +24,8 @@ export type WorkerErrorCode =
   | 'EXTERNAL_VIDEO_UNCONFIRMED'
   | 'TRUST_DM_LINK'
   | 'TRUST_L0_DM_LINK'
+  | 'TOPIC_FROZEN'
+  | 'TOPIC_EXCLUDED'
   | 'SERVER_ERROR';
 
 export class WorkerApiError extends Error {
@@ -229,6 +231,11 @@ export interface GroupMessageSendIntent {
 /** Worker-mediated community/group chat send — see worker/index.ts handleGroupMessageCreate. */
 export const groupMessageApi = {
   send: (intent: GroupMessageSendIntent) => authedWorkerPost<MessageSendResult>('/api/social/group-message', intent),
+};
+
+export const topicExclusionApi = {
+  set: (topicId: string, userId: string, excluded: boolean) =>
+    authedWorkerPost<{ ok: true; excluded: boolean }>('/api/social/topic-exclusion', { topicId, userId, excluded }),
 };
 
 export type MentoringRole = 'mentor' | 'client';
