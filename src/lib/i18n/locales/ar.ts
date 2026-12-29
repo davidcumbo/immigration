@@ -3303,6 +3303,7 @@ const ar: Record<string, string> = {
   "reportsCountLabel": "التقارير",
   "staffTrustTitle": "طابور الثقة",
   "staffTrustQueue": "عناصر الإشراف المفتوحة",
+  "staffTrustServiceReview": "تبقى هذه الخدمة قيد المراجعة حتى يقررها الفريق في موافقات الخدمات.",
   "staffTrustAppeals": "الطعون المعلقة",
   "staffTrustAccept": "قبول",
   "staffTrustReject": "رفض",

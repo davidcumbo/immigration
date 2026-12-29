@@ -3318,6 +3318,7 @@ const am: Record<string, string> = {
   "reportsCountLabel": "ሪፖርቶች",
   "staffTrustTitle": "የእምነት ወረፋ",
   "staffTrustQueue": "ክፍት የማስተካከያ ነጥቦች",
+  "staffTrustServiceReview": "ይህ አገልግሎት ሰራተኞች በአገልግሎት ማጽደቆች እስኪወስኑ ድረስ በግምገማ ላይ ይቆያል።",
   "staffTrustAppeals": "በመጠባበቅ ላይ ያሉ ይግባኞች",
   "staffTrustAccept": "ተቀበል",
   "staffTrustReject": "ውድቅ አድርግ",

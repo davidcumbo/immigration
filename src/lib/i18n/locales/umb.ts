@@ -3303,6 +3303,7 @@ const umb: Record<string, string> = {
   "reportsCountLabel": "Ovisanango",
   "staffTrustTitle": "Ocisoko co ukulihiso",
   "staffTrustQueue": "Ovina vyo ukulihiso vyapama",
+  "staffTrustServiceReview": "Ukwañiso uyu ukala kovaso toke ovoko va tetulule kovaso yovasoñi yo ukwañiso.",
   "staffTrustAppeals": "Ovisungo vyo okutala",
   "staffTrustAccept": "Tambula",
   "staffTrustReject": "Likala",

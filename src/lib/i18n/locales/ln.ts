@@ -3303,6 +3303,7 @@ const ln: Record<string, string> = {
   "reportsCountLabel": "epesi balapolo",
   "staffTrustTitle": "Molongo ya confiance",
   "staffTrustQueue": "Makambo ya moderation oyo ezali polele",
+  "staffTrustServiceReview": "Service oyo ezali na bolukiluki kino bakonzi bakata yango na bondimi ya ba services.",
   "staffTrustAppeals": "Ba recours oyo ezali kozela",
   "staffTrustAccept": "Ndima",
   "staffTrustReject": "Boyá",

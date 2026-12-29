@@ -44,6 +44,7 @@ After each merge: deploy the Workers that changed, then Pages `immi7`, then the 
 | 30 | A legal bookable service lists what it excludes | legal service excludes |
 | 31 | A topic owner can close that topic | topic close |
 | 32 | A legal bookable service stays unpublished and opens a review row | legal service queue |
+| 33 | The trust board says a queued legal service stays in service review | staff legal queue |
 
 ## Production proof
 

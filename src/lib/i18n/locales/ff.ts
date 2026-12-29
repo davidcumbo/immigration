@@ -3303,6 +3303,7 @@ const ff: Record<string, string> = {
   "reportsCountLabel": "signalements",
   "staffTrustTitle": "Doggol koolol",
   "staffTrustQueue": "Kuuje toppitagol udditaaɗe",
+  "staffTrustServiceReview": "This service stays in review until staff decide it in the service approvals.",
   "staffTrustAppeals": "Ɗaɓɓitte de ndoomi",
   "staffTrustAccept": "Jaɓ",
   "staffTrustReject": "Sal",

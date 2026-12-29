@@ -3303,6 +3303,7 @@ const zgh: Record<string, string> = {
   "reportsCountLabel": "repⵏⴻⵖts",
   "staffTrustTitle": "ⵜⴰⵍⴳⴰⵎⵜ ⵏ ⵜⵉⴼⵍⵙⵉ",
   "staffTrustQueue": "ⵜⵉⵎⵙⴰⵍⵉⵏ ⵏ ⵓⵙⵏⵉⵍⴽⵎ ⵉⵕⵥⵎⵏⵉⵏ",
+  "staffTrustServiceReview": "This service stays in review until staff decide it in the service approvals.",
   "staffTrustAppeals": "ⵜⵉⵙⵓⵜⵔⵉⵏ ⵉⵜⵜⵔⴰⵊⴰⵏ",
   "staffTrustAccept": "ⵇⴱⵍ",
   "staffTrustReject": "ⴰⴳⵉ",

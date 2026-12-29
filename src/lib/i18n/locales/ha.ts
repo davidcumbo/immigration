@@ -3303,6 +3303,7 @@ const ha: Record<string, string> = {
   "reportsCountLabel": "rahotanni",
   "staffTrustTitle": "Jerin amincewa",
   "staffTrustQueue": "Abubuwan gyara da aka buɗe",
+  "staffTrustServiceReview": "Wannan sabis zai ci gaba da jira har ma’aikata su yanke hukunci a amincewar sabis.",
   "staffTrustAppeals": "Ƙararrakin da ake jira",
   "staffTrustAccept": "Karɓa",
   "staffTrustReject": "Ƙi",

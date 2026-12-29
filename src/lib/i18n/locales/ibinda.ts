@@ -3303,6 +3303,7 @@ const ibinda: Record<string, string> = {
   "reportsCountLabel": "denúncias",
   "staffTrustTitle": "Fila ya lufundulu",
   "staffTrustQueue": "Mambu ma moderation ma zibuka",
+  "staffTrustServiceReview": "O kisalu ifikidi mu ntalu tii bantu ba kisalu basala o nsiku mu ntombodi ya bisalu.",
   "staffTrustAppeals": "Bisalu bi vingila",
   "staffTrustAccept": "Ndima",
   "staffTrustReject": "Manga",
