@@ -543,7 +543,7 @@ export interface Env extends EngagementEnv, ApiMetricsEnv, HomeApiEnv, DbEventsE
   CONFIG_RATE_LIMIT?: RateLimit;
 }
 
-export type ModerationContentType = "comment";
+export type ModerationContentType = "comment" | "post";
 
 // Versioned so the consumer can reject a shape it doesn't recognize instead of guessing.
 export interface ModerationJobV1 {
@@ -3175,6 +3175,66 @@ async function allowGroupMessageCreate(userId: string, env: Env): Promise<{ allo
     return { allowed: false, retryAfterSeconds: 60 };
   }
   return { allowed: true, retryAfterSeconds: 0 };
+}
+
+async function drainPostLinkModeration(env: Env): Promise<void> {
+  if (!env.MODERACAO || !env.SUPABASE_SERVICE_ROLE_KEY || !env.SUPABASE_URL) return;
+  try {
+    const response = await fetch(`${env.SUPABASE_URL}/rest/v1/rpc/trust_pending_post_links`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${env.SUPABASE_SERVICE_ROLE_KEY}`,
+        apikey: env.SUPABASE_SERVICE_ROLE_KEY,
+      },
+      body: JSON.stringify({ p_limit: 10 }),
+      signal: AbortSignal.timeout(FETCH_TIMEOUT.RPC_MS),
+    });
+    if (!response.ok) return;
+    const rows = await response.json().catch(() => []);
+    if (!Array.isArray(rows)) return;
+    for (const row of rows as Array<{ id?: string; author_id?: string; body?: string }>) {
+      if (typeof row.id !== "string" || typeof row.author_id !== "string" || typeof row.body !== "string") continue;
+      await enqueueModeration(env, row.author_id, "post", row.id, row.body);
+    }
+  } catch {
+    console.error("post_link_moderation_drain_failed");
+  }
+}
+
+async function handlePostLinkReview(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
+  const token = getBearerToken(request);
+  const userId = await getUserId(token, env);
+  if (!userId || !token) return json({ error: "Invalid or expired session.", code: "UNAUTHORIZED" }, 401);
+  if (!(await allowRateLimit(userId, "post-link-review", 60, 20, env))) {
+    return json({ error: "Too many requests.", code: "RATE_LIMITED" }, 429, { "Retry-After": "60" });
+  }
+  let body: Record<string, unknown>;
+  try {
+    body = await readBoundedJson<Record<string, unknown>>(request, 512);
+  } catch (error) {
+    return json(
+      { error: error instanceof RangeError ? "Request body too large." : "Invalid request body.", code: "INVALID_INPUT" },
+      error instanceof RangeError ? 413 : 400,
+    );
+  }
+  const postId = body.postId;
+  if (typeof postId !== "string" || !UUID_RE.test(postId)) {
+    return json({ error: "Invalid post.", code: "INVALID_INPUT" }, 400);
+  }
+  const row = await callUserSelect(
+    `posts?id=eq.${postId}&author_id=eq.${userId}&select=id,author_id,title,content,youtube_url`,
+    token,
+    env,
+  );
+  const post = Array.isArray(row.data) ? row.data[0] as { id?: string; title?: string; content?: string; youtube_url?: string } : null;
+  if (!row.ok || !post?.id) return json({ error: "No such post.", code: "FORBIDDEN" }, 403);
+  const text = `${post.title ?? ""} ${post.content ?? ""} ${post.youtube_url ?? ""}`;
+  if (!/(https?:\/\/|www\.)/i.test(text) && !post.youtube_url) {
+    return json({ ok: true, queued: false });
+  }
+  ctx.waitUntil(enqueueModeration(env, userId, "post", postId, text));
+  return json({ ok: true, queued: true });
 }
 
 async function handleTopicMute(request: Request, env: Env): Promise<Response> {
@@ -9123,6 +9183,9 @@ const handlers = {
       if (pathname === "/api/social/topic-mute" && (request.method === "POST" || request.method === "GET")) {
         return await handleTopicMute(request, env);
       }
+      if (pathname === "/api/social/post-link-review" && request.method === "POST") {
+        return await handlePostLinkReview(request, env, ctx);
+      }
       if (pathname === "/api/social/group-message" && request.method === "POST") {
         return await handleGroupMessageCreate(request, env, ctx);
       }
@@ -9456,6 +9519,7 @@ const handlers = {
    * a slow tick overlapping the next one converges rather than corrupts.
    */
   async scheduled(event: ScheduledEvent, env: Env, ctx: ExecutionContext): Promise<void> {
+    ctx.waitUntil(drainPostLinkModeration(env));
     // Fast feed-only tick (*/2): flush counters + classify batch + FYP/story prune — no fold, no
     // payment sweep, no DB_JOBS. Used to drain classify:pending without doubling side-effect crons.
     if (event.cron === "*/2 * * * *") {

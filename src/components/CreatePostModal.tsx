@@ -55,7 +55,7 @@ import { parseExternalVideoLink, externalVideoWatchUrl } from '../lib/externalVi
 import {
   CONTENT_TAGS_MESSAGES, cleanRoutePhrase, contentTagsErrorFrom, hashtagsError, parseHashtags, routePhraseError,
 } from '../lib/paths/contentTags';
-import { audioPostApi, checkExternalVideo, WorkerApiError } from '../lib/socialApi';
+import { audioPostApi, checkExternalVideo, requestPostLinkReview, WorkerApiError } from '../lib/socialApi';
 import { uploadVoiceNote } from '../lib/voiceNote';
 import { useVoiceNoteRecorder } from '../hooks/useVoiceNoteRecorder';
 import { VoiceNoteComposer } from './voice/VoiceNoteComposer';
@@ -804,6 +804,9 @@ export function CreatePostModal({ session, avatarUrl: _avatarUrl, onClose, editP
           .single();
         if (error) throw error;
         postId = data?.id ?? null;
+        if (postId && /(https?:\/\/|www\.)/i.test(`${title} ${content}`)) {
+          void requestPostLinkReview(postId).catch(() => undefined);
+        }
       }
 
       // Slides are written through the RPC (the table itself is read-only to
@@ -860,6 +863,9 @@ export function CreatePostModal({ session, avatarUrl: _avatarUrl, onClose, editP
         .select('id')
         .single();
       if (postError) throw postError;
+      if (postData?.id && /(https?:\/\/|www\.)/i.test(newPostContent)) {
+        void requestPostLinkReview(postData.id).catch(() => undefined);
+      }
 
       const { error: pollError } = await supabase.rpc('create_poll', {
         p_post_id: postData.id,
@@ -1089,6 +1095,7 @@ export function CreatePostModal({ session, avatarUrl: _avatarUrl, onClose, editP
           .single();
 
         if (postError || !postData?.id) throw postError ?? new Error('video post insert failed');
+        void requestPostLinkReview(postData.id).catch(() => undefined);
         // External video posts never attach community groups (UI + DB guard).
 
         addToast(t('postSentForApproval') || 'Pedido enviado para aprovação da equipa.', 'success');

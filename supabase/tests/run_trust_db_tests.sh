@@ -87,5 +87,7 @@ apply 20261229241000_topic_kick_history.sql
 run_suite topic_kick.sql
 apply 20261229250000_topic_mute.sql
 run_suite topic_mute.sql
+apply 20261229260000_post_link_review.sql
+run_suite post_link_review.sql
 
 echo "ALL TRUST DATABASE TESTS PASSED"

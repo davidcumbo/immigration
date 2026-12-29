@@ -3899,6 +3899,73 @@ describe('Group chat message writes (production hardening)', () => {
   });
 });
 
+describe('Post link review', () => {
+  const POST_ID = '44444444-4444-4444-4444-444444444444';
+
+  it('queues the author post that carries a link', async () => {
+    const sent: Array<{ contentType?: string; targetId?: string }> = [];
+    const pending: Promise<unknown>[] = [];
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.includes('/auth/v1/user')) return Response.json({ id: 'user-1' });
+      if (url.includes('/rest/v1/posts')) {
+        return Response.json([{
+          id: POST_ID,
+          author_id: 'user-1',
+          title: 'Nota',
+          content: 'see https://example.invalid/a',
+        }]);
+      }
+      throw new Error(`Unexpected fetch: ${url}`);
+    }));
+    const response = await worker.fetch(
+      new Request('https://example.test/api/social/post-link-review', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${TEST_JWT}` },
+        body: JSON.stringify({ postId: POST_ID }),
+      }),
+      {
+        SUPABASE_URL: 'https://db.test',
+        SUPABASE_ANON_KEY: 'anon-key',
+        RATE_LIMITER: allowingRateLimiter,
+        MODERACAO: { send: async (job: { contentType?: string; targetId?: string }) => { sent.push(job); } },
+      } as any,
+      { waitUntil: (task: Promise<unknown>) => { pending.push(task); } } as any,
+    );
+    await Promise.all(pending);
+    const body = await response.json() as { queued?: boolean };
+    expect(response.status).toBe(200);
+    expect(body.queued).toBe(true);
+    expect(sent).toHaveLength(1);
+    expect(sent[0]).toMatchObject({ contentType: 'post', targetId: POST_ID });
+  });
+
+  it('refuses a post the caller does not own', async () => {
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.includes('/auth/v1/user')) return Response.json({ id: 'user-1' });
+      if (url.includes('/rest/v1/posts')) return Response.json([]);
+      throw new Error(`Unexpected fetch: ${url}`);
+    }));
+    const response = await worker.fetch(
+      new Request('https://example.test/api/social/post-link-review', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${TEST_JWT}` },
+        body: JSON.stringify({ postId: POST_ID }),
+      }),
+      {
+        SUPABASE_URL: 'https://db.test',
+        SUPABASE_ANON_KEY: 'anon-key',
+        RATE_LIMITER: allowingRateLimiter,
+      } as any,
+      { waitUntil: vi.fn() } as any,
+    );
+    const body = await response.json() as { code?: string };
+    expect(response.status).toBe(403);
+    expect(body.code).toBe('FORBIDDEN');
+  });
+});
+
 describe('Deleting a Short releases its storage', () => {
   const SHORT_ID = '33333333-3333-3333-3333-333333333333';
 
