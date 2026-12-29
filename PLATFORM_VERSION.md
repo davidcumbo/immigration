@@ -2,10 +2,15 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.467** |
-| **Name** | **Topic owner can remove a member from the topic** |
+| **Version** | **1.0.468** |
+| **Name** | **Topic owner can mute a member in the topic** |
 | **Declared** | 2026-12-29
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
+
+## 1.0.468 — Topic owner can mute a member in the topic
+
+- The person who created a topic can mute a member in that topic until the mute is lifted
+- A muted member can still read the topic
 
 ## 1.0.467 — Topic owner can remove a member from the topic
 

@@ -53,6 +53,7 @@ import {
   Send,
   Trash2,
   UserMinus,
+  MicOff,
   Reply,
   CircleEllipsis,
   UserRound,
@@ -82,7 +83,7 @@ import { ConfirmDialog } from '../components/ui/ConfirmDialog';
 import { useLanguage } from '../lib/LanguageContext';
 import { formatCount } from '../lib/formatCount';
 import { supabase } from '../lib/supabase';
-import { WorkerApiError, groupMessageApi, topicExclusionApi } from '../lib/socialApi';
+import { WorkerApiError, groupMessageApi, topicExclusionApi, topicMuteApi } from '../lib/socialApi';
 import { getNationalityLabel } from '../lib/communityGeo';
 import { communityGroupDisplayName } from '../lib/communityGroupLabel';
 import { flagEmojiToCountryCode } from '../lib/flagEmoji';
@@ -460,6 +461,7 @@ export function ChatGroupPage() {
   const [topicMessageCounts, setTopicMessageCounts] = useState<Record<string, number>>({});
   const openedTopic = topicIdFromSearch(new URLSearchParams(location.search).get('topic'));
   const [currentTopicId, setCurrentTopicId] = useState<string | null>(openedTopic);
+  const [mutedMemberIds, setMutedMemberIds] = useState<string[]>([]);
   const [currentTopicColor, setCurrentTopicColor] = useState('#1d9bf0');
   const [showTopicSelector, setShowTopicSelector] = useState(false);
   const [newTopicName, setNewTopicName] = useState('');
@@ -1080,6 +1082,24 @@ export function ChatGroupPage() {
     if (isAdmin || isCreator) return true;
     return Boolean(currentUserId && activeTopic.created_by && activeTopic.created_by === currentUserId);
   }, [activeTopic, isAdmin, isCreator, currentUserId]);
+
+  useEffect(() => {
+    if (!currentTopicId || currentTopicId === 'general') {
+      setMutedMemberIds([]);
+      return;
+    }
+    if (!(isAdmin || activeTopic?.created_by === currentUserId)) {
+      setMutedMemberIds([]);
+      return;
+    }
+    let cancelled = false;
+    topicMuteApi.list(currentTopicId).then((result) => {
+      if (!cancelled) setMutedMemberIds(Array.isArray(result.userIds) ? result.userIds : []);
+    }).catch(() => {
+      if (!cancelled) setMutedMemberIds([]);
+    });
+    return () => { cancelled = true; };
+  }, [currentTopicId, isAdmin, activeTopic?.created_by, currentUserId]);
 
   /**
    * Cover fila: live ready stories by people who belong to this group. Deferred so opening
@@ -1828,6 +1848,8 @@ export function ChatGroupPage() {
       console.error('Error sending message:', err);
       if (err instanceof WorkerApiError && err.code === 'TOPIC_EXCLUDED') {
         addToast(t('groupTopicExcluded'), 'error');
+      } else if (err instanceof WorkerApiError && err.code === 'TOPIC_MUTED') {
+        addToast(t('groupTopicMuted'), 'error');
       } else {
         addToast(t('groupMessageSendFailed') || 'Não foi possível enviar a mensagem. Tente de novo.', 'error');
       }
@@ -1901,6 +1923,20 @@ export function ChatGroupPage() {
    * messages_delete_authenticated, messages_delete_group_message_by_admin). The bubble goes only
    * when the database confirms the delete.
    */
+  const handleMuteInTopic = async (memberId: string, muted: boolean) => {
+    if (!currentTopicId || currentTopicId === 'general') return;
+    try {
+      await topicMuteApi.set(currentTopicId, memberId, muted);
+      setMutedMemberIds((current) => muted
+        ? (current.includes(memberId) ? current : [...current, memberId])
+        : current.filter((id) => id !== memberId));
+      addToast(muted ? t('groupMuteTopicDone') : t('groupUnmuteTopicDone'), 'success');
+    } catch (err) {
+      console.error('Error changing a topic mute:', err);
+      addToast(t('groupActionNotAllowed') || 'Não tem permissão para fazer isto.', 'error');
+    }
+  };
+
   const handleKickFromTopic = async (memberId: string) => {
     if (!currentTopicId || currentTopicId === 'general') return;
     try {
@@ -3076,6 +3112,16 @@ export function ChatGroupPage() {
                               });
                             }
                             if ((isAdmin || activeTopic.created_by === currentUserId) && !isOwner && currentTopicId && currentTopicId !== 'general' && msg.senderId) {
+                              const muted = mutedMemberIds.includes(msg.senderId);
+                              focusActions.push({
+                                key: 'mute',
+                                label: muted ? t('groupUnmuteTopic') : t('groupMuteTopic'),
+                                icon: <MicOff size={20} strokeWidth={1.75} />,
+                                onClick: () => {
+                                  setActiveMessageMenuId(null);
+                                  void handleMuteInTopic(msg.senderId, !muted);
+                                },
+                              });
                               focusActions.push({
                                 key: 'kick',
                                 label: t('groupKickTopic'),

@@ -3177,6 +3177,58 @@ async function allowGroupMessageCreate(userId: string, env: Env): Promise<{ allo
   return { allowed: true, retryAfterSeconds: 0 };
 }
 
+async function handleTopicMute(request: Request, env: Env): Promise<Response> {
+  const token = getBearerToken(request);
+  const userId = await getUserId(token, env);
+  if (!userId || !token) return json({ error: "Invalid or expired session.", code: "UNAUTHORIZED" }, 401);
+
+  if (request.method === "GET") {
+    const topicId = new URL(request.url).searchParams.get("topicId") ?? "";
+    if (!UUID_RE.test(topicId)) return json({ error: "Invalid topic.", code: "INVALID_INPUT" }, 400);
+    const listed = await callUserRpc("topic_muted_members", { p_topic_id: topicId }, token, env);
+    if (!listed.ok || !Array.isArray(listed.data)) {
+      return json({ error: "Could not read who is muted.", code: "SERVER_ERROR" }, 502);
+    }
+    return json({ userIds: listed.data });
+  }
+
+  if (!(await allowRateLimit(userId, "topic-mute", 60, 20, env))) {
+    return json({ error: "Too many requests.", code: "RATE_LIMITED" }, 429, { "Retry-After": "60" });
+  }
+
+  let body: Record<string, unknown>;
+  try {
+    body = await readBoundedJson<Record<string, unknown>>(request, 512);
+  } catch (error) {
+    return json(
+      { error: error instanceof RangeError ? "Request body too large." : "Invalid request body.", code: "INVALID_INPUT" },
+      error instanceof RangeError ? 413 : 400,
+    );
+  }
+  const topicId = body.topicId;
+  const memberId = body.userId;
+  if (typeof topicId !== "string" || !UUID_RE.test(topicId) || typeof memberId !== "string" || !UUID_RE.test(memberId)) {
+    return json({ error: "Invalid topic or member.", code: "INVALID_INPUT" }, 400);
+  }
+  if (typeof body.muted !== "boolean") {
+    return json({ error: "Say whether the member is muted.", code: "INVALID_INPUT" }, 400);
+  }
+
+  const result = await callUserRpc(
+    "topic_set_mute",
+    { p_topic_id: topicId, p_user_id: memberId, p_muted: body.muted },
+    token,
+    env,
+  );
+  if (!result.ok) {
+    const status = result.status === 401 || result.status === 403 || result.status === 404 || result.status === 422
+      ? result.status
+      : 403;
+    return json({ error: "You cannot change who is muted in this topic.", code: "FORBIDDEN" }, status);
+  }
+  return json({ ok: true, muted: body.muted });
+}
+
 async function handleTopicExclusion(request: Request, env: Env): Promise<Response> {
   const token = getBearerToken(request);
   const userId = await getUserId(token, env);
@@ -3292,6 +3344,15 @@ async function handleGroupMessageCreate(request: Request, env: Env, ctx: Executi
     if (excluded?.ok && excluded.data === true) {
       return json({ error: "You were removed from this topic.", code: "TOPIC_EXCLUDED" }, 403);
     }
+    const muted = await callUserRpc(
+      "topic_member_muted",
+      { p_topic_id: topicId, p_user_id: userId },
+      token,
+      env,
+    ).catch(() => null);
+    if (muted?.ok && muted.data === true) {
+      return json({ error: "You are muted in this topic.", code: "TOPIC_MUTED" }, 403);
+    }
   }
 
   const payload: Record<string, unknown> = {
@@ -3334,6 +3395,9 @@ async function handleGroupMessageCreate(request: Request, env: Env, ctx: Executi
     const errMessage = typeof (errBody as { message?: unknown }).message === "string" ? String((errBody as { message: string }).message) : "";
     if (hint === "topic_excluded" || errMessage.includes("topic_excluded")) {
       return json({ error: "You were removed from this topic.", code: "TOPIC_EXCLUDED" }, 403);
+    }
+    if (hint === "topic_muted" || errMessage.includes("topic_muted")) {
+      return json({ error: "You are muted in this topic.", code: "TOPIC_MUTED" }, 403);
     }
     // 403/42501 also covers "not a member of this group" — messages_insert_authenticated_sender_group's own check.
     const forbidden = r.status === 403 || errBody?.code === "42501";
@@ -9055,6 +9119,9 @@ const handlers = {
       }
       if (pathname === "/api/social/topic-exclusion" && request.method === "POST") {
         return await handleTopicExclusion(request, env);
+      }
+      if (pathname === "/api/social/topic-mute" && (request.method === "POST" || request.method === "GET")) {
+        return await handleTopicMute(request, env);
       }
       if (pathname === "/api/social/group-message" && request.method === "POST") {
         return await handleGroupMessageCreate(request, env, ctx);

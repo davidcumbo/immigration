@@ -26,6 +26,7 @@ export type WorkerErrorCode =
   | 'TRUST_L0_DM_LINK'
   | 'TOPIC_FROZEN'
   | 'TOPIC_EXCLUDED'
+  | 'TOPIC_MUTED'
   | 'SERVER_ERROR';
 
 export class WorkerApiError extends Error {
@@ -236,6 +237,13 @@ export const groupMessageApi = {
 export const topicExclusionApi = {
   set: (topicId: string, userId: string, excluded: boolean) =>
     authedWorkerPost<{ ok: true; excluded: boolean }>('/api/social/topic-exclusion', { topicId, userId, excluded }),
+};
+
+export const topicMuteApi = {
+  list: (topicId: string) =>
+    authedWorkerGet<{ userIds: string[] }>(`/api/social/topic-mute?topicId=${encodeURIComponent(topicId)}`),
+  set: (topicId: string, userId: string, muted: boolean) =>
+    authedWorkerPost<{ ok: true; muted: boolean }>('/api/social/topic-mute', { topicId, userId, muted }),
 };
 
 export type MentoringRole = 'mentor' | 'client';
