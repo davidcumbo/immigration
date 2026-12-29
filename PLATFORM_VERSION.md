@@ -2,10 +2,16 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.491** |
-| **Name** | **A business profile image waits for publish standing** |
+| **Version** | **1.0.492** |
+| **Name** | **Dating waits for a dating restriction to lift** |
 | **Declared** | 2026-12-29
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
+
+## 1.0.492 — Dating waits for a dating restriction to lift
+
+- A dating like checks a dating restriction
+- Joining dating checks the same restriction
+- An account that may date can still like and participate
 
 ## 1.0.491 — A business profile image waits for publish standing
 
