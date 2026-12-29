@@ -2,10 +2,16 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.493** |
-| **Name** | **A service waits for a service restriction to lift** |
+| **Version** | **1.0.494** |
+| **Name** | **A menu service waits for a service restriction to lift** |
 | **Declared** | 2026-12-29
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
+
+## 1.0.494 — A menu service waits for a service restriction to lift
+
+- A menu service insert checks a service restriction on the page owner
+- A restricted account cannot create that menu service
+- An account that may offer a service can still create one
 
 ## 1.0.493 — A service waits for a service restriction to lift
 
