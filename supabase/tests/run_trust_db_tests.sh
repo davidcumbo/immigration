@@ -83,6 +83,7 @@ run_suite l0_dm_link.sql
 apply 20261229230000_legal_service_terms.sql
 run_suite legal_service_terms.sql
 apply 20261229240000_topic_kick.sql
+apply 20261229241000_topic_kick_history.sql
 run_suite topic_kick.sql
 
 echo "ALL TRUST DATABASE TESTS PASSED"
