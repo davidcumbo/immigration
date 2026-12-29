@@ -17,6 +17,8 @@ const BASE: ServicePublic = {
   id: 'svc-1',
   title: 'Consulta de Vistos',
   description: '',
+  includes: [],
+  requirements: [],
   sessionMinutes: 90,
   turnaroundValue: 2,
   turnaroundUnit: 'weeks',

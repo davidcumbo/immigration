@@ -20,6 +20,8 @@ export const SERVICE_COLUMNS = [
   'business_id',
   'title',
   'description',
+  'includes',
+  'requirements',
   'session_minutes',
   'turnaround_value',
   'turnaround_unit',

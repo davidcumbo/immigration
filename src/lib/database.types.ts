@@ -15610,11 +15610,13 @@ export type Database = {
           description: string
           duration: string | null
           id: string
+          includes: string[]
           moderated_at: string | null
           moderated_by: string | null
           name: string | null
           paused: boolean
           price: number
+          requirements: string[]
           session_minutes: number
           status: string
           title: string | null
@@ -15638,11 +15640,13 @@ export type Database = {
           description?: string
           duration?: string | null
           id?: string
+          includes?: string[]
           moderated_at?: string | null
           moderated_by?: string | null
           name?: string | null
           paused?: boolean
           price?: number
+          requirements?: string[]
           session_minutes?: number
           status?: string
           title?: string | null
@@ -15664,11 +15668,13 @@ export type Database = {
           description?: string
           duration?: string | null
           id?: string
+          includes?: string[]
           moderated_at?: string | null
           moderated_by?: string | null
           name?: string | null
           paused?: boolean
           price?: number
+          requirements?: string[]
           session_minutes?: number
           status?: string
           title?: string | null

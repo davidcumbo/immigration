@@ -13,6 +13,8 @@ import {
 export interface ServiceDraft {
   title: string;
   description: string;
+  includesText: string;
+  requirementsText: string;
   sessionMinutes: SessionMinutes;
   /** Digits as typed; '' means no turnaround. */
   turnaroundValue: string;
@@ -61,6 +63,8 @@ export function blankDraft(): ServiceDraft {
   return {
     title: '',
     description: '',
+    includesText: '',
+    requirementsText: '',
     ...blankTermsDraft(),
     confirmation: 'manual',
     videoMode: 'off',
@@ -85,6 +89,8 @@ export function draftFromService(service: ServiceOwner): ServiceDraft {
   return {
     title: service.title,
     description: service.description,
+    includesText: service.includes.join('\n'),
+    requirementsText: service.requirements.join('\n'),
     ...termsDraftFromService(service),
     confirmation: service.confirmation,
     videoMode: service.videoMode,
@@ -114,6 +120,17 @@ export function readTermsDraft(draft: ServiceTermsDraft, currencies: readonly Se
   };
 }
 
+function serviceLines(text: string): string[] {
+  return text.split('\n').map((line) => line.trim()).filter((line) => line.length > 0);
+}
+
+function sameField(left: unknown, right: unknown): boolean {
+  if (Array.isArray(left) && Array.isArray(right)) {
+    return left.length === right.length && left.every((item, index) => item === right[index]);
+  }
+  return left === right;
+}
+
 /**
  * The draft's fields as the server reads them. A price that is not one in the chosen currency is
  * left out (and reported by `priceUnreadable`) rather than sent as a guess.
@@ -124,6 +141,8 @@ function readDraft(draft: ServiceDraft, currencies: readonly ServiceCurrency[]):
     fields: {
       title: draft.title.trim(),
       description: draft.description.trim(),
+      includes: serviceLines(draft.includesText),
+      requirements: serviceLines(draft.requirementsText),
       sessionMinutes: terms.sessionMinutes,
       turnaroundValue: terms.turnaroundValue,
       turnaroundUnit: terms.turnaroundUnit,
@@ -156,7 +175,7 @@ interface DraftReview {
 export function reviewDraft(draft: ServiceDraft, saved: ServiceOwner | null, currencies: readonly ServiceCurrency[]): DraftReview {
   const { fields, priceUnreadable } = readDraft(draft, currencies);
   const changed = new Set<keyof ServiceFields>(
-    SERVICE_FIELDS.filter((key) => fields[key] !== undefined && (saved === null || fields[key] !== saved[key])),
+    SERVICE_FIELDS.filter((key) => fields[key] !== undefined && (saved === null || !sameField(fields[key], saved[key]))),
   );
   for (const pair of PAIRS) {
     if (pair.some((key) => changed.has(key))) pair.forEach((key) => changed.add(key));

@@ -143,6 +143,15 @@ create table public.business_profiles (
   category text,
   categories text[]
 );
+create table public.services (
+  id uuid primary key default gen_random_uuid(),
+  business_id uuid references public.business_profiles(id),
+  title text,
+  description text default '',
+  session_minutes integer default 60,
+  price numeric default 0,
+  status text default 'pending'
+);
 create table public.bookings (
   id uuid primary key default gen_random_uuid(),
   user_id uuid,

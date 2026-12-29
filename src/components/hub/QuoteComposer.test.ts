@@ -58,6 +58,8 @@ const SERVICE: ServiceOwner = {
   id: '11111111-1111-4111-8111-111111111111',
   title: 'Consulta de vistos',
   description: 'Análise do processo',
+  includes: [],
+  requirements: [],
   sessionMinutes: 60,
   turnaroundValue: 2,
   turnaroundUnit: 'weeks',

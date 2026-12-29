@@ -481,7 +481,7 @@ select pg_temp.check(
   'a create without other keys takes the defaults and waits for review');
 select pg_temp.check(
   pg_temp.has_keys(pg_temp.save_service('{"title":"Nova consulta"}'::jsonb, 'SV_NEW'), array['id','title','description','session_minutes',
-    'turnaround_value','turnaround_unit','price','currency','confirmation','video_mode','status','paused','bookable','admin_message',
+    'includes','requirements','turnaround_value','turnaround_unit','price','currency','confirmation','video_mode','status','paused','bookable','admin_message',
     'created_at','updated_at','upcoming_count']),
   'service_owner carries every key');
 select pg_temp.check((select duration from public.services where id = pg_temp.id('SV_NEW')) = '60 min', 'the legacy duration text is derived from the session');

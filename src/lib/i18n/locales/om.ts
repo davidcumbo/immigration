@@ -5707,6 +5707,8 @@ const om: Record<string, string> = {
   "serviceErrorConfirmation": "Akkaataa booking mirkaneessuu filadhu.",
   "serviceErrorCurrency": "Choose a currency irraa the list.",
   "serviceErrorDescription": "Ibsi arfiilee 2000 caalu hin qabu.",
+  "serviceErrorIncludes": "List what the service includes.",
+  "serviceErrorRequirements": "List what the client must bring.",
   "serviceErrorGeneric": "The service could not be saved. Irra deebi'i yaali.",
   "serviceErrorHasUpcoming": "Kana service has {count} upcoming bookings. Haqi them before removing it.",
   "serviceErrorPaused": "Tajaajilli dhaabbateera jedhuu himi.",

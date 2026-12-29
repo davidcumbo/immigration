@@ -5707,6 +5707,8 @@ const kg: Record<string, string> = {
   "serviceErrorConfirmation": "Choisissez comment les réservations sont confirmées.",
   "serviceErrorCurrency": "Choose a currency ya the list.",
   "serviceErrorDescription": "La description compte au plus 2000 caractères.",
+  "serviceErrorIncludes": "Sonika mambu kisalu kele na yo.",
+  "serviceErrorRequirements": "Sonika mambu muntu fwete nata.",
   "serviceErrorGeneric": "The service could not be saved. Meka dyaka.",
   "serviceErrorHasUpcoming": "Yayi service has {count} upcoming bookings. Katula them before removing it.",
   "serviceErrorPaused": "Indiquez si le service est en pause.",

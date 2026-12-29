@@ -47,6 +47,8 @@ function owner(overrides: Partial<ServiceOwner> = {}): ServiceOwner {
     id: '11111111-1111-4111-8111-111111111111',
     title: 'Consulta de vistos',
     description: 'Análise do processo',
+    includes: [],
+    requirements: [],
     sessionMinutes: 60,
     turnaroundValue: null,
     turnaroundUnit: null,
@@ -145,6 +147,8 @@ describe('ServiceEditor: a new service', () => {
     expect(harness.saveService).toHaveBeenCalledWith(null, {
       title: 'Consulta',
       description: '',
+      includes: [],
+      requirements: [],
       sessionMinutes: 60,
       turnaroundValue: null,
       turnaroundUnit: null,

@@ -5707,6 +5707,8 @@ const ha: Record<string, string> = {
   "serviceErrorConfirmation": "Zaɓi yadda aka tabbatar da yin rajista.",
   "serviceErrorCurrency": "Zaɓi kuɗi daga lissafin.",
   "serviceErrorDescription": "Bayanin yana da aƙalla haruffa 2000.",
+  "serviceErrorIncludes": "Lissafa abin da sabis ɗin ya ƙunsa.",
+  "serviceErrorRequirements": "Lissafa abin da abokin ciniki zai kawo.",
   "serviceErrorGeneric": "Ba za a iya ajiye sabis ɗin ba. Gwada kuma.",
   "serviceErrorHasUpcoming": "Wannan sabis ɗin yana da {count} bookings masu zuwa. Soke su kafin cire shi.",
   "serviceErrorPaused": "Fadi ko an dakatar da sabis ɗin.",

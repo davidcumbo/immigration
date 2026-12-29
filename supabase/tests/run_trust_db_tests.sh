@@ -80,5 +80,7 @@ apply 20261229200000_pay_redirect_queue.sql
 run_suite pay_redirect_queue.sql
 apply 20261229210000_l0_dm_link.sql
 run_suite l0_dm_link.sql
+apply 20261229230000_legal_service_terms.sql
+run_suite legal_service_terms.sql
 
 echo "ALL TRUST DATABASE TESTS PASSED"
