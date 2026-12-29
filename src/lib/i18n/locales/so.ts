@@ -6702,6 +6702,7 @@ const so: Record<string, string> = {
   "accountStatusRestrictions": "Feature locks",
   "accountStatusNoFeatureLocks": "None active",
   "accountStatusActiveRestrictions": "{count} active",
+  "accountStatusRestrictionUntil": "Ilaa {when}",
   "accountStatusNoRemovals": "Midna",
   "accountStatusRemovalsOne": "{count} qoraal",
   "accountStatusRemovalsCount": "{count} qoraalood",

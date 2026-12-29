@@ -6731,6 +6731,7 @@ const am: Record<string, string> = {
   "accountStatusRestrictions": "የባህሪ መቆለፊያዎች",
   "accountStatusNoFeatureLocks": "ንቁ የለም",
   "accountStatusActiveRestrictions": "{count} ንቁ",
+  "accountStatusRestrictionUntil": "እስከ {when} ድረስ",
   "accountStatusNoRemovals": "ምንም",
   "accountStatusRemovalsOne": "{count} ፖስት",
   "accountStatusRemovalsCount": "{count} ልጥፎች",

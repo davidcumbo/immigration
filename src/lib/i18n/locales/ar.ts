@@ -6702,6 +6702,7 @@ const ar: Record<string, string> = {
   "accountStatusRestrictions": "Feature locks",
   "accountStatusNoFeatureLocks": "None active",
   "accountStatusActiveRestrictions": "{count} active",
+  "accountStatusRestrictionUntil": "حتى {when}",
   "accountStatusNoRemovals": "لا",
   "accountStatusRemovalsOne": "{count} منشور",
   "accountStatusRemovalsCount": "{count} منشورات",

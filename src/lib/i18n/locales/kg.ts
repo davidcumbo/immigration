@@ -6702,6 +6702,7 @@ const kg: Record<string, string> = {
   "accountStatusRestrictions": "Feature locks",
   "accountStatusNoFeatureLocks": "None active",
   "accountStatusActiveRestrictions": "{count} active",
+  "accountStatusRestrictionUntil": "Tii {when}",
   "accountStatusNoRemovals": "Ata mosi ve",
   "accountStatusRemovalsOne": "{count} posti",
   "accountStatusRemovalsCount": "{count} baposti",

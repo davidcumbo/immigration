@@ -6710,6 +6710,7 @@ const sw: Record<string, string> = {
   "accountStatusRestrictions": "Feature locks",
   "accountStatusNoFeatureLocks": "None active",
   "accountStatusActiveRestrictions": "{count} active",
+  "accountStatusRestrictionUntil": "Hadi {when}",
   "accountStatusNoRemovals": "Hakuna",
   "accountStatusRemovalsOne": "Chapisho {count}",
   "accountStatusRemovalsCount": "Machapisho {count}",

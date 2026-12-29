@@ -6702,6 +6702,7 @@ const zu: Record<string, string> = {
   "accountStatusRestrictions": "Izivimbelo zesici",
   "accountStatusNoFeatureLocks": "Azikho ezisebenzayo",
   "accountStatusActiveRestrictions": "{count} ezisebenzayo",
+  "accountStatusRestrictionUntil": "Kuze kube {when}",
   "accountStatusNoRemovals": "Lutho",
   "accountStatusRemovalsOne": "{count} okuthunyelwe",
   "accountStatusRemovalsCount": "{count} okuthunyelwe",

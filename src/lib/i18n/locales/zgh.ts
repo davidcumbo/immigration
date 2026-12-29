@@ -6702,6 +6702,7 @@ const zgh: Record<string, string> = {
   "accountStatusRestrictions": "Feature locks",
   "accountStatusNoFeatureLocks": "None active",
   "accountStatusActiveRestrictions": "{count} active",
+  "accountStatusRestrictionUntil": "ⴰⵔ {when}",
   "accountStatusNoRemovals": "ⵓⵍⴰ ⵢⴰⵏ",
   "accountStatusRemovalsOne": "{count} ⴰⵙⴰⵡⵏ",
   "accountStatusRemovalsCount": "{count} ⵉⵙⴰⵡⵏⵏ",

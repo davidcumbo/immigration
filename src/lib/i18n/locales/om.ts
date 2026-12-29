@@ -6702,6 +6702,7 @@ const om: Record<string, string> = {
   "accountStatusRestrictions": "Feature locks",
   "accountStatusNoFeatureLocks": "None active",
   "accountStatusActiveRestrictions": "{count} active",
+  "accountStatusRestrictionUntil": "Hanga {when}",
   "accountStatusNoRemovals": "Tokkollee hin jiru",
   "accountStatusRemovalsOne": "{count} maxxansa",
   "accountStatusRemovalsCount": "{count} maxxansoota",

@@ -24,6 +24,9 @@ vi.mock('../../lib/AuthContext', () => ({
 vi.mock('../../lib/LanguageContext', () => ({
   useLanguage: () => ({ t: (key: string) => key, language: 'en' }),
 }));
+vi.mock('../../lib/i18n/language', () => ({
+  localeTag: () => 'en-GB',
+}));
 vi.mock('../../lib/professionalHub', () => ({ useHubBusinessProfile: () => ({ data: null }) }));
 vi.mock('../Avatar', () => ({ Avatar: () => null }));
 
@@ -72,6 +75,29 @@ describe('AccountStatus appeal form', () => {
     expect(host.textContent).toContain('accountStatusUnknown');
     expect(host.textContent).not.toContain('accountStatusAppealSend');
     expect(host.textContent).not.toContain('accountStatusAppealUsed');
+  });
+
+  it('shows each active lock with its reason and end', async () => {
+    mocks.fetchAccountStanding.mockResolvedValue({
+      status: 'ok',
+      standing: {
+        removedPosts: 0,
+        removedPostsCapped: false,
+        appealUsed: false,
+        trust: {
+          level: 1,
+          points: 0,
+          strikes: 1,
+          lastViolationAt: null,
+          restrictedDm: true,
+          restrictions: [{ feature: 'dm', until: '2027-01-15T12:00:00.000Z', reason: 'Too many messages' }],
+        },
+      },
+    });
+    await renderStatus();
+    expect(host.textContent).toContain('dm');
+    expect(host.textContent).toContain('Too many messages');
+    expect(host.textContent).toContain('accountStatusRestrictionUntil');
   });
 
   it('hides the form after the one appeal is used', async () => {

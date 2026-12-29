@@ -2,10 +2,15 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.455** |
-| **Name** | **Appeal form after one appeal** |
+| **Version** | **1.0.456** |
+| **Name** | **Account status page** |
 | **Declared** | 2026-12-29
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
+
+## 1.0.456 — Account status page
+
+- `/account-status` shows the trust level, strikes, each feature lock with its reason and end, and the one appeal
+- Settings, Help, and About open that page
 
 ## 1.0.455 — Appeal form after one appeal
 

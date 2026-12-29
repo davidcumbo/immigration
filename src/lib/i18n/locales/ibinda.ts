@@ -6702,6 +6702,7 @@ const ibinda: Record<string, string> = {
   "accountStatusRestrictions": "Zinziku za fonction",
   "accountStatusNoFeatureLocks": "Ka kala",
   "accountStatusActiveRestrictions": "{count} zina",
+  "accountStatusRestrictionUntil": "Tii {when}",
   "accountStatusNoRemovals": "ata mosi ve",
   "accountStatusRemovalsOne": "{count} chapisho",
   "accountStatusRemovalsCount": "{count} bachapisho",

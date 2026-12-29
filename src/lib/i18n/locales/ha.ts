@@ -6702,6 +6702,7 @@ const ha: Record<string, string> = {
   "accountStatusRestrictions": "Kulle ayyuka",
   "accountStatusNoFeatureLocks": "Babu aiki",
   "accountStatusActiveRestrictions": "{count} aiki",
+  "accountStatusRestrictionUntil": "Har {when}",
   "accountStatusNoRemovals": "@ item: inmenu disc list style",
   "accountStatusRemovalsOne": "{count} publication",
   "accountStatusRemovalsCount": "{count} wallafe-wallafe",

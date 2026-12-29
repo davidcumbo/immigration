@@ -24,7 +24,7 @@ export function AboutSettings() {
   const { t } = useLanguage();
   const navigate = useNavigate();
   const rows: Array<{ icon: typeof Info; label: string; desc?: string; value?: string; go?: () => void }> = [
-    { icon: ShieldCheck, label: t('aboutYourAccount'), desc: t('helpAccountStatusDesc'), go: () => navigate('/settings?section=status') },
+    { icon: ShieldCheck, label: t('aboutYourAccount'), desc: t('helpAccountStatusDesc'), go: () => navigate('/account-status') },
     { icon: Smartphone, label: t('aboutVersion'), value: versionLabel() },
     { icon: Info, label: t('aboutHimmih'), go: () => navigate('/about') },
   ];
