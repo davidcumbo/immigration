@@ -1,8 +1,11 @@
--- Group moderation — who may delete a topic, remove a member, delete a message (migration
--- 20261009260000). Runs inside one transaction that is rolled back; ends with the PASSED notice
+-- Group moderation — who may delete a topic, remove a member, delete a message (migrations
+-- 20261009260000 and 20261229220000). Runs inside one transaction that is rolled back; ends with the PASSED notice
 -- the runner greps. Impersonates people the way PostgREST does (set local role authenticated +
 -- request.jwt.claims), so it exercises the same path a request from the group page takes.
 begin;
+
+-- The topic owner may delete a message in that topic (20261229220000).
+-- Applied by the runner before this suite when the migration is on the branch.
 
 -- Production's own select on group_members ("Anyone can view group members"); the discovery
 -- shim narrows it for its suite, and a DELETE only reaches rows the caller can see.
@@ -33,7 +36,9 @@ insert into public.messages (id, group_id, topic_id, sender_id, user_id, text) v
   ('00000000-0000-0000-0000-00000000e001', '00000000-0000-0000-0000-00000000c001', '00000000-0000-0000-0000-00000000d001', '00000000-0000-0000-0000-0000000000b1', '00000000-0000-0000-0000-0000000000b1', 'pergunta'),
   ('00000000-0000-0000-0000-00000000e002', '00000000-0000-0000-0000-00000000c001', '00000000-0000-0000-0000-00000000d001', '00000000-0000-0000-0000-0000000000b2', '00000000-0000-0000-0000-0000000000b2', 'resposta'),
   ('00000000-0000-0000-0000-00000000e003', '00000000-0000-0000-0000-00000000c001', null, '00000000-0000-0000-0000-0000000000b3', '00000000-0000-0000-0000-0000000000b3', 'no geral'),
-  ('00000000-0000-0000-0000-00000000e004', '00000000-0000-0000-0000-00000000c001', null, '00000000-0000-0000-0000-0000000000b2', '00000000-0000-0000-0000-0000000000b2', 'outra');
+  ('00000000-0000-0000-0000-00000000e004', '00000000-0000-0000-0000-00000000c001', null, '00000000-0000-0000-0000-0000000000b2', '00000000-0000-0000-0000-0000000000b2', 'outra'),
+  ('00000000-0000-0000-0000-00000000e005', '00000000-0000-0000-0000-00000000c001', '00000000-0000-0000-0000-00000000d001', '00000000-0000-0000-0000-0000000000b3', '00000000-0000-0000-0000-0000000000b3', 'no tema');
+
 
 -- ── 1. A topic: its author or an admin — nobody else ──────────────────────────────────────
 do $$
@@ -93,7 +98,7 @@ begin
   reset role;
 end $$;
 
--- ── 3. A message: its sender, or an admin ─────────────────────────────────────────────────
+-- ── 3. A message: its sender, an admin, or the topic owner ───────────────────────────────
 do $$
 declare n int;
 begin
@@ -115,6 +120,25 @@ begin
   with d as (delete from public.messages where id = '00000000-0000-0000-0000-00000000e004' returning 1)
   select count(*) into n from d;
   if n <> 1 then raise exception 'a sender could not delete her own message (% rows)', n; end if;
+
+  reset role;
+  -- Section 1 already closed the first topics, so this check uses a new one.
+  insert into public.group_topics (id, group_id, name, created_by) values
+    ('00000000-0000-0000-0000-00000000d003', '00000000-0000-0000-0000-00000000c001', 'Documentos', '00000000-0000-0000-0000-0000000000b1');
+  insert into public.messages (id, group_id, topic_id, sender_id, user_id, text) values
+    ('00000000-0000-0000-0000-00000000e006', '00000000-0000-0000-0000-00000000c001', '00000000-0000-0000-0000-00000000d003', '00000000-0000-0000-0000-0000000000b3', '00000000-0000-0000-0000-0000000000b3', 'neste tema');
+  set local role authenticated;
+
+  -- The topic owner deletes a message that is not theirs, in that topic only.
+  perform set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000b2', true);
+  with d as (delete from public.messages where id = '00000000-0000-0000-0000-00000000e006' returning 1)
+  select count(*) into n from d;
+  if n <> 0 then raise exception 'a member who did not create the topic deleted its message'; end if;
+
+  perform set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000b1', true);
+  with d as (delete from public.messages where id = '00000000-0000-0000-0000-00000000e006' returning 1)
+  select count(*) into n from d;
+  if n <> 1 then raise exception 'the topic owner could not delete a message in that topic (% rows)', n; end if;
   reset role;
 end $$;
 
@@ -125,8 +149,8 @@ begin
   select count(*) into n from pg_policy
    where polrelid in ('public.group_topics'::regclass, 'public.group_members'::regclass, 'public.messages'::regclass)
      and polcmd = 'd';
-  -- group_topics: author-or-admin · group_members: leave, admin · messages: own, admin.
-  if n <> 5 then raise exception 'expected 5 delete policies on the group tables, found %', n; end if;
+  -- group_topics: author-or-admin · group_members: leave, admin · messages: own, admin, topic owner.
+  if n <> 6 then raise exception 'expected 6 delete policies on the group tables, found %', n; end if;
 end $$;
 
 do $$ begin raise notice 'ALL GROUP MODERATION TESTS PASSED'; end $$;

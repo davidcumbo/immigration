@@ -2745,7 +2745,7 @@ export function ChatGroupPage() {
                   ) : (
                     filteredMessages.map((msg, idx) => {
                       const isOwner = msg.isMe || (Boolean(currentUserId) && msg.senderId === currentUserId);
-                      const canDelete = isOwner || isCreator || isAdmin;
+                      const canDelete = isOwner || isCreator || isAdmin || isTopicCreator;
                       const isMenuOpen = activeMessageMenuId === msg.id;
                       const prev = filteredMessages[idx - 1];
                       const next = filteredMessages[idx + 1];
