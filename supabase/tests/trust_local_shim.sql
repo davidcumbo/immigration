@@ -142,6 +142,13 @@ create table public.messages (
   topic_id uuid,
   sender_id uuid
 );
+create table public.message_reactions (
+  message_id uuid not null references public.messages (id) on delete cascade,
+  user_id uuid not null,
+  emoji text not null,
+  created_at timestamptz not null default now(),
+  primary key (message_id, user_id, emoji)
+);
 create table public.reports (
   id uuid primary key default gen_random_uuid(),
   message_id uuid,

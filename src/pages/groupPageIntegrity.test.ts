@@ -52,8 +52,9 @@ describe('the group page shows only real figures', () => {
 describe('every action is one the database performs', () => {
   it('stores a message reaction in the database, and has no mute switch that lived only in this browser', () => {
     expect(PAGE).toContain('handleReaction');
-    expect(PAGE).toContain('message_reactions');
-    expect(PAGE).toContain('.insert({ message_id: messageId, user_id: userId, emoji })');
+    expect(PAGE).toContain('groupMessageApi.react');
+    expect(PAGE).toContain('message_reactions(emoji, user_id)');
+    expect(PAGE).not.toContain("from('message_reactions')");
     expect(PAGE).not.toContain('setIsMuted');
     expect(PAGE).not.toContain('Silenciar Notificações');
     expect(PAGE).toContain("rpc('set_group_notifications'");

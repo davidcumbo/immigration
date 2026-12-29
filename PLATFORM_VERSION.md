@@ -2,10 +2,16 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.486** |
-| **Name** | **Publicity media waits for publish standing** |
+| **Version** | **1.0.487** |
+| **Name** | **A group-message reaction waits for comment standing** |
 | **Declared** | 2026-12-29
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
+
+## 1.0.487 — A group-message reaction waits for comment standing
+
+- A group-message reaction goes through the Worker and checks comment standing
+- A restricted account cannot insert a group reaction
+- A new account can still react when comments are open
 
 ## 1.0.486 — Publicity media waits for publish standing
 
