@@ -20,7 +20,14 @@
   "vars": {
     // Fallback only for local/dev when AI_RUNTIME is unbound. Production uses the service binding —
     // Worker→workers.dev same-zone fetch is blocked (returns 403/404).
-    "AI_RUNTIME_URL": "https://immigration-ai.edximmigration7.workers.dev"
+    "AI_RUNTIME_URL": "https://immigration-ai.edximmigration7.workers.dev",
+    // Public project URL, used only to settle/release the AI-turn reservation
+    // (ai_settle_turn / ai_release_turn run as the member, with the JWT the
+    // CaseSessionDO holds for the turn). SUPABASE_ANON_KEY must be set as a
+    // secret on this Worker (wrangler secret put); until it is, settlement is
+    // deferred to the database's lazy expiry (worker/panfilo/usage.ts) — the
+    // reservation gate itself never depends on it.
+    "SUPABASE_URL": "https://aqntoiismiwfjnknjhyk.supabase.co"
   },
 
   // Same-account call into immigration-ai. Do not use the public workers.dev URL from this Worker.
@@ -56,6 +63,25 @@
         "max_concurrency": 4,
         "retry_delay": 30,
         "dead_letter_queue": "panfilo-ai-documents-dlq"
+      },
+      {
+        "queue": "panfilo-ai-chat-realtime-dlq",
+        // Dead letters only (Fase 0, C-3): a well-formed dead letter notifies
+        // the case with agent_error; anything else is logged. The handler
+        // acks everything it sees — no DLQ-of-DLQ, no retry loop.
+        "max_batch_size": 1,
+        "max_batch_timeout": 1,
+        "max_retries": 3,
+        "max_concurrency": 2,
+        "retry_delay": 30
+      },
+      {
+        "queue": "panfilo-ai-documents-dlq",
+        "max_batch_size": 1,
+        "max_batch_timeout": 1,
+        "max_retries": 3,
+        "max_concurrency": 2,
+        "retry_delay": 30
       }
     ]
   }

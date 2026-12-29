@@ -31,12 +31,50 @@ interface Env {
 
 const MAX_DOCUMENT_BYTES = 25 * 1024 * 1024;
 
+/**
+ * Fail-closed (Fase 0, C-4): a missing shared secret refuses every caller.
+ * The old code returned null (= authorised) when AI_RUNTIME_SHARED_SECRET
+ * was unset, so a deploy without the secret left the front door — including
+ * the R2 document-bytes read — open to anyone.
+ */
 function requireSharedSecret(request: Request, env: Env): Response | null {
-  if (!env.AI_RUNTIME_SHARED_SECRET) return null;
+  if (!env.AI_RUNTIME_SHARED_SECRET) {
+    return Response.json({ error: "shared_secret_unconfigured" }, { status: 401 });
+  }
   const auth = request.headers.get("authorization") || "";
   const token = auth.startsWith("Bearer ") ? auth.slice(7).trim() : "";
   if (token !== env.AI_RUNTIME_SHARED_SECRET) {
     return Response.json({ error: "unauthorized" }, { status: 401 });
+  }
+  return null;
+}
+
+/** The model proxy only forwards a bounded chat-completions body. */
+const ASSISTANT_CHAT_MAX_TOKENS = 2048;
+const ASSISTANT_CHAT_MAX_MESSAGES = 32;
+const ASSISTANT_CHAT_MAX_CONTENT_CHARS = 8000;
+
+function assistantChatBodyError(body: unknown): string | null {
+  if (!body || typeof body !== "object" || Array.isArray(body)) return "invalid_body";
+  const b = body as Record<string, unknown>;
+  const messages = b.messages;
+  if (!Array.isArray(messages) || messages.length < 1 || messages.length > ASSISTANT_CHAT_MAX_MESSAGES) {
+    return "invalid_messages";
+  }
+  for (const m of messages) {
+    if (!m || typeof m !== "object") return "invalid_message";
+    const mm = m as Record<string, unknown>;
+    if (typeof mm.role !== "string" || typeof mm.content !== "string") return "invalid_message";
+    if (mm.content.length > ASSISTANT_CHAT_MAX_CONTENT_CHARS) return "message_too_large";
+  }
+  if (
+    b.max_tokens !== undefined
+    && (typeof b.max_tokens !== "number" || !Number.isInteger(b.max_tokens) || b.max_tokens < 1 || b.max_tokens > ASSISTANT_CHAT_MAX_TOKENS)
+  ) {
+    return "invalid_max_tokens";
+  }
+  if (b.model !== undefined && (typeof b.model !== "string" || !b.model || b.model.length > 128)) {
+    return "invalid_model";
   }
   return null;
 }
@@ -168,21 +206,43 @@ export default {
       });
     }
     // Container → this Worker → immigration service binding → Workers AI (SSE chat completions).
+    // Fail-closed (C-4): the proxy checks the shared secret itself and only
+    // forwards a bounded chat-completions body with its own Authorization.
+    // It used to forward the caller's headers and body unchecked, so any
+    // authenticated caller could shape the model call (model, max_tokens,
+    // messages) at will.
     if (url.pathname === "/v1/internal/assistant-chat" && request.method === "POST") {
       if (!env.IMMIGRATION) {
         return Response.json({ error: "immigration_binding_missing" }, { status: 503 });
       }
+      const denied = requireSharedSecret(request, env);
+      if (denied) return denied;
+      let body: unknown;
+      try {
+        body = await request.json();
+      } catch {
+        return Response.json({ error: "invalid_json" }, { status: 400 });
+      }
+      const bodyError = assistantChatBodyError(body);
+      if (bodyError) {
+        return Response.json({ error: bodyError }, { status: 400 });
+      }
       return env.IMMIGRATION.fetch(
         new Request("https://immigration.internal/api/internal/panfilo/assistant-chat", {
           method: "POST",
-          headers: request.headers,
-          body: request.body,
+          headers: {
+            authorization: `Bearer ${env.AI_RUNTIME_SHARED_SECRET}`,
+            "content-type": "application/json",
+          },
+          body: JSON.stringify(body),
           signal: request.signal,
         }),
       );
     }
 
-    if (env.AI_RUNTIME_SHARED_SECRET && url.pathname.startsWith("/v1/")) {
+    // Fail-closed (C-4): every /v1/ path to the container requires the shared
+    // secret, including when it is not configured at all.
+    if (url.pathname.startsWith("/v1/")) {
       const denied = requireSharedSecret(request, env);
       if (denied) return denied;
     }

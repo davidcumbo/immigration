@@ -34,7 +34,7 @@ const sql = `
 do $$
 declare
   a uuid := '${a}'; b uuid := '${b}';
-  t uuid; c uuid; appr uuid;
+  t uuid; c uuid; appr uuid; appr_own uuid;
   msg text := ''; pass int := 0; fail int := 0;
   saw boolean;
 begin
@@ -44,13 +44,23 @@ begin
   insert into public.panfilo_tenant_members (tenant_id, user_id, role) values (t, a, 'client');
   insert into public.panfilo_cases (tenant_id, client_user_id, case_type, status, title)
   values (t, a, 'residence', 'intake', 'Auth test') returning id into c;
+  -- Fase 0 (C-1): the approval A decides must be requested by someone else
+  -- (B) — deciding your own request is now refused. A second approval,
+  -- requested by A, is seeded for the self-decide check below.
   insert into public.panfilo_approvals (
     tenant_id, case_id, tool_name, summary, payload_redacted, status, requested_by
   ) values (
     t, c, 'request_document', 'test',
     jsonb_build_object('document_type', 'passport', 'channel', 'in_app'),
-    'pending', a
+    'pending', b
   ) returning id into appr;
+  insert into public.panfilo_approvals (
+    tenant_id, case_id, tool_name, summary, payload_redacted, status, requested_by
+  ) values (
+    t, c, 'request_document', 'test own request',
+    jsonb_build_object('document_type', 'passport', 'channel', 'in_app'),
+    'pending', a
+  ) returning id into appr_own;
 
   -- RLS: B cannot see A's tenant
   perform set_config('request.jwt.claims', json_build_object('sub', b, 'role', 'authenticated')::text, true);
@@ -81,6 +91,18 @@ begin
     pass := pass + 1;
   exception when others then
     msg := msg || E'\\nFAIL consultant_decide_execute=' || SQLERRM; fail := fail + 1;
+  end;
+
+  -- Fase 0 (C-1): A as consultant cannot decide an approval A requested
+  begin
+    perform public.panfilo_decide_approval(appr_own, 'approved');
+    msg := msg || E'\\nFAIL self_decide_allowed'; fail := fail + 1;
+  exception when others then
+    if SQLERRM like '%cannot_decide_own_request%' then
+      pass := pass + 1;
+    else
+      msg := msg || E'\\nFAIL self_decide=' || SQLERRM; fail := fail + 1;
+    end if;
   end;
 
   -- Document bytes immutable after insert
@@ -116,4 +138,4 @@ const m = text.match(/pass=(\d+) fail=(\d+)/);
 if (!m) { console.error(text); process.exit(2); }
 const pass = Number(m[1]); const fail = Number(m[2]);
 console.log(`panfilo_cases_authorization: pass=${pass} fail=${fail}`);
-if (fail > 0 || pass < 4) process.exit(1);
+if (fail > 0 || pass < 5) process.exit(1);

@@ -45,7 +45,11 @@ def test_prompt_focus_appends_job_pack_when_enabled(monkeypatch):
     assert focused.startswith("BASE")
     assert "JobAgent" in focused
     assert SPECIALIST_PROMPT_PACK["job"][:40] in focused
-    assert "get_talent_profile" in focused
+    # Fase 0 (C-6): the job pack names only tools that exist in the runtime.
+    assert "search_jobs" in focused
+    assert "get_talent_profile" not in focused
+    assert "save_talent_profile" not in focused
+    assert "suggest_cv_type" not in focused
 
 
 def test_all_eight_packs_defined():
@@ -54,3 +58,32 @@ def test_all_eight_packs_defined():
         assert sid in SPECIALIST_LABEL
         assert sid in SPECIALIST_PROMPT_PACK
         assert len(SPECIALIST_PROMPT_PACK[sid]) > 20
+
+
+def test_all_tool_focus_names_exist_in_runtime_catalogue():
+    """Fase 0 (C-6): every tool a specialist pack names must exist.
+
+    The catalogue is the mandatory tools plus the social/business edge
+    reads the runtime proxies — the same set app/main.py builds.
+    """
+    from app.tools.edge_reads import business_edge_read_tools, social_edge_read_tools
+    from app.tools.registry import MANDATORY_TOOLS
+
+    catalogue = (
+        {spec.name for spec in MANDATORY_TOOLS}
+        | set(social_edge_read_tools(None))  # type: ignore[arg-type]
+        | set(business_edge_read_tools(None))  # type: ignore[arg-type]
+    )
+    from app.core.specialists import SPECIALIST_TOOL_FOCUS
+
+    for sid, tools in SPECIALIST_TOOL_FOCUS.items():
+        for tool in tools:
+            assert tool in catalogue, f"{sid} names missing tool {tool}"
+    for missing in (
+        "get_talent_profile",
+        "save_talent_profile",
+        "suggest_cv_type",
+        "compare_destinations",
+        "create_relocation_plan",
+    ):
+        assert all(missing not in tools for tools in SPECIALIST_TOOL_FOCUS.values())

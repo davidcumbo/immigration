@@ -125,12 +125,21 @@ async def test_compile_graph_with_memory_saver() -> None:
 
 
 @pytest.mark.asyncio
-async def test_configured_database_does_not_fall_back_to_memory(monkeypatch: pytest.MonkeyPatch) -> None:
+async def test_configured_database_falls_back_to_memory_with_degraded_warning(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Fase 1: a refused Postgres no longer blocks the turn.
+
+    The graph compiles on bounded process memory, the backend label reports
+    the degraded mode, and the error is recorded for /healthz. The old
+    behaviour (graph is None, turn refused) is intentionally replaced.
+    """
     monkeypatch.setenv("DATABASE_URL", "postgresql+asyncpg://role:secret@db.example:5432/postgres")
     from app.core.config import get_settings
 
     get_settings.cache_clear()
     graph_runtime._checkpointer_failed = False
+    graph_runtime._checkpointer_degraded = False
 
     async def refused(_url: str) -> None:
         raise RuntimeError("database refused")
@@ -142,10 +151,13 @@ async def test_configured_database_does_not_fall_back_to_memory(monkeypatch: pyt
         request_document=RequestDocumentTool(InMemoryApprovalAdapter()),
         escalate_to_human=EscalateToHumanTool(InMemoryApprovalAdapter()),
     )
-    assert graph is None
-    assert graph_backend_label() == "langgraph_postgres_unavailable"
+    assert graph is not None
+    assert graph_backend_label() == "langgraph_memory_degraded"
+    assert graph_runtime.graph_checkpointer_degraded() is True
+    assert graph_runtime.graph_checkpointer_error()
     get_settings.cache_clear()
     graph_runtime._checkpointer_failed = False
+    graph_runtime._checkpointer_degraded = False
 
 
 @pytest.mark.asyncio
@@ -243,3 +255,4 @@ async def test_a_second_turn_does_not_wait_while_the_pool_opens(monkeypatch: pyt
         main._graph_ready = False
         main._graph_retry_after = 0.0
         main._graph_opening = False
+

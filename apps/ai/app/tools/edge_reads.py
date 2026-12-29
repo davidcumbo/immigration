@@ -100,7 +100,14 @@ def social_edge_read_tools(port: MemberDashboardPort) -> dict[str, EdgeMemberRea
 
 
 def business_edge_read_tools(port: MemberDashboardPort) -> dict[str, EdgeMemberReadTool]:
-    """Business desk reads — require Worker allowlist + business executor dispatch."""
+    """Business desk reads — require Worker allowlist + business executor dispatch.
+
+    Fase 1: the full 28-tool edge allowlist (``BUSINESS_RUNTIME_READ_TOOLS`` in
+    ``worker/panfilo/caseTools.ts``). The previous 19-tool subset left
+    get_product, get_application, list_ads, list_ads_creatives,
+    get_ads_campaign, list_ads_ad_sets, list_ads_team, get_ads_account and
+    get_relocation_case unofferable even though the edge already allows them.
+    """
     specs = (
         ("get_case_desk", "Desk picture: inbox, tasks, deadlines, document gaps, productivity."),
         ("list_emigration_cases", "List emigration/visa cases for the organization."),
@@ -109,16 +116,25 @@ def business_edge_read_tools(port: MemberDashboardPort) -> dict[str, EdgeMemberR
         ("search_emigration_regulations", "Official emigration/visa rules with citations."),
         ("get_sales_overview", "Shop sales overview for the organization."),
         ("list_products", "List shop products for the organization."),
+        ("get_product", "One shop product for the organization."),
         ("list_orders", "List shop orders for the organization."),
         ("get_hiring_overview", "Hiring / Talent overview for the organization."),
         ("list_applications", "List job applications for the organization."),
+        ("get_application", "One job application for the organization."),
         ("search_talents", "Search discoverable HIMMIH Talent profiles."),
         ("get_relocation_overview", "Relocation product overview for the organization."),
         ("list_relocation_cases", "List relocation cases for the organization."),
+        ("get_relocation_case", "Open one relocation case for the organization."),
         ("get_ads_overview", "HIMMIH Ads account overview."),
         ("list_ads_campaigns", "List Ads campaigns for the linked account."),
+        ("list_ads", "List Ads (creatives running in campaigns) for the linked account."),
+        ("list_ads_creatives", "List Ads creatives (library) for the linked account."),
+        ("get_ads_campaign", "One Ads campaign for the linked account."),
+        ("list_ads_ad_sets", "List Ads ad sets (placements + audience) for the linked account."),
         ("get_ads_report", "Ads performance report."),
         ("get_ads_billing", "Ads billing / balance snapshot."),
+        ("list_ads_team", "Ads account team roles (never names or contacts)."),
+        ("get_ads_account", "Linked Ads account summary: status, currency, verification, role."),
         ("get_community_pulse", "Public community groups pulse for strategy (no message quotes)."),
         ("get_audience_insights", "Rounded HIMMIH TRIP audience totals (groups of 20+)."),
     )

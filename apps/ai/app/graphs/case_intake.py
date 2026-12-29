@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 import re
 from typing import Any, Literal, TypedDict
 from uuid import UUID
@@ -10,6 +11,7 @@ from pydantic import ValidationError
 
 from app.core.answer_text import strip_cv_loading_narration
 from app.core.assistant_model import stream_assistant_answer
+from app.core.input_safety import SAFE_VISA_REFUSAL, contains_visa_approval_claim, detect_injection
 from app.core.repeat_memory import needs_regulation_lookup
 from app.graphs.capabilities import answer_for_agent, is_capability_ask
 from app.schemas.agent import AgentAnswer, AgentName, ConfidenceLevel
@@ -17,6 +19,8 @@ from app.tools.base import AtomicTool, ToolContext
 from app.tools.documents import ExtractDocumentTool, RequestDocumentTool
 from app.tools.escalate import EscalateToHumanTool
 from app.tools.regulations import SearchRegulationsTool
+
+logger = logging.getLogger(__name__)
 
 
 class CaseIntakeState(TypedDict, total=False):
@@ -233,16 +237,34 @@ async def run_intake_turn(
                 "agent": agent.value,
             }
             return state
-        state["answer"] = {
+        # Fase 0, C-7: the model's answer on the normal path gets the same
+        # envelope validation the legal path already had. A refusal or a
+        # visa-approval claim in free text never reaches the member as-is.
+        hits = detect_injection(question)
+        if hits:
+            logger.warning("panfilo.injection_signals", extra={"signals": hits})
+        raw_answer = {
             "text": strip_cv_loading_narration(spoken["text"].strip()),
             "citations": [],
             "confidence": ConfidenceLevel.LOW.value,
             "jurisdiction": jurisdiction or None,
             "requires_human_review": False,
             "visa_approval_claimed": False,
-            "from_model": True,
             "agent": agent.value,
         }
+        answer = validate_answer_envelope(raw_answer, agent)
+        if contains_visa_approval_claim(answer.text):
+            answer = AgentAnswer(
+                agent=agent,
+                text=SAFE_VISA_REFUSAL,
+                citations=[],
+                confidence=ConfidenceLevel.UNKNOWN,
+                jurisdiction=jurisdiction or None,
+                requires_human_review=True,
+                refusal_reason="visa_approval_claim",
+                visa_approval_claimed=False,
+            )
+        state["answer"] = {**answer.model_dump(mode="json"), "from_model": True}
         state["errors"] = errors
         return state
     search = await search_regulations.run(

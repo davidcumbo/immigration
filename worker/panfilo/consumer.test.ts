@@ -107,4 +107,110 @@ describe("panfilo queue consumer", () => {
     expect(retry).not.toHaveBeenCalled();
     expect(posted.some((row) => row.type === "agent_response")).toBe(true);
   });
+
+  // Fase 0 (C-3): retries are finite — the last one ends the turn visibly.
+  it("fails the case visibly when retries are exhausted instead of dying silent", async () => {
+    const { posted, ack, retry, env } = harness(503);
+    const batch = {
+      queue: "panfilo-ai-chat-realtime",
+      messages: [{ id: "m1", body: chatEvent(), attempts: 10, ack, retry }],
+    };
+    await consumer.queue(batch as never, env as never);
+    expect(ack).toHaveBeenCalledOnce();
+    expect(retry).not.toHaveBeenCalled();
+    expect(posted.some((row) => row.type === "agent_error")).toBe(true);
+  });
+
+  it("keeps retrying below the limit", async () => {
+    const { posted, ack, retry, env } = harness(503);
+    const batch = {
+      queue: "panfilo-ai-chat-realtime",
+      messages: [{ id: "m1", body: chatEvent(), attempts: 3, ack, retry }],
+    };
+    await consumer.queue(batch as never, env as never);
+    expect(retry).toHaveBeenCalledOnce();
+    expect(ack).not.toHaveBeenCalled();
+    expect(posted).toEqual([]);
+  });
+
+  it("retries a poison event so it lands in the DLQ instead of being acked away", async () => {
+    const posted: Array<Record<string, unknown>> = [];
+    const ack = vi.fn();
+    const retry = vi.fn();
+    const error = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const env = {
+      CASE_SESSION: {
+        idFromName: (name: string) => name,
+        get: () => ({
+          fetch: async (_url: string, init?: RequestInit) => {
+            posted.push(JSON.parse(String(init?.body)) as Record<string, unknown>);
+            return new Response("ok");
+          },
+        }),
+      },
+    };
+    const batch = {
+      queue: "panfilo-ai-chat-realtime",
+      messages: [{ id: "m1", body: { version: 1, event_id: "x" }, ack, retry }],
+    };
+    await consumer.queue(batch as never, env as never);
+    expect(retry).toHaveBeenCalledOnce();
+    expect(ack).not.toHaveBeenCalled();
+    expect(posted).toEqual([]);
+    expect(error).toHaveBeenCalledWith(expect.stringContaining("panfilo_queue_poison"));
+    error.mockRestore();
+  });
+
+  it("notifies the case from a dead letter and acks it", async () => {
+    const posted: Array<Record<string, unknown>> = [];
+    const ack = vi.fn();
+    const retry = vi.fn();
+    const env = {
+      CASE_SESSION: {
+        idFromName: (name: string) => name,
+        get: () => ({
+          fetch: async (_url: string, init?: RequestInit) => {
+            posted.push(JSON.parse(String(init?.body)) as Record<string, unknown>);
+            return new Response("ok");
+          },
+        }),
+      },
+    };
+    const batch = {
+      queue: "panfilo-ai-chat-realtime-dlq",
+      messages: [{ id: "m1", body: chatEvent(), ack, retry }],
+    };
+    await consumer.queue(batch as never, env as never);
+    expect(ack).toHaveBeenCalledOnce();
+    expect(retry).not.toHaveBeenCalled();
+    expect(posted.some((row) => row.type === "agent_error")).toBe(true);
+  });
+
+  it("logs and acks a poison dead letter without looping", async () => {
+    const posted: Array<Record<string, unknown>> = [];
+    const ack = vi.fn();
+    const retry = vi.fn();
+    const error = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const env = {
+      CASE_SESSION: {
+        idFromName: (name: string) => name,
+        get: () => ({
+          fetch: async (_url: string, init?: RequestInit) => {
+            posted.push(JSON.parse(String(init?.body)) as Record<string, unknown>);
+            return new Response("ok");
+          },
+        }),
+      },
+    };
+    const batch = {
+      queue: "panfilo-ai-documents-dlq",
+      messages: [{ id: "m1", body: { version: 99 }, ack, retry }],
+    };
+    await consumer.queue(batch as never, env as never);
+    expect(ack).toHaveBeenCalledOnce();
+    expect(retry).not.toHaveBeenCalled();
+    expect(posted).toEqual([]);
+    expect(error).toHaveBeenCalledWith(expect.stringContaining("panfilo_dlq_poison"));
+    error.mockRestore();
+  });
 });
