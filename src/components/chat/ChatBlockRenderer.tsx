@@ -17,11 +17,14 @@ import {
   isChatBlock,
   type ChatBlock,
 } from "../../lib/chatBlocks";
+import { safeExternalHref } from "../../lib/safeUrl";
 
 function FileCard({ block }: { block: ChatBlock }) {
   const file = asFileBlock(block);
   if (!file) return null;
   const isPdf = file.mime_type === "application/pdf";
+  // Only an http(s) URL may leave the chat: anything else renders no link.
+  const downloadHref = safeExternalHref(file.download_url);
   return (
     <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-700 dark:bg-slate-900">
       <div className="text-xs font-semibold uppercase tracking-wide text-slate-500">
@@ -32,15 +35,17 @@ function FileCard({ block }: { block: ChatBlock }) {
         {file.filename}
         {file.size_bytes ? ` · ${formatBytes(file.size_bytes)}` : ""}
       </div>
-      <a
-        className="mt-3 inline-block rounded-lg bg-slate-900 px-3 py-1.5 text-sm font-medium text-white dark:bg-white dark:text-slate-900"
-        href={file.download_url}
-        target="_blank"
-        rel="noreferrer"
-        download={file.filename}
-      >
-        Descarregar
-      </a>
+      {downloadHref ? (
+        <a
+          className="mt-3 inline-block rounded-lg bg-slate-900 px-3 py-1.5 text-sm font-medium text-white dark:bg-white dark:text-slate-900"
+          href={safeExternalHref(file.download_url)}
+          target="_blank"
+          rel="noopener noreferrer"
+          download={file.filename}
+        >
+          Descarregar
+        </a>
+      ) : null}
     </div>
   );
 }
@@ -89,6 +94,8 @@ function StructuredTable({ block }: { block: ChatBlock }) {
 function SummaryCard({ block }: { block: ChatBlock }) {
   const card = asCardBlock(block);
   if (!card) return null;
+  // Only an http(s) URL may leave the chat: anything else renders no link.
+  const ctaHref = safeExternalHref(card.cta_url);
   return (
     <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-700 dark:bg-slate-900">
       <div className="font-medium">{card.title}</div>
@@ -105,12 +112,12 @@ function SummaryCard({ block }: { block: ChatBlock }) {
           <li key={i}>{line}</li>
         ))}
       </ul>
-      {card.cta_label && card.cta_url ? (
+      {card.cta_label && ctaHref ? (
         <a
           className="mt-3 inline-block text-sm font-medium underline"
-          href={card.cta_url}
+          href={safeExternalHref(card.cta_url)}
           target="_blank"
-          rel="noreferrer"
+          rel="noopener noreferrer"
         >
           {card.cta_label}
         </a>
