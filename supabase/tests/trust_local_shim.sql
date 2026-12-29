@@ -85,6 +85,13 @@ create table public.direct_messages (
   content text,
   created_at timestamptz default now()
 );
+create table public.direct_message_reactions (
+  message_id uuid not null references public.direct_messages (id) on delete cascade,
+  user_id uuid not null,
+  emoji text not null,
+  created_at timestamptz not null default now(),
+  primary key (message_id, user_id, emoji)
+);
 create table public.comments (
   id uuid primary key default gen_random_uuid(),
   post_id uuid references public.posts(id),

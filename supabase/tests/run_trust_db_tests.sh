@@ -101,5 +101,7 @@ apply 20261229310000_publicity_screen_gate.sql
 run_suite publicity_screen_gate.sql
 apply 20261229320000_group_reaction_gate.sql
 run_suite group_reaction_gate.sql
+apply 20261229330000_dm_reaction_gate.sql
+run_suite dm_reaction_gate.sql
 
 echo "ALL TRUST DATABASE TESTS PASSED"
