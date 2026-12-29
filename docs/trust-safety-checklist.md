@@ -24,8 +24,8 @@ After each merge: deploy the Workers that changed, then Pages `immi7`, then the 
 | 10 | Business job, legal, product, accommodation gates (#789) | tax ID, domain email, L3 legal, seller freeze |
 | 11 | R2 `w400` / `w1080` (#790) | feed and thumb siblings |
 | 12 | Staff trust board, including frozen topics (#791) | strikes, appeals, queue, shadowban, unfreeze |
-| 13 | Standing cache keys on sends and reads | `dm_sent`, content reach, Home refilter |
-| 14 | External video insert requires the signed Worker check | a direct post insert cannot skip the existence check |
+| 13 | Standing cache keys on sends and reads (#792) | `dm_sent`, content reach, Home refilter |
+| 14 | External video insert requires the signed Worker check (#793) | a direct post insert cannot skip the existence check |
 | 15 | Appeal form hides after the one appeal | account status |
 
 ## Production proof
@@ -39,4 +39,4 @@ After each merge: deploy the Workers that changed, then Pages `immi7`, then the 
 
 ## Still open
 
-The rebased stack starts at #779 on current `main`. #788 through #791 are green. The standing cache keys are open as #792. The signed video check and the appeal-form hide stay local until #792 is green. Nothing in this list is in production. `TRUST_JOBS` stays off until its migration is applied and the flag is turned on. `FEED_COUNTER_FLUSH` is already on.
+The rebased stack starts at #779 on current `main`. #788 through #792 are green. #793 is open on top of #792. The appeal-form hide is the last local slice and stays unpushed until #793 is green. Nothing in this list is in production. `TRUST_JOBS` stays off until its migration is applied and the flag is turned on. `FEED_COUNTER_FLUSH` is already on.
