@@ -15,6 +15,7 @@ import { cn, extractExternalVideoUrl, formatRelativeTime } from '../lib/utils';
 import { formatCount } from '../lib/formatCount';
 import { externalVideoIdOf, externalVideoStill } from '../lib/externalVideo';
 import { ExternalVideoPlayer } from './video/ExternalVideoPlayer';
+import { FeedVideoPreview } from './video/FeedVideoPreview';
 import { REPORT_REASONS } from '../lib/reportReasons';
 import { markNotInterested } from '../lib/recommendations/client';
 import { recordRecEvent } from '../lib/recommendations/signals';
@@ -972,20 +973,7 @@ const PostCardImpl: React.FC<{
             onClick={() => setShowVideoModal(true)}
             className="w-full h-full bg-black overflow-hidden relative cursor-pointer group/video"
           >
-            <img
-              src={mediaSrc(videoId ? externalVideoStill(videoId, 'hq') : undefined)}
-              alt={post.title || ''}
-              className="w-full h-full object-cover opacity-80 group-hover/video:opacity-100 transition-opacity"
-              referrerPolicy="no-referrer"
-              loading={priority ? 'eager' : 'lazy'}
-              fetchPriority={priority ? 'high' : 'auto'}
-              decoding="async"
-            />
-            <div className="absolute inset-0 bg-black/30 group-hover/video:bg-black/15 transition-colors flex items-center justify-center">
-              <div className="w-14 h-14 rounded-full bg-accent text-accent-foreground flex items-center justify-center group-hover/video:scale-110 transition-transform">
-                <Play size={22} fill="currentColor" className="ml-1" />
-              </div>
-            </div>
+            <FeedVideoPreview videoId={videoId} title={post.title || ''} priority={priority} />
           </div>
         ) : hasSlides ? (
           /* Cover first, then the slides — swipe horizontally without leaving the feed.

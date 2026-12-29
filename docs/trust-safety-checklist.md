@@ -34,6 +34,7 @@ After each merge: deploy the Workers that changed, then Pages `immi7`, then the 
 | 20 | A frozen topic costs its owner the right to create topics | topic owner score |
 | 21 | A finished consultation is rated before the next booking; a low average is queued | consultation rating |
 | 22 | A chat-app payment redirect is queued; dating cards carry no specialist badge | payment redirect and dating badge |
+| 23 | Feed video keeps the still and a muted preview of at most 10 seconds | feed video preview |
 
 ## Production proof
 

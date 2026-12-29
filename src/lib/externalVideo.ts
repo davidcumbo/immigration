@@ -91,13 +91,19 @@ export function externalVideoStillSrcSet(id: string): string {
  * The embedded player. Pressing play is what creates it, so it starts playing at once; no
  * related videos from other channels at the end; no annotations; inline on iPhone.
  */
-export function externalVideoEmbedUrl(id: string, options: { autoplay?: boolean } = {}): string {
+export function externalVideoEmbedUrl(id: string, options: { autoplay?: boolean; preview?: boolean } = {}): string {
   const params = new URLSearchParams({
     rel: '0',
     playsinline: '1',
     iv_load_policy: '3',
     modestbranding: '1',
   });
-  if (options.autoplay) params.set('autoplay', '1');
+  if (options.autoplay || options.preview) params.set('autoplay', '1');
+  if (options.preview) {
+    params.set('mute', '1');
+    params.set('controls', '0');
+    params.set('end', '10');
+    params.set('vq', 'medium');
+  }
   return `https://www.youtube.com/embed/${id}?${params.toString()}`;
 }

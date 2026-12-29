@@ -2,10 +2,15 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.462** |
-| **Name** | **Chat-app payment redirects go to review** |
+| **Version** | **1.0.463** |
+| **Name** | **Feed video preview** |
 | **Declared** | 2026-12-29
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
+
+## 1.0.463 — Feed video preview
+
+- A video post in the feed keeps its still and may play a muted preview of at most 10 seconds
+- The full player still opens only on click
 
 ## 1.0.462 — Chat-app payment redirects go to review
 
