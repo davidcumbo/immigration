@@ -99,5 +99,7 @@ apply 20261229300000_article_review.sql
 run_suite article_review.sql
 apply 20261229310000_publicity_screen_gate.sql
 run_suite publicity_screen_gate.sql
+apply 20261229320000_group_reaction_gate.sql
+run_suite group_reaction_gate.sql
 
 echo "ALL TRUST DATABASE TESTS PASSED"

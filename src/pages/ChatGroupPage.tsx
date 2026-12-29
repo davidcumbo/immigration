@@ -83,7 +83,7 @@ import { ConfirmDialog } from '../components/ui/ConfirmDialog';
 import { useLanguage } from '../lib/LanguageContext';
 import { formatCount } from '../lib/formatCount';
 import { supabase } from '../lib/supabase';
-import { WorkerApiError, groupMessageApi, topicCloseApi, topicExclusionApi, topicMuteApi } from '../lib/socialApi';
+import { WorkerApiError, describeSocialError, groupMessageApi, topicCloseApi, topicExclusionApi, topicMuteApi } from '../lib/socialApi';
 import { getNationalityLabel } from '../lib/communityGeo';
 import { communityGroupDisplayName } from '../lib/communityGroupLabel';
 import { flagEmojiToCountryCode } from '../lib/flagEmoji';
@@ -2005,28 +2005,18 @@ export function ChatGroupPage() {
     if (!userId || !MESSAGE_REACTIONS.includes(emoji as typeof MESSAGE_REACTIONS[number])) return;
     const message = messages.find((item) => item.id === messageId);
     if (!message) return;
-    const mine = (message.reactions ?? []).filter((reaction) => reaction.users.includes(userId));
-    const already = mine.some((reaction) => reaction.emoji === emoji);
-    if (already) {
-      const { error } = await supabase.from('message_reactions').delete().eq('message_id', messageId).eq('user_id', userId).eq('emoji', emoji);
-      if (error) {
-        addToast(t('groupReactionFailed') || 'Não foi possível reagir.', 'error');
-        return;
-      }
-    } else {
-      /* One emoji per person: clear any prior reaction before inserting. */
-      if (mine.length > 0) {
-        const { error } = await supabase.from('message_reactions').delete().eq('message_id', messageId).eq('user_id', userId);
-        if (error) {
-          addToast(t('groupReactionFailed') || 'Não foi possível reagir.', 'error');
-          return;
-        }
-      }
-      const { error } = await supabase.from('message_reactions').insert({ message_id: messageId, user_id: userId, emoji });
-      if (error) {
-        addToast(t('groupReactionFailed') || 'Não foi possível reagir.', 'error');
-        return;
-      }
+    try {
+      await groupMessageApi.react(messageId, emoji);
+    } catch (error) {
+      addToast(
+        describeSocialError(
+          error,
+          t('groupReactionFailed') || 'Não foi possível reagir.',
+          t('accountLockedApi'),
+        ),
+        'error',
+      );
+      return;
     }
     setMessages((current) => current.map((item) => (
       item.id === messageId ? { ...item, reactions: withToggledReaction(item.reactions, emoji, userId) } : item

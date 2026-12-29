@@ -3746,6 +3746,105 @@ describe('Direct message reactions', () => {
   });
 });
 
+describe('Group message reactions (trust gates)', () => {
+  const reactEnv = {
+    SUPABASE_URL: 'https://db.test',
+    SUPABASE_ANON_KEY: 'anon-key',
+    RATE_LIMITER: allowingRateLimiter,
+  } as any;
+
+  const MESSAGE_ID = '66666666-6666-6666-6666-666666666666';
+
+  function stubGroupReactFetch(opts: {
+    userId?: string | null;
+    mine?: { emoji: string; created_at: string }[];
+    insertStatus?: number;
+    insertErrorBody?: unknown;
+    trustSnapshot?: { level?: number; restricted_comment?: boolean } | null;
+  } = {}) {
+    const calls: { url: string; method: string; body?: string }[] = [];
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      const method = init?.method ?? 'GET';
+      calls.push({ url, method, body: init?.body ? String(init.body) : undefined });
+      if (url.includes('/auth/v1/user')) {
+        return opts.userId ? Response.json({ id: opts.userId }) : new Response(JSON.stringify({}), { status: 401 });
+      }
+      if (url.includes('/rest/v1/rpc/trust_my_snapshot')) {
+        if (opts.trustSnapshot === null) {
+          return new Response(JSON.stringify({ message: 'missing' }), { status: 500 });
+        }
+        return Response.json({
+          level: opts.trustSnapshot?.level ?? 1,
+          restricted_dm: false,
+          restricted_comment: opts.trustSnapshot?.restricted_comment ?? false,
+          restricted_post: false,
+          strikes: 0,
+        });
+      }
+      if (method === 'GET' && url.includes('/rest/v1/message_reactions')) {
+        return Response.json(opts.mine ?? []);
+      }
+      if (method === 'DELETE' && url.includes('/rest/v1/message_reactions')) {
+        return new Response(null, { status: 204 });
+      }
+      if (method === 'POST' && url.includes('/rest/v1/message_reactions')) {
+        if (opts.insertStatus && opts.insertStatus >= 400) {
+          return new Response(JSON.stringify(opts.insertErrorBody ?? {}), { status: opts.insertStatus });
+        }
+        return new Response(null, { status: 201 });
+      }
+      throw new Error(`Unexpected fetch: ${method} ${url}`);
+    }));
+    return calls;
+  }
+
+  const post = (body: unknown, token: string | null = TEST_JWT) =>
+    worker.fetch(
+      new Request('https://example.test/api/social/group-message-react', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+        body: JSON.stringify(body),
+      }),
+      reactEnv,
+      { waitUntil: vi.fn() } as any,
+    );
+
+  it('rejects unauthenticated reacts', async () => {
+    const calls = stubGroupReactFetch({ userId: null });
+    const response = await post({ messageId: MESSAGE_ID, emoji: '👍' }, null);
+    expect(response.status).toBe(401);
+    expect(calls.some((c) => c.url.includes('/rest/v1/message_reactions'))).toBe(false);
+  });
+
+  it('refuses a reaction when comments are restricted', async () => {
+    const calls = stubGroupReactFetch({ userId: 'user-1', trustSnapshot: { level: 2, restricted_comment: true } });
+    const response = await post({ messageId: MESSAGE_ID, emoji: '👍' });
+    const body = await response.json() as { code: string };
+    expect(response.status).toBe(403);
+    expect(body.code).toBe('TRUST_RESTRICTED');
+    expect(calls.some((c) => c.url.includes('/rest/v1/message_reactions'))).toBe(false);
+  });
+
+  it('refuses a reaction when standing cannot be read', async () => {
+    const calls = stubGroupReactFetch({ userId: 'user-1', trustSnapshot: null });
+    const response = await post({ messageId: MESSAGE_ID, emoji: '👍' });
+    const body = await response.json() as { code: string };
+    expect(response.status).toBe(403);
+    expect(body.code).toBe('TRUST_RESTRICTED');
+    expect(calls.some((c) => c.url.includes('/rest/v1/message_reactions'))).toBe(false);
+  });
+
+  it('lets a new account react when comments are open', async () => {
+    const calls = stubGroupReactFetch({ userId: 'user-1', mine: [], trustSnapshot: { level: 0 } });
+    const response = await post({ messageId: MESSAGE_ID, emoji: '👍' });
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ success: true, state: true });
+    const insert = calls.find((c) => c.method === 'POST' && c.url.includes('/rest/v1/message_reactions'));
+    expect(JSON.parse(insert!.body!)).toEqual({ message_id: MESSAGE_ID, user_id: 'user-1', emoji: '👍' });
+  });
+});
+
 describe('Audio post writes (trust gates)', () => {
   const audioEnv = {
     SUPABASE_URL: 'https://db.test',

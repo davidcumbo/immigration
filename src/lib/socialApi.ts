@@ -240,6 +240,9 @@ export interface GroupMessageSendIntent {
 /** Worker-mediated community/group chat send — see worker/index.ts handleGroupMessageCreate. */
 export const groupMessageApi = {
   send: (intent: GroupMessageSendIntent) => authedWorkerPost<MessageSendResult>('/api/social/group-message', intent),
+  /** Toggle a reaction on a group message (Worker → message_reactions). */
+  react: (messageId: string, emoji: string) =>
+    authedWorkerPost<{ success: true; state: boolean }>('/api/social/group-message-react', { messageId, emoji }),
 };
 
 export const topicExclusionApi = {
