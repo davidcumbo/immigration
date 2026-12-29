@@ -158,6 +158,36 @@ describe('story and Short finish trust gate', () => {
   });
 });
 
+describe('story upload part trust gate', () => {
+  it('refuses a story part from a new account before reading storage', async () => {
+    const calls = stubPublishFetch({
+      level: 0,
+      restricted_dm: false,
+      restricted_comment: false,
+      restricted_post: false,
+      strikes: 0,
+    });
+    const response = await worker.fetch(
+      new Request(`https://example.test/api/stories/upload/part?upload_id=${STORY_ID}&part=1`, {
+        method: 'PUT',
+        headers: { Authorization: `Bearer ${TEST_JWT}` },
+        body: new Uint8Array([1, 2, 3]),
+      }),
+      {
+        SUPABASE_URL: 'https://db.test',
+        SUPABASE_ANON_KEY: 'anon-key',
+        RATE_LIMITER: allowingRateLimiter,
+        MEDIA: { resumeMultipartUpload: () => { throw new Error('storage must not accept a part before the trust gate'); } },
+      } as any,
+      { waitUntil: vi.fn() } as any,
+    );
+    const body = await response.json() as { code: string };
+    expect(response.status).toBe(403);
+    expect(body.code).toBe('TRUST_L0_PUBLISH');
+    expect(calls.some((url) => url.includes('turismo_story_uploads'))).toBe(false);
+  });
+});
+
 describe('story publish trust gate', () => {
   it('refuses a restricted account before reading the video', async () => {
     const calls = stubPublishFetch({

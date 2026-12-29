@@ -2,10 +2,15 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.479** |
-| **Name** | **A direct-message reaction obeys standing** |
+| **Version** | **1.0.480** |
+| **Name** | **An upload part waits for standing** |
 | **Declared** | 2026-12-29
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
+
+## 1.0.480 — An upload part waits for standing
+
+- A story or Short upload part checks standing first
+- A new or restricted account cannot keep sending video bytes
 
 ## 1.0.479 — A direct-message reaction obeys standing
 
