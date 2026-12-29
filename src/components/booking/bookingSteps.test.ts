@@ -9,6 +9,7 @@ function service(videoMode: ServicePublic['videoMode']): ServicePublic {
     description: '',
     includes: [],
     requirements: [],
+    excludes: [],
     sessionMinutes: 60,
     turnaroundValue: null,
     turnaroundUnit: null,

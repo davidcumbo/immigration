@@ -19,6 +19,7 @@ const BASE: ServicePublic = {
   description: '',
   includes: [],
   requirements: [],
+    excludes: [],
   sessionMinutes: 90,
   turnaroundValue: 2,
   turnaroundUnit: 'weeks',

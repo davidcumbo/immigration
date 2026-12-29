@@ -28,6 +28,7 @@ export interface ServiceFields {
   description: string;
   includes: string[];
   requirements: string[];
+  excludes: string[];
   sessionMinutes: SessionMinutes;
   turnaroundValue: number | null;
   turnaroundUnit: TurnaroundUnit | null;
@@ -86,6 +87,7 @@ const PAYLOAD_KEYS: Record<keyof ServiceFields, string> = {
   description: 'description',
   includes: 'includes',
   requirements: 'requirements',
+  excludes: 'excludes',
   sessionMinutes: 'session_minutes',
   turnaroundValue: 'turnaround_value',
   turnaroundUnit: 'turnaround_unit',
@@ -96,7 +98,7 @@ const PAYLOAD_KEYS: Record<keyof ServiceFields, string> = {
   paused: 'paused',
 };
 export const SERVICE_FIELDS: readonly (keyof ServiceFields)[] = [
-  'title', 'description', 'includes', 'requirements', 'sessionMinutes', 'turnaroundValue', 'turnaroundUnit',
+  'title', 'description', 'includes', 'requirements', 'excludes', 'sessionMinutes', 'turnaroundValue', 'turnaroundUnit',
   'price', 'currency', 'confirmation', 'videoMode', 'paused',
 ];
 
@@ -109,6 +111,7 @@ export const SERVICE_FIELD_ERROR_KEYS: Record<keyof ServiceFields, string> = {
   description: 'serviceErrorDescription',
   includes: 'serviceErrorIncludes',
   requirements: 'serviceErrorRequirements',
+  excludes: 'serviceErrorExcludes',
   sessionMinutes: 'serviceErrorSession',
   turnaroundValue: 'serviceErrorTurnaround',
   turnaroundUnit: 'serviceErrorTurnaround',
@@ -133,6 +136,7 @@ export function parseServicePublic(raw: unknown): ServicePublic {
   const { id, title, description, session_minutes: sessionMinutes, turnaround_value: turnaroundValue, price, currency, paused, bookable } = raw;
   const includes = raw.includes === undefined ? [] : raw.includes;
   const requirements = raw.requirements === undefined ? [] : raw.requirements;
+  const excludes = raw.excludes === undefined ? [] : raw.excludes;
   const turnaroundUnit = raw.turnaround_unit === null ? null : wireOneOf(TURNAROUND_UNITS, raw.turnaround_unit);
   const confirmation = wireOneOf(CONFIRMATIONS, raw.confirmation);
   const videoMode = wireOneOf(VIDEO_MODES, raw.video_mode);
@@ -142,6 +146,7 @@ export function parseServicePublic(raw: unknown): ServicePublic {
   if (typeof description !== 'string') throw wireShapeError(name, 'description');
   if (!Array.isArray(includes) || includes.some((item) => typeof item !== 'string')) throw wireShapeError(name, 'includes');
   if (!Array.isArray(requirements) || requirements.some((item) => typeof item !== 'string')) throw wireShapeError(name, 'requirements');
+  if (!Array.isArray(excludes) || excludes.some((item) => typeof item !== 'string')) throw wireShapeError(name, 'excludes');
   if (!isSessionMinutes(sessionMinutes)) throw wireShapeError(name, 'session_minutes');
   if (!isWireIntegerOrNull(turnaroundValue)) throw wireShapeError(name, 'turnaround_value');
   if (turnaroundUnit === undefined) throw wireShapeError(name, 'turnaround_unit');
@@ -155,7 +160,7 @@ export function parseServicePublic(raw: unknown): ServicePublic {
   // Directory rows are read straight from the table and carry no `bookable`: absent means unknown.
   if (bookable !== undefined && bookable !== null && typeof bookable !== 'boolean') throw wireShapeError(name, 'bookable');
   return {
-    id, title, description, includes: includes as string[], requirements: requirements as string[], sessionMinutes,
+    id, title, description, includes: includes as string[], requirements: requirements as string[], excludes: excludes as string[], sessionMinutes,
     turnaroundValue, turnaroundUnit, price, currency, confirmation, videoMode, status, paused,
     bookable: typeof bookable === 'boolean' ? bookable : null,
   };
@@ -336,6 +341,9 @@ export function validateServiceInput(
   }
   if (input.requirements !== undefined && !serviceTextListOk(input.requirements)) {
     errors.requirements = SERVICE_FIELD_ERROR_KEYS.requirements;
+  }
+  if (input.excludes !== undefined && !serviceTextListOk(input.excludes)) {
+    errors.excludes = SERVICE_FIELD_ERROR_KEYS.excludes;
   }
   if (input.sessionMinutes !== undefined && !isSessionMinutes(input.sessionMinutes)) {
     errors.sessionMinutes = SERVICE_FIELD_ERROR_KEYS.sessionMinutes;

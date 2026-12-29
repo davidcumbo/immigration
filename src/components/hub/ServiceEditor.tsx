@@ -170,6 +170,17 @@ export function ServiceEditor({ service, myServices, onClose }: {
           </OfferField>
           <p className="hubd-offer-hint">{t('helpIncludes')}</p>
           <FormError message={messageFor('includes')} />
+          <OfferField label={t('serviceExcludes')}>
+            <textarea
+              className="dash-textarea"
+              rows={3}
+              aria-invalid={messageFor('excludes') ? true : undefined}
+              value={draft.excludesText}
+              onChange={(event) => edit({ excludesText: event.target.value })}
+            />
+          </OfferField>
+          <p className="hubd-offer-hint">{t('helpExcludes')}</p>
+          <FormError message={messageFor('excludes')} />
           <OfferField label={t('requirements')}>
             <textarea
               className="dash-textarea"

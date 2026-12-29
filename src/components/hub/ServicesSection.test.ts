@@ -74,6 +74,7 @@ function owner(overrides: Partial<ServiceOwner> = {}): ServiceOwner {
     description: '',
     includes: [],
     requirements: [],
+    excludes: [],
     sessionMinutes: 60,
     turnaroundValue: null,
     turnaroundUnit: null,

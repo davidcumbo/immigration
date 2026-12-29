@@ -89,5 +89,7 @@ apply 20261229250000_topic_mute.sql
 run_suite topic_mute.sql
 apply 20261229260000_post_link_review.sql
 run_suite post_link_review.sql
+apply 20261229270000_legal_service_excludes.sql
+run_suite legal_service_excludes.sql
 
 echo "ALL TRUST DATABASE TESTS PASSED"

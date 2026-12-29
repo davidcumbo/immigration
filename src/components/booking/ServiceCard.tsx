@@ -126,6 +126,22 @@ export function ServiceCard(props: ServiceCardProps) {
       <article className={shell}>
         {header}
         {description}
+        {service.includes.length > 0 && (
+          <div>
+            <p className="ui-field-label ui-field-label--inline">{t('serviceIncludes')}</p>
+            <ul className="ui-row-desc list-disc pl-5">
+              {service.includes.map((item) => <li key={item}>{item}</li>)}
+            </ul>
+          </div>
+        )}
+        {service.excludes.length > 0 && (
+          <div>
+            <p className="ui-field-label ui-field-label--inline">{t('serviceExcludes')}</p>
+            <ul className="ui-row-desc list-disc pl-5">
+              {service.excludes.map((item) => <li key={item}>{item}</li>)}
+            </ul>
+          </div>
+        )}
         <div className="flex flex-wrap gap-2">{badges}</div>
         {props.notice && <p className="ui-row-desc">{props.notice}</p>}
         <div className="flex flex-wrap gap-2">

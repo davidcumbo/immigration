@@ -16,7 +16,7 @@ import { BusinessServices } from './BusinessServices';
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 
 const service = (id: string, title: string, description: string): ServicePublic => ({
-  id, title, description, includes: [], requirements: [], sessionMinutes: 30, turnaroundValue: 3, turnaroundUnit: 'days', price: 0, currency: null,
+  id, title, description, includes: [], requirements: [], excludes: [], sessionMinutes: 30, turnaroundValue: 3, turnaroundUnit: 'days', price: 0, currency: null,
   confirmation: 'manual', videoMode: 'optional', paused: false, status: 'active', bookable: true,
 });
 

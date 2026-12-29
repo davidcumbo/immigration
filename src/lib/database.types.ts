@@ -15610,6 +15610,7 @@ export type Database = {
           description: string
           duration: string | null
           id: string
+          excludes: string[]
           includes: string[]
           moderated_at: string | null
           moderated_by: string | null
@@ -15639,6 +15640,7 @@ export type Database = {
           currency?: string | null
           description?: string
           duration?: string | null
+          excludes?: string[]
           id?: string
           includes?: string[]
           moderated_at?: string | null
@@ -15667,6 +15669,7 @@ export type Database = {
           currency?: string | null
           description?: string
           duration?: string | null
+          excludes?: string[]
           id?: string
           includes?: string[]
           moderated_at?: string | null
