@@ -5886,7 +5886,7 @@ async function handleUploadInner(request: Request, env: Env, origin: string): Pr
     const refused = await refuseIfCannotMessage(userId, token, env);
     if (refused) return refused;
   }
-  if (bucket === "group-images" || bucket === "message-images") {
+  if (bucket === "group-images" || bucket === "message-images" || bucket === "audios") {
     const refused = await refuseIfCannotComment(userId, token, env);
     if (refused) return refused;
   }
