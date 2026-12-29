@@ -83,7 +83,7 @@ import { ConfirmDialog } from '../components/ui/ConfirmDialog';
 import { useLanguage } from '../lib/LanguageContext';
 import { formatCount } from '../lib/formatCount';
 import { supabase } from '../lib/supabase';
-import { WorkerApiError, groupMessageApi, topicExclusionApi, topicMuteApi } from '../lib/socialApi';
+import { WorkerApiError, groupMessageApi, topicCloseApi, topicExclusionApi, topicMuteApi } from '../lib/socialApi';
 import { getNationalityLabel } from '../lib/communityGeo';
 import { communityGroupDisplayName } from '../lib/communityGroupLabel';
 import { flagEmojiToCountryCode } from '../lib/flagEmoji';
@@ -201,6 +201,7 @@ interface Topic {
   creator_name?: string;
   creator_avatar?: string;
   frozen_at?: string | null;
+  closed_at?: string | null;
 }
 
 /** Voice notes: shared path in `src/lib/voiceNote.ts` + `useVoiceNoteRecorder` (same 120s / 2MB). */
@@ -1850,6 +1851,8 @@ export function ChatGroupPage() {
         addToast(t('groupTopicExcluded'), 'error');
       } else if (err instanceof WorkerApiError && err.code === 'TOPIC_MUTED') {
         addToast(t('groupTopicMuted'), 'error');
+      } else if (err instanceof WorkerApiError && err.code === 'TOPIC_CLOSED') {
+        addToast(t('groupTopicClosed'), 'error');
       } else {
         addToast(t('groupMessageSendFailed') || 'Não foi possível enviar a mensagem. Tente de novo.', 'error');
       }
@@ -1933,6 +1936,20 @@ export function ChatGroupPage() {
       addToast(muted ? t('groupMuteTopicDone') : t('groupUnmuteTopicDone'), 'success');
     } catch (err) {
       console.error('Error changing a topic mute:', err);
+      addToast(t('groupActionNotAllowed') || 'Não tem permissão para fazer isto.', 'error');
+    }
+  };
+
+  const handleCloseTopic = async (closed: boolean) => {
+    if (!currentTopicId || currentTopicId === 'general') return;
+    try {
+      await topicCloseApi.set(currentTopicId, closed);
+      setTopics((current) => current.map((topic) => (
+        topic.id === currentTopicId ? { ...topic, closed_at: closed ? new Date().toISOString() : null } : topic
+      )));
+      addToast(closed ? t('groupCloseTopicDone') : t('groupReopenTopicDone'), 'success');
+    } catch (err) {
+      console.error('Error changing whether the topic is closed:', err);
       addToast(t('groupActionNotAllowed') || 'Não tem permissão para fazer isto.', 'error');
     }
   };
@@ -2744,6 +2761,17 @@ export function ChatGroupPage() {
                                       <p className="text-error px-4 py-2 text-sm font-semibold">{pinError}</p>
                                     )}
 
+                                    {activeTopic.id !== 'general' && (isAdmin || (currentUserId && activeTopic.created_by === currentUserId)) && (
+                                      <GroupRow
+                                        icon={Lock}
+                                        label={activeTopic.closed_at ? t('groupReopenTopic') : t('groupCloseTopic')}
+                                        onClick={() => {
+                                          setShowChatHeaderMenu(false);
+                                          void handleCloseTopic(!activeTopic.closed_at);
+                                        }}
+                                      />
+                                    )}
+
                                     {/* Topic Deletion ONLY for Topic Creator / Admin */}
                                     {activeTopic.id !== 'general' && (isAdmin || (currentUserId && activeTopic.created_by === currentUserId)) && (
                                       <GroupRow
@@ -3248,6 +3276,11 @@ export function ChatGroupPage() {
                     {topics.find((topic) => topic.id === currentTopicId)?.frozen_at && (
                       <p role="status" className="px-3 py-2 text-sm text-muted-foreground">
                         {t('groupTopicFrozen') || 'Este tema está congelado para revisão.'}
+                      </p>
+                    )}
+                    {topics.find((topic) => topic.id === currentTopicId)?.closed_at && (
+                      <p role="status" className="px-3 py-2 text-sm text-muted-foreground">
+                        {t('groupTopicClosed')}
                       </p>
                     )}
                     <div

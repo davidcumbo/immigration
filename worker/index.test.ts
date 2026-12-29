@@ -3729,6 +3729,7 @@ describe('Group chat message writes (production hardening)', () => {
     topicFrozen?: boolean;
     topicExcluded?: boolean;
     topicMuted?: boolean;
+    topicClosed?: boolean;
   } = {}) {
     const calls: { url: string; method: string; body?: string }[] = [];
     vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -3749,6 +3750,9 @@ describe('Group chat message writes (production hardening)', () => {
       }
       if (url.includes('/rest/v1/rpc/topic_member_muted')) {
         return Response.json(opts.topicMuted ?? false);
+      }
+      if (url.includes('/rest/v1/rpc/topic_is_closed')) {
+        return Response.json(opts.topicClosed ?? false);
       }
       if (method === 'POST' && url.includes('/rest/v1/')) {
         if (opts.insertStatus && opts.insertStatus >= 400) {
@@ -3853,6 +3857,15 @@ describe('Group chat message writes (production hardening)', () => {
     const body = await response.json() as { code: string };
     expect(response.status).toBe(403);
     expect(body.code).toBe('TOPIC_EXCLUDED');
+    expect(calls.some((c) => c.url.includes('/rest/v1/messages'))).toBe(false);
+  });
+
+  it('refuses a message in a closed topic without writing', async () => {
+    const calls = stubGroupFetch({ userId: 'user-1', topicClosed: true });
+    const response = await post('/api/social/group-message', { groupId: GROUP_ID, topicId: TOPIC_ID, text: 'oi', type: 'text' });
+    const body = await response.json() as { code: string };
+    expect(response.status).toBe(423);
+    expect(body.code).toBe('TOPIC_CLOSED');
     expect(calls.some((c) => c.url.includes('/rest/v1/messages'))).toBe(false);
   });
 

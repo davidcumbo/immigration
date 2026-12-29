@@ -91,5 +91,7 @@ apply 20261229260000_post_link_review.sql
 run_suite post_link_review.sql
 apply 20261229270000_legal_service_excludes.sql
 run_suite legal_service_excludes.sql
+apply 20261229280000_topic_close.sql
+run_suite topic_close.sql
 
 echo "ALL TRUST DATABASE TESTS PASSED"

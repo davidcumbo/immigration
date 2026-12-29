@@ -145,6 +145,7 @@ run_suite community_groups_links.sql "ALL COMMUNITY GROUP LINK TESTS PASSED"
 # The group moderation policies must be safe to apply twice.
 "${PSQL[@]}" "$PLATFORM_TEST_DATABASE_URL" -f "$MIG/20261009260000_group_moderation_deletes.sql" >/dev/null
 "${PSQL[@]}" "$PLATFORM_TEST_DATABASE_URL" -f "$MIG/20261229220000_topic_owner_delete_message.sql" >/dev/null
+"${PSQL[@]}" "$PLATFORM_TEST_DATABASE_URL" -f "$MIG/20261229280000_topic_close.sql" >/dev/null
 run_suite group_moderation.sql "ALL GROUP MODERATION TESTS PASSED"
 # The moderation record moves decisions already written on posts, so it runs after the suites above:
 # on committed legacy rows (which they must never see) written the way production wrote them.

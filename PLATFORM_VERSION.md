@@ -2,10 +2,15 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.470** |
-| **Name** | **A legal service lists what it excludes** |
+| **Version** | **1.0.471** |
+| **Name** | **A topic owner can close the topic** |
 | **Declared** | 2026-12-29
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
+
+## 1.0.471 — A topic owner can close the topic
+
+- The person who created a topic can close it and open it again
+- A closed topic stays readable, and nobody writes in it
 
 ## 1.0.470 — A legal service lists what it excludes
 

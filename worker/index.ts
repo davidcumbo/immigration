@@ -3237,6 +3237,39 @@ async function handlePostLinkReview(request: Request, env: Env, ctx: ExecutionCo
   return json({ ok: true, queued: true });
 }
 
+async function handleTopicClose(request: Request, env: Env): Promise<Response> {
+  const token = getBearerToken(request);
+  const userId = await getUserId(token, env);
+  if (!userId || !token) return json({ error: "Invalid or expired session.", code: "UNAUTHORIZED" }, 401);
+  if (!(await allowRateLimit(userId, "topic-close", 60, 20, env))) {
+    return json({ error: "Too many requests.", code: "RATE_LIMITED" }, 429, { "Retry-After": "60" });
+  }
+  let body: Record<string, unknown>;
+  try {
+    body = await readBoundedJson<Record<string, unknown>>(request, 512);
+  } catch (error) {
+    return json(
+      { error: error instanceof RangeError ? "Request body too large." : "Invalid request body.", code: "INVALID_INPUT" },
+      error instanceof RangeError ? 413 : 400,
+    );
+  }
+  const topicId = body.topicId;
+  if (typeof topicId !== "string" || !UUID_RE.test(topicId) || typeof body.closed !== "boolean") {
+    return json({ error: "Say whether the topic is closed.", code: "INVALID_INPUT" }, 400);
+  }
+  const result = await callUserRpc(
+    "topic_set_closed",
+    { p_topic_id: topicId, p_closed: body.closed },
+    token,
+    env,
+  );
+  if (!result.ok) {
+    const status = result.status === 401 || result.status === 403 || result.status === 404 ? result.status : 403;
+    return json({ error: "You cannot close this topic.", code: "FORBIDDEN" }, status);
+  }
+  return json({ ok: true, closed: body.closed });
+}
+
 async function handleTopicMute(request: Request, env: Env): Promise<Response> {
   const token = getBearerToken(request);
   const userId = await getUserId(token, env);
@@ -3413,6 +3446,10 @@ async function handleGroupMessageCreate(request: Request, env: Env, ctx: Executi
     if (muted?.ok && muted.data === true) {
       return json({ error: "You are muted in this topic.", code: "TOPIC_MUTED" }, 403);
     }
+    const closed = await callUserRpc("topic_is_closed", { p_topic_id: topicId }, token, env).catch(() => null);
+    if (closed?.ok && closed.data === true) {
+      return json({ error: "This topic is closed.", code: "TOPIC_CLOSED" }, 423);
+    }
   }
 
   const payload: Record<string, unknown> = {
@@ -3458,6 +3495,9 @@ async function handleGroupMessageCreate(request: Request, env: Env, ctx: Executi
     }
     if (hint === "topic_muted" || errMessage.includes("topic_muted")) {
       return json({ error: "You are muted in this topic.", code: "TOPIC_MUTED" }, 403);
+    }
+    if (hint === "topic_closed" || errMessage.includes("topic_closed")) {
+      return json({ error: "This topic is closed.", code: "TOPIC_CLOSED" }, 423);
     }
     // 403/42501 also covers "not a member of this group" — messages_insert_authenticated_sender_group's own check.
     const forbidden = r.status === 403 || errBody?.code === "42501";
@@ -9182,6 +9222,9 @@ const handlers = {
       }
       if (pathname === "/api/social/topic-mute" && (request.method === "POST" || request.method === "GET")) {
         return await handleTopicMute(request, env);
+      }
+      if (pathname === "/api/social/topic-close" && request.method === "POST") {
+        return await handleTopicClose(request, env);
       }
       if (pathname === "/api/social/post-link-review" && request.method === "POST") {
         return await handlePostLinkReview(request, env, ctx);

@@ -27,6 +27,7 @@ export type WorkerErrorCode =
   | 'TOPIC_FROZEN'
   | 'TOPIC_EXCLUDED'
   | 'TOPIC_MUTED'
+  | 'TOPIC_CLOSED'
   | 'SERVER_ERROR';
 
 export class WorkerApiError extends Error {
@@ -241,6 +242,11 @@ export const groupMessageApi = {
 export const topicExclusionApi = {
   set: (topicId: string, userId: string, excluded: boolean) =>
     authedWorkerPost<{ ok: true; excluded: boolean }>('/api/social/topic-exclusion', { topicId, userId, excluded }),
+};
+
+export const topicCloseApi = {
+  set: (topicId: string, closed: boolean) =>
+    authedWorkerPost<{ ok: true; closed: boolean }>('/api/social/topic-close', { topicId, closed }),
 };
 
 export const topicMuteApi = {

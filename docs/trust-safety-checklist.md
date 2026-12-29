@@ -42,6 +42,7 @@ After each merge: deploy the Workers that changed, then Pages `immi7`, then the 
 | 28 | A topic owner can mute a member in that topic | topic mute |
 | 29 | A post that carries a link is queued and classified | post link review |
 | 30 | A legal bookable service lists what it excludes | legal service excludes |
+| 31 | A topic owner can close that topic | topic close |
 
 ## Production proof
 
