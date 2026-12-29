@@ -124,6 +124,42 @@ KNOWN_ARGS: dict[str, tuple[dict[str, Any], list[str]]] = {
         },
         ["url"],
     ),
+    # Business desk reads: the edge executor requires these arguments, so
+    # they must be declared here — otherwise clean_tool_arguments drops
+    # them and the call can never run (see worker/business/panfilo/tools.ts).
+    "get_product": (
+        {"product_id": {"type": "string", "description": "Shop product UUID."}},
+        ["product_id"],
+    ),
+    "get_application": (
+        {"application_id": {"type": "string", "description": "Job application UUID."}},
+        ["application_id"],
+    ),
+    "get_ads_campaign": (
+        {
+            "account_id": {"type": "string", "description": "Linked Ads account UUID."},
+            "campaign_id": {"type": "string", "description": "Ads campaign UUID."},
+        },
+        ["account_id", "campaign_id"],
+    ),
+    "get_ads_report": (
+        {
+            "account_id": {"type": "string", "description": "Linked Ads account UUID."},
+            "from": {"type": "string", "description": "Start date YYYY-MM-DD."},
+            "to": {"type": "string", "description": "End date YYYY-MM-DD."},
+            "campaign_id": {"type": "string", "description": "Optional Ads campaign UUID filter."},
+            "placement": {"type": "string", "description": "Optional placement filter."},
+        },
+        ["account_id", "from", "to"],
+    ),
+    "search_emigration_regulations": (
+        {
+            "jurisdiction": {"type": "string", "description": "Destination / authority country, ISO 3166-1 alpha-2 (e.g. PT)."},
+            "query": {"type": "string", "description": "What to look up (e.g. student residence documents)."},
+            "visa_category": {"type": "string", "description": "Optional visa category hint (study, work, family…)."},
+        },
+        ["jurisdiction", "query"],
+    ),
 }
 
 _GENERIC_ARGS: tuple[dict[str, Any], list[str]] = (

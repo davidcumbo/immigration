@@ -50,6 +50,7 @@ from app.graphs.business import (
     business_context_block,
     business_system_suffix,
     business_tools_offered,
+    is_business_runtime_read_tool,
     is_business_tool_offered,
 )
 from app.graphs.case_intake import (
@@ -345,7 +346,11 @@ def build_agent_graph(
             name = call.get("name", "") if isinstance(call, dict) else ""
             call_id = call.get("id", "") if isinstance(call, dict) else ""
             args = call.get("args", {}) if isinstance(call, dict) else {}
-            if name not in offered or name not in catalog:
+            # The product gate runs FIRST for business read tools: a tool
+            # whose product is off is not in `offered` for exactly that
+            # reason, so the `offered` check below would misreport it as
+            # `tool_not_offered`. Unknown names still report tool_not_offered.
+            if name not in catalog:
                 tool_messages.append(
                     ToolMessage(
                         content=json.dumps(
@@ -357,9 +362,10 @@ def build_agent_graph(
                 )
                 errors.append(f"tool_not_offered:{name}")
                 continue
-            if (state.get("surface") or "social") == "business" and not (
-                name in _CORE_TOOL_NAMES
-                or is_business_tool_offered(name, products_on=state.get("products_on"))
+            if (
+                (state.get("surface") or "social") == "business"
+                and is_business_runtime_read_tool(name)
+                and not is_business_tool_offered(name, products_on=state.get("products_on"))
             ):
                 tool_messages.append(
                     ToolMessage(
@@ -371,6 +377,18 @@ def build_agent_graph(
                     )
                 )
                 errors.append(f"product_not_offered:{name}")
+                continue
+            if name not in offered:
+                tool_messages.append(
+                    ToolMessage(
+                        content=json.dumps(
+                            {"status": "tool_not_offered", "tool": name}
+                        ),
+                        tool_call_id=call_id,
+                        name=name,
+                    )
+                )
+                errors.append(f"tool_not_offered:{name}")
                 continue
             tool = catalog[name]
             try:
@@ -482,22 +500,30 @@ def build_agent_graph(
             else ""
         )
         errors: list[str] = list(state.get("errors") or [])
-        if not text:
+        steps_exceeded = bool(state.get("steps_exceeded"))
+        if not text and not steps_exceeded:
             errors.append("model_empty_response")
             answer = error_answer(agent, "model_empty_response")
         else:
+            # The step cap is not a model failure: when the last assistant
+            # message has no text because the turn stopped mid tool-calling,
+            # answer with the stop itself instead of "model_empty_response".
+            base_text = text or (
+                "I stopped after the maximum number of tool steps for "
+                "this turn; ask me to continue if something is missing."
+            )
             answer = validate_answer_envelope(
                 {
-                    "text": clip_answer_text(strip_cv_loading_narration(text)),
+                    "text": clip_answer_text(strip_cv_loading_narration(base_text)),
                     "citations": [],
                     "confidence": ConfidenceLevel.LOW.value,
                     "jurisdiction": state.get("jurisdiction"),
-                    "requires_human_review": bool(state.get("steps_exceeded")),
+                    "requires_human_review": steps_exceeded,
                     "visa_approval_claimed": False,
                 },
                 agent,
             ).model_dump(mode="json")
-            if state.get("steps_exceeded"):
+            if steps_exceeded and text:
                 answer["text"] += (
                     " (I stopped after the maximum number of tool steps for "
                     "this turn; ask me to continue if something is missing.)"

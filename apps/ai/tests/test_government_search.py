@@ -51,6 +51,85 @@ def test_allowlist_accepts_official_hosts_only() -> None:
     assert is_official_url("not a url") is False
 
 
+def test_allowlist_rejects_a_gov_label_anywhere_else() -> None:
+    # A "gov" label that is not the official suffix is not official.
+    assert is_official_url("https://gov.evil.com/visa") is False
+    assert is_official_url("https://fake.gov.phishing.com/visa") is False
+    assert is_official_url("https://www.gov.uk.evil.com/visa") is False
+    assert is_official_url("https://gov.uk.evil.com/visa") is False
+    assert is_official_url("https://www.usa.gov/visa") is True
+    assert is_official_url("https://www.gov.au/visa") is True
+
+
+class _RedirectResponse:
+    def __init__(self, status_code: int, content: bytes = b"", headers=None) -> None:
+        self.status_code = status_code
+        self.content = content
+        self.headers = headers or {}
+
+
+class _RedirectClient:
+    """Answers each URL from a script: {url: _RedirectResponse}."""
+
+    def __init__(self, script: dict[str, _RedirectResponse]) -> None:
+        self._script = script
+        self.calls: list[str] = []
+
+    async def get(self, url, **kwargs):
+        self.calls.append(url)
+        return self._script[url]
+
+
+@pytest.mark.asyncio
+async def test_redirect_to_another_official_host_is_followed(live_env) -> None:
+    client = _RedirectClient(
+        {
+            "https://www.gov.uk/old": _RedirectResponse(
+                302, headers={"location": "https://www.gov.uk/work-visa"}
+            ),
+            "https://www.gov.uk/work-visa": _RedirectResponse(200, HTML),
+        }
+    )
+    adapter = GovernmentSearchAdapter(client=client)  # type: ignore[arg-type]
+    out = await adapter.fetch_page("https://www.gov.uk/old")
+    assert out["status"] == "ok"
+    assert client.calls == [
+        "https://www.gov.uk/old",
+        "https://www.gov.uk/work-visa",
+    ]
+
+
+@pytest.mark.asyncio
+async def test_redirect_off_the_allowlist_is_refused(live_env) -> None:
+    client = _RedirectClient(
+        {
+            "https://www.gov.uk/old": _RedirectResponse(
+                302, headers={"location": "https://evil.example/visa"}
+            ),
+        }
+    )
+    adapter = GovernmentSearchAdapter(client=client)  # type: ignore[arg-type]
+    out = await adapter.fetch_page("https://www.gov.uk/old")
+    assert out["status"] == "refused"
+    assert out["error"] == "redirect_to_non_official_host"
+    assert client.calls == ["https://www.gov.uk/old"]  # the evil host is never fetched
+
+
+@pytest.mark.asyncio
+async def test_redirect_loop_is_unavailable_not_infinite(live_env) -> None:
+    client = _RedirectClient(
+        {
+            "https://www.gov.uk/loop": _RedirectResponse(
+                302, headers={"location": "https://www.gov.uk/loop"}
+            ),
+        }
+    )
+    adapter = GovernmentSearchAdapter(client=client)  # type: ignore[arg-type]
+    out = await adapter.fetch_page("https://www.gov.uk/loop")
+    assert out["status"] == "unavailable"
+    assert out["error"] == "too_many_redirects"
+
+
 @pytest.mark.asyncio
 async def test_fetch_parses_text_and_records_access_date(live_env) -> None:
     client = _FakeClient(HTML)

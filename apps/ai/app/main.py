@@ -59,6 +59,7 @@ from app.tools.escalate import EscalateToHumanTool
 from app.tools.hitl_drafts import (
     CreateBookingDraftTool,
     CreateCalendarEventTool,
+    CreateInvoiceTool,
     GenerateFormDraftTool,
     RequestPaymentTool,
     SendClientMessageTool,

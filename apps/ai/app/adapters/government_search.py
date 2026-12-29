@@ -18,7 +18,7 @@ import re
 import time
 from html.parser import HTMLParser
 from typing import Any
-from urllib.parse import urlparse
+from urllib.parse import urljoin, urlparse
 
 import httpx
 
@@ -26,21 +26,43 @@ from app.core.config import get_settings
 
 MAX_FETCH_BYTES = 2_000_000
 _TEXT_CLIP_CHARS = 20_000
+MAX_REDIRECTS = 5
+_REDIRECT_STATUSES = frozenset({301, 302, 303, 307, 308})
+_USER_AGENT = "Panfilo.ai/1.0 (immitrip.com; official-source check)"
+
+# "<name>.gov.<cc>" — gov.uk, gov.pt, gov.ao, gov.br, gov.au, ... The "gov"
+# label must be second-to-last: gov.evil.com, fake.gov.phishing.com and
+# www.gov.uk.evil.com all fail this pattern.
+_GOV_CC_RE = re.compile(r"(?:[a-z0-9-]+\.)*gov\.[a-z]{2}$")
+
+
+class _RedirectOffAllowlist(Exception):
+    """A redirect pointed at a host outside the official allowlist."""
+
+
+class _TooManyRedirects(Exception):
+    """The redirect chain exceeded MAX_REDIRECTS."""
 
 
 def is_official_url(url: str) -> bool:
-    """Allowlist: official government hosts only. No fetch otherwise."""
+    """Allowlist: official government hosts only. No fetch otherwise.
+
+    Only exact suffixes count — a host that merely *contains* a "gov" label
+    (gov.evil.com, fake.gov.phishing.com, www.gov.uk.evil.com) is refused.
+    """
     try:
         host = (urlparse(url).hostname or "").lower().strip()
     except ValueError:
         return False
     if not host:
         return False
-    if host.endswith(".europa.eu") or host.endswith(".gc.ca"):
+    if host.endswith((".europa.eu", ".gc.ca")):
         return True
-    labels = host.split(".")
-    # *.gov, *.gov.uk, *.gov.pt, *.gov.ao, *.gov.br, ... — any "gov" label.
-    return "gov" in labels
+    # Any host ending in .gov is a real US government domain (.gov
+    # registration is restricted to US government entities).
+    if host.endswith(".gov"):
+        return True
+    return _GOV_CC_RE.fullmatch(host) is not None
 
 
 class _TextParser(HTMLParser):
@@ -136,6 +158,31 @@ class GovernmentSearchAdapter:
         except Exception:
             pass
 
+    async def _get_with_redirects(
+        self, client: Any, url: str
+    ) -> Any:
+        """GET with manual redirects: every hop is revalidated against the
+        allowlist before it is followed. A redirect off the allowlist (the
+        classic open-redirect bypass of a host check) refuses the fetch
+        instead of fetching an attacker host."""
+        current = url
+        for _ in range(MAX_REDIRECTS + 1):
+            response = await client.get(
+                current,
+                timeout=self._timeout,
+                follow_redirects=False,
+                headers={"User-Agent": _USER_AGENT},
+            )
+            if response.status_code not in _REDIRECT_STATUSES:
+                return response
+            headers = getattr(response, "headers", None) or {}
+            location = headers.get("location") if hasattr(headers, "get") else None
+            target = urljoin(current, location or "")
+            if not location or not is_official_url(target):
+                raise _RedirectOffAllowlist(target)
+            current = target
+        raise _TooManyRedirects(current)
+
     async def fetch_page(self, url: str) -> dict[str, Any]:
         """Fetch an official page. ``{"status": "ok"|"refused"|"unavailable", ...}``.
 
@@ -164,24 +211,24 @@ class GovernmentSearchAdapter:
             return {**cached, "from_cache": True}
         try:
             if self._client is not None:
-                response = await self._client.get(
-                    cleaned,
-                    timeout=self._timeout,
-                    follow_redirects=True,
-                    headers={"User-Agent": "Panfilo.ai/1.0 (immitrip.com; official-source check)"},
-                )
-                status = response.status_code
-                content = response.content
+                response = await self._get_with_redirects(self._client, cleaned)
             else:
-                async with httpx.AsyncClient(
-                    timeout=self._timeout, follow_redirects=True
-                ) as client:
-                    response = await client.get(
-                        cleaned,
-                        headers={"User-Agent": "Panfilo.ai/1.0 (immitrip.com; official-source check)"},
-                    )
-                    status = response.status_code
-                    content = response.content
+                async with httpx.AsyncClient(timeout=self._timeout) as client:
+                    response = await self._get_with_redirects(client, cleaned)
+            status = response.status_code
+            content = response.content
+        except _RedirectOffAllowlist:
+            return {
+                "status": "refused",
+                "url": cleaned,
+                "error": "redirect_to_non_official_host",
+            }
+        except _TooManyRedirects:
+            return {
+                "status": "unavailable",
+                "url": cleaned,
+                "error": "too_many_redirects",
+            }
         except Exception as exc:
             return {
                 "status": "unavailable",
