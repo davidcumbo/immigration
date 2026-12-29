@@ -67,4 +67,12 @@ describe('what is built from an id', () => {
     expect(url.searchParams.get('autoplay')).toBe('1');
     expect(new URL(externalVideoEmbedUrl(ID)).searchParams.has('autoplay')).toBe(false);
   });
+
+  it('keeps a feed preview muted, short, and without controls', () => {
+    const url = new URL(externalVideoEmbedUrl(ID, { preview: true }));
+    expect(url.searchParams.get('autoplay')).toBe('1');
+    expect(url.searchParams.get('mute')).toBe('1');
+    expect(url.searchParams.get('controls')).toBe('0');
+    expect(url.searchParams.get('end')).toBe('10');
+  });
 });
