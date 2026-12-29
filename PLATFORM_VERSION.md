@@ -2,10 +2,15 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.460** |
-| **Name** | **Topic owner loses create rights after a freeze** |
+| **Version** | **1.0.461** |
+| **Name** | **Consultation rating before the next booking** |
 | **Declared** | 2026-12-29
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
+
+## 1.0.461 — Consultation rating before the next booking
+
+- A finished consultation must be rated before that customer books another
+- Five recent ratings of one specialist that average below 3 open a review queue row
 
 ## 1.0.460 — Topic owner loses create rights after a freeze
 
