@@ -2042,6 +2042,7 @@ const wo: Record<string, string> = {
   "postRoom": "Publier une chambre",
   "accommodationCreated": "Logement publié avec succès !",
   "errorCreatingAccommodation": "Njuumte posting accommodation",
+  "trustL2Create": "Konto bii mënagul sos loolu.",
   "accommodationFormDesc": "Fill ci the details u the space yaw are offering.",
   "accommodationPhotos": "Accommodation Ay nataal",
   "propertyType": "Type de bien",

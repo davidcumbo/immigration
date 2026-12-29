@@ -2042,6 +2042,7 @@ const zu: Record<string, string> = {
   "postRoom": "Thumela Igumbi",
   "accommodationCreated": "Indawo yokuhlala ithunyelwe ngempumelelo!",
   "errorCreatingAccommodation": "Iphutha ekuthumeleni indawo yokuhlala",
+  "trustL2Create": "Le akhawunti ayikwazi ukudala lokho okwamanje.",
   "accommodationFormDesc": "Gcwalisa imininingwane yesikhala osinikezayo.",
   "accommodationPhotos": "Izithombe Zendawo yokuhlala",
   "propertyType": "Uhlobo Lwezakhiwo",

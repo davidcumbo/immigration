@@ -2042,6 +2042,7 @@ const kg: Record<string, string> = {
   "postRoom": "Posti a Room",
   "accommodationCreated": "Logement publié avec succès !",
   "errorCreatingAccommodation": "Difu posting accommodation",
+  "trustL2Create": "Conta yayi yilendi ko kusala kima yayi ntangu yayi.",
   "accommodationFormDesc": "Fill na the details ya the space nge are offering.",
   "accommodationPhotos": "Accommodation Bafoto",
   "propertyType": "Type de bien",

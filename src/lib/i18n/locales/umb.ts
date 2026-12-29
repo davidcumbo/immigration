@@ -2042,6 +2042,7 @@ const umb: Record<string, string> = {
   "postRoom": "Okusoneha a Onjo",
   "accommodationCreated": "Onjo yokukala posted successfully!",
   "errorCreatingAccommodation": "Ciposi posting onjo yokukala",
+  "trustL2Create": "Conta yika ka yi pondola okulinga cilo.",
   "accommodationFormDesc": "Preencha detalhes lya espaç que está oferecer.",
   "accommodationPhotos": "Onjo yokukala Ovofoto",
   "propertyType": "Property Ocituwa",

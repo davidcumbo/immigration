@@ -232,6 +232,7 @@ const sw: Record<string, string> = {
   'cv.workAuthorization': 'Ana kibali cha kufanya kazi katika',
   'error.body': 'HIMMIH Business imekumbana na tatizo lisilotarajiwa. Pakia ukurasa upya ili kuendelea.',
   'error.generic': 'Ombi halikuweza kukamilika. Jaribu tena.',
+  'error.trustL2Create': 'Akaunti hii bado haiwezi kuunda hilo.',
   'error.loadFailed': 'Hiki hakikuweza kupakiwa.',
   'error.network': 'Hakuna muunganisho. Angalia intaneti yako kisha ujaribu tena.',
   'error.reload': 'Pakia upya',

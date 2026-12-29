@@ -2055,6 +2055,7 @@ const en: Record<string, string> = {
   "postRoom": "Post a Room",
   "accommodationCreated": "Accommodation posted successfully!",
   "errorCreatingAccommodation": "Error posting accommodation",
+  "trustL2Create": "This account cannot create that listing yet.",
   "accommodationFormDesc": "Fill in the details of the space you are offering.",
   "accommodationPhotos": "Accommodation Photos",
   "propertyType": "Property Type",

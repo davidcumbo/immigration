@@ -2042,6 +2042,7 @@ const so: Record<string, string> = {
   "postRoom": "Qol ku dheji",
   "accommodationCreated": "Hoyga si guul leh ayaa loo dhejiyay!",
   "errorCreatingAccommodation": "Khalad soo dhejinta hoyga",
+  "trustL2Create": "Akoonkan weli ma abuuri karo taas.",
   "accommodationFormDesc": "Buuxi faahfaahinta booska aad bixinayso.",
   "accommodationPhotos": "Sawirrada Hoyga",
   "propertyType": "Nooca Hantida",

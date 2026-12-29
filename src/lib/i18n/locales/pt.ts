@@ -2055,6 +2055,7 @@ const pt: Record<string, string> = {
   "postRoom": "Publicar um Quarto",
   "accommodationCreated": "Alojamento publicado com sucesso!",
   "errorCreatingAccommodation": "Erro ao publicar o alojamento",
+  "trustL2Create": "Esta conta ainda não pode criar isto.",
   "accommodationFormDesc": "Preencha os detalhes do espaço que está a oferecer.",
   "accommodationPhotos": "Fotos do Alojamento",
   "propertyType": "Tipo de Imóvel",

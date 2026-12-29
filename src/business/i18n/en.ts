@@ -229,6 +229,7 @@ const en: Record<string, string> = {
   'cv.workAuthorization': 'Authorized to work in',
   'error.body': 'HIMMIH Business hit an unexpected problem. Reload the page to continue.',
   'error.generic': 'The request could not be completed. Try again.',
+  'error.trustL2Create': 'This account cannot create that listing yet.',
   'error.loadFailed': 'This could not be loaded.',
   'error.network': 'No connection. Check your internet and try again.',
   'error.reload': 'Reload',

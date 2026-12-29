@@ -2056,6 +2056,7 @@ const am: Record<string, string> = {
   "postRoom": "ክፍል ለጥፍ",
   "accommodationCreated": "አሳዳዊ ቦታ በተሳካ ሁኔታ ተለጠፈ!",
   "errorCreatingAccommodation": "አሳዳዊ ቦታ በማስተናገድ ስህተት",
+  "trustL2Create": "ይህ መለያ ይህን ገና መፍጠር አይችልም።",
   "accommodationFormDesc": "የሚያቀርቡትን ቦታ ዝርዝር ይሙሉ።",
   "accommodationPhotos": "የአሳዳዊ ቦታ ፎቶዎች",
   "propertyType": "የንብረት አይነት",
