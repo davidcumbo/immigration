@@ -70,6 +70,7 @@ from app.tools.read_official_page import ReadOfficialPageTool
 from app.tools.registry import MANDATORY_TOOLS, stub_tools_for_pending
 from app.tools.regulations import SearchRegulationsTool
 from app.tools.validate_document import ValidateDocumentTool
+from app.fase2 import register_fase2_routes
 
 configure_logging()
 configure_otel()
@@ -302,6 +303,10 @@ app = FastAPI(
     version=__version__,
     lifespan=lifespan,
 )
+
+# Fase 2 (Muse capabilities): artefacts, voice, reminders. Wiring is one
+# call; the routers themselves are in app/artifacts, app/voice, app/scheduling.
+register_fase2_routes(app)
 
 
 class HealthResponse(BaseModel):
