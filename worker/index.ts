@@ -2919,6 +2919,10 @@ async function handleMessageCreate(request: Request, env: Env, kind: "direct" | 
     return json({ error: COMPLIANCE_LOCK_MESSAGE, code: "FORBIDDEN" }, 423);
   }
 
+  if (kind === "direct" && gate.level < 1 && /https?:\/\/|www\.|(?:^|[^a-z0-9])(?:wa\.me|t\.me)\//i.test(text)) {
+    return json({ error: "New accounts cannot send links.", code: "TRUST_L0_DM_LINK" }, 403);
+  }
+
   if (kind === "direct") {
     const dating = await callUserRpc("dating_dm_open", { p_receiver: receiverId }, token, env).catch(() => null);
     // Missing function (migration not applied yet) must not take messaging down.
@@ -2982,6 +2986,9 @@ async function handleMessageCreate(request: Request, env: Env, kind: "direct" | 
     const hint = typeof (errBody as { hint?: unknown }).hint === "string" ? (errBody as { hint: string }).hint : "";
     if (hint === "trust_dm_link" || (typeof (errBody as { message?: unknown }).message === "string" && String((errBody as { message: string }).message).includes("trust_dm_link"))) {
       return json({ error: "Wait for a reply before sending another link.", code: "TRUST_DM_LINK" }, 403);
+    }
+    if (hint === "trust_l0_dm_link" || (typeof (errBody as { message?: unknown }).message === "string" && String((errBody as { message: string }).message).includes("trust_l0_dm_link"))) {
+      return json({ error: "New accounts cannot send links.", code: "TRUST_L0_DM_LINK" }, 403);
     }
     const forbidden = r.status === 403 || errBody?.code === "42501";
     return json(

@@ -3392,6 +3392,17 @@ describe('Message writes (production hardening)', () => {
     expect(payload).toEqual({ id: MESSAGE_ID, sender_id: 'user-1', receiver_id: RECEIVER_ID, content: 'Olá!' });
   });
 
+  it('refuses a link from a new account before the insert', async () => {
+    const calls = stubMessageFetch({ userId: 'user-1', trustSnapshot: { level: 0 } });
+    const response = await post('/api/social/message', {
+      receiverId: RECEIVER_ID,
+      text: 'see https://example.test/offer',
+    });
+    expect(response.status).toBe(403);
+    expect(await response.json()).toMatchObject({ code: 'TRUST_L0_DM_LINK' });
+    expect(calls.some((c) => c.method === 'POST' && c.url.includes('/rest/v1/direct_messages'))).toBe(false);
+  });
+
   it('refuses a second link until the other person replies', async () => {
     stubMessageFetch({
       userId: 'user-1',
