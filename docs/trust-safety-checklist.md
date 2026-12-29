@@ -39,4 +39,4 @@ After each merge: deploy the Workers that changed, then Pages `immi7`, then the 
 
 ## Still open
 
-The rebased stack starts at #779 on current `main` and ends at #794. #788 through #793 are green. #794 is the last open slice. Nothing in this list is in production. Landing still needs an explicit merge, one pull request at a time, starting with #779. `TRUST_JOBS` stays off until its migration is applied and the flag is turned on. `FEED_COUNTER_FLUSH` is already on.
+The rebased stack starts at #779 on current `main` and ends at #794. The appeal form also stays hidden when standing cannot be read, so a failed read does not offer an appeal. Nothing in this list is in production. Landing still needs an explicit merge, one pull request at a time, starting with #779. `TRUST_JOBS` stays off until its migration is applied and the flag is turned on. `FEED_COUNTER_FLUSH` is already on.

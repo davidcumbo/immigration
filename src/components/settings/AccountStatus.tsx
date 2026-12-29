@@ -161,7 +161,7 @@ export function AccountStatus() {
       </UiCard>
 
       <div className="settings-actions-end">
-        {standing === null ? null : appealUsed ? (
+        {standing === null || standing === 'failed' ? null : appealUsed ? (
           <p className="settings-hero-lead">{t('accountStatusAppealUsed')}</p>
         ) : (
           <>

@@ -66,6 +66,14 @@ describe('AccountStatus appeal form', () => {
     expect(host.textContent).toContain('accountStatusAppealSend');
   });
 
+  it('keeps the form hidden when standing could not be read', async () => {
+    mocks.fetchAccountStanding.mockResolvedValue({ status: 'failed' });
+    await renderStatus();
+    expect(host.textContent).toContain('accountStatusUnknown');
+    expect(host.textContent).not.toContain('accountStatusAppealSend');
+    expect(host.textContent).not.toContain('accountStatusAppealUsed');
+  });
+
   it('hides the form after the one appeal is used', async () => {
     mocks.fetchAccountStanding.mockResolvedValue({
       status: 'ok',
