@@ -2,10 +2,15 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.466** |
-| **Name** | **Legal services name what they include** |
+| **Version** | **1.0.467** |
+| **Name** | **Topic owner can remove a member from the topic** |
 | **Declared** | 2026-12-29
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
+
+## 1.0.467 — Topic owner can remove a member from the topic
+
+- The person who created a topic can remove a member from that topic
+- The member stays in the group and no longer sees that topic
 
 ## 1.0.466 — Legal services name what they include
 

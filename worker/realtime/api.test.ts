@@ -24,13 +24,17 @@ function fakeKv() {
 }
 
 /** The fake database: membership rows and the two catch-up RPCs, counting calls. */
-function fakeSupabase(options: { member?: boolean; rows?: Record<string, unknown>[] } = {}) {
+function fakeSupabase(options: { member?: boolean; rows?: Record<string, unknown>[]; visibleTopics?: string[] } = {}) {
   const calls: string[] = [];
   const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = String(input);
     calls.push(url.replace('https://db.test/rest/v1/', ''));
     if (url.includes('/rest/v1/group_members')) return Response.json(options.member === false ? [] : [{ group_id: GROUP }]);
-    if (url.includes('/rpc/chat_group_messages_after') || url.includes('/rpc/chat_pair_messages_after')) {
+    if (url.includes('/rest/v1/group_topics')) {
+      const ids = options.visibleTopics ?? [...new Set((options.rows ?? []).map((row) => row.topic_id).filter((id) => typeof id === 'string'))];
+      return Response.json(ids.map((id) => ({ id })));
+    }
+    if (url.includes('/rpc/chat_group_messages_room') || url.includes('/rpc/chat_group_messages_after') || url.includes('/rpc/chat_pair_messages_after')) {
       const body = init?.body ? JSON.parse(String(init.body)) : {};
       const rows = options.rows ?? Array.from({ length: 3 }, (_u, i) => ({ id: uuid(500 + i), group_id: GROUP, sender_id: OTHER, text: `m${3 - i}`, type: 'text', is_anonymous: false, created_at: 't', sequence: 3 - i, receiver_id: USER, content: `m${3 - i}`, table: 'direct_messages' }));
       return Response.json(rows.filter((row) => body.p_until == null || Number(row.sequence) <= body.p_until));
@@ -162,7 +166,7 @@ describe('GET /api/realtime/history', () => {
     expect((await handleChatHistory(get(`channel=group:${GROUP}&after=x`, ticket), env(), deps())).status).toBe(400);
   });
 
-  it('a group page up to a head is read once and shared by every member; events carry no anonymous author', async () => {
+  it('a group page up to a head is read once per member; events carry no anonymous author', async () => {
     const { calls, fetchMock } = fakeSupabase({ rows: [
       { id: uuid(501), group_id: GROUP, sender_id: OTHER, user_id: OTHER, text: 'three', type: 'text', is_anonymous: false, created_at: 't', sequence: 3 },
       { id: uuid(502), group_id: GROUP, text: 'two (anon)', type: 'text', is_anonymous: true, created_at: 't', sequence: 2 },
@@ -180,10 +184,33 @@ describe('GET /api/realtime/history', () => {
     expect(body.complete).toBe(true);
     const [, init] = fetchMock.mock.calls.find((c) => String(c[0]).includes('chat_group_messages_after')) as unknown as [string, RequestInit];
     expect(JSON.parse(String(init.body))).toEqual({ p_group_id: GROUP, p_after: 0, p_until: 3, p_limit: HISTORY_PAGE_SIZE });
-    // Another member, same head: served from the cache, no second read.
+    // The same member, same head: served from that member's cache.
+    const again = await handleChatHistory(get(`channel=group:${GROUP}&after=0&until=3`, ticket), e, deps());
+    expect((await again.json() as any).events).toHaveLength(3);
+    expect(calls.filter((c) => c.includes('chat_group_messages_after'))).toHaveLength(1);
+    // Another member, same head: a separate read, because the page can differ.
     const second = await handleChatHistory(get(`channel=group:${GROUP}&after=0&until=3`, await ticketFor(`group:${GROUP}`, OTHER)), e, deps(OTHER));
     expect((await second.json() as any).events).toHaveLength(3);
-    expect(calls.filter((c) => c.includes('chat_group_messages_after'))).toHaveLength(1);
+    expect(calls.filter((c) => c.includes('chat_group_messages_after'))).toHaveLength(2);
+  });
+
+  it('drops a topic this member cannot see from the history page', async () => {
+    const hidden = uuid(77);
+    const { calls, fetchMock } = fakeSupabase({ visibleTopics: [], rows: [
+      { id: uuid(601), group_id: GROUP, topic_id: hidden, sender_id: OTHER, user_id: OTHER, text: 'secret', type: 'text', is_anonymous: false, created_at: 't', sequence: 2 },
+      { id: uuid(602), group_id: GROUP, sender_id: OTHER, user_id: OTHER, text: 'geral', type: 'text', is_anonymous: false, created_at: 't', sequence: 1 },
+    ] });
+    vi.stubGlobal('fetch', fetchMock);
+    const ticket = await ticketFor(`group:${GROUP}`);
+    const response = await handleChatHistory(
+      get(`channel=group:${GROUP}&after=0&until=2`, ticket),
+      env(),
+      deps(),
+    );
+    expect(response.status).toBe(200);
+    const body = await response.json() as { events: { seq: number }[] };
+    expect(body.events.map((event) => event.seq)).toEqual([1]);
+    expect(calls.filter((call) => call.includes('chat_group_messages_after'))).toHaveLength(1);
   });
 
   it('a mailbox thread is read as the user, uncached, and needs the other party', async () => {

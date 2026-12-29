@@ -3177,6 +3177,47 @@ async function allowGroupMessageCreate(userId: string, env: Env): Promise<{ allo
   return { allowed: true, retryAfterSeconds: 0 };
 }
 
+async function handleTopicExclusion(request: Request, env: Env): Promise<Response> {
+  const token = getBearerToken(request);
+  const userId = await getUserId(token, env);
+  if (!userId || !token) return json({ error: "Invalid or expired session.", code: "UNAUTHORIZED" }, 401);
+  if (!(await allowRateLimit(userId, "topic-exclusion", 60, 20, env))) {
+    return json({ error: "Too many requests.", code: "RATE_LIMITED" }, 429, { "Retry-After": "60" });
+  }
+
+  let body: Record<string, unknown>;
+  try {
+    body = await readBoundedJson<Record<string, unknown>>(request, 512);
+  } catch (error) {
+    return json(
+      { error: error instanceof RangeError ? "Request body too large." : "Invalid request body.", code: "INVALID_INPUT" },
+      error instanceof RangeError ? 413 : 400,
+    );
+  }
+  const topicId = body.topicId;
+  const memberId = body.userId;
+  if (typeof topicId !== "string" || !UUID_RE.test(topicId) || typeof memberId !== "string" || !UUID_RE.test(memberId)) {
+    return json({ error: "Invalid topic or member.", code: "INVALID_INPUT" }, 400);
+  }
+  if (typeof body.excluded !== "boolean") {
+    return json({ error: "Say whether the member is excluded.", code: "INVALID_INPUT" }, 400);
+  }
+
+  const result = await callUserRpc(
+    "topic_set_exclusion",
+    { p_topic_id: topicId, p_user_id: memberId, p_excluded: body.excluded },
+    token,
+    env,
+  );
+  if (!result.ok) {
+    const status = result.status === 401 || result.status === 403 || result.status === 404 || result.status === 422
+      ? result.status
+      : 403;
+    return json({ error: "You cannot change who is in this topic.", code: "FORBIDDEN" }, status);
+  }
+  return json({ ok: true, excluded: body.excluded });
+}
+
 async function handleGroupMessageCreate(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
   const token = getBearerToken(request);
   const userId = await getUserId(token, env);
@@ -3242,6 +3283,15 @@ async function handleGroupMessageCreate(request: Request, env: Env, ctx: Executi
     if (frozen?.ok && frozen.data === true) {
       return json({ error: "This topic is frozen for review.", code: "TOPIC_FROZEN" }, 423);
     }
+    const excluded = await callUserRpc(
+      "topic_member_excluded",
+      { p_topic_id: topicId, p_user_id: userId },
+      token,
+      env,
+    ).catch(() => null);
+    if (excluded?.ok && excluded.data === true) {
+      return json({ error: "You were removed from this topic.", code: "TOPIC_EXCLUDED" }, 403);
+    }
   }
 
   const payload: Record<string, unknown> = {
@@ -3280,6 +3330,11 @@ async function handleGroupMessageCreate(request: Request, env: Env, ctx: Executi
       return json({ success: true, id: messageId });
     }
     console.error("group message insert failed:", r.status, errBody);
+    const hint = typeof (errBody as { hint?: string }).hint === "string" ? (errBody as { hint?: string }).hint : "";
+    const errMessage = typeof (errBody as { message?: unknown }).message === "string" ? String((errBody as { message: string }).message) : "";
+    if (hint === "topic_excluded" || errMessage.includes("topic_excluded")) {
+      return json({ error: "You were removed from this topic.", code: "TOPIC_EXCLUDED" }, 403);
+    }
     // 403/42501 also covers "not a member of this group" — messages_insert_authenticated_sender_group's own check.
     const forbidden = r.status === 403 || errBody?.code === "42501";
     return json(
@@ -8997,6 +9052,9 @@ const handlers = {
       }
       if (pathname === "/api/social/direct-message-react" && request.method === "POST") {
         return await handleDirectMessageReact(request, env);
+      }
+      if (pathname === "/api/social/topic-exclusion" && request.method === "POST") {
+        return await handleTopicExclusion(request, env);
       }
       if (pathname === "/api/social/group-message" && request.method === "POST") {
         return await handleGroupMessageCreate(request, env, ctx);

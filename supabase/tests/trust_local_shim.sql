@@ -109,7 +109,8 @@ create table public.shorts (
 );
 create table public.messages (
   id uuid primary key,
-  topic_id uuid
+  topic_id uuid,
+  sender_id uuid
 );
 create table public.reports (
   id uuid primary key default gen_random_uuid(),

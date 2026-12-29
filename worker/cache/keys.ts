@@ -297,13 +297,14 @@ export const cacheKeys = {
   /**
    * The realtime hub (worker/realtime/). `chatRoomPlan` is configuration, not cache: the shard
    * count of one group room, mirrored from its coordinator object, no TTL, only grows.
-   * `chatCatchup` is one page of a group's messages up to a head sequence — identical for every
-   * member (messages_select_authenticated is membership-gated and chat_group_messages_after masks
-   * anonymous authors), and served only behind a verified ticket that proves membership.
+   * `chatCatchup` is one page of a group's messages up to a head sequence, read as that member
+   * (chat_group_messages_after masks anonymous authors and row rules hide a topic the member
+   * was removed from). The history route then drops topics that member cannot see, and serves
+   * the page only behind a verified ticket that proves membership.
    * `chatSenderName` is a display name every member sees anyway. Opaque uuids only (rule 2).
    */
   chatRoomPlan: (groupId: string): string => key('chat', 'plan', groupId),
-  chatCatchup: (groupId: string, untilSeq: number): string => key('chat', 'catchup', groupId, String(untilSeq)),
+  chatCatchup: (groupId: string, untilSeq: number, userId: string): string => key('chat', 'catchup', groupId, String(untilSeq), userId),
   chatSenderName: (userId: string): string => key('chat', 'sender', userId),
 
   /**

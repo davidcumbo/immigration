@@ -52,6 +52,7 @@ import {
   Mic,
   Send,
   Trash2,
+  UserMinus,
   Reply,
   CircleEllipsis,
   UserRound,
@@ -81,7 +82,7 @@ import { ConfirmDialog } from '../components/ui/ConfirmDialog';
 import { useLanguage } from '../lib/LanguageContext';
 import { formatCount } from '../lib/formatCount';
 import { supabase } from '../lib/supabase';
-import { groupMessageApi } from '../lib/socialApi';
+import { WorkerApiError, groupMessageApi, topicExclusionApi } from '../lib/socialApi';
 import { getNationalityLabel } from '../lib/communityGeo';
 import { communityGroupDisplayName } from '../lib/communityGroupLabel';
 import { flagEmojiToCountryCode } from '../lib/flagEmoji';
@@ -173,7 +174,8 @@ type PendingConfirm =
   | { kind: 'deleteTopic'; topic: { id: string; name: string } }
   | { kind: 'deleteMessage'; message: Message }
   | { kind: 'reportMessage'; message: Message }
-  | { kind: 'removeMember'; userId: string; name: string };
+  | { kind: 'removeMember'; userId: string; name: string }
+  | { kind: 'kickFromTopic'; userId: string; name: string };
 
 /** One page of member posts for the group's Conteúdo tab. The database caps this at 24. */
 const GROUP_CONTENT_PAGE = 12;
@@ -454,6 +456,7 @@ export function ChatGroupPage() {
   }, [modalImage]);
   const [isUploading, setIsUploading] = useState(false);
   const [topics, setTopics] = useState<Topic[]>([]);
+  const [topicsReady, setTopicsReady] = useState(false);
   const [topicMessageCounts, setTopicMessageCounts] = useState<Record<string, number>>({});
   const openedTopic = topicIdFromSearch(new URLSearchParams(location.search).get('topic'));
   const [currentTopicId, setCurrentTopicId] = useState<string | null>(openedTopic);
@@ -737,6 +740,10 @@ export function ChatGroupPage() {
   // stay subscribed while the reader moves between topics.
   const currentTopicIdRef = useRef<string | null>(currentTopicId);
   currentTopicIdRef.current = currentTopicId;
+  const topicsReadyRef = useRef(false);
+  topicsReadyRef.current = topicsReady;
+  const visibleTopicIdsRef = useRef<Set<string>>(new Set());
+  visibleTopicIdsRef.current = new Set(topics.map((topic) => topic.id));
   const messagesRef = useRef<Message[]>(messages);
   messagesRef.current = messages;
   const groupLoadersRef = useRef<{
@@ -772,6 +779,7 @@ export function ChatGroupPage() {
     // mounted — members with the group closed never format or hydrate message rows here.
     const onArrival = (row: any, payloadWasTruncated: boolean) => {
       const topicKey = row.topic_id || 'general';
+      if (topicKey !== 'general' && topicsReadyRef.current && !visibleTopicIdsRef.current.has(topicKey)) return;
       setTopicMessageCounts(prev => ({
         ...prev,
         [topicKey]: (prev[topicKey] || 0) + 1
@@ -846,6 +854,30 @@ export function ChatGroupPage() {
       document.removeEventListener('click', handleGlobalClick);
     };
   }, [id]);
+
+  useEffect(() => {
+    const viewerId = viewerIdRef.current;
+    if (!id || !viewerId) return;
+    const channel = supabase
+      .channel(`topic_exclusions_${id}_${viewerId}`)
+      .on('postgres_changes', {
+        event: '*',
+        schema: 'public',
+        table: 'topic_exclusions',
+        filter: `user_id=eq.${viewerId}`,
+      }, () => {
+        void groupLoadersRef.current?.fetchTopics();
+      })
+      .subscribe();
+    return () => { void supabase.removeChannel(channel); };
+  }, [id]);
+
+  useEffect(() => {
+    if (!topicsReady || !currentTopicId || currentTopicId === 'general') return;
+    if (topics.some((topic) => topic.id === currentTopicId)) return;
+    setCurrentTopicId(null);
+    addToast(t('groupTopicExcluded'), 'error');
+  }, [topicsReady, topics, currentTopicId, t]);
 
   // The one thing that DOES change with the topic: which messages are on screen.
   // Clear immediately so the previous topic's bubbles do not flash while the
@@ -927,6 +959,7 @@ export function ChatGroupPage() {
       }
 
       setTopics(fetchedTopics);
+      setTopicsReady(true);
 
       // Message counts per topic in this group — counted by the database, one row per
       // topic, instead of by downloading every message's topic id (lib/groupTopicCounts.ts).
@@ -1793,7 +1826,11 @@ export function ChatGroupPage() {
       clearMentionSuggest();
     } catch (err) {
       console.error('Error sending message:', err);
-      addToast(t('groupMessageSendFailed') || 'Não foi possível enviar a mensagem. Tente de novo.', 'error');
+      if (err instanceof WorkerApiError && err.code === 'TOPIC_EXCLUDED') {
+        addToast(t('groupTopicExcluded'), 'error');
+      } else {
+        addToast(t('groupMessageSendFailed') || 'Não foi possível enviar a mensagem. Tente de novo.', 'error');
+      }
     } finally {
       setIsUploading(false);
     }
@@ -1864,6 +1901,17 @@ export function ChatGroupPage() {
    * messages_delete_authenticated, messages_delete_group_message_by_admin). The bubble goes only
    * when the database confirms the delete.
    */
+  const handleKickFromTopic = async (memberId: string) => {
+    if (!currentTopicId || currentTopicId === 'general') return;
+    try {
+      await topicExclusionApi.set(currentTopicId, memberId, true);
+      addToast(t('groupKickTopicDone'), 'success');
+    } catch (err) {
+      console.error('Error removing a member from the topic:', err);
+      addToast(t('groupActionNotAllowed') || 'Não tem permissão para fazer isto.', 'error');
+    }
+  };
+
   const handleDeleteMessage = async (messageId: string) => {
     try {
       const { data, error } = await supabase
@@ -2004,6 +2052,7 @@ export function ChatGroupPage() {
         case 'deleteMessage': await handleDeleteMessage(pendingConfirm.message.id); break;
         case 'reportMessage': await handleReportMessage(pendingConfirm.message); break;
         case 'removeMember': await handleRemoveMember(pendingConfirm.userId, pendingConfirm.name); break;
+        case 'kickFromTopic': await handleKickFromTopic(pendingConfirm.userId); break;
       }
     } finally {
       setConfirmBusy(false);
@@ -2024,6 +2073,8 @@ export function ChatGroupPage() {
         return { title: t('groupReportMessageTitle') || 'Denunciar a mensagem?', message: t('groupReportMessageBody') || 'A equipa da plataforma revê a mensagem. Quem a escreveu não sabe quem a denunciou.', confirm: t('report') || 'Denunciar', destructive: false };
       case 'removeMember':
         return { title: (t('groupRemoveMemberTitle') || 'Remover {name}?').replace('{name}', pending.name), message: t('groupRemoveMemberBody') || 'A pessoa deixa de ser membro do grupo e de ver as conversas dos temas.', confirm: t('remove') || 'Remover', destructive: true };
+      case 'kickFromTopic':
+        return { title: t('groupKickTopicTitle').replace('{name}', pending.name), message: t('groupKickTopicBody'), confirm: t('groupKickTopic'), destructive: true };
     }
   };
 
@@ -3022,6 +3073,22 @@ export function ChatGroupPage() {
                                   setActiveMessageMenuId(null);
                                   setPendingConfirm({ kind: 'reportMessage', message: msg });
                                 },
+                              });
+                            }
+                            if ((isAdmin || activeTopic.created_by === currentUserId) && !isOwner && currentTopicId && currentTopicId !== 'general' && msg.senderId) {
+                              focusActions.push({
+                                key: 'kick',
+                                label: t('groupKickTopic'),
+                                icon: <UserMinus size={20} strokeWidth={1.75} />,
+                                onClick: () => {
+                                  setActiveMessageMenuId(null);
+                                  setPendingConfirm({
+                                    kind: 'kickFromTopic',
+                                    userId: msg.senderId,
+                                    name: msg.senderName || t('userSingular'),
+                                  });
+                                },
+                                danger: true,
                               });
                             }
                             if (canDelete) {
