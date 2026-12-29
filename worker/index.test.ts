@@ -3638,6 +3638,7 @@ describe('Direct message reactions', () => {
     mine?: { emoji: string; created_at: string }[];
     insertStatus?: number;
     insertErrorBody?: unknown;
+    trustSnapshot?: { level?: number; restricted_dm?: boolean } | null;
   } = {}) {
     const calls: { url: string; method: string; body?: string }[] = [];
     vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -3646,6 +3647,18 @@ describe('Direct message reactions', () => {
       calls.push({ url, method, body: init?.body ? String(init.body) : undefined });
       if (url.includes('/auth/v1/user')) {
         return opts.userId ? Response.json({ id: opts.userId }) : new Response(JSON.stringify({}), { status: 401 });
+      }
+      if (url.includes('/rest/v1/rpc/trust_my_snapshot')) {
+        if (opts.trustSnapshot === null) {
+          return new Response(JSON.stringify({ message: 'missing' }), { status: 500 });
+        }
+        return Response.json({
+          level: opts.trustSnapshot?.level ?? 1,
+          restricted_dm: opts.trustSnapshot?.restricted_dm ?? false,
+          restricted_comment: false,
+          restricted_post: false,
+          strikes: 0,
+        });
       }
       if (method === 'GET' && url.includes('/rest/v1/direct_message_reactions')) {
         return Response.json(opts.mine ?? []);
@@ -3688,6 +3701,15 @@ describe('Direct message reactions', () => {
     expect(response.status).toBe(400);
   });
 
+  it('refuses a reaction when messaging is restricted', async () => {
+    const calls = stubReactFetch({ userId: 'user-1', trustSnapshot: { level: 2, restricted_dm: true } });
+    const response = await post({ messageId: MESSAGE_ID, emoji: '👍' });
+    const body = await response.json() as { code: string };
+    expect(response.status).toBe(403);
+    expect(body.code).toBe('TRUST_RESTRICTED');
+    expect(calls.some((c) => c.url.includes('/rest/v1/direct_message_reactions'))).toBe(false);
+  });
+
   it('inserts a new reaction', async () => {
     const calls = stubReactFetch({ userId: 'user-1', mine: [] });
     const response = await post({ messageId: MESSAGE_ID, emoji: '👍' });
@@ -3719,7 +3741,7 @@ describe('Direct message reactions', () => {
     const deletes = calls.filter((c) => c.method === 'DELETE');
     expect(deletes.length).toBe(1);
     expect(deletes[0].url).toContain('emoji=eq.');
-    const insert = calls.find((c) => c.method === 'POST');
+    const insert = calls.find((c) => c.method === 'POST' && c.url.includes('/rest/v1/direct_message_reactions'));
     expect(JSON.parse(insert!.body!).emoji).toBe('❤️');
   });
 });

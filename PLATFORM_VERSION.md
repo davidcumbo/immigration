@@ -2,10 +2,15 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.478** |
-| **Name** | **A repost and a video check wait for standing** |
+| **Version** | **1.0.479** |
+| **Name** | **A direct-message reaction obeys standing** |
 | **Declared** | 2026-12-29
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
+
+## 1.0.479 — A direct-message reaction obeys standing
+
+- A restricted account cannot react to a direct message
+- A missing standing read refuses the reaction
 
 ## 1.0.478 — A repost and a video check wait for standing
 
