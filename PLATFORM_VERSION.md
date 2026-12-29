@@ -2,10 +2,15 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.471** |
-| **Name** | **A topic owner can close the topic** |
+| **Version** | **1.0.472** |
+| **Name** | **A legal service waits in the review queue** |
 | **Declared** | 2026-12-29
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
+
+## 1.0.472 — A legal service waits in the review queue
+
+- A new legal bookable service stays unpublished
+- The same service opens a review row for staff
 
 ## 1.0.471 — A topic owner can close the topic
 
