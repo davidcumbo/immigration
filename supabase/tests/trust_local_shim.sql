@@ -103,6 +103,18 @@ create policy comments_select_open on public.comments
 create policy comments_insert_own on public.comments
   for insert to authenticated
   with check (author_id = (select auth.uid()));
+create table public.publicity_screens (
+  id uuid primary key,
+  user_id uuid references public.profiles(id),
+  media_url text,
+  type text,
+  description text,
+  link text,
+  public_id text,
+  contact text,
+  target_screen text,
+  created_at timestamptz default now()
+);
 create table public.turismo_posts (
   id uuid primary key,
   user_id uuid references public.profiles(id),
