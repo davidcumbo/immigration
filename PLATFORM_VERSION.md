@@ -2,10 +2,16 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.487** |
-| **Name** | **A group-message reaction waits for comment standing** |
+| **Version** | **1.0.488** |
+| **Name** | **A direct-message reaction waits for messaging standing** |
 | **Declared** | 2026-12-29
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
+
+## 1.0.488 — A direct-message reaction waits for messaging standing
+
+- A direct-message reaction insert checks messaging standing in the database
+- A restricted account cannot write that reaction even if it skips the Worker
+- An account that may message can still react
 
 ## 1.0.487 — A group-message reaction waits for comment standing
 

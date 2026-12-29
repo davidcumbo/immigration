@@ -59,6 +59,7 @@ After each merge: deploy the Workers that changed, then Pages `immi7`, then the 
 | 45 | A publicity screen waits until the account may publish | publicity screen gate |
 | 46 | Publicity media waits until the account may publish | publicity bucket gate |
 | 47 | A group-message reaction checks comment standing | group reaction gate |
+| 48 | A direct-message reaction cannot skip messaging standing in the database | DM reaction standing |
 
 ## Production proof
 
