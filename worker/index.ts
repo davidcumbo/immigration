@@ -7948,6 +7948,21 @@ async function handleStoryUploadInit(request: Request, env: Env): Promise<Respon
     return json({ error: COMPLIANCE_LOCK_MESSAGE }, 423);
   }
 
+  if (await readTrustFlag(env, cacheKeys.userCanPost(userId), "trust_can_post") === 0) {
+    return json({ error: "Publishing is restricted on this account.", code: "TRUST_RESTRICTED" }, 403);
+  }
+  const storyTrust = await trustGateSnapshotCached(env, {
+    userId,
+    token,
+    call: (name, args, tok) => callUserRpc(name, args, tok, env),
+  });
+  if (storyTrust.unavailable || storyTrust.restrictedPost) {
+    return json({ error: "Publishing is restricted on this account.", code: "TRUST_RESTRICTED" }, 403);
+  }
+  if (storyTrust.level < 1) {
+    return json({ error: "New accounts cannot publish yet.", code: "TRUST_L0_PUBLISH" }, 403);
+  }
+
   let body: { size_bytes?: number; idempotency_key?: string };
   try {
     body = await readBoundedJson<typeof body>(request, 4096);

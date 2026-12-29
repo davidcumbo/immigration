@@ -47,6 +47,7 @@ After each merge: deploy the Workers that changed, then Pages `immi7`, then the 
 | 33 | The trust board says a queued legal service stays in service review | staff legal queue |
 | 34 | A specialist article stays unpublished and opens a review row | article review |
 | 35 | Audio posts and group messages obey the account standing | worker write gates |
+| 36 | A story video upload starts only when the account may publish | story upload gate |
 
 ## Production proof
 

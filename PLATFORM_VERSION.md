@@ -2,10 +2,16 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.475** |
-| **Name** | **Audio posts and group messages obey standing** |
+| **Version** | **1.0.476** |
+| **Name** | **A story upload waits for standing** |
 | **Declared** | 2026-12-29
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
+
+## 1.0.476 — A story upload waits for standing
+
+- A new account cannot start a story video upload
+- A restricted account cannot start that upload
+- Storage stays closed until standing allows the publish
 
 ## 1.0.475 — Audio posts and group messages obey standing
 
