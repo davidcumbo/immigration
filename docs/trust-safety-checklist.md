@@ -35,6 +35,7 @@ After each merge: deploy the Workers that changed, then Pages `immi7`, then the 
 | 21 | A finished consultation is rated before the next booking; a low average is queued | consultation rating |
 | 22 | A chat-app payment redirect is queued; dating cards carry no specialist badge | payment redirect and dating badge |
 | 23 | Feed video keeps the still and a muted preview of at most 10 seconds | feed video preview |
+| 24 | A level 0 direct message cannot carry a link | L0 no link |
 
 ## Production proof
 

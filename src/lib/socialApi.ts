@@ -22,6 +22,8 @@ export type WorkerErrorCode =
   | 'EXTERNAL_VIDEO_MISSING'
   | 'EXTERNAL_VIDEO_CLAIM'
   | 'EXTERNAL_VIDEO_UNCONFIRMED'
+  | 'TRUST_DM_LINK'
+  | 'TRUST_L0_DM_LINK'
   | 'SERVER_ERROR';
 
 export class WorkerApiError extends Error {
@@ -396,6 +398,9 @@ export function describeSocialNotice(
   lockedMessage: string,
 ): { title: string; message: string } {
   if (err instanceof WorkerApiError) {
+    if (err.code === 'TRUST_L0_DM_LINK' || err.code === 'TRUST_DM_LINK') {
+      return { title: 'Aviso', message: err.message };
+    }
     if (err.code === 'RATE_LIMITED') {
       const wait = formatRetryAfterSeconds(err.retryAfterSeconds ?? 60);
       return {
