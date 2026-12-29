@@ -2,10 +2,16 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.492** |
-| **Name** | **Dating waits for a dating restriction to lift** |
+| **Version** | **1.0.493** |
+| **Name** | **A service waits for a service restriction to lift** |
 | **Declared** | 2026-12-29
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
+
+## 1.0.493 — A service waits for a service restriction to lift
+
+- A service insert checks a service restriction on the page owner
+- A restricted account cannot create that service
+- An account that may offer a service can still create one
 
 ## 1.0.492 — Dating waits for a dating restriction to lift
 
