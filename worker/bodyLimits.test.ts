@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import worker, { hasPendingCompliance, makeSignedUrl, readBoundedBody } from './index';
+import worker, { SIGNED_URL_TTL, hasPendingCompliance, makeSignedUrl, readBoundedBody } from './index';
 describe('actual request body limits', () => {
   it('cancels a chunked stream as soon as its real size exceeds the cap', async () => {
     const cancel = vi.fn();
@@ -26,6 +26,17 @@ describe('private document cache policy', () => {
     const response = await worker.fetch(new Request(url), env, { waitUntil: vi.fn() } as any);
     expect(response.status).toBe(200);
     expect(response.headers.get('Cache-Control')).toBe('private, no-store');
+  });
+
+  it('mints private document URLs that expire in five minutes', async () => {
+    expect(SIGNED_URL_TTL).toBe(300);
+    const env: any = { SIGNING_SECRET: 'test-secret' };
+    const before = Math.floor(Date.now() / 1000);
+    const url = await makeSignedUrl('https://test', 'private/journey/user/document.pdf', env);
+    const after = Math.floor(Date.now() / 1000);
+    const exp = Number(new URL(url).searchParams.get('exp'));
+    expect(exp).toBeGreaterThanOrEqual(before + SIGNED_URL_TTL);
+    expect(exp).toBeLessThanOrEqual(after + SIGNED_URL_TTL);
   });
 });
 
