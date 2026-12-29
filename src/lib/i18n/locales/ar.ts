@@ -2042,6 +2042,7 @@ const ar: Record<string, string> = {
   "postRoom": "نشر غرفة",
   "accommodationCreated": "تم نشر السكن بنجاح!",
   "errorCreatingAccommodation": "خطأ في نشر السكن",
+  "trustL2Create": "هذا الحساب لا يمكنه إنشاء ذلك بعد.",
   "accommodationFormDesc": "املأ تفاصيل المساحة التي تقدمها.",
   "accommodationPhotos": "صور الإقامة",
   "propertyType": "نوع العقار",

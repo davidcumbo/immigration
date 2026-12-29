@@ -29,6 +29,7 @@ After each merge: deploy the Workers that changed, then Pages `immi7`, then the 
 | 15 | Appeal form hides after the one appeal (#794) | account status |
 | 16 | `/account-status` shows each lock’s reason and end | account status page |
 | 17 | Level 0 cannot publish a post, story, or Short | L1 publish gate |
+| 18 | Events, accommodation, and products start at level 2 | L2 create gate |
 
 ## Production proof
 

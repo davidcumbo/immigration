@@ -658,7 +658,8 @@ function CreateAccommodationModal({ onClose, onSuccess }: { onClose: () => void;
       onSuccess();
     } catch (err) {
       console.error('Error creating accommodation:', err);
-      addToast(t('errorCreatingAccommodation'), 'error');
+      const text = err instanceof Error ? err.message : String(err ?? '');
+      addToast(text.includes('trust_l2_create') ? (t('trustL2Create') || 'Esta conta ainda não pode criar isto.') : t('errorCreatingAccommodation'), 'error');
     } finally {
       setLoading(false);
       setUploading(false);

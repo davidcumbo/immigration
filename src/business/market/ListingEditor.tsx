@@ -290,7 +290,7 @@ export function ListingEditor() {
       }
       navigate(`/market/${saved.id}`, { replace: true });
     } catch (err) {
-      setError(err instanceof Error ? err.message : t('error.generic'));
+      setError(err instanceof Error && err.message.includes('trust_l2_create') ? t('error.trustL2Create') : err instanceof Error ? err.message : t('error.generic'));
     } finally {
       setBusy(null);
     }

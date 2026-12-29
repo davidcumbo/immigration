@@ -191,7 +191,8 @@ export function CreateEventPage() {
       navigate(`/eventos/${data.id}`);
     } catch (err) {
       console.error('Error creating event:', err);
-      addToast(t('errorSavingProfile'), 'error');
+      const text = err instanceof Error ? err.message : String(err ?? '');
+      addToast(text.includes('trust_l2_create') ? (t('trustL2Create') || 'Esta conta ainda não pode criar isto.') : t('errorSavingProfile'), 'error');
     } finally {
       setLoading(false);
     }

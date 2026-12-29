@@ -2042,6 +2042,7 @@ const ff: Record<string, string> = {
   "postRoom": "Posto Suudu",
   "accommodationCreated": "Hoɗorde posted e dow jam!",
   "errorCreatingAccommodation": "Juumre posto hoɗorde",
+  "trustL2Create": "Ndee konte waawaa sosde ɗum tawo.",
   "accommodationFormDesc": "Heɓtu heen defte nokku mo ndokku-ɗaa oo.",
   "accommodationPhotos": "Fotooje Hoɗorde",
   "propertyType": "Sifaa jawdi",

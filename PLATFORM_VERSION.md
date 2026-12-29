@@ -2,10 +2,14 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.457** |
-| **Name** | **New accounts cannot publish yet** |
+| **Version** | **1.0.458** |
+| **Name** | **Trusted members create events and listings** |
 | **Declared** | 2026-12-29
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
+
+## 1.0.458 — Trusted members create events and listings
+
+- An event, an accommodation, and a product listing start at level 2
 
 ## 1.0.457 — New accounts cannot publish yet
 

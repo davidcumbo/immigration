@@ -2042,6 +2042,7 @@ const zgh: Record<string, string> = {
   "postRoom": "ⵙⵙⵓⴼⵖ ⵢⴰⵜ ⵜⴰⵡⵍⴰⴼⵜ",
   "accommodationCreated": "ⵢⵓⵙⴽⵜⵔ ⵓⵙⴰⴳⴳⵓ ⵙ ⵓⵎⵓⵟⵟⵓⵏ!",
   "errorCreatingAccommodation": "ⵜⴰⵏⵇⵇⵉⴹⵜ ⴳ ⵓⵙⵉⵍⵉ ⵏ ⵓⵙⴰⵢⵔⴰⵔ ⵏ ⵓⵙⵖⵉⵎ",
+  "trustL2Create": "ⴰⵎⵉⴹⴰⵏ ⴰⴷ ⵓⵔ ⵉⵣⵎⵎⵔ ⴰⴷ ⵉⵙⴽⵔ ⴰⵢⴰ ⵉⵎⵉⵔ ⴰⴷ.",
   "accommodationFormDesc": "ⵙⵙⵓⴷⵙ ⵉⵏⵖⵎⵉⵙⵏ ⵏ ⵜⴰⵙⵏⴰ ⵍⵍⵉ ⵜⵙⵙⵏⵜⵜⴰⵢⵜ.",
   "accommodationPhotos": "ⵜⵓⵙⴰⴷⵉⵏ ⵏ ⵓⵙⴷⴷⵉ",
   "propertyType": "ⴰⵏⴰⵡ ⵏ ⵜⴰⵡⵊⵊⴰ",

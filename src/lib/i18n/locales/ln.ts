@@ -2042,6 +2042,7 @@ const ln: Record<string, string> = {
   "postRoom": "Poster Chambre moko",
   "accommodationCreated": "Hébergement e posté na succès!",
   "errorCreatingAccommodation": "Erreur ya posting ya hébergement",
+  "trustL2Create": "Compte oyo ekoki naino te kosala yango.",
   "accommodationFormDesc": "Tondisa makambo ya mikemike ya esika oyo ozali kopesa.",
   "accommodationPhotos": "Ba photos ya bisika ya kolala",
   "propertyType": "Lolenge ya Biloko",

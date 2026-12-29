@@ -2042,6 +2042,7 @@ const ha: Record<string, string> = {
   "postRoom": "Buga daki",
   "accommodationCreated": "An buga masauki cikin nasara!",
   "errorCreatingAccommodation": "Kuskuren aika masauki",
+  "trustL2Create": "Wannan asusu ba zai iya ƙirƙirar wannan ba tukuna.",
   "accommodationFormDesc": "Cika cikakkun bayanai na sararin da kuke bayarwa.",
   "accommodationPhotos": "Hotunan masauki",
   "propertyType": "Nau'in Dukiya",

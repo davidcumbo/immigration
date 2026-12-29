@@ -2042,6 +2042,7 @@ const ibinda: Record<string, string> = {
   "postRoom": "Basisa mosi Quarto",
   "accommodationCreated": "Alojamento me basisa ti me lunga!",
   "errorCreatingAccommodation": "Difu ao basisa o alojamento",
+  "trustL2Create": "Conta yayi yilendi ko kusala kima kiaki bwabu.",
   "accommodationFormDesc": "Preencha os detalhes ya espaço que está a oferecer.",
   "accommodationPhotos": "Bafoto ya Alojamento",
   "propertyType": "Tipo ya Imóvel",

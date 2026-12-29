@@ -223,6 +223,7 @@ const es: Record<string, string> = {
   'cv.workAuthorization': 'Autorizado para trabajar en',
   'error.body': 'HIMMIH Business encontró un problema inesperado. Recargue la página para continuar.',
   'error.generic': 'No se pudo completar la solicitud. Inténtelo de nuevo.',
+  'error.trustL2Create': 'Esta cuenta aún no puede crear eso.',
   'error.loadFailed': 'No se pudo cargar.',
   'error.network': 'Sin conexión. Compruebe su internet e inténtelo de nuevo.',
   'error.reload': 'Recargar',

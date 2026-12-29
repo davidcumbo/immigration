@@ -2042,6 +2042,7 @@ const fon: Record<string, string> = {
   "postRoom": "Nǔ e è ɖó a Room",
   "accommodationCreated": "Logement publié avec succès !",
   "errorCreatingAccommodation": "Nǔ e ma jɛ́n ǎ posting accommodation",
+  "trustL2Create": "Akɔnta élɔ́ sixu bló nǔ nɛ́ ɖò din ǎ.",
   "accommodationFormDesc": "Fill mɛ̀ the details tɔn the space à are offering.",
   "accommodationPhotos": "Accommodation Nǔfɔ́tò lɛ́",
   "propertyType": "Type de bien",

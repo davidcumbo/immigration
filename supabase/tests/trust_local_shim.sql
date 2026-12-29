@@ -175,6 +175,11 @@ create table public.talent_jobs (
   status text,
   created_by uuid
 );
+create table public.events (
+  id uuid primary key,
+  organizer_id uuid,
+  title text
+);
 create table public.accommodations (
   id uuid primary key,
   owner_id uuid,

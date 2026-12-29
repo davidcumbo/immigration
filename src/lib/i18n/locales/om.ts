@@ -2042,6 +2042,7 @@ const om: Record<string, string> = {
   "postRoom": "Kutaa tokko maxxansaa",
   "accommodationCreated": "Bakki jireenyaa milkaa&#39;inaan maxxanfame!",
   "errorCreatingAccommodation": "Dogoggora bakka jireenyaa maxxansuu",
+  "trustL2Create": "Herregni kun ammatti sana uumuu hin danda’u.",
   "accommodationFormDesc": "Bal&#39;ina iddoo dhiheessitu guuti.",
   "accommodationPhotos": "Suuraalee Bakka Jireenyaa",
   "propertyType": "Gosa Qabeenyaa",

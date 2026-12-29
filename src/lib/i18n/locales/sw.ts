@@ -2049,6 +2049,7 @@ const sw: Record<string, string> = {
   "postRoom": "Chapisha Chumba",
   "accommodationCreated": "Malazi yamechapishwa kikamilifu!",
   "errorCreatingAccommodation": "Hitilafu wakati wa kuchapisha malazi",
+  "trustL2Create": "Akaunti hii bado haiwezi kuunda hilo.",
   "accommodationFormDesc": "Jaza maelezo ya nafasi unayotoa.",
   "accommodationPhotos": "Picha za Malazi",
   "propertyType": "Aina ya Makazi",
