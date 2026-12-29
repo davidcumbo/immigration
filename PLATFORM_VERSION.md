@@ -2,10 +2,15 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.482** |
-| **Name** | **An accommodation photo waits for level 2** |
+| **Version** | **1.0.483** |
+| **Name** | **A chat photo waits for standing** |
 | **Declared** | 2026-12-29
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
+
+## 1.0.483 — A chat photo waits for standing
+
+- A direct-message photo checks messaging standing
+- A group photo checks comment standing
 
 ## 1.0.482 — An accommodation photo waits for level 2
 

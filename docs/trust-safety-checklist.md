@@ -54,6 +54,7 @@ After each merge: deploy the Workers that changed, then Pages `immi7`, then the 
 | 40 | A story or Short upload part checks standing | upload part gate |
 | 41 | A story image upload checks standing | story image gate |
 | 42 | An accommodation photo waits until the account is level 2 | accommodation photo gate |
+| 43 | A chat or group photo checks the matching standing | chat photo gate |
 
 ## Production proof
 

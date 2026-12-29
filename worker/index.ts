@@ -5873,13 +5873,21 @@ async function handleUploadInner(request: Request, env: Env, origin: string): Pr
   }
 
   if (!ALLOWED_UPLOAD_BUCKETS.has(bucket)) return json({ error: "Unsupported upload bucket." }, 400);
-  // A story image is a publish. Avatars, chat photos, and voice notes stay available.
+  // A story image is a publish. Avatars and voice notes stay available.
   if (bucket === "stories") {
     const refused = await refuseIfCannotPublish(userId, token, env);
     if (refused) return refused;
   }
   if (bucket === "accommodation-photos") {
     const refused = await refuseIfCannotCreateListing(userId, token, env);
+    if (refused) return refused;
+  }
+  if (bucket === "chat_images") {
+    const refused = await refuseIfCannotMessage(userId, token, env);
+    if (refused) return refused;
+  }
+  if (bucket === "group-images" || bucket === "message-images") {
+    const refused = await refuseIfCannotComment(userId, token, env);
     if (refused) return refused;
   }
   if (file.size > MAX_UPLOAD_BYTES) return json({ error: "File too large (max 25MB)." }, 413);
@@ -7384,6 +7392,36 @@ async function refuseIfCannotCreateListing(userId: string, token: string, env: E
   }
   if (trust.level < 2) {
     return json({ error: "This account cannot create that listing yet.", code: "TRUST_L2_CREATE" }, 403);
+  }
+  return null;
+}
+
+async function refuseIfCannotMessage(userId: string, token: string, env: Env): Promise<Response | null> {
+  if (await readTrustFlag(env, cacheKeys.userCanDm(userId), "trust_can_dm") === 0) {
+    return json({ error: "Messaging is restricted on this account.", code: "TRUST_RESTRICTED" }, 403);
+  }
+  const trust = await trustGateSnapshotCached(env, {
+    userId,
+    token,
+    call: (name, args, tok) => callUserRpc(name, args, tok, env),
+  });
+  if (trust.unavailable || trust.restrictedDm) {
+    return json({ error: "Messaging is restricted on this account.", code: "TRUST_RESTRICTED" }, 403);
+  }
+  return null;
+}
+
+async function refuseIfCannotComment(userId: string, token: string, env: Env): Promise<Response | null> {
+  if (await readTrustFlag(env, cacheKeys.userCanComment(userId), "trust_can_comment") === 0) {
+    return json({ error: "Comments are restricted on this account.", code: "TRUST_RESTRICTED" }, 403);
+  }
+  const trust = await trustGateSnapshotCached(env, {
+    userId,
+    token,
+    call: (name, args, tok) => callUserRpc(name, args, tok, env),
+  });
+  if (trust.unavailable || trust.restrictedComment) {
+    return json({ error: "Comments are restricted on this account.", code: "TRUST_RESTRICTED" }, 403);
   }
   return null;
 }

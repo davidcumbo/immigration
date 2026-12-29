@@ -304,6 +304,36 @@ describe('/api/upload — a story image waits for standing', () => {
     expect(stored.length).toBeGreaterThan(0);
   });
 
+  it('refuses a chat photo when messaging is restricted', async () => {
+    stubAuth({
+      level: 1,
+      restricted_dm: true,
+      restricted_comment: false,
+      restricted_post: false,
+      strikes: 0,
+    });
+    const { env, stored } = makeEnv({ images: 'ok' });
+    const response = await send(upload(webp(400, 400), 'image/webp', 'chat.webp', { bucket: 'chat_images' }), env);
+    expect(response.status).toBe(403);
+    expect(await response.json()).toMatchObject({ code: 'TRUST_RESTRICTED' });
+    expect(stored).toEqual([]);
+  });
+
+  it('refuses a group photo when comments are restricted', async () => {
+    stubAuth({
+      level: 1,
+      restricted_dm: false,
+      restricted_comment: true,
+      restricted_post: false,
+      strikes: 0,
+    });
+    const { env, stored } = makeEnv({ images: 'ok' });
+    const response = await send(upload(webp(400, 400), 'image/webp', 'group.webp', { bucket: 'group-images' }), env);
+    expect(response.status).toBe(403);
+    expect(await response.json()).toMatchObject({ code: 'TRUST_RESTRICTED' });
+    expect(stored).toEqual([]);
+  });
+
   it('still stores an avatar for a new account', async () => {
     stubAuth({
       level: 0,
