@@ -9,7 +9,7 @@
 
 ## 1.0.459 — New-account chat links go to review
 
-- A level 0 message with a WhatsApp or Telegram link still delivers and opens a moderation queue row
+- A level 0 message with a chat-app link still delivers and opens a moderation queue row
 
 ## 1.0.458 — Trusted members create events and listings
 

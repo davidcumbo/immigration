@@ -30,7 +30,7 @@ After each merge: deploy the Workers that changed, then Pages `immi7`, then the 
 | 16 | `/account-status` shows each lock’s reason and end | account status page |
 | 17 | Level 0 cannot publish a post, story, or Short | L1 publish gate |
 | 18 | Events, accommodation, and products start at level 2 | L2 create gate |
-| 19 | A new-account DM with a WhatsApp or Telegram link is queued | chat-app scam signal |
+| 19 | A new-account DM with a chat-app link is queued | chat-app scam signal |
 
 ## Production proof
 

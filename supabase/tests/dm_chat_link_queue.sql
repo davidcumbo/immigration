@@ -1,4 +1,4 @@
--- New-account WhatsApp/Telegram DM goes to the queue (20261229170000). Rolled back.
+-- New-account chat-app DM goes to the queue (20261229170000). Rolled back.
 begin;
 
 insert into auth.users (id) values

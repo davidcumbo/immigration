@@ -1,4 +1,4 @@
--- A new account that puts a WhatsApp or Telegram link in a DM is a scam signal.
+-- A new account that puts a chat-app link in a DM is a scam signal.
 -- The message still delivers. Staff see it on the moderation queue.
 -- Never edit 20261222220000.
 
@@ -36,7 +36,7 @@ begin
        and q.status in ('pending', 'assigned')
   ) then
     insert into public.moderation_queue (content_type, content_id, reason, status)
-    values ('message', new.id, 'New account sent a WhatsApp or Telegram link.', 'pending');
+    values ('message', new.id, 'New account sent a chat-app link.', 'pending');
   end if;
   return new;
 end;
