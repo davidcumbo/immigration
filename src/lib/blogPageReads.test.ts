@@ -16,6 +16,9 @@ describe('the blog', () => {
       expect(listColumns.split(', '), shown).toContain(shown);
     }
     expect(PAGE).toContain('.select(BLOG_LIST_COLUMNS)');
+    expect(PAGE).toContain("list.eq('is_published', true)");
+    expect(PAGE).toContain('author_id.eq.');
+    expect(PAGE).toContain("viewerScoped(['blog-posts'], user.id)");
     expect(PAGE).not.toMatch(/from\('blog_posts'\)\s*\.select\('\*'\)/);
   });
 

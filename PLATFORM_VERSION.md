@@ -2,10 +2,16 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.473** |
-| **Name** | **The trust board names a legal service review** |
+| **Version** | **1.0.474** |
+| **Name** | **A specialist article waits for review** |
 | **Declared** | 2026-12-29
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
+
+## 1.0.474 — A specialist article waits for review
+
+- A new specialist article stays unpublished
+- The same article opens a review row for staff
+- The author still sees the article while it waits
 
 ## 1.0.473 — The trust board names a legal service review
 

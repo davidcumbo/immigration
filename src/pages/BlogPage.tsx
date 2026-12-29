@@ -47,6 +47,7 @@ import { ImageUpload } from '../components/ImageUpload';
 import { Skeleton } from '../components/ui/Skeleton';
 import { useHubBusinessProfile, isPublishingSpecialist } from '../lib/professionalHub';
 import { mediaSrc, siteUrl } from '../lib/platform';
+import { viewerScoped } from '../lib/queryKeys';
 import { ArticleRecommendPrompt } from '../components/blog/ArticleRecommendPrompt';
 
 // Shape shared by the hardcoded news defaults below and rows fetched from `blog_posts`.
@@ -68,6 +69,7 @@ export interface BlogPostItem {
   // Absent/false on evergreen blog articles and on the hardcoded news defaults below.
   is_news?: boolean;
   author_id?: string | null;
+  is_published?: boolean | null;
 }
 
 /** What the blog's list reads: every column but the article's text. */
@@ -246,13 +248,15 @@ export function BlogPage() {
   // the other direction. Policy is applied via the factory; identity is not.
   const { data: dbPosts, isLoading } = useQuery({
     ...publicContentQueryOptions(),
-    queryKey: ['blog-posts'],
+    queryKey: user ? viewerScoped(['blog-posts'], user.id) : ['blog-posts'],
     enabled: Boolean(user) || !deepLinkSlug,
     queryFn: async () => {
-      const { data, error } = await supabase
+      const list = supabase
         .from('blog_posts')
-        .select(BLOG_LIST_COLUMNS)
-        .eq('is_published', true)
+        .select(BLOG_LIST_COLUMNS);
+      const { data, error } = await (user
+        ? list.or(`is_published.eq.true,author_id.eq.${user.id}`)
+        : list.eq('is_published', true))
         .order('created_at', { ascending: false });
 
       if (error) {
@@ -338,8 +342,17 @@ export function BlogPage() {
     return matchesCategory && matchesSearch;
   });
 
-  const featuredPost = filteredPosts.length > 0 ? filteredPosts[0] : null;
-  const remainingPosts = filteredPosts.length > 1 ? filteredPosts.slice(1) : filteredPosts;
+  const publishedArticles = filteredPosts.filter((post) => post.is_published !== false);
+  const featuredPost = publishedArticles.length > 0 ? publishedArticles[0] : null;
+  const remainingPosts = filteredPosts.filter((post) => post.id !== featuredPost?.id);
+
+  const openArticle = (post: BlogPostItem) => {
+    if (post.is_published === false) {
+      addToast(t('articleWaitingReview'), 'success');
+      return;
+    }
+    setSelectedPostId(post.id);
+  };
 
   const featuredNews = filteredNews.length > 0 ? filteredNews[0] : null;
   const remainingNews = filteredNews.length > 1 ? filteredNews.slice(1) : filteredNews;
@@ -451,7 +464,12 @@ export function BlogPage() {
             ...(isNews ? { urgency: postForm.urgency } : {}),
           } : cached));
         }
-        addToast(isNews ? t('newsUpdatedToast') : t('articleUpdatedToast'), 'success');
+        addToast(
+          isNews
+            ? t('newsUpdatedToast')
+            : (profile?.role === 'admin' ? t('articleUpdatedToast') : t('articleReviewToast')),
+          'success',
+        );
       } else {
         const wordCount = postForm.content.trim().split(/\s+/).filter(Boolean).length;
         const { error } = await supabase.from('blog_posts').insert([{
@@ -472,7 +490,12 @@ export function BlogPage() {
           is_news: isNews,
         }]);
         if (error) throw error;
-        addToast(isNews ? t('newsPublishedToast') : t('articlePublishedToast'), 'success');
+        addToast(
+          isNews
+            ? t('newsPublishedToast')
+            : (profile?.role === 'admin' ? t('articlePublishedToast') : t('articleReviewToast')),
+          'success',
+        );
       }
       setShowPostModal(false);
       queryClient.invalidateQueries({ queryKey: ['blog-posts'] });
@@ -847,7 +870,7 @@ export function BlogPage() {
                           </>
                         )}
                         <button
-                          onClick={() => setSelectedPostId(featuredPost.id)}
+                          onClick={() => openArticle(featuredPost)}
                           className="flex items-center gap-1.5 text-sm font-semibold text-foreground hover:text-accent transition-colors"
                         >
                           {t('readArticle')} <ChevronRight size={14} />
@@ -882,9 +905,12 @@ export function BlogPage() {
                           <span className="flex items-center gap-1"><Calendar size={12} /> {new Date(post.created_at).toLocaleDateString('pt-BR')}</span>
                           <span className="flex items-center gap-1"><Clock size={12} /> {post.read_time} min</span>
                         </div>
-                        <p className="ui-row-title line-clamp-2 hover:text-accent transition-colors cursor-pointer" onClick={() => setSelectedPostId(post.id)}>
+                        <p className="ui-row-title line-clamp-2 hover:text-accent transition-colors cursor-pointer" onClick={() => openArticle(post)}>
                           {post.title}
                         </p>
+                        {post.is_published === false && (
+                          <p className="text-xs font-semibold text-muted-foreground">{t('articleWaitingReview')}</p>
+                        )}
                         <p className="text-xs text-muted-foreground line-clamp-3 leading-relaxed">
                           {post.summary}
                         </p>
@@ -917,7 +943,7 @@ export function BlogPage() {
                             </>
                           )}
                           <button
-                            onClick={() => setSelectedPostId(post.id)}
+                            onClick={() => openArticle(post)}
                             className="text-xs font-semibold text-accent group-hover:text-foreground flex items-center gap-1 transition-colors"
                           >
                             {t('readArticle')} <ChevronRight size={12} />
