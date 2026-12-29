@@ -61,6 +61,7 @@ After each merge: deploy the Workers that changed, then Pages `immi7`, then the 
 | 47 | A group-message reaction checks comment standing | group reaction gate |
 | 48 | A direct-message reaction cannot skip messaging standing in the database | DM reaction standing |
 | 49 | A comment cannot skip comment standing in the database | comment standing |
+| 50 | A group message cannot skip comment standing in the database | group message standing |
 
 ## Production proof
 

@@ -2,10 +2,16 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.489** |
-| **Name** | **A comment waits for comment standing** |
+| **Version** | **1.0.490** |
+| **Name** | **A group message waits for comment standing** |
 | **Declared** | 2026-12-29
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
+
+## 1.0.490 — A group message waits for comment standing
+
+- A group message insert checks comment standing in the database
+- A restricted account cannot write that message even if it skips the Worker
+- An account that may comment can still write one
 
 ## 1.0.489 — A comment waits for comment standing
 
