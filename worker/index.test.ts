@@ -3016,7 +3016,13 @@ describe('Comment writes (production hardening)', () => {
         return Response.json(opts.hasPendingCompliance ?? false);
       }
       if (url.includes('/rest/v1/rpc/trust_my_snapshot')) {
-        return Response.json({ level: opts.trustLevel ?? 1, restricted_dm: false });
+        return Response.json({
+          level: opts.trustLevel ?? 1,
+          restricted_dm: false,
+          restricted_comment: false,
+          restricted_post: false,
+          strikes: 0,
+        });
       }
       if (method === 'POST' && url.includes('/rest/v1/')) {
         if (opts.insertStatus && opts.insertStatus >= 400) {

@@ -260,6 +260,8 @@ export const cacheKeys = {
   /** Trust level snapshot (HASH/string JSON) — TTL short; miss → trust_my_snapshot RPC. */
   userTrustLevel: (userId: string): string => key('user', 'level', userId),
   userCanDm: (userId: string): string => key('user', 'can_dm', userId),
+  userCanPost: (userId: string): string => key('user', 'can_post', userId),
+  userCanComment: (userId: string): string => key('user', 'can_comment', userId),
   userStrikes: (userId: string): string => key('user', 'strikes', userId),
   /** Hourly DM counter for trust caps (INCR); day window uses a separate day key for L0. */
   dmSentHour: (userId: string, hourBucket: string): string => key('dm_sent', userId, 'hour', hourBucket),

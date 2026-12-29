@@ -176,11 +176,12 @@ describe('staff console Worker — what an identified person gets', () => {
 describe('staff console Worker — forwarding to the platform API', () => {
   it('re-addresses every API and media request to the public origin, so the console name never reaches the backend URL', async () => {
     const { env, deps, captured } = setup();
-    for (const path of ['/api/upload?bucket=posts', '/media/a.jpg', '/private/k', '/shorts-media/x', '/story-media/y']) {
+    for (const path of ['/api/upload?bucket=posts', '/api/trust/staff-board', '/media/a.jpg', '/private/k', '/shorts-media/x', '/story-media/y']) {
       await handleConsoleRequest(await signed(path, { headers: { Authorization: supabaseToken('ana@example.com') } }), env, deps);
     }
     expect(captured.api.map((request) => request.url)).toEqual([
       `${PUBLIC_ORIGIN}/api/upload?bucket=posts`,
+      `${PUBLIC_ORIGIN}/api/trust/staff-board`,
       `${PUBLIC_ORIGIN}/media/a.jpg`,
       `${PUBLIC_ORIGIN}/private/k`,
       `${PUBLIC_ORIGIN}/shorts-media/x`,

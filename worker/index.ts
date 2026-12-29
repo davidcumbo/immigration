@@ -193,8 +193,10 @@ import { GUIDE_ROUTE, handleGuide } from './account/guide';
 import { ACCOUNT_STANDING_ROUTE, handleAccountStanding } from './account/standing';
 import { ACCOUNT_APPEAL_ROUTE, handleAccountAppeal } from './account/appeal';
 import { LISTING_REPORT_ROUTE, handleListingReport } from './trust/listingReport';
+import { TRUST_APPEAL_DECIDE_ROUTE, TRUST_BOARD_ROUTE, TRUST_SHADOWBAN_ROUTE, TRUST_STRIKE_ROUTE, TRUST_UNFREEZE_ROUTE, handleTrustAppealDecide, handleTrustBoard, handleTrustShadowban, handleTrustStrike, handleTrustUnfreeze } from './trust/staffBoard';
 import { parseTrustSnapshot, trustDmCaps } from './trust/dmCaps';
-import { trustGateSnapshotCached } from './trust/standingCache';
+import { forgetTrustStanding, trustGateSnapshotCached } from './trust/standingCache';
+import { setContentReach } from './trust/reach';
 import {
   EXTERNAL_VIDEO_CHECK_ROUTE,
   externalVideoClaim,
@@ -674,6 +676,10 @@ const POST_API_PATHS = new Set([
   MENTORING_JOIN_ROUTE,
   PROFILE_VISITS_CHECK_IN_ROUTE,
   PROFILE_LOCATION_RESOLVE_ROUTE,
+  TRUST_STRIKE_ROUTE,
+  TRUST_SHADOWBAN_ROUTE,
+  TRUST_UNFREEZE_ROUTE,
+  TRUST_APPEAL_DECIDE_ROUTE,
 ]);
 
 /** Read-only API paths. Kept beside POST_API_PATHS so a wrong method gets a 405, not a 404. */
@@ -739,6 +745,7 @@ const GET_API_PATHS = new Set([
   "/api/social/ad-inventory-preview",
   MENTORING_UPCOMING_ROUTE,
   BOOKING_SLOTS_ROUTE,
+  TRUST_BOARD_ROUTE,
 ]);
 
 /**
@@ -2355,6 +2362,15 @@ async function handleCommentCreate(request: Request, env: Env, ctx: ExecutionCon
   }
   const commentId = typeof body.id === "string" && UUID_RE.test(body.id) ? body.id : crypto.randomUUID();
 
+  const trust = await trustGateSnapshotCached(env, {
+    userId,
+    token,
+    call: (name, body, tok) => callUserRpc(name, body, tok, env),
+  });
+  if (trust.unavailable || trust.restrictedComment) {
+    return json({ error: "Comments are restricted on this account.", code: "TRUST_RESTRICTED" }, 403);
+  }
+
   const { allowed, retryAfterSeconds } = await allowCommentCreate(userId, env);
   if (!allowed) {
     return json(
@@ -2364,10 +2380,7 @@ async function handleCommentCreate(request: Request, env: Env, ctx: ExecutionCon
     );
   }
 
-  const trust = await callUserRpc("trust_my_snapshot", {}, token, env).catch(() => null);
-  const level = trust?.ok && trust.data && typeof trust.data === "object"
-    ? Number((trust.data as { level?: unknown }).level)
-    : 0;
+  const level = trust.level;
   if (!Number.isFinite(level) || level <= 0) {
     if (/(https?:\/\/|www\.)/i.test(trimmed)) {
       return json({ error: "New accounts cannot post links.", code: "TRUST_L0_LINK" }, 403);
@@ -8534,6 +8547,54 @@ const handlers = {
           allowRateLimit: (key: string, kind: string, windowSeconds: number, max: number) => allowRateLimit(key, kind, windowSeconds, max, env),
           callUserRpc: (fn: string, args: Record<string, unknown>, token: string) => callUserRpc(fn, args, token, env),
           json,
+        });
+      }
+      if (pathname === TRUST_BOARD_ROUTE && request.method === "GET") {
+        return await handleTrustBoard(request, {
+          getBearerToken,
+          getUserId: (t: string) => getUserId(t, env),
+          allowRateLimit: (key: string, kind: string, windowSeconds: number, max: number) => allowRateLimit(key, kind, windowSeconds, max, env),
+          callUserRpc: (fn: string, args: Record<string, unknown>, token: string) => callUserRpc(fn, args, token, env),
+          json,
+        });
+      }
+      if (pathname === TRUST_STRIKE_ROUTE && request.method === "POST") {
+        return await handleTrustStrike(request, {
+          getBearerToken,
+          getUserId: (t: string) => getUserId(t, env),
+          allowRateLimit: (key: string, kind: string, windowSeconds: number, max: number) => allowRateLimit(key, kind, windowSeconds, max, env),
+          callUserRpc: (fn: string, args: Record<string, unknown>, token: string) => callUserRpc(fn, args, token, env),
+          json,
+          forgetStanding: (userId: string) => forgetTrustStanding(env, userId),
+        });
+      }
+      if (pathname === TRUST_SHADOWBAN_ROUTE && request.method === "POST") {
+        return await handleTrustShadowban(request, {
+          getBearerToken,
+          getUserId: (t: string) => getUserId(t, env),
+          allowRateLimit: (key: string, kind: string, windowSeconds: number, max: number) => allowRateLimit(key, kind, windowSeconds, max, env),
+          callUserRpc: (fn: string, args: Record<string, unknown>, token: string) => callUserRpc(fn, args, token, env),
+          json,
+          mirrorReach: (contentId: string, reach: number) => setContentReach(env, contentId, reach).then(() => undefined),
+        });
+      }
+      if (pathname === TRUST_UNFREEZE_ROUTE && request.method === "POST") {
+        return await handleTrustUnfreeze(request, {
+          getBearerToken,
+          getUserId: (t: string) => getUserId(t, env),
+          allowRateLimit: (key: string, kind: string, windowSeconds: number, max: number) => allowRateLimit(key, kind, windowSeconds, max, env),
+          callUserRpc: (fn: string, args: Record<string, unknown>, token: string) => callUserRpc(fn, args, token, env),
+          json,
+        });
+      }
+      if (pathname === TRUST_APPEAL_DECIDE_ROUTE && request.method === "POST") {
+        return await handleTrustAppealDecide(request, {
+          getBearerToken,
+          getUserId: (t: string) => getUserId(t, env),
+          allowRateLimit: (key: string, kind: string, windowSeconds: number, max: number) => allowRateLimit(key, kind, windowSeconds, max, env),
+          callUserRpc: (fn: string, args: Record<string, unknown>, token: string) => callUserRpc(fn, args, token, env),
+          json,
+          forgetStanding: (userId: string) => forgetTrustStanding(env, userId),
         });
       }
       if (pathname === ACCOUNT_APPEAL_ROUTE && request.method === "POST") {
