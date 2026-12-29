@@ -62,6 +62,7 @@ After each merge: deploy the Workers that changed, then Pages `immi7`, then the 
 | 48 | A direct-message reaction cannot skip messaging standing in the database | DM reaction standing |
 | 49 | A comment cannot skip comment standing in the database | comment standing |
 | 50 | A group message cannot skip comment standing in the database | group message standing |
+| 51 | A business profile image waits until the account may publish | business profile image gate |
 
 ## Production proof
 

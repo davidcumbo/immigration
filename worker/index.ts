@@ -6006,8 +6006,9 @@ async function handleUploadInner(request: Request, env: Env, origin: string): Pr
   }
 
   if (!ALLOWED_UPLOAD_BUCKETS.has(bucket)) return json({ error: "Unsupported upload bucket." }, 400);
-  // A story image and publicity media are publishes. Avatars and journey files stay available.
-  if (bucket === "stories" || bucket === "publicity-screens" || bucket === "publicity") {
+  // A story image, publicity media, and a business profile image are publishes.
+  // Avatars and journey files stay available.
+  if (bucket === "stories" || bucket === "publicity-screens" || bucket === "publicity" || bucket === "business_profile_images") {
     const refused = await refuseIfCannotPublish(userId, token, env);
     if (refused) return refused;
   }

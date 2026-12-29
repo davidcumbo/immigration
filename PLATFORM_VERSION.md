@@ -2,10 +2,16 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.490** |
-| **Name** | **A group message waits for comment standing** |
+| **Version** | **1.0.491** |
+| **Name** | **A business profile image waits for publish standing** |
 | **Declared** | 2026-12-29
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
+
+## 1.0.491 — A business profile image waits for publish standing
+
+- A business profile image upload checks publish standing
+- A new or restricted account cannot store that image
+- An avatar still uploads for a new account
 
 ## 1.0.490 — A group message waits for comment standing
 
