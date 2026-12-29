@@ -7325,10 +7325,30 @@ async function handleShortsUploadPart(request: Request, env: Env, url: URL): Pro
   }
 }
 
+async function refuseIfCannotPublish(userId: string, token: string, env: Env): Promise<Response | null> {
+  if (await readTrustFlag(env, cacheKeys.userCanPost(userId), "trust_can_post") === 0) {
+    return json({ error: "Publishing is restricted on this account.", code: "TRUST_RESTRICTED" }, 403);
+  }
+  const trust = await trustGateSnapshotCached(env, {
+    userId,
+    token,
+    call: (name, args, tok) => callUserRpc(name, args, tok, env),
+  });
+  if (trust.unavailable || trust.restrictedPost) {
+    return json({ error: "Publishing is restricted on this account.", code: "TRUST_RESTRICTED" }, 403);
+  }
+  if (trust.level < 1) {
+    return json({ error: "New accounts cannot publish yet.", code: "TRUST_L0_PUBLISH" }, 403);
+  }
+  return null;
+}
+
 async function handleShortsUploadComplete(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
   const token = getBearerToken(request);
   const userId = await getUserIdFresh(token, env);
   if (!userId || !token) return json({ error: "Invalid or expired session." }, 401);
+  const refused = await refuseIfCannotPublish(userId, token, env);
+  if (refused) return refused;
 
   let body: { upload_id?: string };
   try {
@@ -7584,6 +7604,8 @@ async function handleShortsPoster(request: Request, env: Env, url: URL): Promise
   const token = getBearerToken(request);
   const userId = await getUserId(token, env);
   if (!userId || !token) return json({ error: "Invalid or expired session." }, 401);
+  const refused = await refuseIfCannotPublish(userId, token, env);
+  if (refused) return refused;
 
   const shortId = url.searchParams.get("short_id") || "";
   if (!isShortId(shortId)) return json({ error: "Invalid short." }, 400);
@@ -8080,6 +8102,8 @@ async function handleStoryUploadComplete(request: Request, env: Env, ctx: Execut
   const token = getBearerToken(request);
   const userId = await getUserIdFresh(token, env);
   if (!userId || !token) return json({ error: "Invalid or expired session." }, 401);
+  const refused = await refuseIfCannotPublish(userId, token, env);
+  if (refused) return refused;
 
   let body: { upload_id?: string };
   try {
@@ -8236,6 +8260,8 @@ async function handleStoryPoster(request: Request, env: Env, url: URL): Promise<
   const token = getBearerToken(request);
   const userId = await getUserId(token, env);
   if (!userId || !token) return json({ error: "Invalid or expired session." }, 401);
+  const refused = await refuseIfCannotPublish(userId, token, env);
+  if (refused) return refused;
 
   const storyId = url.searchParams.get("story_id") || "";
   if (!isStoryId(storyId)) return json({ error: "Story inválido." }, 400);

@@ -97,6 +97,67 @@ describe('story upload trust gate', () => {
   });
 });
 
+async function finishStoryUpload() {
+  return worker.fetch(
+    new Request('https://example.test/api/stories/upload/complete', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${TEST_JWT}` },
+      body: JSON.stringify({ upload_id: STORY_ID }),
+    }),
+    {
+      SUPABASE_URL: 'https://db.test',
+      SUPABASE_ANON_KEY: 'anon-key',
+      RATE_LIMITER: allowingRateLimiter,
+      MEDIA: { resumeMultipartUpload: () => { throw new Error('storage must not finish before the trust gate'); } },
+    } as any,
+    { waitUntil: vi.fn() } as any,
+  );
+}
+
+describe('story and Short finish trust gate', () => {
+  it('refuses to finish a story upload for a new account', async () => {
+    const calls = stubPublishFetch({
+      level: 0,
+      restricted_dm: false,
+      restricted_comment: false,
+      restricted_post: false,
+      strikes: 0,
+    });
+    const response = await finishStoryUpload();
+    const body = await response.json() as { code: string };
+    expect(response.status).toBe(403);
+    expect(body.code).toBe('TRUST_L0_PUBLISH');
+    expect(calls.some((url) => url.includes('turismo_story_uploads'))).toBe(false);
+  });
+
+  it('refuses a story poster when publishing is restricted', async () => {
+    stubPublishFetch({
+      level: 2,
+      restricted_dm: false,
+      restricted_comment: false,
+      restricted_post: true,
+      strikes: 0,
+    });
+    const response = await worker.fetch(
+      new Request(`https://example.test/api/stories/poster?story_id=${STORY_ID}`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${TEST_JWT}` },
+        body: new Uint8Array([1, 2, 3]),
+      }),
+      {
+        SUPABASE_URL: 'https://db.test',
+        SUPABASE_ANON_KEY: 'anon-key',
+        RATE_LIMITER: allowingRateLimiter,
+        MEDIA: { put: async () => { throw new Error('poster must not store before the trust gate'); } },
+      } as any,
+      { waitUntil: vi.fn() } as any,
+    );
+    const body = await response.json() as { code: string };
+    expect(response.status).toBe(403);
+    expect(body.code).toBe('TRUST_RESTRICTED');
+  });
+});
+
 describe('story publish trust gate', () => {
   it('refuses a restricted account before reading the video', async () => {
     const calls = stubPublishFetch({
