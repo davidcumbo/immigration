@@ -24,6 +24,15 @@ function stubCheckFetch(options: { videoFound: boolean; recordOk: boolean }) {
   vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = String(input);
     if (url.includes('/auth/v1/user')) return Response.json({ id: USER_ID });
+    if (url.includes('/rest/v1/rpc/trust_my_snapshot')) {
+      return Response.json({
+        level: 1,
+        restricted_dm: false,
+        restricted_comment: false,
+        restricted_post: false,
+        strikes: 0,
+      });
+    }
     if (url.includes('youtube.com/oembed')) {
       if (!options.videoFound) return new Response('missing', { status: 404 });
       return Response.json({ title: 'Pedido de visto' });
@@ -72,6 +81,27 @@ describe('external video check route', () => {
       p_issued_at_ms: issuedAtMs,
       p_signature: await signExternalVideoCheck(KEY, { userId: USER_ID, videoId: VIDEO_ID, issuedAtMs }),
     });
+  });
+
+  it('refuses a video check from a new account', async () => {
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.includes('/auth/v1/user')) return Response.json({ id: USER_ID });
+      if (url.includes('/rest/v1/rpc/trust_my_snapshot')) {
+        return Response.json({
+          level: 0,
+          restricted_dm: false,
+          restricted_comment: false,
+          restricted_post: false,
+          strikes: 0,
+        });
+      }
+      throw new Error(`Unexpected fetch: ${url}`);
+    }));
+    const response = await check();
+    const body = await response.json() as { code: string };
+    expect(response.status).toBe(403);
+    expect(body.code).toBe('TRUST_L0_PUBLISH');
   });
 
   it('does not record a check when the video is missing', async () => {

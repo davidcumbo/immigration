@@ -2390,7 +2390,13 @@ describe('Social toggle writes (production hardening)', () => {
         return Response.json(opts.hasPendingCompliance ?? false);
       }
       if (url.includes('/rest/v1/rpc/trust_my_snapshot')) {
-        return Response.json({ level: opts.trustLevel ?? 1, restricted_dm: false });
+        return Response.json({
+          level: opts.trustLevel ?? 1,
+          restricted_dm: false,
+          restricted_comment: false,
+          restricted_post: false,
+          strikes: 0,
+        });
       }
       if (method === 'POST' && url.includes('/rest/v1/')) {
         return new Response(
@@ -2511,6 +2517,15 @@ describe('Social toggle writes (production hardening)', () => {
   });
 
   // A Short's repost (2026-10-24): its own table, the session's user id, the compliance gate.
+  it('refuses a Short repost from a new account', async () => {
+    const calls = stubSocialFetch({ userId: 'user-1', trustLevel: 0 });
+    const response = await post('/api/social/short-repost', { shortId: POST_ID, desiredState: true });
+    const body = await response.json() as { code: string };
+    expect(response.status).toBe(403);
+    expect(body.code).toBe('TRUST_L0_PUBLISH');
+    expect(calls.some((c) => c.url.includes('/rest/v1/short_reposts'))).toBe(false);
+  });
+
   it('reposts a Short into short_reposts as the session user, and refuses one while compliance is pending', async () => {
     const calls = stubSocialFetch({ userId: 'user-1' });
     const response = await post('/api/social/short-repost', { shortId: POST_ID, desiredState: true, user_id: 'someone-else' });

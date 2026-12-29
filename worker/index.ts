@@ -1925,6 +1925,11 @@ async function handleSocialToggle(request: Request, env: Env, kind: SocialToggle
     return json({ error: COMPLIANCE_LOCK_MESSAGE, code: "FORBIDDEN" }, 423);
   }
 
+  if (desiredState && (kind === "repost" || kind === "shortRepost")) {
+    const refused = await refuseIfCannotPublish(userId, token, env);
+    if (refused) return refused;
+  }
+
   // Display counters + seen/fatigue first (fail-open) so the optimistic UI stays ahead of Postgres.
   // Stamps go through engageRedis (likes counter + seen + low-dwell kill from home inbox).
   if (kind === "stamp") {
@@ -2619,6 +2624,8 @@ async function handleExternalVideoCheck(request: Request, env: Env): Promise<Res
   const token = getBearerToken(request);
   const userId = await getUserId(token, env);
   if (!userId || !token) return json({ error: "Invalid or expired session.", code: "UNAUTHORIZED" }, 401);
+  const refused = await refuseIfCannotPublish(userId, token, env);
+  if (refused) return refused;
   if (!(await allowRateLimit(userId, "external-video-check", 60, 20, env))) {
     return json({ error: "Too many requests.", code: "RATE_LIMITED" }, 429, { "Retry-After": "60" });
   }

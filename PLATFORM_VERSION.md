@@ -2,10 +2,16 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.477** |
-| **Name** | **Finishing a story or Short waits for standing** |
+| **Version** | **1.0.478** |
+| **Name** | **A repost and a video check wait for standing** |
 | **Declared** | 2026-12-29
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
+
+## 1.0.478 — A repost and a video check wait for standing
+
+- A new account cannot repost a post or a Short
+- The same account cannot start an external video check
+- Removing a repost stays available
 
 ## 1.0.477 — Finishing a story or Short waits for standing
 
