@@ -57,6 +57,7 @@ After each merge: deploy the Workers that changed, then Pages `immi7`, then the 
 | 43 | A chat or group photo checks the matching standing | chat photo gate |
 | 44 | A voice note upload checks comment standing | voice note gate |
 | 45 | A publicity screen waits until the account may publish | publicity screen gate |
+| 46 | Publicity media waits until the account may publish | publicity bucket gate |
 
 ## Production proof
 

@@ -403,6 +403,44 @@ describe('/api/upload — a story image waits for standing', () => {
     expect(stored.length).toBeGreaterThan(0);
   });
 
+  it('refuses publicity media from a new account before anything is stored', async () => {
+    stubAuth({
+      level: 0,
+      restricted_dm: false,
+      restricted_comment: false,
+      restricted_post: false,
+      strikes: 0,
+    });
+    const { env, stored } = makeEnv({ images: 'ok' });
+    const response = await send(upload(webp(800, 600), 'image/webp', 'ad.webp', { bucket: 'publicity' }), env);
+    expect(response.status).toBe(403);
+    expect(await response.json()).toMatchObject({ code: 'TRUST_L0_PUBLISH' });
+    expect(stored).toEqual([]);
+  });
+
+  it('refuses publicity media when publishing is restricted', async () => {
+    stubAuth({
+      level: 1,
+      restricted_dm: false,
+      restricted_comment: false,
+      restricted_post: true,
+      strikes: 0,
+    });
+    const { env, stored } = makeEnv({ images: 'ok' });
+    const response = await send(upload(webp(800, 600), 'image/webp', 'ad.webp', { bucket: 'publicity' }), env);
+    expect(response.status).toBe(403);
+    expect(await response.json()).toMatchObject({ code: 'TRUST_RESTRICTED' });
+    expect(stored).toEqual([]);
+  });
+
+  it('stores publicity media for an account that may publish', async () => {
+    stubAuth();
+    const { env, stored } = makeEnv({ images: 'ok' });
+    const response = await send(upload(webp(800, 600), 'image/webp', 'ad.webp', { bucket: 'publicity' }), env);
+    expect(response.status).toBe(200);
+    expect(stored.length).toBeGreaterThan(0);
+  });
+
   it('still stores an avatar for a new account', async () => {
     stubAuth({
       level: 0,
