@@ -46,6 +46,7 @@ After each merge: deploy the Workers that changed, then Pages `immi7`, then the 
 | 32 | A legal bookable service stays unpublished and opens a review row | legal service queue |
 | 33 | The trust board says a queued legal service stays in service review | staff legal queue |
 | 34 | A specialist article stays unpublished and opens a review row | article review |
+| 35 | Audio posts and group messages obey the account standing | worker write gates |
 
 ## Production proof
 

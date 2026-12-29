@@ -3709,6 +3709,80 @@ describe('Direct message reactions', () => {
   });
 });
 
+describe('Audio post writes (trust gates)', () => {
+  const audioEnv = {
+    SUPABASE_URL: 'https://db.test',
+    SUPABASE_ANON_KEY: 'anon-key',
+    RATE_LIMITER: allowingRateLimiter,
+  } as any;
+
+  function stubAudioFetch(opts: {
+    userId?: string | null;
+    trustSnapshot?: { level?: number; restricted_post?: boolean } | null;
+  } = {}) {
+    const calls: { url: string; method: string; body?: string }[] = [];
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      const method = init?.method ?? 'GET';
+      calls.push({ url, method, body: init?.body ? String(init.body) : undefined });
+      if (url.includes('/auth/v1/user')) {
+        return opts.userId ? Response.json({ id: opts.userId }) : new Response(JSON.stringify({}), { status: 401 });
+      }
+      if (url.includes('/rest/v1/rpc/has_pending_compliance')) {
+        return Response.json(false);
+      }
+      if (url.includes('/rest/v1/rpc/trust_my_snapshot')) {
+        if (opts.trustSnapshot === null) {
+          return new Response(JSON.stringify({ message: 'missing' }), { status: 500 });
+        }
+        return Response.json({
+          level: opts.trustSnapshot?.level ?? 1,
+          restricted_dm: false,
+          restricted_comment: false,
+          restricted_post: opts.trustSnapshot?.restricted_post ?? false,
+          strikes: 0,
+        });
+      }
+      if (method === 'POST' && url.includes('/rest/v1/posts')) {
+        return new Response(JSON.stringify([{ id: 'audio-1', created_at: '2026-01-01T00:00:00Z' }]), { status: 201 });
+      }
+      throw new Error(`Unexpected fetch: ${method} ${url}`);
+    }));
+    return calls;
+  }
+
+  const post = (body: unknown) =>
+    worker.fetch(
+      new Request('https://example.test/api/social/audio-post', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${TEST_JWT}` },
+        body: JSON.stringify(body),
+      }),
+      audioEnv,
+      { waitUntil: vi.fn() } as any,
+    );
+
+  const audioUrl = '/media/audios/user-1/note.webm';
+
+  it('refuses an audio post from a new account', async () => {
+    const calls = stubAudioFetch({ userId: 'user-1', trustSnapshot: { level: 0 } });
+    const response = await post({ audioUrl });
+    const body = await response.json() as { code: string };
+    expect(response.status).toBe(403);
+    expect(body.code).toBe('TRUST_L0_PUBLISH');
+    expect(calls.some((c) => c.method === 'POST' && c.url.includes('/rest/v1/posts'))).toBe(false);
+  });
+
+  it('refuses an audio post when publishing is restricted', async () => {
+    const calls = stubAudioFetch({ userId: 'user-1', trustSnapshot: { level: 2, restricted_post: true } });
+    const response = await post({ audioUrl });
+    const body = await response.json() as { code: string };
+    expect(response.status).toBe(403);
+    expect(body.code).toBe('TRUST_RESTRICTED');
+    expect(calls.some((c) => c.method === 'POST' && c.url.includes('/rest/v1/posts'))).toBe(false);
+  });
+});
+
 describe('Group chat message writes (production hardening)', () => {
   const groupEnv = {
     SUPABASE_URL: 'https://db.test',
@@ -3730,6 +3804,7 @@ describe('Group chat message writes (production hardening)', () => {
     topicExcluded?: boolean;
     topicMuted?: boolean;
     topicClosed?: boolean;
+    trustSnapshot?: { level?: number; restricted_comment?: boolean } | null;
   } = {}) {
     const calls: { url: string; method: string; body?: string }[] = [];
     vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -3741,6 +3816,22 @@ describe('Group chat message writes (production hardening)', () => {
       }
       if (url.includes('/rest/v1/rpc/has_pending_compliance')) {
         return Response.json(opts.hasPendingCompliance ?? false);
+      }
+      if (url.includes('/rest/v1/rpc/trust_my_snapshot')) {
+        if (opts.trustSnapshot === null) {
+          return new Response(JSON.stringify({ message: 'missing' }), { status: 500 });
+        }
+        return Response.json({
+          level: opts.trustSnapshot?.level ?? 1,
+          points: 0,
+          strikes: 0,
+          restricted_dm: false,
+          restricted_comment: opts.trustSnapshot?.restricted_comment ?? false,
+          restricted_post: false,
+          dm_hourly_cap: 20,
+          dm_day_cap: 100000,
+          restrictions: [],
+        });
       }
       if (url.includes('/rest/v1/rpc/topic_is_frozen')) {
         return Response.json(opts.topicFrozen ?? false);
@@ -3778,6 +3869,24 @@ describe('Group chat message writes (production hardening)', () => {
 
   const GROUP_ID = '77777777-7777-7777-7777-777777777777';
   const TOPIC_ID = '88888888-8888-8888-8888-888888888888';
+
+  it('refuses a group message when comments are restricted on the account', async () => {
+    const calls = stubGroupFetch({ userId: 'user-1', trustSnapshot: { level: 2, restricted_comment: true } });
+    const response = await post('/api/social/group-message', { groupId: GROUP_ID, text: 'oi', type: 'text' });
+    const body = await response.json() as { code: string };
+    expect(response.status).toBe(403);
+    expect(body.code).toBe('TRUST_RESTRICTED');
+    expect(calls.some((c) => c.url.includes('/rest/v1/messages'))).toBe(false);
+  });
+
+  it('refuses a group message when standing cannot be read', async () => {
+    const calls = stubGroupFetch({ userId: 'user-1', trustSnapshot: null });
+    const response = await post('/api/social/group-message', { groupId: GROUP_ID, text: 'oi', type: 'text' });
+    const body = await response.json() as { code: string };
+    expect(response.status).toBe(403);
+    expect(body.code).toBe('TRUST_RESTRICTED');
+    expect(calls.some((c) => c.url.includes('/rest/v1/messages'))).toBe(false);
+  });
 
   it('rejects an unauthenticated group message without touching Supabase', async () => {
     const calls = stubGroupFetch({ userId: null });

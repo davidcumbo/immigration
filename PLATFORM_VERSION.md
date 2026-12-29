@@ -2,10 +2,16 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.474** |
-| **Name** | **A specialist article waits for review** |
+| **Version** | **1.0.475** |
+| **Name** | **Audio posts and group messages obey standing** |
 | **Declared** | 2026-12-29
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
+
+## 1.0.475 — Audio posts and group messages obey standing
+
+- An audio post is refused when the account cannot publish
+- A group message is refused when comments are restricted
+- A missing standing read refuses both writes
 
 ## 1.0.474 — A specialist article waits for review
 
