@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import {
   isVariantCapableMedia,
   mediaBlurhashUrl,
+  mediaCardAvifUrl,
+  mediaFeedAvifUrl,
   mediaMediumAvifUrl,
   mediaMediumWebpUrl,
   mediaThumbAvifUrl,
@@ -16,6 +18,8 @@ describe('mediaVariants', () => {
     expect(mediaThumbWebpUrl(canonical)).toBe('/media/avatars/u1/abc.w150.webp');
     expect(mediaMediumAvifUrl(canonical)).toBe('/media/avatars/u1/abc.w800.avif');
     expect(mediaMediumWebpUrl(canonical)).toBe('/media/avatars/u1/abc.w800.webp');
+    expect(mediaCardAvifUrl(canonical)).toBe('/media/avatars/u1/abc.w400.avif');
+    expect(mediaFeedAvifUrl(canonical)).toBe('/media/avatars/u1/abc.w1080.avif');
     expect(mediaBlurhashUrl(canonical)).toBe('/media/avatars/u1/abc.blurhash');
   });
 
