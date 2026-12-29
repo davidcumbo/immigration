@@ -107,5 +107,7 @@ apply 20261229340000_comment_standing_gate.sql
 run_suite comment_standing_gate.sql
 apply 20261229350000_group_message_standing_gate.sql
 run_suite group_message_standing_gate.sql
+apply 20261229360000_dating_standing_gate.sql
+run_suite dating_standing_gate.sql
 
 echo "ALL TRUST DATABASE TESTS PASSED"
