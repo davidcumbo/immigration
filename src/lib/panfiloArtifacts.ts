@@ -9,6 +9,7 @@
  * `audience` selects the surface: "trip" (Social) or "business"
  * (HIMMIH BUSINESS, business.immitrip.com).
  */
+import { platformUrl } from "./platform";
 export type ArtifactFormat = "pdf" | "docx";
 export type ArtifactAudience = "trip" | "business";
 export type ArtifactTemplateId =
@@ -54,7 +55,7 @@ export interface ArtifactTemplateInfo {
 }
 
 async function requestJson<T>(path: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(path, {
+  const res = await fetch(platformUrl(path), {
     ...init,
     headers: { "Content-Type": "application/json", ...(init?.headers ?? {}) },
   });

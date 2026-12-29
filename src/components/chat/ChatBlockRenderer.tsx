@@ -18,6 +18,7 @@ import {
   type ChatBlock,
 } from "../../lib/chatBlocks";
 import { safeExternalHref } from "../../lib/safeUrl";
+import { mediaSrc } from "../../lib/platform";
 
 function FileCard({ block }: { block: ChatBlock }) {
   const file = asFileBlock(block);
@@ -143,7 +144,7 @@ export function ChatBlockRenderer({ blocks }: { blocks: ChatBlock[] }) {
             return (
               <img
                 key={i}
-                src={url}
+                src={mediaSrc(url)}
                 alt={typeof block.data.alt === "string" ? block.data.alt : ""}
                 className="max-w-full rounded-xl"
               />
