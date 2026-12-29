@@ -3269,6 +3269,8 @@ describe('Message writes (production hardening)', () => {
     insertStatus?: number;
     insertErrorBody?: unknown;
     hasPendingCompliance?: boolean;
+    /** Trust snapshot for DM caps; default L1 so suites are not L0 day-capped. */
+    trustSnapshot?: { level?: number; restricted_dm?: boolean } | null;
   } = {}) {
     const calls: { url: string; method: string; body?: string }[] = [];
     vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -3277,6 +3279,20 @@ describe('Message writes (production hardening)', () => {
       calls.push({ url, method, body: init?.body ? String(init.body) : undefined });
       if (url.includes('/auth/v1/user')) {
         return opts.userId ? Response.json({ id: opts.userId }) : new Response(JSON.stringify({}), { status: 401 });
+      }
+      if (url.includes('/rest/v1/rpc/trust_my_snapshot')) {
+        if (opts.trustSnapshot === null) {
+          return new Response(JSON.stringify({ message: 'missing' }), { status: 500 });
+        }
+        return Response.json({
+          level: opts.trustSnapshot?.level ?? 1,
+          points: 0,
+          strikes: 0,
+          restricted_dm: opts.trustSnapshot?.restricted_dm ?? false,
+          dm_hourly_cap: 20,
+          dm_day_cap: 100000,
+          restrictions: [],
+        });
       }
       if (url.includes('/rest/v1/rpc/has_pending_compliance')) {
         return Response.json(opts.hasPendingCompliance ?? false);
@@ -3411,6 +3427,21 @@ describe('Message writes (production hardening)', () => {
     expect(response.headers.get('Retry-After')).toBeTruthy();
     expect(body.code).toBe('RATE_LIMITED');
     expect(calls.some((c) => c.url.includes('/rest/v1/direct_messages'))).toBe(false);
+  });
+
+  it('refuses a DM when the account has an active dm restriction', async () => {
+    const calls = stubMessageFetch({ userId: 'user-1', trustSnapshot: { level: 2, restricted_dm: true } });
+    const response = await post('/api/social/message', { receiverId: RECEIVER_ID, text: 'oi' });
+    const body = await response.json() as { code: string };
+    expect(response.status).toBe(403);
+    expect(body.code).toBe('TRUST_RESTRICTED');
+    expect(calls.some((c) => c.url.includes('/rest/v1/direct_messages'))).toBe(false);
+  });
+
+  it('asks trust_my_snapshot before writing a DM', async () => {
+    const calls = stubMessageFetch({ userId: 'user-1', trustSnapshot: { level: 0 } });
+    await post('/api/social/message', { receiverId: RECEIVER_ID, text: 'oi' });
+    expect(calls.some((c) => c.url.includes('/rest/v1/rpc/trust_my_snapshot'))).toBe(true);
   });
 
   it('blocks a direct message while compliance is pending, without writing', async () => {
