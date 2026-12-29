@@ -2,10 +2,16 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.494** |
-| **Name** | **A menu service waits for a service restriction to lift** |
+| **Version** | **1.0.495** |
+| **Name** | **An event waits for a post restriction to lift** |
 | **Declared** | 2026-12-29
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
+
+## 1.0.495 — An event waits for a post restriction to lift
+
+- An event insert checks a post restriction on the organizer
+- Level 2 is still required to create an event
+- An account that may publish can still create an event
 
 ## 1.0.494 — A menu service waits for a service restriction to lift
 

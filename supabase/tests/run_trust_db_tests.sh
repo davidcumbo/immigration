@@ -113,5 +113,7 @@ apply 20261229370000_service_standing_gate.sql
 run_suite service_standing_gate.sql
 apply 20261229380000_menu_service_standing_gate.sql
 run_suite menu_service_standing_gate.sql
+apply 20261229390000_event_standing_gate.sql
+run_suite event_standing_gate.sql
 
 echo "ALL TRUST DATABASE TESTS PASSED"
