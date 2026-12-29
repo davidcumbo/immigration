@@ -22,6 +22,7 @@ export const SERVICE_COLUMNS = [
   'description',
   'includes',
   'requirements',
+  'excludes',
   'session_minutes',
   'turnaround_value',
   'turnaround_unit',

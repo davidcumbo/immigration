@@ -2,10 +2,15 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.469** |
-| **Name** | **A post with a link goes through review** |
+| **Version** | **1.0.470** |
+| **Name** | **A legal service lists what it excludes** |
 | **Declared** | 2026-12-29
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
+
+## 1.0.470 — A legal service lists what it excludes
+
+- A legal bookable service names what it does not cover
+- The public card shows what is included and what is excluded
 
 ## 1.0.469 — A post with a link goes through review
 

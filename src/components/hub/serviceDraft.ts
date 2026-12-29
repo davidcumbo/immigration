@@ -15,6 +15,7 @@ export interface ServiceDraft {
   description: string;
   includesText: string;
   requirementsText: string;
+  excludesText: string;
   sessionMinutes: SessionMinutes;
   /** Digits as typed; '' means no turnaround. */
   turnaroundValue: string;
@@ -65,6 +66,7 @@ export function blankDraft(): ServiceDraft {
     description: '',
     includesText: '',
     requirementsText: '',
+    excludesText: '',
     ...blankTermsDraft(),
     confirmation: 'manual',
     videoMode: 'off',
@@ -91,6 +93,7 @@ export function draftFromService(service: ServiceOwner): ServiceDraft {
     description: service.description,
     includesText: service.includes.join('\n'),
     requirementsText: service.requirements.join('\n'),
+    excludesText: service.excludes.join('\n'),
     ...termsDraftFromService(service),
     confirmation: service.confirmation,
     videoMode: service.videoMode,
@@ -143,6 +146,7 @@ function readDraft(draft: ServiceDraft, currencies: readonly ServiceCurrency[]):
       description: draft.description.trim(),
       includes: serviceLines(draft.includesText),
       requirements: serviceLines(draft.requirementsText),
+      excludes: serviceLines(draft.excludesText),
       sessionMinutes: terms.sessionMinutes,
       turnaroundValue: terms.turnaroundValue,
       turnaroundUnit: terms.turnaroundUnit,

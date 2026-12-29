@@ -60,6 +60,7 @@ const SERVICE: ServiceOwner = {
   description: 'Análise do processo',
   includes: [],
   requirements: [],
+    excludes: [],
   sessionMinutes: 60,
   turnaroundValue: 2,
   turnaroundUnit: 'weeks',

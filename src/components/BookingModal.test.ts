@@ -98,6 +98,7 @@ function service(overrides: Partial<ServicePublic> = {}): ServicePublic {
     description: '',
     includes: [],
     requirements: [],
+    excludes: [],
     sessionMinutes: 60,
     turnaroundValue: null,
     turnaroundUnit: null,

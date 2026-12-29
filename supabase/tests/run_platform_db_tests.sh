@@ -170,6 +170,8 @@ echo "applying 20261017130000_services_scheduling_v2.sql"
 "${PSQL[@]}" "$PLATFORM_TEST_DATABASE_URL" -f "$MIG/20261017130000_services_scheduling_v2.sql" >/dev/null
 echo "applying 20261229230000_legal_service_terms.sql"
 "${PSQL[@]}" "$PLATFORM_TEST_DATABASE_URL" -f "$MIG/20261229230000_legal_service_terms.sql" >/dev/null
+echo "applying 20261229270000_legal_service_excludes.sql"
+"${PSQL[@]}" "$PLATFORM_TEST_DATABASE_URL" -f "$MIG/20261229270000_legal_service_excludes.sql" >/dev/null
 echo "applying 20261017140000_mentoring_video_switch.sql"
 "${PSQL[@]}" "$PLATFORM_TEST_DATABASE_URL" -f "$MIG/20261017140000_mentoring_video_switch.sql" >/dev/null
 echo "applying 20261017150000_services_listing_requires_schedule.sql"
