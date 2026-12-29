@@ -2,10 +2,16 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.485** |
-| **Name** | **A publicity screen waits for publish standing** |
+| **Version** | **1.0.486** |
+| **Name** | **Publicity media waits for publish standing** |
 | **Declared** | 2026-12-29
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
+
+## 1.0.486 — Publicity media waits for publish standing
+
+- A publicity upload checks publish standing
+- A new or restricted account cannot store publicity media
+- An avatar still uploads for a new account
 
 ## 1.0.485 — A publicity screen waits for publish standing
 
