@@ -39,6 +39,7 @@ After each merge: deploy the Workers that changed, then Pages `immi7`, then the 
 | 25 | A topic owner can delete a message in that topic | topic moderation |
 | 26 | A legal bookable service lists what it includes and what the client brings | legal service terms |
 | 27 | A topic owner can remove a member from that topic; the member stays in the group and no longer sees that topic | topic kick |
+| 28 | A topic owner can mute a member in that topic | topic mute |
 
 ## Production proof
 

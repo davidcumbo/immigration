@@ -85,5 +85,7 @@ run_suite legal_service_terms.sql
 apply 20261229240000_topic_kick.sql
 apply 20261229241000_topic_kick_history.sql
 run_suite topic_kick.sql
+apply 20261229250000_topic_mute.sql
+run_suite topic_mute.sql
 
 echo "ALL TRUST DATABASE TESTS PASSED"
