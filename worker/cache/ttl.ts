@@ -251,6 +251,16 @@ export const TTL = {
    * restriction or level change catches up without a dedicated invalidate on every write.
    */
   TRUST_STANDING: 60,
+
+  /**
+   * Shadowban reach mirror. Longer than the standing snapshot: a limited item stays
+   * limited until staff restore it, and a miss falls back to the Postgres filter.
+   */
+  CONTENT_REACH: 24 * 60 * 60,
+
+  /** DM send counters. The hour key covers L1+; the day key covers L0. */
+  DM_SENT_HOUR: 2 * 60 * 60,
+  DM_SENT_DAY: 2 * 24 * 60 * 60,
 } as const;
 
 export type TtlName = keyof typeof TTL;

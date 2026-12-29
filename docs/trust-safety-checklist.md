@@ -4,8 +4,7 @@ This is the order for landing the local trust stack. Nothing in this list is on 
 
 ## Gate before any trust pull request
 
-1. Merge the Vite 6.4.6 fix. `origin/main` currently fails Static checks on the Vite 6.4.5 advisory.
-2. A trust pull request may sit on that Vite branch so its own Static checks use 6.4.6. Retarget it to `main` only after the Vite fix is on `main`.
+`origin/main` already has Vite 6.4.6. Do not land the old Vite pull request: it would roll `package.json` back over the feed, ads/business, and React Native work now on `main`.
 
 ## Land one piece at a time
 
@@ -13,18 +12,21 @@ After each merge: deploy the Workers that changed, then Pages `immi7`, then the 
 
 | Order | Piece | What it closes |
 |---|---|---|
-| 1 | Trust levels and DM caps | C1 flood window |
-| 2 | Redis standing cache and level-up cron | trust keys, fail-closed DM gate |
-| 3 | Signed URL TTL 5 minutes | C5 |
-| 4 | L0 gates, badge strikes, account appeal | new-account limits, badge loss, one appeal |
-| 5 | Comment AI enforce and comment shadowban | C3 |
-| 6 | Post, story, and Short shadowban | author still sees the item |
-| 7 | DM second link, dating match DM | link and match gates |
-| 8 | Topic freeze, external video check | group and video gates |
-| 9 | Service badge, specialist private docs | C2 and C4 |
-| 10 | Business job, legal, product, accommodation gates | tax ID, domain email, L3 legal, seller freeze |
-| 11 | R2 `w400` / `w1080` | feed and thumb siblings |
-| 12 | Staff trust board | strikes, appeals, queue, shadowban |
+| 1 | Trust levels and DM caps (#779) | C1 flood window |
+| 2 | Redis standing cache and level-up cron (#780) | trust keys, fail-closed DM gate |
+| 3 | Signed URL TTL 5 minutes (#782) | C5 |
+| 4 | L0 gates, badge strikes, account appeal (#783) | new-account limits, badge loss, one appeal |
+| 5 | Comment AI enforce and comment shadowban (#784) | C3 |
+| 6 | Post, story, and Short shadowban (#785) | author still sees the item |
+| 7 | DM second link, dating match DM (#786) | link and match gates |
+| 8 | Topic freeze, external video check (#787) | group and video gates |
+| 9 | Service badge, specialist private docs (#788) | C2 and C4 |
+| 10 | Business job, legal, product, accommodation gates (#789) | tax ID, domain email, L3 legal, seller freeze |
+| 11 | R2 `w400` / `w1080` (#790) | feed and thumb siblings |
+| 12 | Staff trust board, including frozen topics (#791) | strikes, appeals, queue, shadowban, unfreeze |
+| 13 | Standing cache keys on sends and reads | `dm_sent`, content reach, Home refilter |
+| 14 | External video insert requires the signed Worker check | a direct post insert cannot skip the existence check |
+| 15 | Appeal form hides after the one appeal | account status |
 
 ## Production proof
 
@@ -33,8 +35,8 @@ After each merge: deploy the Workers that changed, then Pages `immi7`, then the 
 - `node scripts/verify-turnstile-published.mjs --live` exits 0.
 - `#root` mounts on immitrip.com.
 - A private document URL older than 5 minutes is refused.
-- Settings account status shows the trust level and the appeal form.
+- Settings account status shows the trust level and the appeal form, and hides the form after the one appeal is used.
 
-## Still local
+## Still open
 
-Phase 1 is pull request #755, stacked on the Vite fix. The later pieces are local branches, one slice each, ending at `cursor/staff-board-vite-fe02` (1.0.452). They are not on `origin/main` and not in production.
+The rebased stack starts at #779 on current `main`. #788 through #791 are green. This slice uses the standing cache keys on sends and reads. The signed video check and the appeal-form hide stay local until this slice is green. Nothing in this list is in production. `TRUST_JOBS` stays off until its migration is applied and the flag is turned on. `FEED_COUNTER_FLUSH` is already on.
