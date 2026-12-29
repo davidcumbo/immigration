@@ -2,10 +2,16 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.476** |
-| **Name** | **A story upload waits for standing** |
+| **Version** | **1.0.477** |
+| **Name** | **Finishing a story or Short waits for standing** |
 | **Declared** | 2026-12-29
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
+
+## 1.0.477 — Finishing a story or Short waits for standing
+
+- Completing a story or Short upload checks standing first
+- A poster for either one is refused the same way
+- A new or restricted account cannot finish the publish path
 
 ## 1.0.476 — A story upload waits for standing
 

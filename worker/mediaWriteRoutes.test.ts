@@ -73,6 +73,15 @@ function stubBackend() {
   vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
     const url = String(input);
     if (url.includes('/auth/v1/user')) return Response.json({ id: USER_ID });
+    if (url.includes('/rest/v1/rpc/trust_my_snapshot')) {
+      return Response.json({
+        level: 1,
+        restricted_dm: false,
+        restricted_comment: false,
+        restricted_post: false,
+        strikes: 0,
+      });
+    }
     if (url.includes('/rest/v1/short_uploads?')) {
       return Response.json([{ ...session, short_id: SHORT_ID, business_page_id: PAGE_ID, r2_temp_key: `shorts/temp/${PAGE_ID}/${UPLOAD_ID}/source` }]);
     }
