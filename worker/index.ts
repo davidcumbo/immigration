@@ -606,6 +606,7 @@ const POST_API_PATHS = new Set([
   "/api/billing/admin/recheck",
   "/api/upload",
   "/api/sign",
+  "/api/specialist-docs/sign",
   "/api/delete",
   // Bank-transfer evidence (worker/transferEvidence.ts): the member records it; staff list it and delete a selfie.
   "/api/transfer-evidence",
@@ -838,8 +839,9 @@ const ALLOWED_UPLOAD_TYPES = [
 const ALLOWED_UPLOAD_BUCKETS = new Set([
   "avatars", "publicity-screens", "journey", "chat_images", "publicity",
   "accommodation-photos", "message-images", "audios", "business_profile_images",
-  "stories", "group-images", "talent-cv", "talent-photos",
+  "stories", "group-images", "talent-cv", "talent-photos", "specialist-docs",
 ]);
+const SPECIALIST_DOCS_BUCKET = "specialist-docs";
 // HIMMIH Talent CVs: private only, PDF only, 5 MB. The key carries the uploader's id, which
 // talent_apply() checks, and only the Business Worker streams it to a reviewer (with a record).
 const TALENT_CV_BUCKET = "talent-cv";
@@ -5574,6 +5576,9 @@ async function handleUploadInner(request: Request, env: Env, origin: string): Pr
   if (bucket === TALENT_PHOTO_BUCKET && (isPrivate || !TALENT_PHOTO_TYPES[contentType] || file.size > TALENT_CV_MAX_BYTES)) {
     return json({ error: "Profile photos must be JPEG, PNG or WebP images of 5 MB or less." }, 415);
   }
+  if (bucket === SPECIALIST_DOCS_BUCKET && (!isPrivate || !contentType.startsWith("image/") || file.size > TALENT_CV_MAX_BYTES)) {
+    return json({ error: "Verification documents must be private images of 5 MB or less." }, 415);
+  }
   if (!(await hasExpectedFileSignature(file, contentType))) {
     return json({ error: "File content does not match its declared type." }, 415);
   }
@@ -5722,6 +5727,29 @@ async function handleSign(request: Request, env: Env, origin: string): Promise<R
   }
   if (!key) return json({ error: "Missing key." }, 400);
   if (!key.startsWith(PRIVATE_PREFIX) || !key.includes(`/${userId}/`)) {
+    return json({ error: "Forbidden." }, 403);
+  }
+  return json({ url: await makeSignedUrl(origin, key, env) });
+}
+
+const SPECIALIST_DOC_KEY = /^private\/specialist-docs\/[0-9a-f-]{36}\/[0-9a-f-]{36}\.(jpg|jpeg|png|webp)$/i;
+
+async function handleSpecialistDocSign(request: Request, env: Env, origin: string): Promise<Response> {
+  const token = getBearerToken(request);
+  const userId = await getUserId(token, env);
+  if (!userId || !token) return json({ error: "Invalid or expired session." }, 401);
+  let key: string | undefined;
+  try {
+    ({ key } = await readBoundedJson<{ key?: string }>(request, 4096));
+  } catch (error) {
+    return json({ error: error instanceof RangeError ? "Request body too large." : "Invalid request body." }, error instanceof RangeError ? 413 : 400);
+  }
+  if (!key || !SPECIALIST_DOC_KEY.test(key)) return json({ error: "Missing key." }, 400);
+  const staff = await callUserRpc("specialist_verification_is_staff", {}, token, env).catch(() => null);
+  // The owner is the folder after the bucket. A file name that repeats another
+  // account id must not open that account's document.
+  const owns = key.toLowerCase().startsWith(`private/specialist-docs/${userId.toLowerCase()}/`);
+  if (!(staff?.ok && staff.data === true) && !owns) {
     return json({ error: "Forbidden." }, 403);
   }
   return json({ url: await makeSignedUrl(origin, key, env) });
@@ -8711,6 +8739,9 @@ const handlers = {
       if (payments) return payments;
       if (pathname === "/api/upload" && request.method === "POST") {
         return await handleUpload(request, env, origin);
+      }
+      if (pathname === "/api/specialist-docs/sign" && request.method === "POST") {
+        return await handleSpecialistDocSign(request, env, origin);
       }
       if (pathname === "/api/sign" && request.method === "POST") {
         return await handleSign(request, env, origin);

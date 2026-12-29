@@ -24,6 +24,10 @@ vi.mock('../../lib/LanguageContext', () => ({ useLanguage: () => ({ t: (key: str
 vi.mock('../../lib/AuthContext', () => ({ useAuth: () => ({ user: { id: 'viewer' } }) }));
 vi.mock('../../lib/ToastContext', () => ({ useToast: () => ({ addToast: harness.addToast }) }));
 vi.mock('../../lib/bookings', () => ({ invalidateScheduling: harness.invalidateScheduling }));
+vi.mock('../../lib/professionalHub', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../lib/professionalHub')>()),
+  useHubBusinessProfile: () => ({ data: { is_verified: true }, isLoading: false }),
+}));
 vi.mock('../../hooks/useAccompanyRelationship', () => ({
   useAccompanyRelationship: () => ({
     companionCount: 100,

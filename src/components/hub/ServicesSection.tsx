@@ -11,7 +11,7 @@ import { localeTag } from '../../lib/i18n/language';
 import { queryKeys } from '../../lib/queryKeys';
 import { sensitiveQueryOptions } from '../../lib/queryOptions';
 import { rpcRefusal } from '../../lib/rpcFallback';
-import { fetchHubAnalytics, hubQueryKeys } from '../../lib/professionalHub';
+import { fetchHubAnalytics, hubQueryKeys, useHubBusinessProfile } from '../../lib/professionalHub';
 import {
   CONFIRMATION_LABEL_KEYS, fetchMyServices, removeService, saveService, serviceErrorMessageKey, serviceStatusKey,
   type MyServices, type ServiceOwner,
@@ -103,19 +103,21 @@ export function ServicesSection() {
   const [editor, setEditor] = useState<{ service: ServiceOwner | null } | null>(null);
   const [removing, setRemoving] = useState<ServiceOwner | null>(null);
   const accompanyRel = useAccompanyRelationship(viewerId || null, 'hub-services', { includeCounts: Boolean(viewerId) });
-  const canCreateService = hasCompanionsForServiceCreate(accompanyRel.companionCount);
+  const hubProfile = useHubBusinessProfile();
+  const badgeReady = hubProfile.data?.is_verified === true;
+  const canCreateService = hasCompanionsForServiceCreate(accompanyRel.companionCount) && badgeReady;
   const locale = localeTag(language);
 
   // Conteúdo → "Criar serviço" lands with ?create=1; open the editor once, then clear the flag.
   // Wait until companion counts resolve so a still-loading gate does not drop the intent.
   useEffect(() => {
     if (searchParams.get('create') !== '1') return;
-    if (accompanyRel.companionCount === null) return;
+    if (accompanyRel.companionCount === null || hubProfile.isLoading) return;
     const params = new URLSearchParams(searchParams);
     params.delete('create');
     setSearchParams(params, { replace: true });
     if (canCreateService) setEditor({ service: null });
-  }, [searchParams, setSearchParams, canCreateService, accompanyRel.companionCount]);
+  }, [searchParams, setSearchParams, canCreateService, accompanyRel.companionCount, hubProfile.isLoading]);
 
   const { data, isError, refetch } = useQuery<MyServices>({
     queryKey: queryKeys.bookings.myServices(viewerId),
@@ -180,7 +182,7 @@ export function ServicesSection() {
           </DashCard>
         )}
 
-        {!canCreateService && viewerId && (
+        {!hasCompanionsForServiceCreate(accompanyRel.companionCount) && viewerId && (
           <DashCard span={12} index={next()} title={t('serviceCompanionsGateTitle') || 'Ainda não podes criar serviços'}>
             <CompanionsGate
               kind="services"
@@ -188,6 +190,12 @@ export function ServicesSection() {
               min={SERVICE_CREATE_MIN_COMPANIONS}
               userId={viewerId}
             />
+          </DashCard>
+        )}
+
+        {hasCompanionsForServiceCreate(accompanyRel.companionCount) && !badgeReady && !hubProfile.isLoading && (
+          <DashCard span={12} index={next()} title={t('serviceErrorBadgeRequired')}>
+            <p className="dash-card-desc dash-muted-text">{t('verifyOverviewPrompt')}</p>
           </DashCard>
         )}
 

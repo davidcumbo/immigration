@@ -213,16 +213,35 @@ end $$;
 -- A request and one recipient written straight into the tables (load and housekeeping fixtures),
 -- each from a member of its own: one open request per member and page.
 create function pg_temp.seed(p_page text, p_status text, p_created timestamptz, p_due timestamptz default null) returns uuid language plpgsql as $$
-declare v_member uuid := gen_random_uuid(); v_req uuid; v_rec uuid;
+declare
+  v_member uuid := gen_random_uuid();
+  v_req uuid;
+  v_rec uuid;
+  v_ref text;
+  v_constraint text;
+  i integer;
 begin
   insert into auth.users (id) values (v_member);
   insert into public.profiles (id, full_name, preferred_language) values (v_member, 'Membro Semeado', 'pt');
-  insert into public.panfilo_requests (ref, member_id, case_type, help_kind, country_code, language, title, brief, mode_wanted, time_window, strategy,
-                                       consent, client_key, created_at, expires_at)
-  values ('P-' || upper(left(md5(gen_random_uuid()::text), 6)), v_member, 'no_listed_service', 'lawyer', 'PT', 'pt',
-          'Pedido semeado', 'Um pedido semeado para os casos de carga e de limpeza.', 'any', 'flexible', 'single',
-          '{"card_version": "quote_request@1"}'::jsonb, pg_temp.key(gen_random_uuid()::text), p_created, p_created + interval '14 days')
-  returning id into v_req;
+  -- Same six-character reference as the request writer, drawn again on the rare collision.
+  -- The housekeeping fixture seeds 501 of them, so one draw is not enough.
+  for i in 1 .. 5 loop
+    v_ref := 'P-' || upper(left(md5(gen_random_uuid()::text), 6));
+    begin
+      insert into public.panfilo_requests (ref, member_id, case_type, help_kind, country_code, language, title, brief, mode_wanted, time_window, strategy,
+                                           consent, client_key, created_at, expires_at)
+      values (v_ref, v_member, 'no_listed_service', 'lawyer', 'PT', 'pt',
+              'Pedido semeado', 'Um pedido semeado para os casos de carga e de limpeza.', 'any', 'flexible', 'single',
+              '{"card_version": "quote_request@1"}'::jsonb, pg_temp.key(gen_random_uuid()::text), p_created, p_created + interval '14 days')
+      returning id into v_req;
+      exit;
+    exception when unique_violation then
+      get stacked diagnostics v_constraint = constraint_name;
+      if v_constraint <> 'panfilo_requests_ref_key' or i = 5 then
+        raise;
+      end if;
+    end;
+  end loop;
   insert into public.panfilo_request_recipients (request_id, business_id, member_id, owner_id, rank, status, created_at, answer_due_at)
   select v_req, bp.id, v_member, bp.owner_id, 1, p_status, p_created, coalesce(p_due, p_created + interval '48 hours')
     from public.business_profiles bp where bp.id = pg_temp.id(p_page)

@@ -1,4 +1,5 @@
 import { supabase } from './supabase';
+import { platformUrl } from './platform';
 
 /**
  * Specialist verification — the process HIMMIH Business uses for organizations, for specialists
@@ -71,6 +72,9 @@ export interface VerificationRequestInput {
   registrationNumber?: string;
   websiteUrl?: string;
   location?: DeviceLocation | null;
+  idDocumentKey: string;
+  selfieKey: string;
+  professionKey: string;
 }
 
 export async function fetchVerificationState(businessId: string): Promise<OwnerVerificationState> {
@@ -95,6 +99,9 @@ export async function requestVerification(input: VerificationRequestInput): Prom
       ...(input.location.accuracy !== null ? { p_accuracy_m: input.location.accuracy } : {}),
       p_located_at: input.location.at,
     } : {}),
+    p_id_document_key: input.idDocumentKey,
+    p_selfie_key: input.selfieKey,
+    p_profession_key: input.professionKey,
   });
   if (error) throw error;
   return (data as { id: string }).id;
@@ -150,6 +157,9 @@ export interface StaffVerificationDetail {
     submitted_by: Person | null;
     reviewed_by: string | null;
     revoked_by: string | null;
+    id_document_key: string | null;
+    selfie_key: string | null;
+    profession_key: string | null;
   };
   page: {
     id: string;
@@ -197,6 +207,20 @@ export async function fetchStaffQueue(): Promise<StaffQueue> {
   const { data, error } = await supabase.rpc('specialist_admin_verification_queue');
   if (error) throw error;
   return data as unknown as StaffQueue;
+}
+
+export async function signSpecialistDoc(key: string): Promise<string> {
+  const { data } = await supabase.auth.getSession();
+  const token = data.session?.access_token;
+  if (!token) throw new Error('auth_required');
+  const res = await fetch(platformUrl('/api/specialist-docs/sign'), {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+    body: JSON.stringify({ key }),
+  });
+  const payload = await res.json().catch(() => ({})) as { url?: string };
+  if (!res.ok || typeof payload.url !== 'string') throw new Error('sign_failed');
+  return payload.url;
 }
 
 export async function fetchStaffDetail(verificationId: string): Promise<StaffVerificationDetail> {
@@ -253,6 +277,7 @@ export const VERIFICATION_REFUSAL_KEYS: Readonly<Record<string, string>> = {
   location_invalid: 'verifyErrLocation',
   location_stale: 'verifyErrLocationStale',
   location_required: 'verifyErrLocationRequired',
+  docs_required: 'verifyErrDocsRequired',
   decision_required: 'verifyErrGeneric',
   note_required: 'verifyErrNoteRequired',
   note_too_long: 'verifyErrNoteTooLong',
