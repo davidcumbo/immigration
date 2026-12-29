@@ -93,5 +93,7 @@ apply 20261229270000_legal_service_excludes.sql
 run_suite legal_service_excludes.sql
 apply 20261229280000_topic_close.sql
 run_suite topic_close.sql
+apply 20261229290000_legal_service_queue.sql
+run_suite legal_service_queue.sql
 
 echo "ALL TRUST DATABASE TESTS PASSED"
