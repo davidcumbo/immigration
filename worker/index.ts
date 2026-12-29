@@ -5878,6 +5878,10 @@ async function handleUploadInner(request: Request, env: Env, origin: string): Pr
     const refused = await refuseIfCannotPublish(userId, token, env);
     if (refused) return refused;
   }
+  if (bucket === "accommodation-photos") {
+    const refused = await refuseIfCannotCreateListing(userId, token, env);
+    if (refused) return refused;
+  }
   if (file.size > MAX_UPLOAD_BYTES) return json({ error: "File too large (max 25MB)." }, 413);
   // The declared type is matched WITHOUT its parameters: a browser's MediaRecorder reports
   // `audio/mp4` on iOS and `audio/webm;codecs=opus` on Chrome, and the allow-list names
@@ -7365,6 +7369,21 @@ async function refuseIfCannotPublish(userId: string, token: string, env: Env): P
   }
   if (trust.level < 1) {
     return json({ error: "New accounts cannot publish yet.", code: "TRUST_L0_PUBLISH" }, 403);
+  }
+  return null;
+}
+
+async function refuseIfCannotCreateListing(userId: string, token: string, env: Env): Promise<Response | null> {
+  const trust = await trustGateSnapshotCached(env, {
+    userId,
+    token,
+    call: (name, args, tok) => callUserRpc(name, args, tok, env),
+  });
+  if (trust.unavailable) {
+    return json({ error: "This account cannot create that listing yet.", code: "TRUST_L2_CREATE" }, 403);
+  }
+  if (trust.level < 2) {
+    return json({ error: "This account cannot create that listing yet.", code: "TRUST_L2_CREATE" }, 403);
   }
   return null;
 }

@@ -275,6 +275,35 @@ describe('/api/upload — a story image waits for standing', () => {
     expect(stored).toEqual([]);
   });
 
+  it('refuses an accommodation photo below level 2', async () => {
+    stubAuth({
+      level: 1,
+      restricted_dm: false,
+      restricted_comment: false,
+      restricted_post: false,
+      strikes: 0,
+    });
+    const { env, stored } = makeEnv({ images: 'ok' });
+    const response = await send(upload(webp(800, 600), 'image/webp', 'room.webp', { bucket: 'accommodation-photos' }), env);
+    expect(response.status).toBe(403);
+    expect(await response.json()).toMatchObject({ code: 'TRUST_L2_CREATE' });
+    expect(stored).toEqual([]);
+  });
+
+  it('stores an accommodation photo for a level 2 account', async () => {
+    stubAuth({
+      level: 2,
+      restricted_dm: false,
+      restricted_comment: false,
+      restricted_post: false,
+      strikes: 0,
+    });
+    const { env, stored } = makeEnv({ images: 'ok' });
+    const response = await send(upload(webp(800, 600), 'image/webp', 'room.webp', { bucket: 'accommodation-photos' }), env);
+    expect(response.status).toBe(200);
+    expect(stored.length).toBeGreaterThan(0);
+  });
+
   it('still stores an avatar for a new account', async () => {
     stubAuth({
       level: 0,

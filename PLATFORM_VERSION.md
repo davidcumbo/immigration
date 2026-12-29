@@ -2,10 +2,15 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.481** |
-| **Name** | **A story image waits for standing** |
+| **Version** | **1.0.482** |
+| **Name** | **An accommodation photo waits for level 2** |
 | **Declared** | 2026-12-29
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
+
+## 1.0.482 — An accommodation photo waits for level 2
+
+- An accommodation photo upload checks that the account is level 2
+- A lower account cannot store the photo even if the listing insert is skipped
 
 ## 1.0.481 — A story image waits for standing
 

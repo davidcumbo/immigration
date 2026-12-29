@@ -53,6 +53,7 @@ After each merge: deploy the Workers that changed, then Pages `immi7`, then the 
 | 39 | A direct-message reaction checks the messaging standing | DM reaction gate |
 | 40 | A story or Short upload part checks standing | upload part gate |
 | 41 | A story image upload checks standing | story image gate |
+| 42 | An accommodation photo waits until the account is level 2 | accommodation photo gate |
 
 ## Production proof
 
