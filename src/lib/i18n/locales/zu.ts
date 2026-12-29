@@ -3303,6 +3303,7 @@ const zu: Record<string, string> = {
   "reportsCountLabel": "Imibiko",
   "staffTrustTitle": "Ulayini wokwethembeka",
   "staffTrustQueue": "Izinto zokulawula ezivuliwe",
+  "staffTrustServiceReview": "Le sevisi ihlala ekubuyekezweni kuze kube izisebenzi ziyinqume ekugunyazweni kwezinsizakalo.",
   "staffTrustAppeals": "Izicelo ezilindile",
   "staffTrustAccept": "Yamukela",
   "staffTrustReject": "Yenqaba",

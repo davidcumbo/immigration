@@ -3317,6 +3317,7 @@ const pt: Record<string, string> = {
   "reportsCountLabel": "denúncias",
   "staffTrustTitle": "Fila de confiança",
   "staffTrustQueue": "Itens de moderação abertos",
+  "staffTrustServiceReview": "Este serviço fica em revisão até a equipa o decidir nas aprovações de serviços.",
   "staffTrustAppeals": "Recursos pendentes",
   "staffTrustAccept": "Aceitar",
   "staffTrustReject": "Recusar",

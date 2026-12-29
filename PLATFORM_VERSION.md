@@ -2,10 +2,15 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.472** |
-| **Name** | **A legal service waits in the review queue** |
+| **Version** | **1.0.473** |
+| **Name** | **The trust board names a legal service review** |
 | **Declared** | 2026-12-29
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
+
+## 1.0.473 — The trust board names a legal service review
+
+- A queued legal service says it stays in review until staff decide it
+- The decision itself stays in the service approvals
 
 ## 1.0.472 — A legal service waits in the review queue
 

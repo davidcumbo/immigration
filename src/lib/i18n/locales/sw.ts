@@ -3311,6 +3311,7 @@ const sw: Record<string, string> = {
   "reportsCountLabel": "ripoti",
   "staffTrustTitle": "Foleni ya uaminifu",
   "staffTrustQueue": "Vipengee vya usimamizi vilivyo wazi",
+  "staffTrustServiceReview": "Huduma hii inabaki kwenye ukaguzi hadi wafanyakazi waiamue kwenye uidhinishaji wa huduma.",
   "staffTrustAppeals": "Rufaa zinazosubiri",
   "staffTrustAccept": "Kubali",
   "staffTrustReject": "Kataa",

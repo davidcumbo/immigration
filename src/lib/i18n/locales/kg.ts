@@ -3303,6 +3303,7 @@ const kg: Record<string, string> = {
   "reportsCountLabel": "signalements",
   "staffTrustTitle": "Fila ya lufundulu",
   "staffTrustQueue": "Mambu ma moderation mazibuka",
+  "staffTrustServiceReview": "Kisalu yayi ikele na ntalu tii bisadi bakata nsiku na kundima ya bisalu.",
   "staffTrustAppeals": "Bisalu bi vingila",
   "staffTrustAccept": "Ndima",
   "staffTrustReject": "Manga",

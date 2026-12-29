@@ -3317,6 +3317,7 @@ const es: Record<string, string> = {
   "reportsCountLabel": "denuncias",
   "staffTrustTitle": "Cola de confianza",
   "staffTrustQueue": "Elementos de moderación abiertos",
+  "staffTrustServiceReview": "Este servicio sigue en revisión hasta que el equipo lo decida en las aprobaciones de servicios.",
   "staffTrustAppeals": "Apelaciones pendientes",
   "staffTrustAccept": "Aceptar",
   "staffTrustReject": "Rechazar",

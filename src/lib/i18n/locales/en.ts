@@ -3317,6 +3317,7 @@ const en: Record<string, string> = {
   "reportsCountLabel": "reports",
   "staffTrustTitle": "Trust queue",
   "staffTrustQueue": "Open moderation items",
+  "staffTrustServiceReview": "This service stays in review until staff decide it in the service approvals.",
   "staffTrustAppeals": "Pending appeals",
   "staffTrustAccept": "Accept",
   "staffTrustReject": "Reject",

@@ -44,6 +44,7 @@ After each merge: deploy the Workers that changed, then Pages `immi7`, then the 
 | 30 | A legal bookable service lists what it excludes | legal service excludes |
 | 31 | A topic owner can close that topic | topic close |
 | 32 | A legal bookable service stays unpublished and opens a review row | legal service queue |
+| 33 | The trust board says a queued legal service stays in service review | staff legal queue |
 
 ## Production proof
 
@@ -56,4 +57,4 @@ After each merge: deploy the Workers that changed, then Pages `immi7`, then the 
 
 ## Still open
 
-The rebased stack starts at #779 on current `main` and ends at #794. The appeal form also stays hidden when standing cannot be read, so a failed read does not offer an appeal. Nothing in this list is in production. Landing still needs an explicit merge, one pull request at a time, starting with #779. `TRUST_JOBS` stays off until its migration is applied and the flag is turned on. `FEED_COUNTER_FLUSH` is already on.
+The open stack starts at #779 on current `main`. Later slices stay local until the pull request before them is green. The appeal form also stays hidden when standing cannot be read, so a failed read does not offer an appeal. Nothing in this list is in production. Landing still needs an explicit merge, one pull request at a time, starting with #779. `TRUST_JOBS` stays off until its migration is applied and the flag is turned on. `FEED_COUNTER_FLUSH` is already on. Posts stay pending while `post_moderation_enabled` is on.

@@ -86,9 +86,14 @@ export function TrustStaffPanel() {
       <ul className="space-y-2">
         {queue.map((row) => (
           <li key={row.id} className="flex items-center justify-between gap-2">
-            <p className="text-xs font-semibold text-foreground">
-              {row.content_type} · {row.reason}
-            </p>
+            <div>
+              <p className="text-xs font-semibold text-foreground">
+                {row.content_type} · {row.reason}
+              </p>
+              {row.content_type === 'service' && (
+                <p className="text-xs text-muted-foreground">{t('staffTrustServiceReview')}</p>
+              )}
+            </div>
             {(row.content_type === 'post' || row.content_type === 'story' || row.content_type === 'short') && (
               <button
                 type="button"
