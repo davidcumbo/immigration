@@ -2,10 +2,15 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.483** |
-| **Name** | **A chat photo waits for standing** |
+| **Version** | **1.0.484** |
+| **Name** | **A voice note waits for comment standing** |
 | **Declared** | 2026-12-29
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
+
+## 1.0.484 — A voice note waits for comment standing
+
+- A voice note upload checks comment standing
+- A new account that may comment can still send a voice note
 
 ## 1.0.483 — A chat photo waits for standing
 

@@ -334,6 +334,37 @@ describe('/api/upload — a story image waits for standing', () => {
     expect(stored).toEqual([]);
   });
 
+  it('refuses a voice note when comments are restricted', async () => {
+    stubAuth({
+      level: 1,
+      restricted_dm: false,
+      restricted_comment: true,
+      restricted_post: false,
+      strikes: 0,
+    });
+    const { env, stored } = makeEnv();
+    const webm = new Uint8Array([0x1a, 0x45, 0xdf, 0xa3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
+    const response = await send(upload(webm, 'audio/webm', 'note.webm', { bucket: 'audios' }), env);
+    expect(response.status).toBe(403);
+    expect(await response.json()).toMatchObject({ code: 'TRUST_RESTRICTED' });
+    expect(stored).toEqual([]);
+  });
+
+  it('still stores a voice note for a new account that may comment', async () => {
+    stubAuth({
+      level: 0,
+      restricted_dm: false,
+      restricted_comment: false,
+      restricted_post: false,
+      strikes: 0,
+    });
+    const { env, stored } = makeEnv();
+    const webm = new Uint8Array([0x1a, 0x45, 0xdf, 0xa3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
+    const response = await send(upload(webm, 'audio/webm', 'note.webm', { bucket: 'audios' }), env);
+    expect(response.status).toBe(200);
+    expect(stored.length).toBeGreaterThan(0);
+  });
+
   it('still stores an avatar for a new account', async () => {
     stubAuth({
       level: 0,
