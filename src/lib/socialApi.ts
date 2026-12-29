@@ -26,6 +26,7 @@ export type WorkerErrorCode =
   | 'TRUST_L0_DM_LINK'
   | 'TRUST_RESTRICTED'
   | 'TRUST_L0_PUBLISH'
+  | 'TRUST_L2_CREATE'
   | 'TOPIC_FROZEN'
   | 'TOPIC_EXCLUDED'
   | 'TOPIC_MUTED'
