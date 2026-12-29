@@ -2,10 +2,14 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.458** |
-| **Name** | **Trusted members create events and listings** |
+| **Version** | **1.0.459** |
+| **Name** | **New-account chat links go to review** |
 | **Declared** | 2026-12-29
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
+
+## 1.0.459 — New-account chat links go to review
+
+- A level 0 message with a chat-app link still delivers and opens a moderation queue row
 
 ## 1.0.458 — Trusted members create events and listings
 

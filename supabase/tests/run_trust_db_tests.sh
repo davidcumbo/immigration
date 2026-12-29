@@ -70,5 +70,7 @@ apply 20261229150000_l0_publish.sql
 run_suite l0_publish.sql
 apply 20261229160000_l2_create.sql
 run_suite l2_create.sql
+apply 20261229170000_dm_chat_link_queue.sql
+run_suite dm_chat_link_queue.sql
 
 echo "ALL TRUST DATABASE TESTS PASSED"
