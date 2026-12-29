@@ -2,10 +2,16 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.488** |
-| **Name** | **A direct-message reaction waits for messaging standing** |
+| **Version** | **1.0.489** |
+| **Name** | **A comment waits for comment standing** |
 | **Declared** | 2026-12-29
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
+
+## 1.0.489 — A comment waits for comment standing
+
+- A comment insert checks comment standing in the database
+- A restricted account cannot write a comment even if it skips the Worker
+- An account that may comment can still write one
 
 ## 1.0.488 — A direct-message reaction waits for messaging standing
 
