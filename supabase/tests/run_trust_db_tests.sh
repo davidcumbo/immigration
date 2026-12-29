@@ -78,5 +78,7 @@ apply 20261229190000_consult_rating.sql
 run_suite consult_rating.sql
 apply 20261229200000_pay_redirect_queue.sql
 run_suite pay_redirect_queue.sql
+apply 20261229210000_l0_dm_link.sql
+run_suite l0_dm_link.sql
 
 echo "ALL TRUST DATABASE TESTS PASSED"

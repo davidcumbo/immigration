@@ -2,10 +2,14 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.463** |
-| **Name** | **Feed video preview** |
+| **Version** | **1.0.464** |
+| **Name** | **New accounts cannot send links** |
 | **Declared** | 2026-12-29
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
+
+## 1.0.464 — New accounts cannot send links
+
+- A level 0 direct message with a link is refused
 
 ## 1.0.463 — Feed video preview
 
