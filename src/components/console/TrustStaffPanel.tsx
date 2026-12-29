@@ -93,6 +93,9 @@ export function TrustStaffPanel() {
               {row.content_type === 'service' && (
                 <p className="text-xs text-muted-foreground">{t('staffTrustServiceReview')}</p>
               )}
+              {row.content_type === 'article' && (
+                <p className="text-xs text-muted-foreground">{t('staffTrustArticleReview')}</p>
+              )}
             </div>
             {(row.content_type === 'post' || row.content_type === 'story' || row.content_type === 'short') && (
               <button

@@ -51,6 +51,17 @@ language sql stable security definer set search_path = pg_catalog, public as $$
   select public.is_admin()
 $$;
 
+create table public.blog_posts (
+  id uuid primary key default gen_random_uuid(),
+  title text,
+  slug text,
+  content text,
+  summary text,
+  cover_image text,
+  author_id uuid,
+  is_published boolean default true,
+  is_news boolean default false
+);
 create table public.posts (
   id uuid primary key,
   author_id uuid references public.profiles(id),
