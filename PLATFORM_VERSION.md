@@ -2,10 +2,15 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.480** |
-| **Name** | **An upload part waits for standing** |
+| **Version** | **1.0.481** |
+| **Name** | **A story image waits for standing** |
 | **Declared** | 2026-12-29
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
+
+## 1.0.481 — A story image waits for standing
+
+- A story image upload checks standing first
+- An avatar upload stays available to a new account
 
 ## 1.0.480 — An upload part waits for standing
 

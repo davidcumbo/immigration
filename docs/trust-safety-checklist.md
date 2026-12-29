@@ -52,6 +52,7 @@ After each merge: deploy the Workers that changed, then Pages `immi7`, then the 
 | 38 | A repost and an external video check wait until the account may publish | repost and video gate |
 | 39 | A direct-message reaction checks the messaging standing | DM reaction gate |
 | 40 | A story or Short upload part checks standing | upload part gate |
+| 41 | A story image upload checks standing | story image gate |
 
 ## Production proof
 
