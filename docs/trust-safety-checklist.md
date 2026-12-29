@@ -33,6 +33,7 @@ After each merge: deploy the Workers that changed, then Pages `immi7`, then the 
 | 19 | A new-account DM with a chat-app link is queued | chat-app scam signal |
 | 20 | A frozen topic costs its owner the right to create topics | topic owner score |
 | 21 | A finished consultation is rated before the next booking; a low average is queued | consultation rating |
+| 22 | A chat-app payment redirect is queued; dating cards carry no specialist badge | payment redirect and dating badge |
 
 ## Production proof
 

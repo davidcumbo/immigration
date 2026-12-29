@@ -2,10 +2,15 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.461** |
-| **Name** | **Consultation rating before the next booking** |
+| **Version** | **1.0.462** |
+| **Name** | **Chat-app payment redirects go to review** |
 | **Declared** | 2026-12-29
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
+
+## 1.0.462 — Chat-app payment redirects go to review
+
+- A message, booking note, or service text that asks for payment on WhatsApp or Telegram still saves and opens a queue row
+- Dating discovery still carries no specialist badge
 
 ## 1.0.461 — Consultation rating before the next booking
 

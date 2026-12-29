@@ -160,6 +160,14 @@ describe('what the page asks for', () => {
 });
 
 describe('where a contact appears', () => {
+  it('does not show a specialist badge on a discovery card', async () => {
+    state.discover = [person('b', 'Beatriz', {}, { is_verified: true, business_id: 'page-1' })];
+    await mount(new QueryClient(), '/relationships?section=discover');
+    expect(host.textContent).toContain('Beatriz');
+    expect(host.textContent).not.toMatch(/verified|verificado|badge/i);
+    expect(host.querySelector('[data-verified], .verified-badge')).toBeNull();
+  });
+
   it('never shows external contact links — contact is only the platform chat', async () => {
     state.discover = [person('b', 'Beatriz')];
     state.matches = [person('c', 'Carla', { whatsapp: '+244 900 000 003', instagram: 'carla.ao' })];
