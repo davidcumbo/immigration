@@ -2,10 +2,15 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.484** |
-| **Name** | **A voice note waits for comment standing** |
+| **Version** | **1.0.485** |
+| **Name** | **A publicity screen waits for publish standing** |
 | **Declared** | 2026-12-29
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
+
+## 1.0.485 — A publicity screen waits for publish standing
+
+- A publicity screen upload checks publish standing
+- A new or restricted account cannot insert a publicity screen
 
 ## 1.0.484 — A voice note waits for comment standing
 

@@ -97,5 +97,7 @@ apply 20261229290000_legal_service_queue.sql
 run_suite legal_service_queue.sql
 apply 20261229300000_article_review.sql
 run_suite article_review.sql
+apply 20261229310000_publicity_screen_gate.sql
+run_suite publicity_screen_gate.sql
 
 echo "ALL TRUST DATABASE TESTS PASSED"
