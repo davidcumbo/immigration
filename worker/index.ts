@@ -192,6 +192,7 @@ import { NOTIFICATION_PREFERENCES_ROUTE, handleNotificationPreferences } from '.
 import { GUIDE_ROUTE, handleGuide } from './account/guide';
 import { ACCOUNT_STANDING_ROUTE, handleAccountStanding } from './account/standing';
 import { ACCOUNT_APPEAL_ROUTE, handleAccountAppeal } from './account/appeal';
+import { LISTING_REPORT_ROUTE, handleListingReport } from './trust/listingReport';
 import { parseTrustSnapshot, trustDmCaps } from './trust/dmCaps';
 import { trustGateSnapshotCached } from './trust/standingCache';
 import {
@@ -8526,6 +8527,15 @@ const handlers = {
       }
       // What the platform holds against the member's account (worker/account/standing.ts): read as
       // the member, never cached.
+      if (pathname === LISTING_REPORT_ROUTE && request.method === "POST") {
+        return await handleListingReport(request, {
+          getBearerToken,
+          getUserId: (t: string) => getUserId(t, env),
+          allowRateLimit: (key: string, kind: string, windowSeconds: number, max: number) => allowRateLimit(key, kind, windowSeconds, max, env),
+          callUserRpc: (fn: string, args: Record<string, unknown>, token: string) => callUserRpc(fn, args, token, env),
+          json,
+        });
+      }
       if (pathname === ACCOUNT_APPEAL_ROUTE && request.method === "POST") {
         return await handleAccountAppeal(request, {
           getBearerToken,
