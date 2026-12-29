@@ -2485,6 +2485,20 @@ async function handleAudioPostCreate(request: Request, env: Env, _ctx: Execution
   if (await hasPendingCompliance(token, env)) {
     return json({ error: COMPLIANCE_LOCK_MESSAGE, code: "FORBIDDEN" }, 423);
   }
+  if (await readTrustFlag(env, cacheKeys.userCanPost(userId), "trust_can_post") === 0) {
+    return json({ error: "Publishing is restricted on this account.", code: "TRUST_RESTRICTED" }, 403);
+  }
+  const audioTrust = await trustGateSnapshotCached(env, {
+    userId,
+    token,
+    call: (name, args, tok) => callUserRpc(name, args, tok, env),
+  });
+  if (audioTrust.unavailable || audioTrust.restrictedPost) {
+    return json({ error: "Publishing is restricted on this account.", code: "TRUST_RESTRICTED" }, 403);
+  }
+  if (audioTrust.level < 1) {
+    return json({ error: "New accounts cannot publish yet.", code: "TRUST_L0_PUBLISH" }, 403);
+  }
 
   const postId = typeof body.id === "string" && UUID_RE.test(body.id) ? body.id : crypto.randomUUID();
   const r = await fetch(`${env.SUPABASE_URL}/rest/v1/posts`, {
@@ -3421,6 +3435,18 @@ async function handleGroupMessageCreate(request: Request, env: Env, ctx: Executi
 
   if (await hasPendingCompliance(token, env)) {
     return json({ error: COMPLIANCE_LOCK_MESSAGE, code: "FORBIDDEN" }, 423);
+  }
+
+  if (await readTrustFlag(env, cacheKeys.userCanComment(userId), "trust_can_comment") === 0) {
+    return json({ error: "Comments are restricted on this account.", code: "TRUST_RESTRICTED" }, 403);
+  }
+  const groupTrust = await trustGateSnapshotCached(env, {
+    userId,
+    token,
+    call: (name, args, tok) => callUserRpc(name, args, tok, env),
+  });
+  if (groupTrust.unavailable || groupTrust.restrictedComment) {
+    return json({ error: "Comments are restricted on this account.", code: "TRUST_RESTRICTED" }, 403);
   }
 
   if (typeof topicId === "string") {
