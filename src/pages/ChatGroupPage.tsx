@@ -456,6 +456,7 @@ export function ChatGroupPage() {
   }, [modalImage]);
   const [isUploading, setIsUploading] = useState(false);
   const [topics, setTopics] = useState<Topic[]>([]);
+  const [topicsReady, setTopicsReady] = useState(false);
   const [topicMessageCounts, setTopicMessageCounts] = useState<Record<string, number>>({});
   const openedTopic = topicIdFromSearch(new URLSearchParams(location.search).get('topic'));
   const [currentTopicId, setCurrentTopicId] = useState<string | null>(openedTopic);
@@ -739,6 +740,10 @@ export function ChatGroupPage() {
   // stay subscribed while the reader moves between topics.
   const currentTopicIdRef = useRef<string | null>(currentTopicId);
   currentTopicIdRef.current = currentTopicId;
+  const topicsReadyRef = useRef(false);
+  topicsReadyRef.current = topicsReady;
+  const visibleTopicIdsRef = useRef<Set<string>>(new Set());
+  visibleTopicIdsRef.current = new Set(topics.map((topic) => topic.id));
   const messagesRef = useRef<Message[]>(messages);
   messagesRef.current = messages;
   const groupLoadersRef = useRef<{
@@ -774,6 +779,7 @@ export function ChatGroupPage() {
     // mounted — members with the group closed never format or hydrate message rows here.
     const onArrival = (row: any, payloadWasTruncated: boolean) => {
       const topicKey = row.topic_id || 'general';
+      if (topicKey !== 'general' && topicsReadyRef.current && !visibleTopicIdsRef.current.has(topicKey)) return;
       setTopicMessageCounts(prev => ({
         ...prev,
         [topicKey]: (prev[topicKey] || 0) + 1
@@ -848,6 +854,30 @@ export function ChatGroupPage() {
       document.removeEventListener('click', handleGlobalClick);
     };
   }, [id]);
+
+  useEffect(() => {
+    const viewerId = viewerIdRef.current;
+    if (!id || !viewerId) return;
+    const channel = supabase
+      .channel(`topic_exclusions_${id}_${viewerId}`)
+      .on('postgres_changes', {
+        event: '*',
+        schema: 'public',
+        table: 'topic_exclusions',
+        filter: `user_id=eq.${viewerId}`,
+      }, () => {
+        void groupLoadersRef.current?.fetchTopics();
+      })
+      .subscribe();
+    return () => { void supabase.removeChannel(channel); };
+  }, [id]);
+
+  useEffect(() => {
+    if (!topicsReady || !currentTopicId || currentTopicId === 'general') return;
+    if (topics.some((topic) => topic.id === currentTopicId)) return;
+    setCurrentTopicId(null);
+    addToast(t('groupTopicExcluded'), 'error');
+  }, [topicsReady, topics, currentTopicId, t]);
 
   // The one thing that DOES change with the topic: which messages are on screen.
   // Clear immediately so the previous topic's bubbles do not flash while the
@@ -929,6 +959,7 @@ export function ChatGroupPage() {
       }
 
       setTopics(fetchedTopics);
+      setTopicsReady(true);
 
       // Message counts per topic in this group — counted by the database, one row per
       // topic, instead of by downloading every message's topic id (lib/groupTopicCounts.ts).

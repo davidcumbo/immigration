@@ -747,7 +747,7 @@ const ln: Record<string, string> = {
   "groupTopicFrozen": "Motó ya likambo oyo ekangami mpo na kotala.",
   "groupKickTopic": "Remove from topic",
   "groupKickTopicTitle": "Remove {name} from this topic?",
-  "groupKickTopicBody": "They stay in the group and can still read this topic. They cannot write in it.",
+  "groupKickTopicBody": "Bakotikala na groupe. Motó ya likambo oyo ekolongwa na liste na bango, mpe bakoki kotánga yango te mpe kokoma na yango te.",
   "groupKickTopicDone": "Removed from this topic.",
   "groupTopicExcluded": "You were removed from this topic.",
   "groupTopicDeleted": "Sujet elongolami.",

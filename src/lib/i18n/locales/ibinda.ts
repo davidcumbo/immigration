@@ -747,7 +747,7 @@ const ibinda: Record<string, string> = {
   "groupTopicFrozen": "Ntu-dyambu yayi me kangama. Bo ke tala yo.",
   "groupKickTopic": "Remove from topic",
   "groupKickTopicTitle": "Remove {name} from this topic?",
-  "groupKickTopicBody": "They stay in the group and can still read this topic. They cannot write in it.",
+  "groupKickTopicBody": "Bêna mu nkutakani. Ntu a diambu diadi ukatuka mu lista yau, ye balendi tanga yo ko ye sonika mu yo ko.",
   "groupKickTopicDone": "Removed from this topic.",
   "groupTopicExcluded": "You were removed from this topic.",
   "groupTopicDeleted": "Tema eliminado.",

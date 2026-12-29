@@ -747,7 +747,7 @@ const ha: Record<string, string> = {
   "groupTopicFrozen": "An daskarar da wannan batu don dubawa.",
   "groupKickTopic": "Remove from topic",
   "groupKickTopicTitle": "Remove {name} from this topic?",
-  "groupKickTopicBody": "They stay in the group and can still read this topic. They cannot write in it.",
+  "groupKickTopicBody": "Za su ci gaba da kasancewa a ƙungiyar. Wannan batu zai fita daga jerinsu, kuma ba za su iya karanta shi ko rubuta a cikinsa ba.",
   "groupKickTopicDone": "Removed from this topic.",
   "groupTopicExcluded": "You were removed from this topic.",
   "groupTopicDeleted": "An share batun.",

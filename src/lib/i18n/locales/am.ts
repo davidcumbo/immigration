@@ -761,7 +761,7 @@ const am: Record<string, string> = {
   "groupTopicFrozen": "ይህ ርዕስ ለግምገማ ታግዷል።",
   "groupKickTopic": "ከርዕሱ አስወግድ",
   "groupKickTopicTitle": "{name}ን ከዚህ ርዕስ ማስወገድ?",
-  "groupKickTopicBody": "በቡድኑ ውስጥ ይቀራሉ፣ ይህን ርዕስ ማንበብ ይችላሉ። መጻፍ አይችሉም።",
+  "groupKickTopicBody": "በቡድኑ ውስጥ ይቀራሉ። ይህ ርዕስ ከዝርዝራቸው ይወጣል፤ ማንበብም መጻፍም አይችሉም።",
   "groupKickTopicDone": "ከዚህ ርዕስ ተወግዷል።",
   "groupTopicExcluded": "ከዚህ ርዕስ ተወግደዋል።",
   "groupTopicDeleted": "ርዕስ ተሰርዟል።",

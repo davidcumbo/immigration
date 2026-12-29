@@ -1,4 +1,5 @@
--- The topic owner may exclude a member from that topic. The member stays in the group.
+-- The topic owner may exclude a member from that topic. The member stays in the group
+-- and loses that topic: they cannot read it or write in it.
 -- Never edit 20261009260000 or 20261222170000.
 
 create table if not exists public.topic_exclusions (
@@ -116,3 +117,71 @@ drop trigger if exists enforce_topic_exclusion on public.messages;
 create trigger enforce_topic_exclusion
   before insert on public.messages
   for each row execute function public.enforce_topic_exclusion();
+
+-- A removed member does not see the topic or its messages. Mute is a different
+-- table and leaves reading in place.
+alter table public.messages enable row level security;
+alter table public.group_topics enable row level security;
+
+drop policy if exists messages_select_topic_not_excluded on public.messages;
+create policy messages_select_topic_not_excluded on public.messages
+  as restrictive
+  for select
+  to authenticated
+  using (
+    topic_id is null
+    or not public.topic_member_excluded(topic_id, (select auth.uid()))
+    or (select public.is_admin())
+  );
+
+drop policy if exists group_topics_select_not_excluded on public.group_topics;
+create policy group_topics_select_not_excluded on public.group_topics
+  as restrictive
+  for select
+  to authenticated
+  using (
+    not public.topic_member_excluded(id, (select auth.uid()))
+    or (select public.is_admin())
+  );
+
+-- The hub catch-up page is shared by every member, so this read is identical for
+-- the room. The history route then drops topics the caller cannot see.
+-- service_role only: a member must not call it and skip the exclusion.
+create or replace function public.chat_group_messages_room(
+  p_group_id uuid, p_after bigint, p_until bigint default null, p_limit integer default 50)
+returns setof jsonb
+language plpgsql
+stable
+security definer
+set search_path = pg_catalog, public
+as $$
+begin
+  return query
+  select case when coalesce(m.is_anonymous, false)
+              then to_jsonb(m) - 'sender_id' - 'user_id' - 'text_search'
+              else to_jsonb(m) - 'text_search' end
+    from public.messages m
+   where (m.group_id = p_group_id
+          or (m.group_id is null and m.topic_id in (
+                select gt.id from public.group_topics gt where gt.group_id = p_group_id)))
+     and m.sequence is not null
+     and m.sequence > coalesce(p_after, 0)
+     and (p_until is null or m.sequence <= p_until)
+   order by m.sequence desc
+   limit least(greatest(coalesce(p_limit, 50), 1), 100);
+end;
+$$;
+
+revoke all on function public.chat_group_messages_room(uuid, bigint, bigint, integer) from public, anon, authenticated;
+grant execute on function public.chat_group_messages_room(uuid, bigint, bigint, integer) to service_role;
+
+do $$
+begin
+  if exists (select 1 from pg_publication where pubname = 'supabase_realtime')
+     and not exists (
+       select 1 from pg_publication_tables
+        where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = 'topic_exclusions'
+     ) then
+    alter publication supabase_realtime add table public.topic_exclusions;
+  end if;
+end $$;

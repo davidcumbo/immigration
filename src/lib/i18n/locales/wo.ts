@@ -747,7 +747,7 @@ const wo: Record<string, string> = {
   "groupTopicFrozen": "Mbir mi dañu ko dëj ngir seet ko.",
   "groupKickTopic": "Remove from topic",
   "groupKickTopicTitle": "Remove {name} from this topic?",
-  "groupKickTopicBody": "They stay in the group and can still read this topic. They cannot write in it.",
+  "groupKickTopicBody": "They stay in the group. This topic leaves their list, and they cannot read it or write in it.",
   "groupKickTopicDone": "Removed from this topic.",
   "groupTopicExcluded": "You were removed from this topic.",
   "groupTopicDeleted": "Dañoo far ci mbir mi.",

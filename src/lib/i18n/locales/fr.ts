@@ -760,7 +760,7 @@ const fr: Record<string, string> = {
   "groupTopicFrozen": "Ce sujet est gelé pour examen.",
   "groupKickTopic": "Retirer du sujet",
   "groupKickTopicTitle": "Retirer {name} de ce sujet ?",
-  "groupKickTopicBody": "La personne reste dans le groupe et peut encore lire ce sujet. Elle ne peut plus y écrire.",
+  "groupKickTopicBody": "La personne reste dans le groupe. Ce sujet quitte sa liste, et elle ne peut plus le lire ni y écrire.",
   "groupKickTopicDone": "Retiré de ce sujet.",
   "groupTopicExcluded": "Vous avez été retiré de ce sujet.",
   "groupTopicDeleted": "Sujet supprimé.",

@@ -754,7 +754,7 @@ const sw: Record<string, string> = {
   "groupTopicFrozen": "Mada hii imegandishwa kwa ukaguzi.",
   "groupKickTopic": "Remove from topic",
   "groupKickTopicTitle": "Remove {name} from this topic?",
-  "groupKickTopicBody": "They stay in the group and can still read this topic. They cannot write in it.",
+  "groupKickTopicBody": "Wanabaki kwenye kikundi. Mada hii inaondoka kwenye orodha yao, na hawawezi kuisoma wala kuandika ndani yake.",
   "groupKickTopicDone": "Removed from this topic.",
   "groupTopicExcluded": "You were removed from this topic.",
   "groupTopicDeleted": "Mada imefutwa.",

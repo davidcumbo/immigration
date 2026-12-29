@@ -747,7 +747,7 @@ const zu: Record<string, string> = {
   "groupTopicFrozen": "Lesi sihloko simiswe ukuze kubuyekezwe.",
   "groupKickTopic": "Remove from topic",
   "groupKickTopicTitle": "Remove {name} from this topic?",
-  "groupKickTopicBody": "They stay in the group and can still read this topic. They cannot write in it.",
+  "groupKickTopicBody": "Basahlala eqenjini. Lesi sihloko siyaphuma ohlwini lwabo, futhi abakwazi ukusifunda noma ukubhala kuso.",
   "groupKickTopicDone": "Removed from this topic.",
   "groupTopicExcluded": "You were removed from this topic.",
   "groupTopicDeleted": "Isihloko sisusiwe.",

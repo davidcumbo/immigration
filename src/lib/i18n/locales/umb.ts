@@ -747,7 +747,7 @@ const umb: Record<string, string> = {
   "groupTopicFrozen": "Onduko eyi ya kangiwa. Ove ku ci soneha noke.",
   "groupKickTopic": "Remove from topic",
   "groupKickTopicTitle": "Remove {name} from this topic?",
-  "groupKickTopicBody": "They stay in the group and can still read this topic. They cannot write in it.",
+  "groupKickTopicBody": "Vaendela mu ocitanda. Eci ocinyamo citunda ku olisita yavo, ndaño ka vatela oku ci tanga ale oku soneha mocayo.",
   "groupKickTopicDone": "Removed from this topic.",
   "groupTopicExcluded": "You were removed from this topic.",
   "groupTopicDeleted": "Onduko ca tunda.",

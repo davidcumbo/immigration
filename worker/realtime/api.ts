@@ -17,8 +17,9 @@
  * HISTORY reads are the repair path for a gap the shard's memory no longer covers. A group
  * page up to a head sequence is identical for every member (membership-gated policy, anonymous
  * authors masked by the RPC) and is cached per (group, until) so a room's reconnect wave after
- * an outage is ONE database read; a pair thread is read uncached, as the user. Both require the
- * ticket that proves membership, besides the session.
+ * an outage is ONE database read; the response then keeps only the topics that member can see.
+ * A pair thread is read uncached, as the user. Both require the ticket that proves membership,
+ * besides the session.
  */
 
 import { cacheGetOrSet } from '../cache/cache';
@@ -50,6 +51,7 @@ export const HEARTBEAT_MS = 25_000;
 export type ChatKind = 'group' | 'inbox';
 
 export interface ChatHubEnv extends PublishEnv {
+  SUPABASE_SERVICE_ROLE_KEY?: string;
   CHAT_HUB_PERCENT?: string;
   /** Comma-separated: "group", "inbox". */
   CHAT_HUB_KINDS?: string;
@@ -190,21 +192,62 @@ export async function handleChatHistory(request: Request, env: ChatHubEnv, deps:
 
   if (channel.startsWith('group:')) {
     const groupId = channel.slice('group:'.length);
-    // Cacheable only with a head: the page "newest 50 up to `until`" never changes.
-    const load = async () => {
-      const result = await callUserRpc('chat_group_messages_after', { p_group_id: groupId, p_after: 0, p_until: until, p_limit: HISTORY_PAGE_SIZE }, token, env);
+    const args = { p_group_id: groupId, p_after: 0, p_until: until, p_limit: HISTORY_PAGE_SIZE };
+    // The room page is identical for every member. A removed member must not fill
+    // that shared page from their own filtered read, so production loads it with
+    // the room function. Without the service key (tests), the caller read stays
+    // uncached and already follows that caller's row rules.
+    const loadRoom = async () => {
+      const key = env.SUPABASE_SERVICE_ROLE_KEY;
+      if (!key) throw new Error('chat_group_messages_room');
+      const response = await fetch(`${env.SUPABASE_URL}/rest/v1/rpc/chat_group_messages_room`, {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${key}`,
+          apikey: key,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(args),
+      });
+      const data: unknown = await response.json().catch(() => null);
+      if (!response.ok || !isRecordList(data)) throw new Error('chat_group_messages_room');
+      return data;
+    };
+    const loadCaller = async () => {
+      const result = await callUserRpc('chat_group_messages_after', args, token, env);
       if (!result.ok || !isRecordList(result.data)) throw new Error('chat_group_messages_after');
       return result.data;
     };
     let rows: Record<string, unknown>[];
     try {
-      rows = until !== null
-        ? await cacheGetOrSet(env, { key: cacheKeys.chatCatchup(groupId, until), ttlSeconds: TTL.CHAT_CATCHUP, resource: 'chat_catchup', load, validate: isRecordList })
-        : await load();
+      if (env.SUPABASE_SERVICE_ROLE_KEY) {
+        rows = until !== null
+          ? await cacheGetOrSet(env, { key: cacheKeys.chatCatchup(groupId, until), ttlSeconds: TTL.CHAT_CATCHUP, resource: 'chat_catchup', load: loadRoom, validate: isRecordList })
+          : await loadRoom();
+      } else {
+        rows = await loadCaller();
+      }
     } catch {
       return deps.json({ error: 'History is temporarily unavailable.', code: 'SERVER_ERROR', retryAfterSeconds: 15 }, 503, { 'Retry-After': '15' });
     }
-    const events = rows
+    const visible = await callUserSelect(
+      `group_topics?group_id=eq.${groupId}&select=id`,
+      token,
+      env,
+    ).catch(() => null);
+    if (!visible?.ok || !Array.isArray(visible.data)) {
+      return deps.json({ error: 'History is temporarily unavailable.', code: 'SERVER_ERROR', retryAfterSeconds: 15 }, 503, { 'Retry-After': '15' });
+    }
+    const topicIds = new Set(
+      visible.data
+        .map((row) => (row && typeof row === 'object' && typeof (row as { id?: unknown }).id === 'string' ? (row as { id: string }).id : null))
+        .filter((id): id is string => Boolean(id)),
+    );
+    const seen = rows.filter((row) => {
+      const topic = row.topic_id;
+      return topic == null || topic === '' || (typeof topic === 'string' && topicIds.has(topic));
+    });
+    const events = seen
       .map((row) => chatEventFromRow('messages', row, { groupId }))
       .filter((event): event is ChatMessageEvent => event !== null && event.seq > after!);
     return deps.json({ events, complete: rows.length < HISTORY_PAGE_SIZE }, 200);
