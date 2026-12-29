@@ -101,8 +101,12 @@ begin
      where id = p_content_id
        and status in ('ready', 'approved');
   else
+    -- A published Short must leave published: shorts_published_requires_media
+    -- requires an approved, published row to keep its media. moderation_pending
+    -- hides it from public reads. The author still reads their own row.
     update public.shorts
        set moderation_status = 'under_review',
+           status = case when status = 'published' then 'moderation_pending' else status end,
            moderation_reason = left(v_reason, 500),
            moderated_at = now()
      where id = p_content_id
