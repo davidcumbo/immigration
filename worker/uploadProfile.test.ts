@@ -67,11 +67,22 @@ function makeEnv(options: { images?: 'ok' | 'fail' | 'none'; probe?: Uint8Array 
   return { env, stored, deleted, transform };
 }
 
-function stubAuth() {
+function stubAuth(snapshot: Record<string, unknown> | null = {
+  level: 1,
+  restricted_dm: false,
+  restricted_comment: false,
+  restricted_post: false,
+  strikes: 0,
+}) {
   vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
     const url = String(input);
     if (url.includes('/auth/v1/user')) return Response.json({ id: USER_ID });
     if (url.includes('/rpc/has_pending_compliance')) return Response.json(false);
+    if (url.includes('/rpc/trust_my_snapshot') || url.includes('/rpc/trust_can_post')) {
+      if (snapshot === null) return new Response(JSON.stringify({ message: 'missing' }), { status: 500 });
+      if (url.includes('/rpc/trust_can_post')) return Response.json(1);
+      return Response.json(snapshot);
+    }
     throw new Error(`unexpected ${url}`);
   }));
 }
@@ -245,6 +256,37 @@ describe('/api/upload — chat photos get a tiny LQIP sibling', () => {
     expect(response.status).toBe(200);
     expect(stored).toHaveLength(1);
     expect(stored[0].key.startsWith(`chat_images/${USER_ID}/`)).toBe(true);
+  });
+});
+
+describe('/api/upload — a story image waits for standing', () => {
+  it('refuses a new account before anything is stored', async () => {
+    stubAuth({
+      level: 0,
+      restricted_dm: false,
+      restricted_comment: false,
+      restricted_post: false,
+      strikes: 0,
+    });
+    const { env, stored } = makeEnv({ images: 'ok' });
+    const response = await send(upload(webp(800, 600), 'image/webp', 'story.webp', { bucket: 'stories' }), env);
+    expect(response.status).toBe(403);
+    expect(await response.json()).toMatchObject({ code: 'TRUST_L0_PUBLISH' });
+    expect(stored).toEqual([]);
+  });
+
+  it('still stores an avatar for a new account', async () => {
+    stubAuth({
+      level: 0,
+      restricted_dm: false,
+      restricted_comment: false,
+      restricted_post: false,
+      strikes: 0,
+    });
+    const { env, stored } = makeEnv({ images: 'ok' });
+    const response = await send(upload(webp(400, 400), 'image/webp', 'avatar.webp'), env);
+    expect(response.status).toBe(200);
+    expect(stored.length).toBeGreaterThan(0);
   });
 });
 

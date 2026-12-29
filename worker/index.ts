@@ -5873,6 +5873,11 @@ async function handleUploadInner(request: Request, env: Env, origin: string): Pr
   }
 
   if (!ALLOWED_UPLOAD_BUCKETS.has(bucket)) return json({ error: "Unsupported upload bucket." }, 400);
+  // A story image is a publish. Avatars, chat photos, and voice notes stay available.
+  if (bucket === "stories") {
+    const refused = await refuseIfCannotPublish(userId, token, env);
+    if (refused) return refused;
+  }
   if (file.size > MAX_UPLOAD_BYTES) return json({ error: "File too large (max 25MB)." }, 413);
   // The declared type is matched WITHOUT its parameters: a browser's MediaRecorder reports
   // `audio/mp4` on iOS and `audio/webm;codecs=opus` on Chrome, and the allow-list names
