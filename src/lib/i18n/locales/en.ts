@@ -6731,6 +6731,7 @@ const en: Record<string, string> = {
   "accountStatusRestrictions": "Feature locks",
   "accountStatusNoFeatureLocks": "None active",
   "accountStatusActiveRestrictions": "{count} active",
+  "accountStatusRestrictionUntil": "Until {when}",
   "accountStatusNoRemovals": "None",
   "accountStatusRemovalsOne": "{count} post",
   "accountStatusRemovalsCount": "{count} posts",

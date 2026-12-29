@@ -6702,6 +6702,7 @@ const umb: Record<string, string> = {
   "accountStatusRestrictions": "Okukanga ovisokiya",
   "accountStatusNoFeatureLocks": "Ka kuli",
   "accountStatusActiveRestrictions": "{count} vina",
+  "accountStatusRestrictionUntil": "Toko {when}",
   "accountStatusNoRemovals": "Ka kuli",
   "accountStatusRemovalsOne": "{count} okusoneha",
   "accountStatusRemovalsCount": "{count} ovosoneho",

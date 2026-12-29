@@ -6702,6 +6702,7 @@ const ln: Record<string, string> = {
   "accountStatusRestrictions": "Bakangami ya fonction",
   "accountStatusNoFeatureLocks": "Ezali te",
   "accountStatusActiveRestrictions": "{count} ezali",
+  "accountStatusRestrictionUntil": "Tii {when}",
   "accountStatusNoRemovals": "Ata moko te",
   "accountStatusRemovalsOne": "{count} postɛ",
   "accountStatusRemovalsCount": "{count} ba postɛ",

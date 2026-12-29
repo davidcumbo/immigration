@@ -75,6 +75,7 @@ describe('page-by-page header routes (except Feed)', () => {
     { path: '/profile/community', file: 'InPersonCommunityPage.tsx', kind: 'page-header' },
     { path: '/profile/edit', file: 'ProfileEditPage.tsx', kind: 'page-header' },
     { path: '/settings', file: 'SettingsPage.tsx', kind: 'page-header' },
+    { path: '/account-status', file: 'AccountStatusPage.tsx', kind: 'page-header' },
     { path: '/credits', file: 'CreditsPage.tsx', kind: 'page-header' },
     { path: '/panfilo', file: 'PanfiloGuidePage.tsx', kind: 'page-header' },
     { path: '/post/:id', file: 'PostPage.tsx', kind: 'page-header' },

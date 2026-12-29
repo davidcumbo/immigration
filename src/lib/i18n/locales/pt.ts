@@ -6731,6 +6731,7 @@ const pt: Record<string, string> = {
   "accountStatusRestrictions": "Bloqueios de funcionalidades",
   "accountStatusNoFeatureLocks": "Nenhum activo",
   "accountStatusActiveRestrictions": "{count} activos",
+  "accountStatusRestrictionUntil": "Até {when}",
   "accountStatusNoRemovals": "Nenhuma",
   "accountStatusRemovalsOne": "{count} publicação",
   "accountStatusRemovalsCount": "{count} publicações",

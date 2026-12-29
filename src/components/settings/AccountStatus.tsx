@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import { supabase } from '../../lib/supabase';
 import { useAuth } from '../../lib/AuthContext';
 import { useLanguage } from '../../lib/LanguageContext';
+import { localeTag } from '../../lib/i18n/language';
 import { fetchAccountStanding, submitAccountAppeal, type AccountStanding } from '../../lib/accountStandingClient';
 import { useHubBusinessProfile } from '../../lib/professionalHub';
 import { cn } from '../../lib/utils';
@@ -149,6 +150,17 @@ export function AccountStatus() {
         {trustVerdict.restrictions && (
           <VerdictRow title={t('accountStatusRestrictions')} value={trustVerdict.restrictions} mark={trustVerdict.mark === 'warn' ? 'warn' : 'ok'} />
         )}
+        {standing && standing !== 'failed' && standing.trust?.restrictions.map((lock) => (
+          <VerdictRow
+            key={`${lock.feature}:${lock.until}`}
+            title={lock.feature}
+            desc={lock.reason}
+            value={fill(t('accountStatusRestrictionUntil'), {
+              when: new Date(lock.until).toLocaleString(localeTag(language)),
+            })}
+            mark="warn"
+          />
+        ))}
         <VerdictRow title={t('accountStatusRemovals')} desc={t('accountStatusRemovalsDesc')} value={removals.value} mark={removals.mark} />
         {pageVerdict && <VerdictRow title={t('accountStatusPage')} value={pageVerdict.value} mark={pageVerdict.mark} />}
         <VerdictRow title={t('emailAddress')} desc={user?.email} value={t(emailConfirmed ? 'verified' : 'unverified')} mark={emailConfirmed ? 'ok' : 'warn'} />

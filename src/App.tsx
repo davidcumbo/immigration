@@ -58,6 +58,7 @@ const ProfilePage = lazy(routeImporters['/profile']);
 const InPersonCommunityPage = lazy(() => import('./pages/InPersonCommunityPage').then(m => ({ default: m.InPersonCommunityPage })));
 const ProfileEditPage = lazy(() => import('./pages/ProfileEditPage').then(m => ({ default: m.ProfileEditPage })));
 const SettingsPage = lazy(() => import('./pages/SettingsPage').then(m => ({ default: m.SettingsPage })));
+const AccountStatusPage = lazy(() => import('./pages/AccountStatusPage').then(m => ({ default: m.AccountStatusPage })));
 const JobsPage = lazy(() => import('./pages/JobsPage').then(m => ({ default: m.JobsPage })));
 const TalentProfilePage = lazy(() => import('./pages/TalentProfilePage').then(m => ({ default: m.TalentProfilePage })));
 const TalentProfileViewPage = lazy(() => import('./pages/TalentProfileViewPage').then(m => ({ default: m.TalentProfileViewPage })));
@@ -714,6 +715,7 @@ function AppContent() {
               <Route path="/profile/edit" element={session ? <ProfileEditPage /> : <Navigate to="/auth" replace />} />
               <Route path="/profile/:id" element={<ProfilePage />} />
               <Route path="/settings" element={session ? <SettingsPage /> : <Navigate to="/auth" replace />} />
+              <Route path="/account-status" element={session ? <AccountStatusPage /> : <Navigate to="/auth" replace />} />
               <Route path="/profile-redirect/:publicId" element={<PublicProfileRedirect />} />
               <Route path="/credits" element={session ? <CreditsPage /> : <Navigate to="/auth" replace />} />
               <Route path="/panfilo" element={<PanfiloGuidePage />} />

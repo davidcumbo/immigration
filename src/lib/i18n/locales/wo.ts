@@ -6702,6 +6702,7 @@ const wo: Record<string, string> = {
   "accountStatusRestrictions": "Feature locks",
   "accountStatusNoFeatureLocks": "None active",
   "accountStatusActiveRestrictions": "{count} active",
+  "accountStatusRestrictionUntil": "Ba {when}",
   "accountStatusNoRemovals": "Dara",
   "accountStatusRemovalsOne": "{count} publication",
   "accountStatusRemovalsCount": "{count} publications",

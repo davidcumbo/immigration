@@ -38,7 +38,7 @@ export function HelpSupport() {
     <>
       <UiCard>
         <Row icon={AlertTriangle} label={t('helpReportProblem')} desc={t('helpReportProblemDesc')} onClick={() => navigate('/settings?section=report')} />
-        <Row icon={ShieldCheck} label={t('settingsAccountStatus')} desc={t('helpAccountStatusDesc')} onClick={() => navigate('/settings?section=status')} />
+        <Row icon={ShieldCheck} label={t('settingsAccountStatus')} desc={t('helpAccountStatusDesc')} onClick={() => navigate('/account-status')} />
         <Row icon={CreditCard} label={t('helpPlan')} desc={t('helpPlanDesc')} onClick={() => navigate('/credits')} />
         <Row icon={HeartHandshake} label={t('helpCommunity')} desc={t('helpCommunityDesc')} onClick={() => navigate('/community')} />
         <Row icon={MessageCircle} label={t('helpSupportChat')} desc={t('helpSupportChatDesc')} onClick={() => navigate('/messages')} />
@@ -54,7 +54,7 @@ export function HelpSupport() {
 
       <UiSectionLabel>{t('helpActivityTitle')}</UiSectionLabel>
       <UiCard>
-        <Row icon={Trash2} label={t('helpRemovals')} desc={t('helpRemovalsDesc')} onClick={() => navigate('/settings?section=status')} />
+        <Row icon={Trash2} label={t('helpRemovals')} desc={t('helpRemovalsDesc')} onClick={() => navigate('/account-status')} />
       </UiCard>
 
       <button type="button" className="settings-cta" onClick={() => navigate('/my-journey')}>

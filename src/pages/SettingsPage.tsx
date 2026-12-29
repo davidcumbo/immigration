@@ -371,7 +371,7 @@ export function SettingsPage() {
       items: [
         { id: 'help', icon: LifeBuoy, label: t('settingsHelpTitle'), onClick: () => openView('help') },
         { id: 'invite', icon: UserPlus, label: t('settingsInviteFriends'), onClick: () => void inviteFriends() },
-        { id: 'status', icon: ShieldCheck, label: t('settingsAccountStatus'), onClick: () => openView('status') },
+        { id: 'status', icon: ShieldCheck, label: t('settingsAccountStatus'), onClick: () => navigate('/account-status') },
         { id: 'about', icon: Info, label: t('settingsAbout'), onClick: () => openView('about') },
       ],
     },

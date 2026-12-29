@@ -27,6 +27,7 @@ After each merge: deploy the Workers that changed, then Pages `immi7`, then the 
 | 13 | Standing cache keys on sends and reads (#792) | `dm_sent`, content reach, Home refilter |
 | 14 | External video insert requires the signed Worker check (#793) | a direct post insert cannot skip the existence check |
 | 15 | Appeal form hides after the one appeal (#794) | account status |
+| 16 | `/account-status` shows each lock’s reason and end | account status page |
 
 ## Production proof
 
