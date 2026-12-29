@@ -148,7 +148,8 @@ create table public.bookings (
   user_id uuid,
   business_id uuid,
   status text,
-  starts_at timestamptz
+  starts_at timestamptz,
+  customer_note text
 );
 create table public.reviews (
   id uuid primary key default gen_random_uuid(),

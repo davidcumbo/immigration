@@ -85,6 +85,10 @@ select pg_temp.check(not exists (
   select 1 from jsonb_array_elements(public.dating_discover()) e
    where e ? 'whatsapp' or e ? 'instagram' or (e -> 'profile') ? 'whatsapp' or (e -> 'profile') ? 'instagram'),
   'discovery carries no contact field');
+select pg_temp.check(not exists (
+  select 1 from jsonb_array_elements(public.dating_discover()) e
+   where e ? 'is_verified' or (e -> 'profile') ? 'is_verified' or e ? 'business_id' or (e -> 'profile') ? 'business_id'),
+  'discovery carries no specialist badge');
 select pg_temp.check(public.dating_discover()::text !~ '2449000' and public.dating_discover()::text !~ 'handle_',
   'discovery carries no contact value');
 select pg_temp.check(jsonb_array_length(public.dating_discover(1, 0)) = 1, 'discovery is paged');
