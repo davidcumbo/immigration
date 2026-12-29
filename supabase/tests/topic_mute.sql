@@ -57,6 +57,43 @@ begin
   end;
 end $$;
 
+insert into public.messages (id, topic_id, sender_id)
+values (
+  '00000000-0000-4000-8000-00000000d1d3',
+  '00000000-0000-4000-8000-00000000d1c1',
+  '00000000-0000-4000-8000-00000000d101'
+);
+
+grant select on public.messages, public.group_topics, public.topic_mutes to authenticated;
+drop policy if exists messages_select_topic_mute_test on public.messages;
+create policy messages_select_topic_mute_test on public.messages
+  for select to authenticated using (true);
+drop policy if exists group_topics_select_topic_mute_test on public.group_topics;
+create policy group_topics_select_topic_mute_test on public.group_topics
+  for select to authenticated using (true);
+
+do $$
+begin
+  set local role authenticated;
+  perform set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-00000000d102', true);
+  perform set_config('request.jwt.claims', json_build_object('sub', '00000000-0000-4000-8000-00000000d102', 'role', 'authenticated')::text, true);
+  if not exists (
+    select 1 from public.messages
+     where id = '00000000-0000-4000-8000-00000000d1d3'
+  ) then
+    raise exception 'a muted member could not read the topic';
+  end if;
+  if not exists (
+    select 1 from public.group_topics
+     where id = '00000000-0000-4000-8000-00000000d1c1'
+  ) then
+    raise exception 'a muted member could not see the topic';
+  end if;
+end $$;
+
+reset role;
+select set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-00000000d101', true);
+
 select public.topic_set_mute(
   '00000000-0000-4000-8000-00000000d1c1',
   '00000000-0000-4000-8000-00000000d102',
