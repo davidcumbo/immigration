@@ -930,6 +930,7 @@ const ln: Record<string, string> = {
   "errorPosting": "Erreur ya ko poster",
   "externalVideoMissing": "Video wana ezali te to ezali ya moto moko.",
   "externalVideoClaim": "Video ekoki te kopesa visa to mosala ya solo.",
+  "externalVideoUnconfirmed": "Tokoki te kondimisa video oyo. Meka lisusu.",
   "serviceCreated": "Service esalemi na malonga!",
   "errorCreatingService": "Libunga na kosala service",
   "confirmDeleteService": "Ozali sûr que olingi kolongola service oyo?",

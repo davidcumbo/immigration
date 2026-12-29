@@ -944,6 +944,7 @@ const am: Record<string, string> = {
   "errorPosting": "መለጠፍ ስህተት",
   "externalVideoMissing": "ያ ቪዲዮ የለም ወይም የግል ነው።",
   "externalVideoClaim": "ቪዲዮ የተረጋገጠ ቪዛ ወይም ሥራ ሊያስተማምን አይችልም።",
+  "externalVideoUnconfirmed": "ቪዲዮውን ማረጋገጥ አልተቻለም። እንደገና ሞክር።",
   "serviceCreated": "አገልግሎት ተፈጠረ!",
   "errorCreatingService": "አገልግሎት መፍጠር ስህተት",
   "confirmDeleteService": "ይህን አገልግሎት ለመሰረዝ እርግጠኛ ነዎት?",

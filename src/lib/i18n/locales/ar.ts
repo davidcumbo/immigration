@@ -930,6 +930,7 @@ const ar: Record<string, string> = {
   "errorPosting": "خطأ في النشر",
   "externalVideoMissing": "هذا الفيديو غير موجود أو خاص.",
   "externalVideoClaim": "لا يمكن لفيديو أن يعد بتأشيرة أو وظيفة مضمونة.",
+  "externalVideoUnconfirmed": "تعذر تأكيد هذا الفيديو. حاول مرة أخرى.",
   "serviceCreated": "تم إنشاء الخدمة بنجاح!",
   "errorCreatingService": "حدث خطأ أثناء إنشاء الخدمة",
   "confirmDeleteService": "هل أنت متأكد أنك تريد حذف هذه الخدمة؟",

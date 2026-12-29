@@ -39,4 +39,4 @@ After each merge: deploy the Workers that changed, then Pages `immi7`, then the 
 
 ## Still open
 
-The rebased stack starts at #779 on current `main`. #788 through #791 are green. This slice uses the standing cache keys on sends and reads. The signed video check and the appeal-form hide stay local until this slice is green. Nothing in this list is in production. `TRUST_JOBS` stays off until its migration is applied and the flag is turned on. `FEED_COUNTER_FLUSH` is already on.
+The rebased stack starts at #779 on current `main`. #788 through #791 are green. The standing cache keys are open as #792. The signed video check and the appeal-form hide stay local until #792 is green. Nothing in this list is in production. `TRUST_JOBS` stays off until its migration is applied and the flag is turned on. `FEED_COUNTER_FLUSH` is already on.

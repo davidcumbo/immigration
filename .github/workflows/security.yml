@@ -283,3 +283,31 @@ jobs:
           RELOCATION_TEST_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/relocation_test
           PGPASSWORD: postgres
         run: bash supabase/tests/run_relocation_db_tests.sh
+
+  # Trust levels, DM caps, shadowban, video checks, staff board, and listing gates,
+  # against a disposable Postgres. Needs no production credentials.
+  trust-database:
+    name: Trust database suites
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Trust gates on a disposable database
+        env:
+          TRUST_TEST_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/trust_test
+          PGPASSWORD: postgres
+        run: bash supabase/tests/run_trust_db_tests.sh
