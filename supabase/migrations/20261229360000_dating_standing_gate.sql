@@ -8,8 +8,13 @@ security definer
 set search_path = pg_catalog, public
 as $$
 declare
-  v_uid uuid := coalesce(auth.uid(), case when tg_table_name = 'dating_likes' then new.liker_id else new.user_id end);
+  v_uid uuid;
 begin
+  if tg_table_name = 'dating_likes' then
+    v_uid := coalesce(auth.uid(), new.liker_id);
+  else
+    v_uid := coalesce(auth.uid(), new.user_id);
+  end if;
   if v_uid is not null and public.trust_feature_restricted('dating', v_uid) then
     raise sqlstate 'PGRST' using
       message = '{"code":"403","message":"Dating is restricted on this account.","hint":"trust_restricted_dating"}',
