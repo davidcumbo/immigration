@@ -8,7 +8,7 @@ import time
 import asyncio
 import json
 from contextlib import asynccontextmanager
-from typing import Any, Awaitable, Callable, Literal
+from typing import Any, Awaitable, Callable
 from uuid import UUID
 
 from fastapi import FastAPI, Header, HTTPException
@@ -16,15 +16,19 @@ from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
 from app import __version__
+from app.adapters.azure_ocr import AzureDocumentIntelligenceOcr
 from app.adapters.document_extract import AssistedDocumentExtractAdapter
-from app.adapters.pgvector_regulations import EmptyRegulationSearch, PgvectorRegulationSearch
+from app.adapters.government_search import GovernmentSearchAdapter
+from app.adapters.pgvector_regulations import EmptyRegulationSearch
 from app.adapters.supabase_approvals import InMemoryApprovalAdapter, SupabaseApprovalAdapter
 from app.adapters.supabase_audit import InMemoryAuditAdapter, SupabaseAuditAdapter
 from app.adapters.edge_member_tools import EdgeMemberToolsAdapter
 from app.adapters.supabase_cases import InMemoryCaseAdapter, SupabaseCaseAdapter
+from app.adapters.vector_regulations import VectorRegulationSearch
 from app.tools.travel import SearchFlightsTool, SearchHotelsTool
 from app.core.config import get_settings
 from app.core.logging import configure_logging, redact_payload
+from app.core.model_client import reset_token_sink, set_token_sink
 from app.core.otel import configure_otel, gen_ai_attrs, start_span
 from app.core.answer_text import clip_answer_text
 from app.core.redis_stream import (
@@ -34,14 +38,20 @@ from app.core.redis_stream import (
     token_pieces,
 )
 from app.core.turn_once import fail_turn, finish_turn, start_turn
+from app.graphs.agent import AgentState, error_answer
+from app.graphs.business import business_thread_id
 from app.graphs.case_intake import (
-    CaseIntakeState,
     run_intake_turn,
     run_tool_intent,
     stable_conversation_id,
     thread_id_for,
 )
-from app.graphs.runtime import graph_backend_label, graph_checkpointer_error, try_compile_case_intake_graph
+from app.graphs.runtime import (
+    graph_backend_label,
+    graph_checkpointer_degraded,
+    graph_checkpointer_error,
+    try_compile_case_intake_graph,
+)
 from app.schemas.agent import AgentName, QueueEventEnvelope
 from app.tools.cases import CheckDeadlinesTool, CreateCaseTool, GetCaseTool
 from app.tools.documents import ExtractDocumentTool, RequestDocumentTool, StubOcrAdapter
@@ -56,6 +66,7 @@ from app.tools.hitl_drafts import (
 )
 from app.tools.base import AtomicTool
 from app.tools.edge_reads import business_edge_read_tools, social_edge_read_tools
+from app.tools.read_official_page import ReadOfficialPageTool
 from app.tools.registry import MANDATORY_TOOLS, stub_tools_for_pending
 from app.tools.regulations import SearchRegulationsTool
 from app.tools.validate_document import ValidateDocumentTool
@@ -89,7 +100,8 @@ def _build_tools() -> tuple[
 ]:
     settings = get_settings()
     if settings.supabase_url and settings.supabase_service_role_key:
-        search_port = PgvectorRegulationSearch(
+        # Fase 1: real vector RAG (embeddings + HNSW RPC), lexical fallback inside.
+        search_port: Any = VectorRegulationSearch(
             base_url=settings.supabase_url,
             service_role_key=settings.supabase_service_role_key,
         )
@@ -106,6 +118,7 @@ def _build_tools() -> tuple[
             service_role_key=settings.supabase_service_role_key,
             document_bytes_base_url=settings.document_bytes_base_url,
             shared_secret=settings.ai_runtime_shared_secret,
+            ocr_provider=AzureDocumentIntelligenceOcr(),
         )
         cases = SupabaseCaseAdapter(
             base_url=settings.supabase_url,
@@ -139,6 +152,8 @@ def _build_tools() -> tuple[
     create_calendar_event = CreateCalendarEventTool(approvals)
     search_flights = SearchFlightsTool(member_tools)
     search_hotels = SearchHotelsTool(member_tools)
+    # Fase 1: the dead GOVERNMENT_SEARCH_ADAPTER variable is now a real adapter.
+    read_official_page = ReadOfficialPageTool(GovernmentSearchAdapter())
 
     catalog: dict[str, AtomicTool] = {
         "search_regulations": search,
@@ -157,6 +172,7 @@ def _build_tools() -> tuple[
         "create_calendar_event": create_calendar_event,
         "search_flights": search_flights,
         "search_hotels": search_hotels,
+        "read_official_page": read_official_page,
         **social_edge_read_tools(member_tools),
         **business_edge_read_tools(member_tools),
         **stub_tools_for_pending(),
@@ -206,34 +222,55 @@ async def _ensure_graph() -> None:
 
 async def _intake_via_graph_or_direct(
     *,
-    state: CaseIntakeState,
+    state: AgentState,
     intent: str,
-) -> CaseIntakeState:
+    resume: dict[str, Any] | None = None,
+) -> dict[str, Any]:
     global _compiled_graph, _graph_ready
     await _ensure_graph()
+    settings = get_settings()
     named = _TOOL_CATALOG.get(intent)
     if named is not None and intent not in {"answer", "extract", "request_doc"}:
         if _compiled_graph is not None:
-            out = await _compiled_graph.ainvoke(
-                {**state, "intent": intent},
-                config={"configurable": {"thread_id": state["thread_id"]}},
+            out = await asyncio.wait_for(
+                _compiled_graph.ainvoke(
+                    {**state, "intent": intent},
+                    config={"configurable": {"thread_id": state["thread_id"]}},
+                ),
+                timeout=settings.graph_timeout_seconds,
             )
-            return out  # type: ignore[return-value]
+            return dict(out)
         return await run_tool_intent({**state, "intent": intent}, named)
     if _compiled_graph is not None:
-        # LangGraph path — same tool nodes; checkpointer keyed by thread_id.
-        out = await _compiled_graph.ainvoke(
-            {**state, "intent": intent},
-            config={"configurable": {"thread_id": state["thread_id"]}},
+        # LangGraph path — the real agent graph; checkpointer keyed by thread_id.
+        # The checkpoint holds the conversation: the graph reads it, the agent
+        # node windows it, and the reply is appended back to it.
+        if resume is not None:
+            from langgraph.types import Command
+
+            out = await asyncio.wait_for(
+                _compiled_graph.ainvoke(
+                    Command(resume=resume),
+                    config={"configurable": {"thread_id": state["thread_id"]}},
+                ),
+                timeout=settings.graph_timeout_seconds,
+            )
+            return dict(out)
+        out = await asyncio.wait_for(
+            _compiled_graph.ainvoke(
+                {**state, "intent": intent},
+                config={"configurable": {"thread_id": state["thread_id"]}},
+            ),
+            timeout=settings.graph_timeout_seconds,
         )
-        return out  # type: ignore[return-value]
+        return dict(out)
     return await run_intake_turn(
         state=state,
         search_regulations=_search,
         extract_document=_extract,
         request_document=_request_doc,
         escalate_to_human=_escalate,
-        intent=intent,
+        intent=intent,  # type: ignore[arg-type]
     )
 
 
@@ -275,6 +312,7 @@ class HealthResponse(BaseModel):
     regulations: str
     graph: str
     graph_error: str | None = None
+    degraded_mode: bool = False
     connected_sessions_target: int
     lanes: list[str]
     db_probe: dict[str, Any] | None = None
@@ -294,6 +332,16 @@ class IntakeRequest(BaseModel):
     r2_key: str | None = None
     tool_args: dict[str, Any] = Field(default_factory=dict)
     member_context: dict[str, Any] = Field(default_factory=dict)
+    # Fase 1 — Business surface (business.immitrip.com). The agent is
+    # business_agent with an organisation desk case; personal member context
+    # is never mixed into a business turn (see app.graphs.business).
+    surface: str = "social"
+    org_id: str | None = None
+    products_on: list[str] = Field(default_factory=list)
+    business_context: dict[str, Any] = Field(default_factory=dict)
+    # Resume an interrupted HITL gate: {"approved": bool, "approval_id": str}.
+    # The accompanying message text is not processed as a new turn.
+    resume: dict[str, Any] | None = None
 
 
 def _require_internal_auth(authorization: str | None) -> None:
@@ -394,6 +442,7 @@ async def healthz() -> HealthResponse:
         regulations="pgvector_rest" if configured else "empty",
         graph=label,
         graph_error=graph_checkpointer_error(),
+        degraded_mode=graph_checkpointer_degraded(),
         connected_sessions_target=CONNECTED_SESSIONS_TARGET,
         lanes=["chat", "documents"],
         db_probe=probe,
@@ -432,13 +481,21 @@ async def _run_intake(
 ) -> dict:
     _require_internal_auth(authorization)
 
-    tid = thread_id_for(
-        tenant_id=UUID(body.tenant_id),
-        case_id=UUID(body.case_id),
-        conversation_id=body.conversation_id,
-    )
+    surface = (body.surface or "social").lower()
+    if surface not in {"social", "business"}:
+        surface = "social"
+    if surface == "business" and body.org_id:
+        tid = business_thread_id(
+            org_id=body.org_id, conversation_id=body.conversation_id
+        )
+    else:
+        tid = thread_id_for(
+            tenant_id=UUID(body.tenant_id),
+            case_id=UUID(body.case_id),
+            conversation_id=body.conversation_id,
+        )
     intent = _resolve_intent(body.intent, body.user_message)
-    state: CaseIntakeState = {
+    state: AgentState = {
         "tenant_id": body.tenant_id,
         "case_id": body.case_id,
         "user_id": body.user_id,
@@ -450,7 +507,19 @@ async def _run_intake(
         "intent": intent,
         "tool_args": body.tool_args,
         "member_context": body.member_context if isinstance(body.member_context, dict) else {},
+        "surface": surface,
+        "org_id": body.org_id,
+        "products_on": list(body.products_on or []),
+        "business_context": body.business_context if isinstance(body.business_context, dict) else {},
     }
+    # The checkpoint holds the conversation; the new user message is appended
+    # to it by the graph (add_messages reducer) — never rebuilt from scratch.
+    try:
+        from langchain_core.messages import HumanMessage
+
+        state["messages"] = [HumanMessage(content=body.user_message)]
+    except ImportError:
+        pass
     if intent == "request_doc":
         # Seed tool args from the member message without storing the raw text in audit.
         state["answer"] = {
@@ -470,22 +539,71 @@ async def _run_intake(
 
     await publish_thread_event(tid, {"type": "started", "intent": intent})
     started = time.perf_counter()
+    # Fase 1 — real token streaming: the model client forwards live tokens
+    # through this sink while the graph runs. When there is no live consumer
+    # the old Redis token-pieces fallback still publishes the final text.
+    sink_token = None
+    token_index = {"i": 0}
+    if on_token is not None:
+        async def _sink(piece: str) -> None:
+            index = token_index["i"]
+            token_index["i"] += 1
+            await on_token(piece, index)
+
+        sink_token = set_token_sink(_sink)
     # Every turn goes through the graph (tools + confirmation cards). There is no
     # short "simple reply" path — that path refused travel/visa work the product owns.
-    with start_span(
-        "panfilo.intake",
-        gen_ai_attrs(
-            tenant_id=body.tenant_id,
-            case_id=body.case_id,
-            user_id=body.user_id,
-            thread_id=tid,
-            agent_name=body.agent.value,
-            operation=intent,
-        ),
-    ):
-        result = await _intake_via_graph_or_direct(state=state, intent=intent)
+    try:
+        with start_span(
+            "panfilo.intake",
+            gen_ai_attrs(
+                tenant_id=body.tenant_id,
+                case_id=body.case_id,
+                user_id=body.user_id,
+                thread_id=tid,
+                agent_name=body.agent.value,
+                operation=intent,
+            ),
+        ):
+            result = await asyncio.wait_for(
+                _intake_via_graph_or_direct(
+                    state=state, intent=intent, resume=body.resume
+                ),
+                timeout=get_settings().turn_timeout_seconds,
+            )
+    except (asyncio.TimeoutError, TimeoutError):
+        # A turn that exceeds its budget fails loudly — never silent, never empty.
+        result = {
+            **state,
+            "answer": error_answer(body.agent, "turn_timeout"),
+            "errors": ["turn_timeout"],
+        }
+    # Any other exception propagates (queue consumer marks the turn failed /
+    # retryable, as before). Model errors never reach here: the agent node
+    # turns them into explicit error answers inside the graph.
+    finally:
+        if sink_token is not None:
+            reset_token_sink(sink_token)
     latency_ms = int((time.perf_counter() - started) * 1000)
     answer: dict[str, Any] = result.get("answer") or {}
+    # HITL interrupt: the graph paused before a consequential tool. Surface it
+    # as a pending confirmation instead of an empty answer.
+    interrupts = result.get("__interrupt__") or []
+    if interrupts:
+        first = interrupts[0] if isinstance(interrupts, list) else interrupts
+        payload = first.get("value") if isinstance(first, dict) else {}
+        answer = error_answer(
+            body.agent,
+            "hitl_required",
+            text=(
+                "This action needs a human to confirm it first — nothing was "
+                "sent, paid, booked or filed. Confirm on the card in the chat "
+                "to continue."
+            ),
+        )
+        result["answer"] = answer
+        result["hitl_interrupt"] = payload
+        result["pending_approval_id"] = result.get("pending_approval_id")
     requires_review = bool(answer.get("requires_human_review") or result.get("pending_approval_id"))
     schema_ok = "refusal_reason" not in answer or answer.get("refusal_reason") is None
     try:
@@ -537,11 +655,19 @@ async def _run_intake(
     if isinstance(answer, dict) and answer_text:
         answer["text"] = answer_text
         result["answer"] = answer
-    # NDJSON (on_token) is the live path for the queue consumer. Publishing the
-    # same pieces to Redis first lets the Redis pump race ahead and double the
-    # SSE text (garbled overlapping answer). Skip Redis tokens when streaming.
+    # Fase 1 — degraded mode is visible: checkpoints in process memory only.
+    if graph_checkpointer_degraded():
+        result["degraded_mode"] = True
+        result["warnings"] = [
+            "degraded_mode: conversation checkpoints are kept in process memory only "
+            "(Postgres checkpointer unavailable). History is lost on restart."
+        ]
+    # NDJSON (on_token) is the live path for the queue consumer: real model
+    # tokens already flowed through the sink above. Publishing the same text
+    # again to Redis would double the SSE text (garbled overlapping answer),
+    # so Redis tokens are only published when nobody streamed live.
     if on_token is not None:
-        pieces = token_pieces(answer_text)
+        pieces = token_pieces(answer_text) if token_index["i"] == 0 else []
         for index, piece in enumerate(pieces):
             if isinstance(piece, str) and piece:
                 await on_token(piece, index)
@@ -554,6 +680,9 @@ async def _run_intake(
         "text": answer_text,
     })
     result["stream_tokens"] = pieces
+    # The conversation lives in the checkpoint, not in the turn result: strip
+    # the full message history before returning (size + PII in the turn cache).
+    result.pop("messages", None)
     settings = get_settings()
     return redact_payload(result, capture_content=settings.pii_capture_enabled)
 
@@ -572,6 +701,7 @@ async def consume_chat_event(
         raise HTTPException(status_code=400, detail="case_id required")
     case_id = event.case_id
     requested = event.payload.get("conversation_id")
+    payload = event.payload
 
     body = IntakeRequest(
         tenant_id=str(event.tenant_id),
@@ -591,6 +721,15 @@ async def consume_chat_event(
             if isinstance(event.payload.get("member_context"), dict)
             else {}
         ),
+        surface=str(payload.get("surface") or ("business" if event.agent == AgentName.BUSINESS else "social")),
+        org_id=str(payload["org_id"]) if payload.get("org_id") else None,
+        products_on=list(payload["products_on"]) if isinstance(payload.get("products_on"), list) else [],
+        business_context=(
+            payload.get("business_context")
+            if isinstance(payload.get("business_context"), dict)
+            else {}
+        ),
+        resume=payload.get("resume") if isinstance(payload.get("resume"), dict) else None,
     )
     turn_key = event.idempotency_key.strip()
     role, handle = await start_turn(turn_key) if turn_key else ("run", None)

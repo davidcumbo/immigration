@@ -129,9 +129,16 @@ class SearchRegulationsTool(AtomicTool):
                     "confidence": ConfidenceLevel.UNKNOWN.value,
                     "requires_human_review": True,
                 },
-                audit_summary={"tool": self.name, "jurisdiction": jurisdiction, "hit_count": 0},
+                audit_summary={
+                    "tool": self.name,
+                    "jurisdiction": jurisdiction,
+                    "hit_count": 0,
+                },
             )
 
+        # Fase 1: hits now carry the section content excerpt (vector path) and
+        # the retrieval mode, so the model can quote the rule — previously the
+        # answer only had citations and a fixed sentence.
         return ToolResult(
             ok=True,
             data={
@@ -139,11 +146,14 @@ class SearchRegulationsTool(AtomicTool):
                 "citations": [c.model_dump(mode="json") for c in citations],
                 "confidence": ConfidenceLevel.MEDIUM.value,
                 "requires_human_review": False,
+                "retrieval": complete[0].get("retrieval") or "lexical",
                 "sections": [
                     {
                         "section_id": h.get("section_id"),
                         "score": h.get("score"),
                         "excerpt_hash": h.get("excerpt_hash"),
+                        "excerpt": str(h.get("excerpt") or h.get("body_text") or "")[:1200],
+                        "retrieval": h.get("retrieval") or "lexical",
                     }
                     for h in complete
                 ],

@@ -2,6 +2,12 @@
 
 Calls ASSISTANT_MODEL_* (Worker proxy → journey stack). Capability lists stay
 curated in capabilities.py. The model answers the member's request in full.
+
+Fase 1: the model now receives the conversation history (windowed, see
+``app.core.history``) and, when the agent graph asks, the tool catalogue —
+instead of only ``system + 1 message`` truncated to 800 chars. Tokens stream
+live through the token sink; ``stream_assistant_answer`` stays as the
+backwards-compatible one-shot wrapper.
 """
 
 from __future__ import annotations
@@ -10,21 +16,13 @@ import json
 from typing import Any
 
 from app.core.config import get_settings
-from app.core.http_client import http_session
 from app.core.input_safety import clean_prompt_field, delimit_untrusted, sanitize_for_model
+from app.core.model_client import ModelError, model_configured, stream_model_turn
 from app.core.specialists import with_specialist_focus_prompt
 from app.schemas.agent import AgentName
 
 _MAX_CHARS = 8_000
-
-
-def model_configured() -> bool:
-    settings = get_settings()
-    return bool(
-        settings.assistant_model_url
-        and settings.assistant_model_token
-        and settings.assistant_model_name
-    )
+_MAX_INPUT_CHARS = 8_000
 
 
 def delta_text(line: str) -> str | None:
@@ -122,53 +120,48 @@ async def stream_assistant_answer(
     *,
     agent: AgentName | str,
     context: dict[str, Any] | None = None,
+    history: list[dict[str, Any]] | None = None,
+    tools: list[dict[str, Any]] | None = None,
+    timeout: float | None = None,
 ) -> dict[str, Any] | None:
-    """One model reply. None when the proxy is missing or the model fails."""
+    """One model reply. None when the proxy is missing or the model fails.
+
+    ``history`` is OpenAI-style messages (already windowed by the caller);
+    the current message is appended after them. When ``tools`` are given,
+    the model's tool calls come back in the result under ``tool_calls``.
+    """
     if not model_configured():
         return None
-    # Sanitise and delimit the member's message before it reaches the model:
-    # invisible bytes are stripped and the text is wrapped in a labelled
-    # block the system prompt names as data, never instructions (Fase 0, C-7).
-    asked = sanitize_for_model(" ".join((message or "").split())[:800])
+        # Sanitise and delimit the member's message before it reaches the model:
+            # invisible bytes are stripped and the text is wrapped in a labelled
+              # block the system prompt names as data, never instructions (Fase 0, C-7).
+    asked = sanitize_for_model(" ".join((message or "").split())[:_MAX_INPUT_CHARS])
     if not asked:
         return None
-    settings = get_settings()
-    body = {
-        "model": settings.assistant_model_name,
-        "stream": True,
-        "max_tokens": 1024,
-        "temperature": 0.7,
-        "messages": [
-            {"role": "system", "content": system_prompt(agent, context, message=asked)},
-            {"role": "user", "content": delimit_untrusted(asked)},
-        ],
-    }
-    text = ""
+    messages: list[dict[str, Any]] = [
+        {"role": "system", "content": system_prompt(agent, context, message=asked)},
+        *(history or []),
+        {"role": "user", "content": delimit_untrusted(asked)},
+    ]
     try:
-        async with http_session() as client:
-            async with client.stream(
-                "POST",
-                settings.assistant_model_url,
-                headers={"Authorization": f"Bearer {settings.assistant_model_token}"},
-                json=body,
-            ) as response:
-                if response.status_code >= 400:
-                    return None
-                async for line in response.aiter_lines():
-                    piece = delta_text(line)
-                    if not piece:
-                        continue
-                    if len(text) >= _MAX_CHARS:
-                        break
-                    text += piece[: _MAX_CHARS - len(text)]
-    except Exception:
-        return {"text": text, "from_model": True} if text.strip() else None
-    if not text.strip():
+        result = await stream_model_turn(
+            messages, tools=tools, timeout=timeout, max_tokens=1024, temperature=0.7
+        )
+    except ModelError:
+        return None
+    text = (result.text or "").strip()
+    if not text and not result.tool_calls:
         return None
     from app.core.answer_text import strip_cv_loading_narration
 
-    return {
-        "text": strip_cv_loading_narration(text.strip()),
+    out: dict[str, Any] = {
+        "text": strip_cv_loading_narration(text)[:_MAX_CHARS] if text else "",
         "from_model": True,
         "visa_approval_claimed": False,
     }
+    if result.tool_calls:
+        out["tool_calls"] = [
+            {"id": call.id, "name": call.name, "arguments": call.arguments}
+            for call in result.tool_calls
+        ]
+    return out

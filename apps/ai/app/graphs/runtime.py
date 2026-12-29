@@ -1,18 +1,25 @@
-"""LangGraph compile for case intake.
+"""LangGraph compile for the real agent graph.
 
 Postgres keeps the conversation when DATABASE_URL is set, through one shared
-pool for the process. Memory keeps it when the database is not configured. A
-configured database that fails to open is not replaced by memory.
+pool for the process. Memory keeps it when the database is not configured.
+
+Fase 1 change — degraded fallback: a configured database that fails to open
+no longer refuses the turn. The graph compiles on the bounded in-memory
+saver instead, ``graph_backend_label()`` reports ``langgraph_memory_degraded``,
+and the turn result carries ``degraded_mode: true`` + a warning so the user
+is told the conversation is only kept in this process (it is lost on
+restart and invisible to other replicas). The old behaviour (refuse the
+graph) hid the failure behind a retry loop and left the member with no
+answer at all.
 """
 
 from __future__ import annotations
 
 import asyncio
 import re
-from typing import Any, Literal, Mapping
+from typing import Any, Mapping
 
-from app.graphs.case_intake import CaseIntakeState, run_intake_turn, run_tool_intent
-from app.tools.base import AtomicTool
+from app.graphs.agent import build_agent_graph
 from app.tools.documents import ExtractDocumentTool, RequestDocumentTool
 from app.tools.escalate import EscalateToHumanTool
 from app.tools.regulations import SearchRegulationsTool
@@ -27,6 +34,9 @@ _postgres_saver: Any = None
 _postgres_pool: Any = None
 _opening: asyncio.Future[Any] | None = None
 _checkpointer_failed = False
+# Fase 1: True when Postgres was configured but refused, and the graph is
+# running on process memory instead. Surfaced to the user, never silent.
+_checkpointer_degraded = False
 # Safe for /healthz — exception type + short message, never the DSN or password.
 _checkpointer_error: str | None = None
 # In-memory checkpoints stay only while no database is configured, and only for
@@ -212,7 +222,7 @@ async def try_compile_case_intake_graph(
     extra_tools: Mapping[str, AtomicTool] | None = None,
 ) -> Any | None:
     try:
-        from langgraph.graph import END, StateGraph  # type: ignore
+        import langgraph.graph  # noqa: F401  (availability guard; graph lives in agent.py)
     except ImportError:
         return None
 
@@ -220,51 +230,35 @@ async def try_compile_case_intake_graph(
     from app.core.config import get_settings
 
     settings = get_settings()
-    global _checkpointer_failed, _checkpointer_error
+    global _checkpointer_failed, _checkpointer_degraded, _checkpointer_error
     try:
         if settings.database_url:
             checkpointer = await open_postgres_checkpointer(settings.database_url)
             _checkpointer_failed = False
+            _checkpointer_degraded = False
             _checkpointer_error = None
         else:
             checkpointer = bounded_memory_saver()
     except Exception as exc:
-        # A configured database must not be replaced by process memory.
-        if settings.database_url:
-            _checkpointer_failed = True
-            if not _checkpointer_error:
-                _checkpointer_error = f"{type(exc).__name__}: {str(exc)[:180]}"
-            return None
+        # Fase 1: a configured database that refuses no longer blocks the turn.
+        # Fall back to bounded process memory AND say so (degraded mode).
+        _checkpointer_failed = True
+        _checkpointer_degraded = True
+        if not _checkpointer_error:
+            _checkpointer_error = f"{type(exc).__name__}: {str(exc)[:180]}"
         try:
             checkpointer = bounded_memory_saver()
         except ImportError:
             return None
 
-    graph: Any = StateGraph(CaseIntakeState)
-
-    catalog = dict(extra_tools or {})
-
-    async def intake_node(state: CaseIntakeState) -> CaseIntakeState:
-        intent_raw = str(state.get("intent") or "answer")
-        named = catalog.get(intent_raw)
-        if named is not None and intent_raw not in {"answer", "extract", "request_doc"}:
-            return await run_tool_intent(state, named)
-        intent: Literal["answer", "extract", "request_doc"] = (
-            intent_raw if intent_raw in {"answer", "extract", "request_doc"} else "answer"
-        )
-        return await run_intake_turn(
-            state=state,
-            search_regulations=search_regulations,
-            extract_document=extract_document,
-            request_document=request_document,
-            escalate_to_human=escalate_to_human,
-            intent=intent,
-        )
-
-    graph.add_node("intake", intake_node)
-    graph.set_entry_point("intake")
-    graph.add_edge("intake", END)
-    return graph.compile(checkpointer=checkpointer)
+    return build_agent_graph(
+        catalog=dict(extra_tools or {}),
+        search_regulations=search_regulations,
+        extract_document=extract_document,
+        request_document=request_document,
+        escalate_to_human=escalate_to_human,
+        checkpointer=checkpointer,
+    )
 
 
 def graph_backend_label() -> str:
@@ -275,6 +269,8 @@ def graph_backend_label() -> str:
         return "langgraph_memory"
     if _postgres_saver is not None:
         return "langgraph_postgres"
+    if _checkpointer_degraded:
+        return "langgraph_memory_degraded"
     if _checkpointer_failed:
         return "langgraph_postgres_unavailable"
     # DATABASE_URL is set but the pool has not opened yet (or is opening).
@@ -284,3 +280,8 @@ def graph_backend_label() -> str:
 def graph_checkpointer_error() -> str | None:
     """Last open failure, safe for healthz (no DSN)."""
     return _checkpointer_error
+
+
+def graph_checkpointer_degraded() -> bool:
+    """True when the graph runs on process memory although Postgres is configured."""
+    return _checkpointer_degraded
