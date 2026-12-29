@@ -2,10 +2,14 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.464** |
-| **Name** | **New accounts cannot send links** |
+| **Version** | **1.0.465** |
+| **Name** | **Topic owner can delete a message** |
 | **Declared** | 2026-12-29
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
+
+## 1.0.465 — Topic owner can delete a message
+
+- The person who created a topic can delete a message in that topic
 
 ## 1.0.464 — New accounts cannot send links
 
