@@ -12,6 +12,12 @@ export interface PanfiloChatEventV1 {
   case_id: string;
   user_id: string;
   idempotency_key: string;
+  /**
+   * ai_begin_turn reservation for this turn (Fase 0, C-2). Set by the edge
+   * entry points before the queue send; the consumer settles or releases it.
+   * Absent when the turn predates the reservation gate.
+   */
+  reservation_id?: string;
   priority: "low" | "normal" | "high" | "critical";
   retry_count: number;
   created_at: string;

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { assistantIntent, assistantLane, handlePanfiloCaseStream, queueForIntent, stableConversationId, toolArgs } from "./message";
+import { assistantIntent, assistantLane, handlePanfiloCaseMessage, handlePanfiloCaseStream, queueForIntent, stableConversationId, toolArgs } from "./message";
 import { isPanfiloChatEventV1 } from "./types";
 
 describe("assistant lanes for 50k concurrent sessions", () => {
@@ -111,5 +111,85 @@ describe("case stream membership", () => {
     );
     expect(limited.status).toBe(429);
     vi.unstubAllGlobals();
+  });
+});
+
+describe("case message cost reservation (Fase 0, C-2)", () => {
+  const caseId = "22222222-2222-4222-8222-222222222222";
+  const tenantId = "11111111-1111-4111-8111-111111111111";
+  const deps = { getBearerToken: () => "token", getUserId: async () => "user" };
+
+  function messageEnv(queueSend: ReturnType<typeof vi.fn>) {
+    return {
+      PANFILO_CASE_AGENT: "on",
+      SUPABASE_URL: "https://db.test",
+      SUPABASE_ANON_KEY: "anon",
+      CASE_SESSION: {
+        idFromName: (name: string) => name,
+        get: () => ({
+          fetch: async (input: RequestInfo | URL) =>
+            String(input).endsWith("/message") ? Response.json({}) : new Response("ok"),
+        }),
+      },
+      RATE_LIMITER: {
+        idFromName: () => "limit",
+        get: () => ({ fetch: async () => Response.json({ allowed: true }) }),
+      },
+      PANFILO_AI_CHAT_QUEUE: { send: queueSend },
+    };
+  }
+
+  function stubRpc(rpcBody: unknown) {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL) => {
+        const url = String(input);
+        if (url.includes("ai_begin_turn")) {
+          return new Response(JSON.stringify(rpcBody), { status: 200 });
+        }
+        return new Response(url.includes(caseId) ? JSON.stringify([{ id: caseId }]) : "[]", { status: 200 });
+      }),
+    );
+  }
+
+  function messageRequest() {
+    return new Request("https://immitrip.com/api/panfilo/case/message", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ caseId, tenantId, message: "Olá, preciso de ajuda.", conversationId: `case:${caseId}` }),
+    });
+  }
+
+  it("reserves before enqueueing and carries the reservation id on the event", async () => {
+    const send = vi.fn(async () => undefined);
+    stubRpc({ success: true, reservation_id: "res-1", held_units: 1, source: "plan" });
+    try {
+      const res = await handlePanfiloCaseMessage(messageRequest(), messageEnv(send) as never, deps);
+      expect(res.status).toBe(202);
+      expect(send).toHaveBeenCalledOnce();
+      const event = send.mock.calls[0][0] as Record<string, unknown>;
+      expect(event.reservation_id).toBe("res-1");
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("refuses with 429 and never enqueues when the reservation hits a limit", async () => {
+    const send = vi.fn(async () => undefined);
+    stubRpc({
+      success: false,
+      code: "D0005",
+      details: { limit_type: "week", resets_at: "2026-11-14T00:00:00Z", plan_name: "free" },
+    });
+    try {
+      const res = await handlePanfiloCaseMessage(messageRequest(), messageEnv(send) as never, deps);
+      expect(res.status).toBe(429);
+      expect(send).not.toHaveBeenCalled();
+      const body = (await res.json()) as Record<string, unknown>;
+      expect(body.error).toBe("AI_LIMIT");
+      expect(body.limit_type).toBe("week");
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });
