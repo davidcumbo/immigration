@@ -78,7 +78,13 @@ const LIMIT_TYPES = new Set(["session", "week", "advanced", "credits"]);
 export function parseLimit(details: unknown): TurnLimit {
   let detail: Record<string, unknown> = {};
   try {
-    detail = typeof details === "string" ? JSON.parse(details) : {};
+    // PostgREST returns the D0005 DETAIL as a parsed JSON object (callUserRpc
+    // does r.json()); a string is only the defensive case. An object used to
+    // fall through to {} here, so every limit read back as "credits".
+    if (typeof details === "string") detail = JSON.parse(details);
+    else if (details && typeof details === "object" && !Array.isArray(details)) {
+      detail = details as Record<string, unknown>;
+    }
   } catch {
     // A malformed DETAIL still means "limit reached"; report it with empty numbers.
   }

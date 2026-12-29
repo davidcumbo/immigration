@@ -77,36 +77,35 @@ SPECIALIST_PROMPT_PACK: dict[SpecialistId, str] = {
     ),
 }
 
+# Only tools that exist in this runtime's catalogue (app/main.py _build_tools:
+# the 16 mandatory tools + social/business edge reads). Names that were
+# listed here but never implemented — get_talent_profile, save_talent_profile,
+# suggest_cv_type, compare_destinations, create_relocation_plan, get_open_job,
+# list_cv_types, create_or_update_task, search_travel_options — were removed
+# in Fase 0 (C-6): naming them to the model made it hallucinate tool calls.
 SPECIALIST_TOOL_FOCUS: dict[SpecialistId, tuple[str, ...]] = {
     "migration": (
         "search_regulations",
         "search_immigration_sources",
-        "compare_destinations",
         "get_relocation_plan",
-        "create_relocation_plan",
         "get_document_checklist",
         "check_deadlines",
     ),
     "travel": (
-        "search_travel_options",
         "search_flights",
         "search_hotels",
         "search_accommodation",
-        "compare_destinations",
     ),
     "solo_traveler": (
         "get_user_profile",
         "get_relocation_plan",
         "search_groups",
         "search_accommodation",
-        "search_travel_options",
     ),
     "group_travel": (
         "get_user_profile",
         "search_groups",
         "search_accommodation",
-        "search_travel_options",
-        "create_or_update_task",
     ),
     "safety": (
         "search_regulations",
@@ -122,11 +121,6 @@ SPECIALIST_TOOL_FOCUS: dict[SpecialistId, tuple[str, ...]] = {
     ),
     "job": (
         "search_jobs",
-        "get_open_job",
-        "get_talent_profile",
-        "suggest_cv_type",
-        "list_cv_types",
-        "save_talent_profile",
     ),
     "integration": (
         "search_flights",
