@@ -7289,6 +7289,8 @@ async function handleShortsUploadPart(request: Request, env: Env, url: URL): Pro
   const token = getBearerToken(request);
   const userId = await getUserIdFresh(token, env);
   if (!userId || !token) return json({ error: "Invalid or expired session." }, 401);
+  const refused = await refuseIfCannotPublish(userId, token, env);
+  if (refused) return refused;
 
   const uploadId = url.searchParams.get("upload_id") || "";
   const partNumber = Number(url.searchParams.get("part"));
@@ -8063,6 +8065,8 @@ async function handleStoryUploadPart(request: Request, env: Env, url: URL): Prom
   const token = getBearerToken(request);
   const userId = await getUserIdFresh(token, env);
   if (!userId || !token) return json({ error: "Invalid or expired session." }, 401);
+  const refused = await refuseIfCannotPublish(userId, token, env);
+  if (refused) return refused;
 
   const uploadId = url.searchParams.get("upload_id") || "";
   const partNumber = Number(url.searchParams.get("part"));
