@@ -3707,6 +3707,7 @@ describe('Group chat message writes (production hardening)', () => {
     insertStatus?: number;
     insertErrorBody?: unknown;
     hasPendingCompliance?: boolean;
+    topicFrozen?: boolean;
   } = {}) {
     const calls: { url: string; method: string; body?: string }[] = [];
     vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -3718,6 +3719,9 @@ describe('Group chat message writes (production hardening)', () => {
       }
       if (url.includes('/rest/v1/rpc/has_pending_compliance')) {
         return Response.json(opts.hasPendingCompliance ?? false);
+      }
+      if (url.includes('/rest/v1/rpc/topic_is_frozen')) {
+        return Response.json(opts.topicFrozen ?? false);
       }
       if (method === 'POST' && url.includes('/rest/v1/')) {
         if (opts.insertStatus && opts.insertStatus >= 400) {
@@ -3805,6 +3809,15 @@ describe('Group chat message writes (production hardening)', () => {
     const insertCall = calls.find((c) => c.method === 'POST' && c.url.includes('/rest/v1/messages'));
     const payload = JSON.parse(insertCall!.body!);
     expect(payload).toMatchObject({ topic_id: TOPIC_ID, type: 'audio', text: '', media_url: 'https://x.dev/media/audios/a.ogg' });
+  });
+
+  it('refuses a message in a frozen topic without writing', async () => {
+    const calls = stubGroupFetch({ userId: 'user-1', topicFrozen: true });
+    const response = await post('/api/social/group-message', { groupId: GROUP_ID, topicId: TOPIC_ID, text: 'oi', type: 'text' });
+    const body = await response.json() as { code: string };
+    expect(response.status).toBe(423);
+    expect(body.code).toBe('TOPIC_FROZEN');
+    expect(calls.some((c) => c.url.includes('/rest/v1/messages'))).toBe(false);
   });
 
   it('maps a non-member RLS denial to 403 FORBIDDEN', async () => {

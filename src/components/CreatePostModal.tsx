@@ -55,7 +55,7 @@ import { parseExternalVideoLink, externalVideoWatchUrl } from '../lib/externalVi
 import {
   CONTENT_TAGS_MESSAGES, cleanRoutePhrase, contentTagsErrorFrom, hashtagsError, parseHashtags, routePhraseError,
 } from '../lib/paths/contentTags';
-import { audioPostApi } from '../lib/socialApi';
+import { audioPostApi, checkExternalVideo, WorkerApiError } from '../lib/socialApi';
 import { uploadVoiceNote } from '../lib/voiceNote';
 import { useVoiceNoteRecorder } from '../hooks/useVoiceNoteRecorder';
 import { VoiceNoteComposer } from './voice/VoiceNoteComposer';
@@ -1063,6 +1063,11 @@ export function CreatePostModal({ session, avatarUrl: _avatarUrl, onClose, editP
       videoSubmittingRef.current = true;
       setVideoSubmitting(true);
       try {
+        await checkExternalVideo({
+          videoId,
+          title: newPostTitle.trim(),
+          content: newPostContent,
+        });
         const { data: postData, error: postError } = await supabase
           .from('posts')
           .insert({
@@ -1091,6 +1096,10 @@ export function CreatePostModal({ session, avatarUrl: _avatarUrl, onClose, editP
         if (tagsError) {
           const [key, fallback] = CONTENT_TAGS_MESSAGES[tagsError];
           addToast(t(key) || fallback, 'error');
+        } else if (err instanceof WorkerApiError && err.code === 'EXTERNAL_VIDEO_MISSING') {
+          addToast(t('externalVideoMissing') || 'Esse vídeo não existe ou está privado.', 'error');
+        } else if (err instanceof WorkerApiError && err.code === 'EXTERNAL_VIDEO_CLAIM') {
+          addToast(t('externalVideoClaim') || 'Um vídeo não pode prometer visto ou emprego garantido.', 'error');
         } else {
           addToast(t('errorPosting'), 'error');
         }
