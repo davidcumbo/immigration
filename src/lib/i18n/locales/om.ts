@@ -1755,6 +1755,7 @@ const om: Record<string, string> = {
   "postSentForApproval": "Eeyyama gareef ergame.",
   "postPendingApproval": "Hayyama garee eegaa jira — si qofatu arguu dandeessa.",
   "postRejected": "Post rejected — si qofatu arguu dandeessa.",
+  "postShadowbanned": "This post is visible only to you.",
   "adminModerationToggleTitle": "Sirna hayyama boodaa",
   "adminModerationOnDesc": "Active — barreeffamni hundi osoo feed keessatti hin mul'atin dura hayyama barbaada.",
   "adminModerationOffDesc": "Hojii dhabsiifame — barreeffamoonni kallattiin gara feed deemu, gamaaggama tokko malee.",

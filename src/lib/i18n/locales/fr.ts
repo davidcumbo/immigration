@@ -1768,6 +1768,7 @@ const fr: Record<string, string> = {
   "postSentForApproval": "Envoyé pour approbation de l'équipe.",
   "postPendingApproval": "En attente d'approbation — visible uniquement par vous.",
   "postRejected": "Publication rejetée — visible uniquement par vous.",
+  "postShadowbanned": "Cette publication n’est visible que par vous.",
   "adminModerationToggleTitle": "Système d'approbation des publications",
   "adminModerationOnDesc": "Actif — chaque publication doit être approuvée avant d'apparaître dans le fil.",
   "adminModerationOffDesc": "Désactivé — les publications vont directement dans le fil, sans révision.",

@@ -266,12 +266,13 @@ describe('GET /api/feed/page — Redis behaviour', () => {
     expect(response.status).toBe(200);
     // stripBlockedFromFeedPage (worker/index.ts) makes a real Postgres call — rec_blocked_among
     // — on EVERY request, including a cache hit, so a blocked author's post/story can never leak
-    // through a shared cache entry warmed before the block existed. This asserts that specific
-    // call and nothing else touches Postgres: the cached feed payload itself must not be
+    // through a shared cache entry warmed before the block existed. Page 0 also reads the
+    // viewer's own limited stories after the cache. The cached feed payload itself must not be
     // re-fetched, which is the invariant this test actually exists to protect.
     const restCalls = calls.filter((c) => c.url.includes('/rest/v1/'));
-    expect(restCalls).toHaveLength(1);
-    expect(restCalls[0].url).toContain('rec_blocked_among');
+    expect(restCalls.some((c) => c.url.includes('rec_blocked_among'))).toBe(true);
+    expect(restCalls.some((c) => c.url.includes('get_cached_feed_page'))).toBe(false);
+    expect(restCalls.every((c) => c.url.includes('rec_blocked_among') || c.url.includes('profile_stories_page'))).toBe(true);
     expect(calls.some((c) => c.url.includes('/auth/v1/user'))).toBe(true);
   });
 

@@ -91,7 +91,7 @@ export interface PostProps {
    *  is the overwhelmingly common case (no reference attached). */
   referencedArticle?: ReferencedArticle | null;
   /** Moderation state. Only the author and admins ever receive a non-approved post. */
-  status?: 'pending' | 'approved' | 'rejected';
+  status?: 'pending' | 'approved' | 'rejected' | 'shadowbanned';
   /** The moderator's message with the decision: set only on a pending or rejected post, for its
    *  author or an admin (lib/postModeration.ts). */
   moderation_note?: string | null;
@@ -936,7 +936,9 @@ const PostCardImpl: React.FC<{
                 <span className="text-xs font-semibold text-foreground">
                   {post.status === 'pending'
                     ? (t('postPendingApproval') || 'Aguarda aprovação da equipa — visível só para si.')
-                    : (t('postRejected') || 'Publicação rejeitada — visível só para si.')}
+                    : post.status === 'shadowbanned'
+                      ? t('postShadowbanned')
+                      : (t('postRejected') || 'Publicação rejeitada — visível só para si.')}
                 </span>
               </div>
               {post.moderation_note && (

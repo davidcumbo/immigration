@@ -1755,6 +1755,7 @@ const ln: Record<string, string> = {
   "postSentForApproval": "Batindi yango mpo na kondimama na ekipi.",
   "postPendingApproval": "Kozela ndingisa ya ekipi — kaka yo nde okoki komona yango.",
   "postRejected": "Post eboyamaki — kaka yo nde okoki komona yango.",
+  "postShadowbanned": "Lisolo oyo emonana kaka na yo.",
   "adminModerationToggleTitle": "Système ya approbation ya poste",
   "adminModerationOnDesc": "Active — post nionso esengeli na ndingisa avant ebima na feed.",
   "adminModerationOffDesc": "Disabled — ba posts ekendaka mbala moko na feed, na revue te.",
