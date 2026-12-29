@@ -50,6 +50,7 @@ After each merge: deploy the Workers that changed, then Pages `immi7`, then the 
 | 36 | A story video upload starts only when the account may publish | story upload gate |
 | 37 | Finishing a story or Short upload, and its poster, checks standing | publish finish gate |
 | 38 | A repost and an external video check wait until the account may publish | repost and video gate |
+| 39 | A direct-message reaction checks the messaging standing | DM reaction gate |
 
 ## Production proof
 

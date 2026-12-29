@@ -3071,6 +3071,18 @@ async function handleDirectMessageReact(request: Request, env: Env): Promise<Res
     return json({ error: "Invalid request.", code: "INVALID_INPUT" }, 400);
   }
 
+  if (await readTrustFlag(env, cacheKeys.userCanDm(userId), "trust_can_dm") === 0) {
+    return json({ error: "Messaging is restricted on this account.", code: "TRUST_RESTRICTED" }, 403);
+  }
+  const reactTrust = await trustGateSnapshotCached(env, {
+    userId,
+    token,
+    call: (name, args, tok) => callUserRpc(name, args, tok, env),
+  });
+  if (reactTrust.unavailable || reactTrust.restrictedDm) {
+    return json({ error: "Messaging is restricted on this account.", code: "TRUST_RESTRICTED" }, 403);
+  }
+
   const listParams = new URLSearchParams({
     select: "emoji,created_at",
     message_id: `eq.${messageId}`,
