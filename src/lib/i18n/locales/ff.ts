@@ -928,6 +928,7 @@ const ff: Record<string, string> = {
   "errorSavingMenu": "Juumre hisnude menyu jokkondirɗo",
   "postCreated": "Posto sosaa ko e nafoore!",
   "errorPosting": "Juumre neldugol",
+  "trustL0Publish": "Konte kese mbaawaa yaltinde tawo.",
   "externalVideoMissing": "Widewoo oo alaa walla ko cuɓoraaɗo.",
   "externalVideoClaim": "Widewoo waawaa aadii wiisa walla golle teeŋtuɗe.",
   "externalVideoUnconfirmed": "Waawaa tabintinde wideyoo oo. Fuɗɗito.",

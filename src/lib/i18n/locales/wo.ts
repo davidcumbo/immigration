@@ -928,6 +928,7 @@ const wo: Record<string, string> = {
   "errorSavingMenu": "Njuumte saving interactive menu",
   "postCreated": "Publication créée avec succès !",
   "errorPosting": "Njuumte posting",
+  "trustL0Publish": "Konto yu bees yi mënaguñu génne.",
   "externalVideoMissing": "Widewoo bi amul walla moom kenn.",
   "externalVideoClaim": "Wideo manu la dige visa walla liggéey bu wóor.",
   "externalVideoUnconfirmed": "Mënunu firndeel widewoo bi. Jéemaat.",

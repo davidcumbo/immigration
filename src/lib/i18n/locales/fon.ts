@@ -928,6 +928,7 @@ const fon: Record<string, string> = {
   "errorSavingMenu": "Nǔwanyido ɖé mɔ ɖò nǔ e è ɖò tintɛ́n kpɔ́n bo na hwlɛn ɖó nǔ mɛ ɖó ɖò nùwlanwlan ɖagbe ɔ mɛ é hwenu.",
   "postCreated": "È ɖó nùwlanmɛ ɔ ayǐ bɔ é kpa mì!",
   "errorPosting": "Nǔ cikɔ ɖò ɖiɖe tɔ́n hwenu",
+  "trustL0Publish": "Akɔnta yɔyɔ́ lɛ́ sixu zan azɔ̌ ɖò din ǎ.",
   "externalVideoMissing": "Video enɛ tin ǎ alo e nyí mɛ ɖokpo tɔn.",
   "externalVideoClaim": "Video sixú ɖɔ visa alo azɔ̌ e nyí ganjí ǎ.",
   "externalVideoUnconfirmed": "E sixu gbéjé video enɛ kpɔ́n ǎ. Gɔ̀ yi.",

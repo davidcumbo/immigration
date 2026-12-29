@@ -928,6 +928,7 @@ const zgh: Record<string, string> = {
   "errorSavingMenu": "ⵜⴰⵏⵇⵇⵉⵟⵜ ⴳ ⵓⵃⵟⵟⵓ ⵏ ⵓⵎⴰⴳⵔⴰⵡ ⴰⵎⵢⴰⵡⴰⴹ",
   "postCreated": "ⵢⵓⵙⴽⵔ ⵓⵣⵔⵉⴳ ⵙ ⵓⵖⴰⵡⴰⵙ!",
   "errorPosting": "ⵜⴰⵏⵇⵇⵉⴹⵜ ⴳ ⵓⵙⵏⴼⵍ",
+  "trustL0Publish": "ⵉⵎⵉⴹⴰⵏⵏ ⵉⵎⴰⵢⵏⵓⵜⵏ ⵓⵔ ⵣⵎⵎⵔⵏ ⴰⴷ ⵙⵙⵓⴼⵖⵏ ⵉⵎⵉⵔ ⴰⴷ.",
   "externalVideoMissing": "ⴰⴼⵉⵍⵎ ⴰⵏ ⵓⵔ ⵉⵍⵍⵉ ⵏⵖ ⵉⴳⴰ ⵡⵉⵏ ⵢⴰⵏ.",
   "externalVideoClaim": "ⴰⴼⵉⵍⵎ ⵓⵔ ⵉⵣⵎⵎⵔ ⴰⴷ ⵉⵙⵙⵉⵜⵎ visa ⵏⵖ ⵜⴰⵡⵓⵔⵉ ⵉⵜⵜⵓⵙⵏⵜⵏ.",
   "externalVideoUnconfirmed": "Ur izmir ad ittwassen ufilm. Ɛreḍ tikkelt nniḍen.",

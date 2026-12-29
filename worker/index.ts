@@ -6907,6 +6907,21 @@ async function handleShortsUploadInit(request: Request, env: Env): Promise<Respo
     return json({ error: "Too many upload attempts. Try again later." }, 429, { "Retry-After": "3600" });
   }
 
+  if (await readTrustFlag(env, cacheKeys.userCanPost(userId), "trust_can_post") === 0) {
+    return json({ error: "Publishing is restricted on this account.", code: "TRUST_RESTRICTED" }, 403);
+  }
+  const shortTrust = await trustGateSnapshotCached(env, {
+    userId,
+    token,
+    call: (name, args, tok) => callUserRpc(name, args, tok, env),
+  });
+  if (shortTrust.unavailable || shortTrust.restrictedPost) {
+    return json({ error: "Publishing is restricted on this account.", code: "TRUST_RESTRICTED" }, 403);
+  }
+  if (shortTrust.level < 1) {
+    return json({ error: "New accounts cannot publish yet.", code: "TRUST_L0_PUBLISH" }, 403);
+  }
+
   let body: { business_page_id?: string; size_bytes?: number; idempotency_key?: string };
   try {
     body = await readBoundedJson<typeof body>(request, 4096);
@@ -8032,6 +8047,9 @@ async function handleStoryPublish(request: Request, env: Env): Promise<Response>
   });
   if (trust.unavailable || trust.restrictedPost) {
     return json({ error: "Publishing is restricted on this account.", code: "TRUST_RESTRICTED" }, 403);
+  }
+  if (trust.level < 1) {
+    return json({ error: "New accounts cannot publish yet.", code: "TRUST_L0_PUBLISH" }, 403);
   }
 
   const videoKey = storyVideoKeyFor(storyId);

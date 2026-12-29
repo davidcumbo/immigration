@@ -28,6 +28,7 @@ After each merge: deploy the Workers that changed, then Pages `immi7`, then the 
 | 14 | External video insert requires the signed Worker check (#793) | a direct post insert cannot skip the existence check |
 | 15 | Appeal form hides after the one appeal (#794) | account status |
 | 16 | `/account-status` shows each lock’s reason and end | account status page |
+| 17 | Level 0 cannot publish a post, story, or Short | L1 publish gate |
 
 ## Production proof
 

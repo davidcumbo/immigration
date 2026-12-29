@@ -928,6 +928,7 @@ const kg: Record<string, string> = {
   "errorSavingMenu": "Kifu ya kubumba menu ya interactif",
   "postCreated": "Poste me salama mbote!",
   "errorPosting": "Kifu ya kutula",
+  "trustL0Publish": "Ba compte ya malu-malu balendi ko kutula ntangu yayi.",
   "externalVideoMissing": "Video yina kele ve to kele ya muntu mosi.",
   "externalVideoClaim": "Video lenda ve kutuba nde visa to kisalu kele ya kusikama.",
   "externalVideoUnconfirmed": "Ka lenda ve kundimisa video yai. Meka diaka.",

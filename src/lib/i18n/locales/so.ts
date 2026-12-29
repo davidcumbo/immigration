@@ -928,6 +928,7 @@ const so: Record<string, string> = {
   "errorSavingMenu": "Khalad kaydinta liiska dhex galka",
   "postCreated": "Boostada si guul leh ayaa loo sameeyay!",
   "errorPosting": "Khalad dhajinta",
+  "trustL0Publish": "Akoonnada cusub weli ma daabici karaan.",
   "externalVideoMissing": "Fiidiyowgaas ma jiro ama waa mid gaar ah.",
   "externalVideoClaim": "Fiidiyowgu ma ballan qaadi karo fiiso ama shaqo la hubo.",
   "externalVideoUnconfirmed": "Fiidiyowga lama xaqiijin karin. Mar kale isku day.",

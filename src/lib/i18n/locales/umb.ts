@@ -928,6 +928,7 @@ const umb: Record<string, string> = {
   "errorSavingMenu": "Ciposi ku soka interactive omena",
   "postCreated": "Okusoneha ca panga successfully!",
   "errorPosting": "Ciposi posting",
+  "trustL0Publish": "Oconta yofeka ka yi pondola okutuma cilo.",
   "externalVideoMissing": "Ovídeu eyi ka yi ri ko ale yi ri yomunu umwe.",
   "externalVideoClaim": "Ovídeu ka yi tava okulonga visa ale upange wa koleiswa.",
   "externalVideoUnconfirmed": "Ka ca tava okukolela ovídeu eyi. Seteka vali.",
