@@ -64,6 +64,7 @@ After each merge: deploy the Workers that changed, then Pages `immi7`, then the 
 | 50 | A group message cannot skip comment standing in the database | group message standing |
 | 51 | A business profile image waits until the account may publish | business profile image gate |
 | 52 | A dating like or participation cannot skip a dating restriction | dating standing |
+| 53 | A service cannot skip a service restriction | service standing |
 
 ## Production proof
 
