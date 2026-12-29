@@ -928,6 +928,7 @@ const om: Record<string, string> = {
   "errorSavingMenu": "Dogoggora qusachuu menu walqunnamtii",
   "postCreated": "Post milkaa'inaan uumame!",
   "errorPosting": "Dogoggora maxxansuu",
+  "trustL0Publish": "Herregoonni haaraan ammatti maxxansuu hin danda’an.",
   "externalVideoMissing": "Viidiyoon sun hin jiru yookaan kan dhuunfaati.",
   "externalVideoClaim": "Viidiyoon viizaa yookaan hojii mirkanaa'e abdachiisuu hin danda'u.",
   "externalVideoUnconfirmed": "Viidiyoo kana mirkaneessuun hin danda'amne. Irra deebi'ii yaali.",

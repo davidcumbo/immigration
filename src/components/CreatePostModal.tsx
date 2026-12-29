@@ -839,7 +839,8 @@ export function CreatePostModal({ session, avatarUrl: _avatarUrl, onClose, editP
     },
     onError: (err) => {
       console.error('Error creating post:', err);
-      addToast(t('errorPosting'), 'error');
+      const text = err instanceof Error ? err.message : String(err ?? '');
+      addToast(text.includes('trust_l0_publish') ? (t('trustL0Publish') || 'Contas novas ainda não podem publicar.') : t('errorPosting'), 'error');
     },
   });
 
@@ -879,7 +880,8 @@ export function CreatePostModal({ session, avatarUrl: _avatarUrl, onClose, editP
     },
     onError: (err) => {
       console.error('Error creating poll post:', err);
-      addToast(t('errorPosting'), 'error');
+      const text = err instanceof Error ? err.message : String(err ?? '');
+      addToast(text.includes('trust_l0_publish') ? (t('trustL0Publish') || 'Contas novas ainda não podem publicar.') : t('errorPosting'), 'error');
     },
   });
 
@@ -1035,10 +1037,13 @@ export function CreatePostModal({ session, avatarUrl: _avatarUrl, onClose, editP
       } catch (err: any) {
         console.error('Error submitting audio post:', err);
         const tooLarge = err?.message === 'VOICE_NOTE_TOO_LARGE';
+        const text = err instanceof Error ? err.message : String(err ?? '');
         addToast(
           tooLarge
             ? `${t('errSendAudioPrefix')} ${t('voiceNoteTooLarge')}`
-            : (t('errorPosting') || 'Não foi possível publicar.'),
+            : text.includes('trust_l0_publish')
+              ? (t('trustL0Publish') || 'Contas novas ainda não podem publicar.')
+              : (t('errorPosting') || 'Não foi possível publicar.'),
           'error',
         );
       } finally {
@@ -1103,7 +1108,8 @@ export function CreatePostModal({ session, avatarUrl: _avatarUrl, onClose, editP
         } else if (err instanceof WorkerApiError && err.code === 'EXTERNAL_VIDEO_UNCONFIRMED') {
           addToast(t('externalVideoUnconfirmed') || 'Não foi possível confirmar esse vídeo. Tenta de novo.', 'error');
         } else {
-          addToast(t('errorPosting'), 'error');
+          const text = err instanceof Error ? err.message : String(err ?? '');
+          addToast(text.includes('trust_l0_publish') ? (t('trustL0Publish') || 'Contas novas ainda não podem publicar.') : t('errorPosting'), 'error');
         }
       } finally {
         videoSubmittingRef.current = false;

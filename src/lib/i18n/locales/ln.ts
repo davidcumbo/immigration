@@ -928,6 +928,7 @@ const ln: Record<string, string> = {
   "errorSavingMenu": "Erreur ya kobomba menu interactif",
   "postCreated": "Poste esalemi na malonga!",
   "errorPosting": "Erreur ya ko poster",
+  "trustL0Publish": "Ba compte ya sika bakoki naino te kobimisa.",
   "externalVideoMissing": "Video wana ezali te to ezali ya moto moko.",
   "externalVideoClaim": "Video ekoki te kopesa visa to mosala ya solo.",
   "externalVideoUnconfirmed": "Tokoki te kondimisa video oyo. Meka lisusu.",

@@ -928,6 +928,7 @@ const ibinda: Record<string, string> = {
   "errorSavingMenu": "Difu ao bika menu interativo",
   "postCreated": "Chapisho criada ti me lunga!",
   "errorPosting": "Difu ao basisa",
+  "trustL0Publish": "Ba conta ya malu-malu balendi ko kutula bwabu.",
   "externalVideoMissing": "Vídeu yayi kele ko to ikele ya muntu mosi.",
   "externalVideoClaim": "Vídeu lenda ko kutuba nde visa to kisalu kele ya kusikama.",
   "externalVideoUnconfirmed": "Ka lenda ko kundima vídeu yayi. Mêka diaka.",

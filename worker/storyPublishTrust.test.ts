@@ -63,6 +63,21 @@ describe('story publish trust gate', () => {
     expect(calls.some((url) => url.includes('story_video_attach_media'))).toBe(false);
   });
 
+  it('refuses a new account before reading the video', async () => {
+    const calls = stubPublishFetch({
+      level: 0,
+      restricted_dm: false,
+      restricted_comment: false,
+      restricted_post: false,
+      strikes: 0,
+    });
+    const response = await publish();
+    const body = await response.json() as { code: string };
+    expect(response.status).toBe(403);
+    expect(body.code).toBe('TRUST_L0_PUBLISH');
+    expect(calls.some((url) => url.includes('story_video_attach_media'))).toBe(false);
+  });
+
   it('refuses publish when the standing snapshot cannot be read', async () => {
     stubPublishFetch(null);
     const response = await publish();

@@ -2,10 +2,15 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.456** |
-| **Name** | **Account status page** |
+| **Version** | **1.0.457** |
+| **Name** | **New accounts cannot publish yet** |
 | **Declared** | 2026-12-29
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
+
+## 1.0.457 — New accounts cannot publish yet
+
+- A level 0 account cannot publish a post, a story, or a Short
+- Level 1 and above keep the existing publish path
 
 ## 1.0.456 — Account status page
 

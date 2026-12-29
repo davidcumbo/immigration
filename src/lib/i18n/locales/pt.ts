@@ -941,6 +941,7 @@ const pt: Record<string, string> = {
   "errorSavingMenu": "Erro ao salvar menu interativo",
   "postCreated": "Publicação criada com sucesso!",
   "errorPosting": "Erro ao publicar",
+  "trustL0Publish": "Contas novas ainda não podem publicar.",
   "externalVideoMissing": "Esse vídeo não existe ou está privado.",
   "externalVideoClaim": "Um vídeo não pode prometer visto ou emprego garantido.",
   "externalVideoUnconfirmed": "Não foi possível confirmar esse vídeo. Tenta de novo.",

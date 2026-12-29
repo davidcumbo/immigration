@@ -66,5 +66,7 @@ apply 20261222210000_trust_business_gates.sql
 run_suite trust_business_gates.sql
 apply 20261222160000_specialist_private_docs.sql
 run_suite specialist_private_docs.sql
+apply 20261229150000_l0_publish.sql
+run_suite l0_publish.sql
 
 echo "ALL TRUST DATABASE TESTS PASSED"

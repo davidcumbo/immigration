@@ -928,6 +928,7 @@ const ar: Record<string, string> = {
   "errorSavingMenu": "حدث خطأ أثناء حفظ القائمة التفاعلية",
   "postCreated": "تم إنشاء المشاركة بنجاح!",
   "errorPosting": "خطأ في النشر",
+  "trustL0Publish": "الحسابات الجديدة لا يمكنها النشر بعد.",
   "externalVideoMissing": "هذا الفيديو غير موجود أو خاص.",
   "externalVideoClaim": "لا يمكن لفيديو أن يعد بتأشيرة أو وظيفة مضمونة.",
   "externalVideoUnconfirmed": "تعذر تأكيد هذا الفيديو. حاول مرة أخرى.",

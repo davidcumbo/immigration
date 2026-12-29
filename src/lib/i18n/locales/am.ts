@@ -942,6 +942,7 @@ const am: Record<string, string> = {
   "errorSavingMenu": "ምናሌ ማስቀመጥ ስህተት",
   "postCreated": "ፖስት ተፈጠረ!",
   "errorPosting": "መለጠፍ ስህተት",
+  "trustL0Publish": "አዲስ መለያዎች ገና ማተም አይችሉም።",
   "externalVideoMissing": "ያ ቪዲዮ የለም ወይም የግል ነው።",
   "externalVideoClaim": "ቪዲዮ የተረጋገጠ ቪዛ ወይም ሥራ ሊያስተማምን አይችልም።",
   "externalVideoUnconfirmed": "ቪዲዮውን ማረጋገጥ አልተቻለም። እንደገና ሞክር።",

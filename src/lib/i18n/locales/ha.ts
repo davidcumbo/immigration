@@ -928,6 +928,7 @@ const ha: Record<string, string> = {
   "errorSavingMenu": "Kuskuren adana menu na mu'amala",
   "postCreated": "An ƙirƙiri rubutu cikin nasara!",
   "errorPosting": "Kuskuren aikawa",
+  "trustL0Publish": "Sabbin asusu ba za su iya wallafawa ba tukuna.",
   "externalVideoMissing": "Bidiyon nan ba ya nan ko sirri ne.",
   "externalVideoClaim": "Bidiyo ba zai iya yin alkawarin biza ko aiki tabbatace ba.",
   "externalVideoUnconfirmed": "Ba a iya tabbatar da bidiyon ba. Sake gwadawa.",
