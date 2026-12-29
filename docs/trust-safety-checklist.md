@@ -65,6 +65,7 @@ After each merge: deploy the Workers that changed, then Pages `immi7`, then the 
 | 51 | A business profile image waits until the account may publish | business profile image gate |
 | 52 | A dating like or participation cannot skip a dating restriction | dating standing |
 | 53 | A service cannot skip a service restriction | service standing |
+| 54 | A menu service cannot skip a service restriction | menu service standing |
 
 ## Production proof
 
