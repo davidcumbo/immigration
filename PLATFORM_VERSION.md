@@ -2,10 +2,14 @@
 
 | Field | Value |
 |---|---|
-| **Version** | **1.0.459** |
-| **Name** | **New-account chat links go to review** |
+| **Version** | **1.0.460** |
+| **Name** | **Topic owner loses create rights after a freeze** |
 | **Declared** | 2026-12-29
 | **Source of truth** | GitHub (`davidcumbo/immigration`) |
+
+## 1.0.460 — Topic owner loses create rights after a freeze
+
+- When three members report a topic and it freezes, its owner cannot create another topic
 
 ## 1.0.459 — New-account chat links go to review
 
