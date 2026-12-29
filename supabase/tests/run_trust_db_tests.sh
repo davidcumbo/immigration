@@ -74,5 +74,7 @@ apply 20261229170000_dm_chat_link_queue.sql
 run_suite dm_chat_link_queue.sql
 apply 20261229180000_topic_owner_score.sql
 run_suite topic_owner_score.sql
+apply 20261229190000_consult_rating.sql
+run_suite consult_rating.sql
 
 echo "ALL TRUST DATABASE TESTS PASSED"

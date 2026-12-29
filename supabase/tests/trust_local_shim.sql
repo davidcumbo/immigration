@@ -143,6 +143,21 @@ create table public.business_profiles (
   category text,
   categories text[]
 );
+create table public.bookings (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid,
+  business_id uuid,
+  status text,
+  starts_at timestamptz
+);
+create table public.reviews (
+  id uuid primary key default gen_random_uuid(),
+  business_id uuid,
+  user_id uuid,
+  rating integer,
+  comment text,
+  created_at timestamptz default now()
+);
 create table public.organizations (
   id uuid primary key,
   name text,
