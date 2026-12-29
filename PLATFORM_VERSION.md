@@ -9,7 +9,7 @@
 
 ## 1.0.462 — Chat-app payment redirects go to review
 
-- A message, booking note, or service text that asks for payment on WhatsApp or Telegram still saves and opens a queue row
+- A message, booking note, or service text that asks for payment in a chat app still saves and opens a queue row
 - Dating discovery still carries no specialist badge
 
 ## 1.0.461 — Consultation rating before the next booking
